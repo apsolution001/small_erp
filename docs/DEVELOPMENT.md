@@ -37,6 +37,29 @@ These ports don't clash with NestingWebApp (5173, 3000, 5432, 6379), so both can
 | `corepack pnpm format` | format every file with Prettier |
 | `corepack pnpm --filter @erp/api db:generate` | write a migration from `src/db/schema` changes |
 | `corepack pnpm --filter @erp/api db:migrate` | apply migrations |
+| `corepack pnpm --filter @erp/api admin:reset-password <email>` | give a user a temporary password (see below) |
+
+## Tests and the test database
+
+API tests that need PostgreSQL use their own database, **`small_erp_test`**, on the same local server (`127.0.0.1:5433`). They never touch the dev database `small_erp`.
+
+- **Created for you:** the first test run creates `small_erp_test` (the dev user from `apps/api/.env` owns the local server). Nothing to do by hand.
+- **Wiped every run:** each test file locks the database, drops its tables and applies every migration again, so tests always start from an empty, current schema.
+- **Where the URL comes from:** `TEST_DATABASE_URL` if set, else `DATABASE_URL` (from the environment or `apps/api/.env`) with the database name changed to `small_erp_test`. A name that does not end in `_test` is refused.
+- **No database configured** (no `apps/api/.env` and no `DATABASE_URL`): those tests are skipped. With `apps/api/.env` present, Postgres must be running (`corepack pnpm dev` starts it), or the tests fail.
+- **Redis:** the login-lockout test uses logical database 15 of the dev Redis (`127.0.0.1:6380/15`, or `TEST_REDIS_URL`) and is skipped when Redis is not running.
+
+Helpers: `apps/api/src/db/testing/test-database.ts` (`acquireTestDatabase()` in `beforeAll`, `release()` in `afterAll`) and `apps/api/src/core/auth/test-support.ts` (signed-in test browsers).
+
+## Forgotten password (admin reset)
+
+There is no reset email yet. On the server, the platform owner runs:
+
+```bash
+corepack pnpm --filter @erp/api admin:reset-password user@example.com
+```
+
+It prints a random temporary password **once**. Give it to the user privately. All their sessions end, and after logging in with it they can only change their password until they do. An unknown email prints an error and exits with code 1.
 
 ## Adding a shadcn component
 

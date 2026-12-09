@@ -15,6 +15,7 @@ export const TEST_ENV: Readonly<Record<string, string>> = Object.freeze({
   DATABASE_URL: 'postgres://user:pass@127.0.0.1:5433/small_erp_test',
   REDIS_URL: 'redis://127.0.0.1:6380',
   BETTER_AUTH_SECRET: 'test-secret-that-is-at-least-32-characters-long',
+  APP_URL: 'http://localhost:5174',
   FILE_STORAGE_DIR: './data/test-files',
   WEB_ORIGIN: 'http://localhost:5173',
 });

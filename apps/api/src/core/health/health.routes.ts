@@ -53,7 +53,8 @@ export const healthRoutes: FastifyPluginCallback = (app, _options, done) => {
     `${API_BASE_PATH}/health`,
     {
       schema: { response: { 200: healthResponseSchema } },
-      config: { rateLimit: false },
+      // No rate limit (checked every 30 s) and no session lookup: health must not need the database.
+      config: { rateLimit: false, resolveSession: false },
     },
     async () => {
       const [database, redis] = await Promise.all([databaseStatus(app), redisStatus(app)]);

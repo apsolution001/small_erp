@@ -1,5 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Redis } from 'ioredis';
+import authPlugin from './core/auth/auth.plugin.js';
+import { authRoutes } from './core/auth/auth.routes.js';
 import type { AppConfig } from './core/config/env.js';
 import { healthRoutes } from './core/health/health.routes.js';
 import errorsPlugin from './core/http/errors.js';
@@ -70,8 +72,10 @@ export async function buildApp(
       timeWindowMs: config.RATE_LIMIT_WINDOW_MS,
     });
     await app.register(errorsPlugin, { exposeDebugDetails: config.NODE_ENV === 'development' });
+    await app.register(authPlugin, { config });
 
     await app.register(healthRoutes);
+    await app.register(authRoutes);
   } catch (error) {
     // Release whatever was opened (Redis, database pool) before reporting the failure.
     await app.close().catch(() => undefined);

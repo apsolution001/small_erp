@@ -40,6 +40,34 @@ const originListSchema = z
   });
 
 /**
+ * The public origin of the web app (`scheme://host[:port]`, no path), e.g. `https://erp.example.com`.
+ * Better Auth uses it as its base URL; the API is served from the same origin under `/api`.
+ */
+const originSchema = z.string().transform((value, ctx) => {
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    ctx.addIssue({ code: 'custom', message: 'must be an origin like https://erp.example.com' });
+    return z.NEVER;
+  }
+  const isOriginOnly =
+    url.pathname === '/' &&
+    url.search === '' &&
+    url.hash === '' &&
+    url.username === '' &&
+    url.password === '';
+  if (!['http:', 'https:'].includes(url.protocol) || !isOriginOnly) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'must be an origin like https://erp.example.com (no path)',
+    });
+    return z.NEVER;
+  }
+  return url.origin;
+});
+
+/**
  * Which proxy hops to trust for `X-Forwarded-For` (the client IP used by rate limits and logs).
  * `false` (default) = trust none; `true` = trust all; a number = trust that many hops.
  * Behind the production Nginx container set `1`, or every user shares Nginx's IP.
@@ -68,6 +96,7 @@ const envSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   BETTER_AUTH_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  APP_URL: originSchema,
   FILE_STORAGE_DIR: z.string().min(1),
   WEB_ORIGIN: originListSchema,
   TRUST_PROXY: trustProxySchema,
