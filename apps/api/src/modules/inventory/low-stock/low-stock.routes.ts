@@ -1,6 +1,67 @@
+/**
+ * Low Stock report routes (contract `inventory/inventory.ts`, permissions `inventory.lowStock.*`).
+ *
+ *   GET /api/inventory/low-stock          items below their reorder level, paged  .view
+ *   GET /api/inventory/low-stock/count    how many (menu badge)                    .view
+ *   GET /api/inventory/low-stock/export   CSV of all rows of the search            .export
+ */
+import {
+  API_BASE_PATH,
+  lowStockCountSchema,
+  lowStockQuerySchema,
+  lowStockResponseSchema,
+} from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
+import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import type { ZodTypeProvider } from '../../../core/http/validation.js';
+import { serviceContext } from '../../../core/tenant/request-scope.js';
+import type { LowStockRow } from './low-stock.repo.js';
+import { exportLowStock, lowStockCount, lowStockPage } from './low-stock.service.js';
 
-/** Registered in modules/routes.ts; routes are being built (purchase + inventory wave). */
-export const lowStockRoutes: FastifyPluginCallback = (_app, _options, done) => {
+const BASE = `${API_BASE_PATH}/inventory/low-stock`;
+
+const CSV_COLUMNS: readonly CsvColumn<LowStockRow>[] = [
+  { header: 'Item code', value: (row) => row.itemCode },
+  { header: 'Item name', value: (row) => row.itemName },
+  { header: 'Unit', value: (row) => row.uomCode },
+  { header: 'Total stock', value: (row) => row.totalQty },
+  { header: 'Reorder level', value: (row) => row.reorderLevel },
+  { header: 'Shortage', value: (row) => row.shortage },
+];
+
+export const lowStockRoutes: FastifyPluginCallback = (app, _options, done) => {
+  const routes = app.withTypeProvider<ZodTypeProvider>();
+
+  routes.get(
+    BASE,
+    {
+      config: { access: { permission: 'inventory.lowStock.view' } },
+      schema: { querystring: lowStockQuerySchema, response: { 200: lowStockResponseSchema } },
+    },
+    (request) => lowStockPage(serviceContext(request), request.query),
+  );
+
+  routes.get(
+    `${BASE}/count`,
+    {
+      // Not 'authenticated': the badge reveals stock information, so it needs the report's view.
+      config: { access: { permission: 'inventory.lowStock.view' } },
+      schema: { response: { 200: lowStockCountSchema } },
+    },
+    (request) => lowStockCount(serviceContext(request)),
+  );
+
+  routes.get(
+    `${BASE}/export`,
+    {
+      config: { access: { permission: 'inventory.lowStock.export' } },
+      schema: { querystring: lowStockQuerySchema },
+    },
+    async (request, reply) => {
+      const rows = await exportLowStock(serviceContext(request), request.query);
+      return sendCsv(reply, csvFileName('low-stock'), toCsv(CSV_COLUMNS, rows));
+    },
+  );
+
   done();
 };
