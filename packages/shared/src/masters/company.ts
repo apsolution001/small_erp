@@ -86,6 +86,8 @@ export const companySettingsSchema = z.object({
   phone: z.string().nullable(),
   email: z.string().nullable(),
   documentPrefixes: z.record(documentTypeSchema, z.string()),
+  /** When the logo last changed; null = no logo. The image is at `GET /api/settings/company/logo`. */
+  logoUpdatedAt: z.iso.datetime({ offset: true }).nullable().default(null),
   updatedAt: z.iso.datetime({ offset: true }),
 });
 export type CompanySettings = z.infer<typeof companySettingsSchema>;

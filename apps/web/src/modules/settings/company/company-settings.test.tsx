@@ -44,6 +44,7 @@ const COMPANY: CompanySettings = {
   phone: '9876543210',
   email: 'accounts@ravisteel.in',
   documentPrefixes: { ...DEFAULT_PREFIXES, salesInvoice: 'RSI' },
+  logoUpdatedAt: null,
   updatedAt: '2026-12-09T10:00:00.000Z',
 };
 

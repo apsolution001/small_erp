@@ -27,6 +27,7 @@ const companyColumns = {
   pincode: companies.pincode,
   phone: companies.phone,
   email: companies.email,
+  logoUpdatedAt: companies.logoUpdatedAt,
   updatedAt: companies.updatedAt,
 };
 
@@ -45,6 +46,7 @@ export interface CompanyDetails {
 
 export interface CompanyRow extends CompanyDetails {
   id: string;
+  logoUpdatedAt: Date | null;
   updatedAt: Date;
 }
 

@@ -79,6 +79,7 @@ function toCompanySettings(company: CompanyRow, rows: readonly PrefixRow[]): Com
     phone: company.phone,
     email: company.email,
     documentPrefixes: found as PrefixMap,
+    logoUpdatedAt: company.logoUpdatedAt?.toISOString() ?? null,
     updatedAt: company.updatedAt.toISOString(),
   };
 }
