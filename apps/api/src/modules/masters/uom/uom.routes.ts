@@ -4,7 +4,7 @@
  * schemas and calls the service. Nothing else lives here.
  *
  *   GET   /api/masters/uoms                 list (paged, search, sort, status)   masters.uom.view
- *   GET   /api/masters/uoms/options         dropdown (active, include, truncated) masters.uom.view
+ *   GET   /api/masters/uoms/options         dropdown (active, include, truncated) signed in*
  *   GET   /api/masters/uoms/export          CSV of all pages of the filters      masters.uom.export
  *   GET   /api/masters/uoms/:id             one unit                             masters.uom.view
  *   POST  /api/masters/uoms                 create                               masters.uom.create
@@ -63,7 +63,10 @@ export const uomRoutes: FastifyPluginCallback = (app, _options, done) => {
   routes.get(
     `${BASE}/options`,
     {
-      config: { access: { permission: 'masters.uom.view' } },
+      // Dropdown rule (owner, 2026-12-09): any signed-in user of the company may pick a unit on
+      // the screens they are allowed to use (e.g. the Item form) without needing the UOM screen
+      // itself. It returns only id, code, name and active flag of the company's own records.
+      config: { access: 'authenticated' },
       schema: { querystring: optionsQuerySchema, response: { 200: optionsResponseSchema } },
     },
     (request) => listUomOptions(serviceContext(request), request.query),

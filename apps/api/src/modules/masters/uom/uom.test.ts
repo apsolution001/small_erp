@@ -304,6 +304,20 @@ describe.skipIf(testDatabaseUrl() === null)('UOM master (needs the test database
       expect((await staff.browser.get(`${BASE}/export`)).statusCode).toBe(403);
       expect((await new Browser(app).get(BASE)).statusCode).toBe(401);
     });
+
+    it('the dropdown works for any signed-in user, even without masters.uom.view', async () => {
+      const role = await admin.browser.post('/api/settings/roles', {
+        name: 'Item Clerk',
+        permissions: ['masters.item.view', 'masters.item.create'],
+      });
+      expect(role.statusCode).toBe(201);
+      const clerk = await signInWithRole(app, admin, 'Item Clerk');
+      expect((await clerk.browser.get(BASE)).statusCode).toBe(403);
+      const options = await clerk.browser.get(`${BASE}/options`);
+      expect(options.statusCode).toBe(200);
+      expect(optionsResponseSchema.parse(options.json()).items.length).toBeGreaterThan(0);
+      expect((await new Browser(app).get(`${BASE}/options`)).statusCode).toBe(401);
+    });
   });
 
   it('nextCode suggests PREFIX-0001, then the highest numeric suffix + 1', async () => {
