@@ -9,6 +9,7 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   check,
   date,
   index,
@@ -79,7 +80,7 @@ function pricedLineColumns() {
   };
 }
 
-function lineBase(documentId: () => import('drizzle-orm/pg-core').AnyPgColumn) {
+function lineBase(documentId: () => AnyPgColumn) {
   return {
     id: idColumn(),
     companyId: uuid('company_id')
