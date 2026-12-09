@@ -19,24 +19,28 @@ export function DataTableToolbar<TData extends RowData, S extends string>({
   list,
   table,
   searchPlaceholder,
+  hideSearch,
   filters,
   hideStatusFilter,
 }: {
   list: ListController<S>;
   table: Pick<Table<DataTableFeatures, TData>, 'getAllLeafColumns'>;
   searchPlaceholder: string;
+  hideSearch: boolean;
   filters: ReactNode;
   hideStatusFilter: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <DataTableSearch
-        value={list.state.q}
-        placeholder={searchPlaceholder}
-        onSearch={(q) => {
-          list.update({ q }, { replace: true });
-        }}
-      />
+      {!hideSearch && (
+        <DataTableSearch
+          value={list.state.q}
+          placeholder={searchPlaceholder}
+          onSearch={(q) => {
+            list.update({ q }, { replace: true });
+          }}
+        />
+      )}
       {!hideStatusFilter && (
         <Select
           value={list.state.status}

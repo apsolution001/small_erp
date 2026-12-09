@@ -36,6 +36,8 @@ export interface DataTableProps<TData extends { id: string }, S extends string> 
   /** Where a row click goes (the view page). */
   readonly rowHref?: (row: TData) => string;
   readonly searchPlaceholder?: string;
+  /** Hide the search box when the list's API has no text search (e.g. the stock ledger). */
+  readonly hideSearch?: boolean;
   /** Extra filter controls (e.g. item type), shown after the status filter. */
   readonly filters?: ReactNode;
   /** Hide the Active / Inactive / All filter (lists without active state). */
@@ -57,6 +59,7 @@ export function DataTable<TData extends { id: string }, S extends string>({
   query,
   rowHref,
   searchPlaceholder = 'Search…',
+  hideSearch = false,
   filters,
   hideStatusFilter = false,
   emptyMessage = 'Nothing here yet.',
@@ -85,6 +88,7 @@ export function DataTable<TData extends { id: string }, S extends string>({
         list={list}
         table={table}
         searchPlaceholder={searchPlaceholder}
+        hideSearch={hideSearch}
         filters={filters}
         hideStatusFilter={hideStatusFilter}
       />

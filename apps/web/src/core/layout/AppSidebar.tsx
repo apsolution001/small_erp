@@ -7,6 +7,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
@@ -86,6 +87,7 @@ export function AppSidebar() {
                         <span>{item.label}</span>
                       </Link>
                     </SidebarMenuButton>
+                    {item.useBadge && <MenuBadge useCount={item.useBadge} />}
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>
@@ -96,4 +98,11 @@ export function AppSidebar() {
       <SidebarRail />
     </Sidebar>
   );
+}
+
+/** A count next to a menu entry (e.g. low-stock items); nothing when 0 or unknown. */
+function MenuBadge({ useCount }: { useCount: () => number | undefined }) {
+  const count = useCount();
+  if (count === undefined || count === 0) return null;
+  return <SidebarMenuBadge aria-label={`${String(count)} to check`}>{count}</SidebarMenuBadge>;
 }

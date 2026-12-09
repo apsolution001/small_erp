@@ -166,7 +166,7 @@ export function StockLedgerPage() {
           columns={columns}
           list={list}
           query={report}
-          searchPlaceholder="Search…"
+          hideSearch
           filters={<LedgerFilters urlFilters={urlFilters} />}
           hideStatusFilter
           emptyMessage="No stock movements for these filters."

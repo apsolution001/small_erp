@@ -8,6 +8,7 @@
  */
 import { DOCUMENT_TYPES, type DocumentType, type PermissionKey } from '@erp/shared';
 import { goodsReceiptPaths } from '@/modules/purchase/receipt/receipt.api';
+import { purchaseReturnPaths } from '@/modules/purchase/return/return.api';
 import { stockAdjustmentPaths } from '../adjustment/adjustment.api';
 import { openingStockPaths } from '../opening-stock/opening-stock.api';
 
@@ -20,11 +21,7 @@ const DOCUMENT_PAGES: Partial<Record<DocumentType, DocumentPage>> = {
   openingStock: { permission: 'inventory.openingStock.view', view: openingStockPaths.view },
   stockAdjustment: { permission: 'inventory.adjustment.view', view: stockAdjustmentPaths.view },
   goodsReceipt: { permission: 'purchase.receipt.view', view: goodsReceiptPaths.view },
-  // The purchase return View page (`purchase/return/`) follows the document route pattern `/:id`.
-  purchaseReturn: {
-    permission: 'purchase.return.view',
-    view: (id) => `/purchase/returns/${id}`,
-  },
+  purchaseReturn: { permission: 'purchase.return.view', view: purchaseReturnPaths.view },
 };
 
 function isDocumentType(value: string): value is DocumentType {

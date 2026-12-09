@@ -112,9 +112,14 @@ describe('the menu config', () => {
         '/purchase/receipts',
         '/purchase/bills',
         '/purchase/returns',
+        '/inventory/opening-stock',
+        '/inventory/adjustments',
+        '/inventory/stock-ledger',
+        '/inventory/stock-on-hand',
+        '/inventory/low-stock',
       ]),
     );
-    expect(paths).toHaveLength(17);
+    expect(paths).toHaveLength(22);
   });
 });
 

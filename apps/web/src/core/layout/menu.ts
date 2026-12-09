@@ -33,6 +33,7 @@ import {
   Warehouse,
   type LucideIcon,
 } from 'lucide-react';
+import { useLowStockCount } from '@/modules/inventory/low-stock/use-low-stock-count';
 import { canViewScreen, type PermissionSubject } from '../permissions/permissions';
 
 export type MenuGroupId =
@@ -61,6 +62,8 @@ export interface MenuEntry {
   readonly icon: LucideIcon;
   /** False until the screen's routes exist; unbuilt screens never show. */
   readonly built: boolean;
+  /** Optional count shown on the menu entry (a hook; undefined or 0 = no badge). */
+  readonly useBadge?: () => number | undefined;
 }
 
 /** Every screen of the menu, in display order within its group. */
@@ -88,22 +91,28 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
     screen: 'inventory.openingStock',
     path: '/inventory/opening-stock',
     icon: PackagePlus,
-    built: false,
+    built: true,
   },
   {
     screen: 'inventory.adjustment',
     path: '/inventory/adjustments',
     icon: SlidersHorizontal,
-    built: false,
+    built: true,
   },
   {
     screen: 'inventory.stockLedger',
     path: '/inventory/stock-ledger',
     icon: BookOpenText,
-    built: false,
+    built: true,
   },
-  { screen: 'inventory.stockOnHand', path: '/inventory/stock-on-hand', icon: Boxes, built: false },
-  { screen: 'inventory.lowStock', path: '/inventory/low-stock', icon: TriangleAlert, built: false },
+  { screen: 'inventory.stockOnHand', path: '/inventory/stock-on-hand', icon: Boxes, built: true },
+  {
+    screen: 'inventory.lowStock',
+    path: '/inventory/low-stock',
+    icon: TriangleAlert,
+    built: true,
+    useBadge: useLowStockCount,
+  },
   { screen: 'masters.company', path: '/settings/company', icon: Building2, built: true },
   { screen: 'settings.users', path: '/settings/users', icon: Users, built: true },
   { screen: 'settings.roles', path: '/settings/roles', icon: ShieldCheck, built: true },
@@ -117,6 +126,7 @@ export interface VisibleMenuItem {
   readonly label: string;
   readonly path: string;
   readonly icon: LucideIcon;
+  readonly useBadge?: () => number | undefined;
 }
 
 export interface VisibleMenuGroup extends MenuGroup {
@@ -145,6 +155,7 @@ export function visibleMenu(
           label: SCREENS[entry.screen].label,
           path: entry.path,
           icon: entry.icon,
+          ...(entry.useBadge ? { useBadge: entry.useBadge } : {}),
         })),
     }))
     .filter((group) => group.items.length > 0);
