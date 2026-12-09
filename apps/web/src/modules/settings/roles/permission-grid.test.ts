@@ -19,9 +19,15 @@ describe('grid layout from the registry', () => {
     expect([...screens].sort()).toEqual(Object.keys(SCREENS).sort());
   });
 
-  it('groups screens by their menu group in menu order (Masters, CRM, Settings), with labels', () => {
+  it('groups screens by their menu group in menu order, with labels', () => {
     const groups = gridGroups();
-    expect(groups.map((group) => group.label)).toEqual(['Masters', 'CRM', 'Settings']);
+    expect(groups.map((group) => group.label)).toEqual([
+      'Masters',
+      'CRM',
+      'Purchase',
+      'Inventory',
+      'Settings',
+    ]);
     for (const group of groups) {
       for (const row of group.rows) {
         expect(SCREENS[row.screen].group).toBe(group.id);

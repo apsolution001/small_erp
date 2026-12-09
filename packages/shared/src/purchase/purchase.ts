@@ -1,0 +1,270 @@
+/**
+ * Purchase contracts (owner-approved 2026-12-09): Purchase Order → Goods Receipt (stock IN) →
+ * Purchase Bill (no stock; adds to supplier outstanding later) → Purchase Return (stock OUT).
+ * Life cycle and shared pieces: `core/documents.ts`. GST: `core/gst.ts` (by supplier state).
+ *
+ * Routes (each under `/api/purchase/<orders|receipts|bills|returns>`): list, `GET /:id`, `POST`
+ * (creates a DRAFT), `PATCH /:id` (DRAFT only, full input), `DELETE /:id` (DRAFT only),
+ * `POST /:id/post`, `POST /:id/cancel`, `GET /export`; orders also `GET /:id/pending`
+ * (lines still to receive, for a new GRN) and receipts `GET /:id/returnable` (for a return).
+ */
+import { z } from 'zod';
+import {
+  codeNameRefSchema,
+  documentItemRefSchema,
+  documentListQuerySchema,
+  documentMetaSchema,
+  documentNotesSchema,
+  documentTotalsSchema,
+  linesSchema,
+  nameRefSchema,
+  optionalDateSchema,
+  pricedLineAmountsSchema,
+  pricedLineInputSchema,
+  requiredDateSchema,
+} from '../core/documents.js';
+import { listResponseSchema } from '../core/list.js';
+import { optionalText, quantitySchema } from '../masters/common.js';
+
+const supplierRefSchema = codeNameRefSchema.extend({ stateCode: z.string() });
+
+// ---------- purchase order ----------
+
+export const PURCHASE_ORDER_STATUSES = {
+  DRAFT: 'Draft',
+  SENT: 'Sent',
+  PARTLY_RECEIVED: 'Partly received',
+  RECEIVED: 'Received',
+  CANCELLED: 'Cancelled',
+} as const;
+export const purchaseOrderStatusSchema = z.enum([
+  'DRAFT',
+  'SENT',
+  'PARTLY_RECEIVED',
+  'RECEIVED',
+  'CANCELLED',
+]);
+
+export const purchaseOrderInputSchema = z.object({
+  supplierId: z.uuid('Choose a supplier.'),
+  documentDate: requiredDateSchema,
+  expectedDate: optionalDateSchema,
+  /** Prefilled from the supplier; changeable. */
+  paymentTermId: z.uuid().nullable().prefault(null),
+  notes: documentNotesSchema,
+  lines: linesSchema(pricedLineInputSchema),
+});
+export type PurchaseOrderInput = z.input<typeof purchaseOrderInputSchema>;
+
+export const purchaseOrderLineSchema = pricedLineAmountsSchema.extend({
+  id: z.uuid(),
+  lineNo: z.int(),
+  item: documentItemRefSchema,
+  qty: z.string(),
+  receivedQty: z.string(),
+  pendingQty: z.string(),
+});
+
+export const purchaseOrderSchema = documentMetaSchema.extend({
+  status: purchaseOrderStatusSchema,
+  supplier: supplierRefSchema,
+  expectedDate: z.iso.date().nullable(),
+  paymentTerm: nameRefSchema.nullable(),
+  ...documentTotalsSchema.shape,
+  lines: z.array(purchaseOrderLineSchema),
+});
+export type PurchaseOrder = z.infer<typeof purchaseOrderSchema>;
+
+/** List rows carry the header and totals only (no lines). */
+export const purchaseOrderRowSchema = purchaseOrderSchema.omit({ lines: true });
+export const purchaseOrderListQuerySchema = documentListQuerySchema([
+  'number',
+  'documentDate',
+  'grandTotal',
+]).extend({
+  status: purchaseOrderStatusSchema.optional(),
+  supplierId: z.uuid().optional(),
+});
+export const purchaseOrderListResponseSchema = listResponseSchema(purchaseOrderRowSchema);
+
+// ---------- goods receipt (GRN) ----------
+
+export const DOCUMENT_STATUSES = {
+  DRAFT: 'Draft',
+  POSTED: 'Posted',
+  CANCELLED: 'Cancelled',
+} as const;
+export const documentStatusSchema = z.enum(['DRAFT', 'POSTED', 'CANCELLED']);
+
+export const goodsReceiptLineInputSchema = z.object({
+  itemId: z.uuid('Choose an item.'),
+  qty: quantitySchema.refine((value) => Number(value) > 0, 'Enter a quantity above 0.'),
+  /** Set when receiving against a PO line; received qty can't exceed the line's pending qty. */
+  purchaseOrderLineId: z.uuid().nullable().prefault(null),
+});
+
+export const goodsReceiptInputSchema = z.object({
+  supplierId: z.uuid('Choose a supplier.'),
+  purchaseOrderId: z.uuid().nullable().prefault(null),
+  documentDate: requiredDateSchema,
+  warehouseId: z.uuid('Choose a warehouse.'),
+  supplierDocNo: optionalText(60),
+  notes: documentNotesSchema,
+  lines: linesSchema(goodsReceiptLineInputSchema),
+});
+export type GoodsReceiptInput = z.input<typeof goodsReceiptInputSchema>;
+
+export const goodsReceiptLineSchema = z.object({
+  id: z.uuid(),
+  lineNo: z.int(),
+  item: documentItemRefSchema,
+  qty: z.string(),
+  returnedQty: z.string(),
+  purchaseOrderLineId: z.uuid().nullable(),
+});
+
+export const goodsReceiptSchema = documentMetaSchema.extend({
+  status: documentStatusSchema,
+  supplier: supplierRefSchema,
+  purchaseOrder: z.object({ id: z.uuid(), number: z.string() }).nullable(),
+  warehouse: codeNameRefSchema,
+  supplierDocNo: z.string().nullable(),
+  lines: z.array(goodsReceiptLineSchema),
+});
+export type GoodsReceipt = z.infer<typeof goodsReceiptSchema>;
+
+export const goodsReceiptRowSchema = goodsReceiptSchema.omit({ lines: true });
+export const goodsReceiptListQuerySchema = documentListQuerySchema([
+  'number',
+  'documentDate',
+]).extend({
+  status: documentStatusSchema.optional(),
+  supplierId: z.uuid().optional(),
+  purchaseOrderId: z.uuid().optional(),
+});
+export const goodsReceiptListResponseSchema = listResponseSchema(goodsReceiptRowSchema);
+
+/** `GET /api/purchase/orders/:id/pending`: PO lines with qty still to receive (new GRN). */
+export const purchaseOrderPendingSchema = z.object({
+  purchaseOrder: purchaseOrderRowSchema,
+  lines: z.array(
+    z.object({
+      purchaseOrderLineId: z.uuid(),
+      item: documentItemRefSchema,
+      pendingQty: z.string(),
+    }),
+  ),
+});
+
+// ---------- purchase bill ----------
+
+export const purchaseBillLineInputSchema = pricedLineInputSchema.extend({
+  goodsReceiptLineId: z.uuid().nullable().prefault(null),
+});
+
+export const purchaseBillInputSchema = z.object({
+  supplierId: z.uuid('Choose a supplier.'),
+  purchaseOrderId: z.uuid().nullable().prefault(null),
+  /** GRNs this bill covers (same supplier, posted). */
+  goodsReceiptIds: z.array(z.uuid()).max(50).prefault([]),
+  supplierBillNo: z.string().trim().min(1, 'Enter the supplier’s bill number.').max(60),
+  supplierBillDate: requiredDateSchema,
+  documentDate: requiredDateSchema,
+  /** Empty → the API sets it from the payment term (bill date + days). */
+  dueDate: optionalDateSchema,
+  paymentTermId: z.uuid().nullable().prefault(null),
+  notes: documentNotesSchema,
+  lines: linesSchema(purchaseBillLineInputSchema),
+});
+export type PurchaseBillInput = z.input<typeof purchaseBillInputSchema>;
+
+export const purchaseBillLineSchema = pricedLineAmountsSchema.extend({
+  id: z.uuid(),
+  lineNo: z.int(),
+  item: documentItemRefSchema,
+  qty: z.string(),
+  goodsReceiptLineId: z.uuid().nullable(),
+});
+
+export const purchaseBillSchema = documentMetaSchema.extend({
+  status: documentStatusSchema,
+  supplier: supplierRefSchema,
+  purchaseOrder: z.object({ id: z.uuid(), number: z.string() }).nullable(),
+  goodsReceipts: z.array(z.object({ id: z.uuid(), number: z.string() })),
+  supplierBillNo: z.string(),
+  supplierBillDate: z.iso.date(),
+  dueDate: z.iso.date().nullable(),
+  paymentTerm: nameRefSchema.nullable(),
+  ...documentTotalsSchema.shape,
+  lines: z.array(purchaseBillLineSchema),
+});
+export type PurchaseBill = z.infer<typeof purchaseBillSchema>;
+
+export const purchaseBillRowSchema = purchaseBillSchema.omit({ lines: true });
+export const purchaseBillListQuerySchema = documentListQuerySchema([
+  'number',
+  'documentDate',
+  'dueDate',
+  'grandTotal',
+]).extend({
+  status: documentStatusSchema.optional(),
+  supplierId: z.uuid().optional(),
+});
+export const purchaseBillListResponseSchema = listResponseSchema(purchaseBillRowSchema);
+
+// ---------- purchase return ----------
+
+export const purchaseReturnInputSchema = z.object({
+  /** Supplier and warehouse come from the GRN. */
+  goodsReceiptId: z.uuid('Choose the goods receipt.'),
+  documentDate: requiredDateSchema,
+  reason: optionalText(250),
+  notes: documentNotesSchema,
+  lines: linesSchema(
+    z.object({
+      goodsReceiptLineId: z.uuid(),
+      qty: quantitySchema.refine((value) => Number(value) > 0, 'Enter a quantity above 0.'),
+    }),
+  ),
+});
+export type PurchaseReturnInput = z.input<typeof purchaseReturnInputSchema>;
+
+export const purchaseReturnSchema = documentMetaSchema.extend({
+  status: documentStatusSchema,
+  supplier: supplierRefSchema,
+  goodsReceipt: z.object({ id: z.uuid(), number: z.string() }),
+  warehouse: codeNameRefSchema,
+  reason: z.string().nullable(),
+  lines: z.array(
+    z.object({
+      id: z.uuid(),
+      lineNo: z.int(),
+      item: documentItemRefSchema,
+      qty: z.string(),
+      goodsReceiptLineId: z.uuid(),
+    }),
+  ),
+});
+export type PurchaseReturn = z.infer<typeof purchaseReturnSchema>;
+
+export const purchaseReturnRowSchema = purchaseReturnSchema.omit({ lines: true });
+export const purchaseReturnListQuerySchema = documentListQuerySchema([
+  'number',
+  'documentDate',
+]).extend({
+  status: documentStatusSchema.optional(),
+  supplierId: z.uuid().optional(),
+});
+export const purchaseReturnListResponseSchema = listResponseSchema(purchaseReturnRowSchema);
+
+/** `GET /api/purchase/receipts/:id/returnable`: GRN lines with qty that can still be returned. */
+export const goodsReceiptReturnableSchema = z.object({
+  goodsReceipt: goodsReceiptRowSchema,
+  lines: z.array(
+    z.object({
+      goodsReceiptLineId: z.uuid(),
+      item: documentItemRefSchema,
+      returnableQty: z.string(),
+    }),
+  ),
+});

@@ -16,6 +16,9 @@ export const PERMISSION_ACTIONS = [
   'deactivate',
   'export',
   'import',
+  // Documents: post (assign the number, move stock) and cancel (reverse).
+  'post',
+  'cancel',
 ] as const;
 export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
 
@@ -28,9 +31,22 @@ const MASTER_ACTIONS = [
   'import',
 ] as const satisfies readonly PermissionAction[];
 
+/** Business documents: draft (create/edit), post, cancel, export. */
+const DOCUMENT_ACTIONS = [
+  'view',
+  'create',
+  'edit',
+  'post',
+  'cancel',
+  'export',
+] as const satisfies readonly PermissionAction[];
+
+/** Reports: look and export. */
+const REPORT_ACTIONS = ['view', 'export'] as const satisfies readonly PermissionAction[];
+
 export interface ScreenDefinition {
   /** Menu group the screen belongs to. */
-  readonly group: 'masters' | 'crm' | 'settings';
+  readonly group: 'masters' | 'crm' | 'purchase' | 'inventory' | 'settings';
   readonly label: string;
   readonly actions: readonly PermissionAction[];
 }
@@ -63,6 +79,27 @@ export const SCREENS = {
     label: 'Opportunities',
     actions: ['view', 'create', 'edit', 'export'],
   },
+  'purchase.order': { group: 'purchase', label: 'Purchase orders', actions: DOCUMENT_ACTIONS },
+  'purchase.receipt': {
+    group: 'purchase',
+    label: 'Goods receipts (GRN)',
+    actions: DOCUMENT_ACTIONS,
+  },
+  'purchase.bill': { group: 'purchase', label: 'Purchase bills', actions: DOCUMENT_ACTIONS },
+  'purchase.return': { group: 'purchase', label: 'Purchase returns', actions: DOCUMENT_ACTIONS },
+  'inventory.openingStock': {
+    group: 'inventory',
+    label: 'Opening stock',
+    actions: DOCUMENT_ACTIONS,
+  },
+  'inventory.adjustment': {
+    group: 'inventory',
+    label: 'Stock adjustments',
+    actions: DOCUMENT_ACTIONS,
+  },
+  'inventory.stockLedger': { group: 'inventory', label: 'Stock ledger', actions: REPORT_ACTIONS },
+  'inventory.stockOnHand': { group: 'inventory', label: 'Stock on hand', actions: REPORT_ACTIONS },
+  'inventory.lowStock': { group: 'inventory', label: 'Low stock', actions: REPORT_ACTIONS },
   'settings.users': {
     group: 'settings',
     label: 'Users',

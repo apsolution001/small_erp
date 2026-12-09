@@ -3,6 +3,15 @@ import { leadRoutes } from '@/modules/crm/lead/lead.routes';
 import { contactRoutes } from '@/modules/crm/contact/contact.routes';
 import { followUpRoutes } from '@/modules/crm/follow-up/follow-up.routes';
 import { opportunityRoutes } from '@/modules/crm/opportunity/opportunity.routes';
+import { purchaseOrderRoutes } from '@/modules/purchase/order/order.routes';
+import { goodsReceiptRoutes } from '@/modules/purchase/receipt/receipt.routes';
+import { purchaseBillRoutes } from '@/modules/purchase/bill/bill.routes';
+import { purchaseReturnRoutes } from '@/modules/purchase/return/return.routes';
+import { openingStockRoutes } from '@/modules/inventory/opening-stock/opening-stock.routes';
+import { stockAdjustmentRoutes } from '@/modules/inventory/adjustment/adjustment.routes';
+import { stockLedgerRoutes } from '@/modules/inventory/stock-ledger/stock-ledger.routes';
+import { stockOnHandRoutes } from '@/modules/inventory/stock-on-hand/stock-on-hand.routes';
+import { lowStockRoutes } from '@/modules/inventory/low-stock/low-stock.routes';
 import { customerRoutes } from '@/modules/masters/customer/customer.routes';
 import { itemRoutes } from '@/modules/masters/item/item.routes';
 import { paymentTermRoutes } from '@/modules/masters/payment-term/payment-term.routes';
@@ -95,6 +104,31 @@ export const routes: RouteObject[] = [
                   contactRoutes,
                   followUpRoutes,
                   opportunityRoutes,
+                ],
+              },
+              {
+                path: 'purchase',
+                handle: { breadcrumb: 'Purchase', breadcrumbLink: false } satisfies RouteHandle,
+                // `/purchase` alone is not a page.
+                children: [
+                  { index: true, element: <NotFoundPage /> },
+                  purchaseOrderRoutes,
+                  goodsReceiptRoutes,
+                  purchaseBillRoutes,
+                  purchaseReturnRoutes,
+                ],
+              },
+              {
+                path: 'inventory',
+                handle: { breadcrumb: 'Inventory', breadcrumbLink: false } satisfies RouteHandle,
+                // `/inventory` alone is not a page.
+                children: [
+                  { index: true, element: <NotFoundPage /> },
+                  openingStockRoutes,
+                  stockAdjustmentRoutes,
+                  stockLedgerRoutes,
+                  stockOnHandRoutes,
+                  lowStockRoutes,
                 ],
               },
               {

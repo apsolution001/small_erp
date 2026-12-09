@@ -28,6 +28,8 @@ export const ACTION_LABELS: Readonly<Record<PermissionAction, string>> = {
   deactivate: 'Deactivate',
   export: 'Export',
   import: 'Import',
+  post: 'Post',
+  cancel: 'Cancel',
 };
 
 export interface GridRow {

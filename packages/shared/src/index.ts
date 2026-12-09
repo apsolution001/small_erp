@@ -13,3 +13,6 @@ export * from './masters/warehouse-payment-term.js';
 export * from './settings/users-roles.js';
 export * from './crm/crm.js';
 export * from './core/gst.js';
+export * from './core/documents.js';
+export * from './inventory/inventory.js';
+export * from './purchase/purchase.js';
