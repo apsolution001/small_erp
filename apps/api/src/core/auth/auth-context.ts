@@ -24,5 +24,8 @@ export function toSessionResponse(subject: Pick<AuthContext, 'user' | 'company'>
       mustChangePassword: subject.user.mustChangePassword,
     },
     company: { id: subject.company.id, name: subject.company.name },
+    // Roles and permissions are filled in by the roles step; until then the contract defaults.
+    role: null,
+    permissions: [],
   };
 }

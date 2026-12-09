@@ -19,6 +19,8 @@ function session(mustChangePassword: boolean): SessionResponse {
       mustChangePassword,
     },
     company: { id: '5f1d3a2b-8c4e-4d6f-a1b2-c3d4e5f60718', name: 'Ravi Steel' },
+    role: null,
+    permissions: [],
   };
 }
 

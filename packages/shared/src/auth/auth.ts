@@ -8,6 +8,7 @@
  * forgotten passwords are reset by an admin with a temporary password the user must change.
  */
 import { z } from 'zod';
+import { permissionKeySchema } from '../core/permissions.js';
 
 export const AUTH_ROUTES = {
   signup: '/auth/signup',
@@ -100,9 +101,24 @@ export const sessionCompanySchema = z.object({
 });
 export type SessionCompany = z.infer<typeof sessionCompanySchema>;
 
-/** Answer of signup, login, change password and `GET /auth/session`. */
+/** The user's role. Admin has every permission and can't be restricted. */
+export const sessionRoleSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  isAdmin: z.boolean(),
+});
+export type SessionRole = z.infer<typeof sessionRoleSchema>;
+
+/**
+ * Answer of signup, login, change password and `GET /auth/session`.
+ * `permissions` lists the user's permission keys (`masters.item.create` …, see
+ * `core/permissions.ts`); the web app uses them for the menu and buttons, the API checks them on
+ * every route. (Defaults keep older answers valid while roles are being added.)
+ */
 export const sessionResponseSchema = z.object({
   user: sessionUserSchema,
   company: sessionCompanySchema,
+  role: sessionRoleSchema.nullable().default(null),
+  permissions: z.array(permissionKeySchema).default([]),
 });
 export type SessionResponse = z.infer<typeof sessionResponseSchema>;

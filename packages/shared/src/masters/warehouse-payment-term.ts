@@ -1,0 +1,45 @@
+import { z } from 'zod';
+import { listQuerySchema, listResponseSchema } from '../core/list.js';
+import { masterCodeSchema, masterNameSchema, optionalText, recordMetaSchema } from './common.js';
+
+// ---------- warehouse ----------
+
+/** Stock location. When a company has only one active warehouse, screens pick it automatically. */
+export const warehouseInputSchema = z.object({
+  code: masterCodeSchema,
+  name: masterNameSchema,
+  address: optionalText(250),
+});
+export type WarehouseInput = z.input<typeof warehouseInputSchema>;
+
+export const warehouseSchema = z.object({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  address: z.string().nullable(),
+  ...recordMetaSchema.shape,
+});
+export type Warehouse = z.infer<typeof warehouseSchema>;
+
+export const warehouseListQuerySchema = listQuerySchema(['code', 'name']);
+export const warehouseListResponseSchema = listResponseSchema(warehouseSchema);
+
+// ---------- payment term ----------
+
+/** E.g. "Net 30" = 30 days. No code (owner-approved field list). Name unique per company. */
+export const paymentTermInputSchema = z.object({
+  name: z.string().trim().min(1, 'Enter the name.').max(60, 'Name is too long.'),
+  days: z.coerce.number().int().min(0, 'Use 0 to 365 days.').max(365, 'Use 0 to 365 days.'),
+});
+export type PaymentTermInput = z.input<typeof paymentTermInputSchema>;
+
+export const paymentTermSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  days: z.int(),
+  ...recordMetaSchema.shape,
+});
+export type PaymentTerm = z.infer<typeof paymentTermSchema>;
+
+export const paymentTermListQuerySchema = listQuerySchema(['name', 'days']);
+export const paymentTermListResponseSchema = listResponseSchema(paymentTermSchema);
