@@ -13,3 +13,5 @@ export * from './masters.js';
 export * from './settings.js';
 export * from './crm.js';
 export * from './stock.js';
+export * from './inventory.js';
+export * from './purchase.js';
