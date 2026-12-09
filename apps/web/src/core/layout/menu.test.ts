@@ -110,9 +110,11 @@ describe('the menu config', () => {
         '/crm/opportunities',
         '/purchase/orders',
         '/purchase/receipts',
+        '/purchase/bills',
+        '/purchase/returns',
       ]),
     );
-    expect(paths).toHaveLength(15);
+    expect(paths).toHaveLength(17);
   });
 });
 
