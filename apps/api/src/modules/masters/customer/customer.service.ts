@@ -1,0 +1,298 @@
+/**
+ * Customer business rules (copied from the UOM reference service, plus):
+ * - `shippingSameAsBilling: true` stores the shipping columns as NULL (any shipping sent is
+ *   ignored); `false` needs a shipping address (field error on `shipping`);
+ * - a GSTIN's first two digits are its GST state code and must equal the billing state code
+ *   (field error on `gstin`);
+ * - the payment term, when NEWLY selected, must be an active term of the same company
+ *   (`assertActiveReferences`; keeping the saved one is always allowed);
+ * - a duplicate code (any case) is a field error on `code`;
+ * - every change is audited in the same transaction; another company's id is "not found" (404).
+ */
+import {
+  INDIAN_STATES,
+  type Customer,
+  type customerInputSchema,
+  type OptionsResponse,
+} from '@erp/shared';
+import type { z } from 'zod';
+import { changedFields, createdFields, writeAudit } from '../../../core/audit/audit.js';
+import { AppError, fieldErrors, type FieldIssue } from '../../../core/http/app-error.js';
+import type { ListPage, ListQuery } from '../../../core/list/list-page.js';
+import { assertActiveReferences } from '../../../core/masters/active-reference.js';
+import type { ServiceContext } from '../../../core/tenant/request-scope.js';
+import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
+import { isUniqueViolation } from '../../../db/pg-errors.js';
+import { findPaymentTermReference } from '../payment-term/payment-term.repo.js';
+import {
+  allCustomers,
+  CUSTOMER_CODE_UNIQUE,
+  customerOptions,
+  findCustomer,
+  insertCustomer,
+  listCustomers,
+  nextCustomerCode,
+  updateCustomer,
+  type CustomerRow,
+  type CustomerSort,
+  type CustomerValues,
+} from './customer.repo.js';
+
+const ENTITY = 'customer';
+const NOT_FOUND = 'This customer was not found. It may have been removed.';
+
+/** A parsed (validated) customer body. */
+export type CustomerData = z.output<typeof customerInputSchema>;
+
+type ExportQuery = Pick<ListQuery<CustomerSort>, 'q' | 'status' | 'sort' | 'dir'>;
+
+/** The state name of a GST state code, or the code itself when it is not in the fixed list. */
+export function stateName(code: string): string {
+  return (INDIAN_STATES as Readonly<Record<string, string>>)[code] ?? `state code ${code}`;
+}
+
+export function toCustomer(row: CustomerRow): Customer {
+  // The `customers_shipping_ck` check guarantees a shipping state whenever shipping differs.
+  const shipping =
+    row.shippingSameAsBilling || row.shippingStateCode === null
+      ? null
+      : {
+          address: row.shippingAddress,
+          city: row.shippingCity,
+          stateCode: row.shippingStateCode,
+          pincode: row.shippingPincode,
+        };
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    contactPerson: row.contactPerson,
+    mobile: row.mobile,
+    email: row.email,
+    gstin: row.gstin,
+    paymentTerm:
+      row.paymentTermId !== null && row.paymentTermName !== null
+        ? { id: row.paymentTermId, name: row.paymentTermName }
+        : null,
+    billing: {
+      address: row.billingAddress,
+      city: row.billingCity,
+      stateCode: row.billingStateCode,
+      pincode: row.billingPincode,
+    },
+    shippingSameAsBilling: row.shippingSameAsBilling,
+    shipping,
+    isActive: row.isActive,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+/** Rules the shared schema cannot express (they span fields). Empty when the input is fine. */
+export function customerRuleIssues(input: CustomerData): FieldIssue[] {
+  const issues: FieldIssue[] = [];
+  if (!input.shippingSameAsBilling && input.shipping === null) {
+    issues.push({
+      path: 'shipping',
+      code: 'required',
+      message: 'Enter the shipping address, or tick Same as billing.',
+    });
+  }
+  if (input.gstin !== null) {
+    const gstinState = input.gstin.slice(0, 2);
+    if (gstinState !== input.billing.stateCode) {
+      issues.push({
+        path: 'gstin',
+        code: 'gstin_state_mismatch',
+        message: `This GSTIN belongs to ${stateName(gstinState)}. Check the GSTIN or the billing state.`,
+      });
+    }
+  }
+  return issues;
+}
+
+/** The columns a save stores. Same as billing → the shipping columns are NULL. */
+export function toValues(input: CustomerData): CustomerValues {
+  const shipping = input.shippingSameAsBilling ? null : input.shipping;
+  return {
+    code: input.code,
+    name: input.name,
+    contactPerson: input.contactPerson,
+    mobile: input.mobile,
+    email: input.email,
+    gstin: input.gstin,
+    billingAddress: input.billing.address,
+    billingCity: input.billing.city,
+    billingStateCode: input.billing.stateCode,
+    billingPincode: input.billing.pincode,
+    shippingSameAsBilling: input.shippingSameAsBilling,
+    shippingAddress: shipping?.address ?? null,
+    shippingCity: shipping?.city ?? null,
+    shippingStateCode: shipping?.stateCode ?? null,
+    shippingPincode: shipping?.pincode ?? null,
+    paymentTermId: input.paymentTermId,
+  };
+}
+
+/** Validates the cross-field rules, then returns the values to store. */
+function validValues(input: CustomerData): CustomerValues {
+  const issues = customerRuleIssues(input);
+  if (issues.length > 0) throw fieldErrors(issues);
+  return toValues(input);
+}
+
+function duplicateCode(code: string): AppError {
+  return fieldErrors([
+    {
+      path: 'code',
+      code: 'duplicate',
+      message: `Code ${code} is already used by another customer. Use a different code.`,
+    },
+  ]);
+}
+
+/** Runs a write; a clash on the code's unique index becomes a field error. */
+async function savingCode<T>(code: string, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (isUniqueViolation(error, CUSTOMER_CODE_UNIQUE)) throw duplicateCode(code);
+    throw error;
+  }
+}
+
+async function existing(t: TenantTx, id: string): Promise<CustomerRow> {
+  const row = await findCustomer(t, id, { forUpdate: true });
+  if (!row) throw new AppError('not_found', NOT_FOUND);
+  return row;
+}
+
+async function reread(t: TenantTx, id: string): Promise<CustomerRow> {
+  const row = await findCustomer(t, id);
+  if (!row) throw new Error(`Customer ${id} vanished inside its own transaction`);
+  return row;
+}
+
+function assertPaymentTerm(
+  t: TenantTx,
+  paymentTermId: string | null,
+  savedId?: string | null,
+): Promise<void> {
+  return assertActiveReferences([
+    {
+      path: 'paymentTermId',
+      label: 'Payment term',
+      id: paymentTermId,
+      savedId,
+      load: (id) => findPaymentTermReference(t, id),
+    },
+  ]);
+}
+
+export async function listCustomerPage(
+  ctx: ServiceContext,
+  query: ListQuery<CustomerSort>,
+): Promise<ListPage<Customer>> {
+  const page = await withTenant(ctx.db, ctx.scope.companyId, (t) => listCustomers(t, query));
+  return { ...page, items: page.items.map(toCustomer) };
+}
+
+export function listCustomerOptions(
+  ctx: ServiceContext,
+  query: { q?: string | undefined; include?: string | undefined },
+): Promise<OptionsResponse> {
+  return withTenant(ctx.db, ctx.scope.companyId, (t) => customerOptions(t, query));
+}
+
+export async function suggestCustomerCode(ctx: ServiceContext): Promise<{ code: string }> {
+  const code = await withTenant(ctx.db, ctx.scope.companyId, (t) => nextCustomerCode(t));
+  return { code };
+}
+
+export async function getCustomer(ctx: ServiceContext, id: string): Promise<Customer> {
+  const row = await withTenant(ctx.db, ctx.scope.companyId, (t) => findCustomer(t, id));
+  if (!row) throw new AppError('not_found', NOT_FOUND);
+  return toCustomer(row);
+}
+
+export function createCustomer(ctx: ServiceContext, input: CustomerData): Promise<Customer> {
+  const values = validValues(input);
+  return savingCode(values.code, () =>
+    withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+      await assertPaymentTerm(t, values.paymentTermId);
+      const id = await insertCustomer(t, values, ctx.scope.userId);
+      await writeAudit(t.tx, ctx.scope, {
+        action: 'masters.customer.create',
+        entityType: ENTITY,
+        entityId: id,
+        changes: createdFields(values),
+      });
+      return toCustomer(await reread(t, id));
+    }),
+  );
+}
+
+export function updateCustomerRecord(
+  ctx: ServiceContext,
+  id: string,
+  input: CustomerData,
+): Promise<Customer> {
+  const values = validValues(input);
+  return savingCode(values.code, () =>
+    withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+      const before = await existing(t, id);
+      await assertPaymentTerm(t, values.paymentTermId, before.paymentTermId);
+      const changes = changedFields(before, values);
+      if (!changes) return toCustomer(before);
+      await updateCustomer(t, id, values, ctx.scope.userId);
+      await writeAudit(t.tx, ctx.scope, {
+        action: 'masters.customer.update',
+        entityType: ENTITY,
+        entityId: id,
+        changes,
+      });
+      return toCustomer(await reread(t, id));
+    }),
+  );
+}
+
+/** Deactivate / activate. Already in that state: no change, no audit row. */
+export function setCustomerActive(
+  ctx: ServiceContext,
+  id: string,
+  isActive: boolean,
+): Promise<Customer> {
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+    const before = await existing(t, id);
+    if (before.isActive === isActive) return toCustomer(before);
+    await updateCustomer(t, id, { isActive }, ctx.scope.userId);
+    await writeAudit(t.tx, ctx.scope, {
+      action: isActive ? 'masters.customer.activate' : 'masters.customer.deactivate',
+      entityType: ENTITY,
+      entityId: id,
+      changes: { isActive: { from: before.isActive, to: isActive } },
+    });
+    return toCustomer(await reread(t, id));
+  });
+}
+
+/** Every row of the current filters (all pages), audited as one export. */
+export function exportCustomers(ctx: ServiceContext, query: ExportQuery): Promise<CustomerRow[]> {
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+    const rows = await allCustomers(t, query);
+    await writeAudit(t.tx, ctx.scope, {
+      action: 'masters.customer.export',
+      entityType: ENTITY,
+      changes: {
+        filters: {
+          q: query.q ?? null,
+          status: query.status,
+          sort: query.sort ?? null,
+          dir: query.dir,
+        },
+        rows: rows.length,
+      },
+    });
+    return rows;
+  });
+}
