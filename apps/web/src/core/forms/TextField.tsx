@@ -1,53 +1,50 @@
 import type { HTMLInputAutoCompleteAttribute, ReactNode } from 'react';
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { clearServerFieldError, errorMessages } from './field-errors';
-import { useFieldContext } from './form-context';
+import { FieldShell } from './FieldShell';
+import { useFieldProps } from './use-field-props';
 
 interface TextFieldProps {
   label: string;
-  type: 'text' | 'email' | 'password' | 'tel';
-  autoComplete: HTMLInputAutoCompleteAttribute;
+  type?: 'text' | 'email' | 'password' | 'tel';
+  /** Default `off`: master forms should not offer browser autofill. */
+  autoComplete?: HTMLInputAutoCompleteAttribute;
   /** Native browser hint only; the backend decides what is valid. */
   required?: boolean;
   description?: ReactNode;
+  placeholder?: string;
+  disabled?: boolean;
 }
 
-/**
- * Label + input + description + server error for one text field. The input id is the field name
- * (one form per page); the label points at it and the input names its description and error with
- * `aria-describedby`.
- */
-export function TextField({ label, type, autoComplete, required, description }: TextFieldProps) {
-  const field = useFieldContext<string | null | undefined>();
-  const messages = errorMessages(field.state.meta.errors);
-  const invalid = messages.length > 0;
-  const descriptionId = description === undefined ? undefined : `${field.name}-description`;
-  const errorId = invalid ? `${field.name}-error` : undefined;
-  const describedBy = [descriptionId, errorId].filter(Boolean).join(' ') || undefined;
+/** One-line text input. Values are sent as typed: the backend trims, upper-cases and validates. */
+export function TextField({
+  label,
+  type = 'text',
+  autoComplete = 'off',
+  required,
+  description,
+  placeholder,
+  disabled,
+}: TextFieldProps) {
+  const props = useFieldProps<string | null | undefined>(description !== undefined);
 
   return (
-    <Field data-invalid={invalid || undefined}>
-      <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
+    <FieldShell props={props} label={label} description={description}>
       <Input
-        id={field.name}
-        name={field.name}
+        id={props.id}
+        name={props.name}
         type={type}
         autoComplete={autoComplete}
         required={required}
-        value={field.state.value ?? ''}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        onBlur={field.handleBlur}
+        placeholder={placeholder}
+        disabled={disabled}
+        value={props.value ?? ''}
+        aria-invalid={props.invalid || undefined}
+        aria-describedby={props.describedBy}
+        onBlur={props.onBlur}
         onChange={(event) => {
-          clearServerFieldError(field);
-          field.handleChange(event.target.value);
+          props.onChange(event.target.value);
         }}
       />
-      {description !== undefined && (
-        <FieldDescription id={descriptionId}>{description}</FieldDescription>
-      )}
-      <FieldError id={errorId} errors={messages.map((message) => ({ message }))} />
-    </Field>
+    </FieldShell>
   );
 }

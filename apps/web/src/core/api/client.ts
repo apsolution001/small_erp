@@ -39,19 +39,52 @@ function queryString(query: Query | undefined): string {
   return text === '' ? '' : `?${text}`;
 }
 
+export interface DownloadedFile {
+  blob: Blob;
+  filename: string;
+}
+
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/g;
+
+/**
+ * The file name of a `Content-Disposition` header (`filename*=UTF-8''…` first, then
+ * `filename="…"`), reduced to a safe base name; `fallback` when missing or unusable.
+ */
+export function filenameFromDisposition(header: string | null, fallback: string): string {
+  if (header === null) return fallback;
+  let name: string | null = null;
+  const extended = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header);
+  if (extended?.[1] !== undefined) {
+    try {
+      name = decodeURIComponent(extended[1].trim());
+    } catch {
+      name = null;
+    }
+  }
+  if (name === null) {
+    const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(header);
+    name = (plain?.[1] ?? plain?.[2])?.trim() ?? null;
+  }
+  // Never let a server value pick a folder: keep the last path segment, drop control characters.
+  const safe = name?.split(/[\\/]/).pop()?.replace(CONTROL_CHARACTERS, '').trim() ?? '';
+  return safe === '' || safe === '.' || safe === '..' ? fallback : safe;
+}
+
 export function createApiClient(options: ApiClientOptions = {}) {
   const baseUrl = options.baseUrl ?? API_BASE_PATH;
   const validate = options.validateResponses ?? import.meta.env.DEV;
   const doFetch =
     options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
 
-  async function request<S extends z.ZodType>(
+  /** Sends the request; a failed fetch or a non-2xx answer becomes an `ApiError`. */
+  async function send(
     method: Method,
     path: string,
-    schema: S,
-    opts: RequestOptions = {},
-  ): Promise<z.output<S>> {
-    const headers: Record<string, string> = { accept: 'application/json' };
+    opts: RequestOptions,
+    accept: string,
+  ): Promise<Response> {
+    const headers: Record<string, string> = { accept };
     const init: RequestInit = {
       method,
       credentials: 'same-origin',
@@ -71,6 +104,16 @@ export function createApiClient(options: ApiClientOptions = {}) {
       throw new ApiError(0, 'network_error', 'You are offline. Check your internet connection.');
     }
     if (!response.ok) throw await apiErrorFromResponse(response);
+    return response;
+  }
+
+  async function request<S extends z.ZodType>(
+    method: Method,
+    path: string,
+    schema: S,
+    opts: RequestOptions = {},
+  ): Promise<z.output<S>> {
+    const response = await send(method, path, opts, 'application/json');
 
     const data: unknown = response.status === 204 ? undefined : await response.json();
     if (!validate) return data as z.output<S>;
@@ -92,6 +135,24 @@ export function createApiClient(options: ApiClientOptions = {}) {
       request('PATCH', path, schema, { ...opts, body }),
     delete: <S extends z.ZodType>(path: string, schema: S, opts?: RequestOptions) =>
       request('DELETE', path, schema, opts),
+    /**
+     * `GET` of a file (CSV export): the body as a Blob and the file name from
+     * `Content-Disposition` (else `fallbackName`). Errors are the usual `ApiError`.
+     */
+    download: async (
+      path: string,
+      fallbackName: string,
+      opts: Omit<RequestOptions, 'body'> = {},
+    ): Promise<DownloadedFile> => {
+      const response = await send('GET', path, opts, '*/*');
+      return {
+        blob: await response.blob(),
+        filename: filenameFromDisposition(
+          response.headers.get('content-disposition'),
+          fallbackName,
+        ),
+      };
+    },
   };
 }
 

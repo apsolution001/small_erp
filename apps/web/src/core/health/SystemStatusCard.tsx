@@ -41,8 +41,13 @@ export function SystemStatusCard() {
         ) : (
           <>
             <StatusRow name="API" status="up" />
-            <StatusRow name="Database" status={health.data.database} />
-            <StatusRow name="Redis" status={health.data.redis} />
+            {/* Sent to signed-in users only; missing if the session ended meanwhile. */}
+            {health.data.database !== undefined && (
+              <StatusRow name="Database" status={health.data.database} />
+            )}
+            {health.data.redis !== undefined && (
+              <StatusRow name="Redis" status={health.data.redis} />
+            )}
           </>
         )}
       </CardContent>

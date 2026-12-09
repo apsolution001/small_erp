@@ -51,7 +51,7 @@ export function LoginPage() {
                     type="password"
                     autoComplete="current-password"
                     required
-                    description="Forgot your password? Ask your company admin to reset it."
+                    description="Forgot your password? Your company admin can reset it, or contact Small ERP support."
                   />
                 )}
               </form.AppField>

@@ -1,0 +1,149 @@
+import { SCREENS, type PermissionKey, type ScreenKey } from '@erp/shared';
+import { Box } from 'lucide-react';
+import { describe, expect, it } from 'vitest';
+import type { PermissionSubject } from '../permissions/permissions';
+import { breadcrumbsFromMatches } from './breadcrumbs';
+import { initials } from './initials';
+import { isMenuPathActive, MENU_ENTRIES, MENU_GROUPS, visibleMenu, type MenuEntry } from './menu';
+
+function user(permissions: PermissionKey[], isAdmin = false): PermissionSubject {
+  return {
+    role: { id: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f', name: 'Role', isAdmin },
+    permissions,
+  };
+}
+
+const entry = (screen: ScreenKey, built = true): MenuEntry => ({
+  screen,
+  path: `/${screen}`,
+  icon: Box,
+  built,
+});
+
+const ENTRIES: MenuEntry[] = [
+  entry('masters.item'),
+  entry('masters.uom'),
+  entry('masters.customer', false),
+  entry('settings.users'),
+];
+
+const shape = (groups: ReturnType<typeof visibleMenu>) =>
+  groups.map((group) => [group.id, group.items.map((item) => item.screen)]);
+
+describe('visibleMenu', () => {
+  it('shows built screens the user can view, in config order', () => {
+    const groups = visibleMenu(
+      user(['masters.uom.view', 'masters.item.view', 'settings.users.view']),
+      ENTRIES,
+    );
+    expect(shape(groups)).toEqual([
+      ['masters', ['masters.item', 'masters.uom']],
+      ['settings', ['settings.users']],
+    ]);
+  });
+
+  it('hides screens without view permission, and groups left empty', () => {
+    expect(
+      shape(visibleMenu(user(['masters.uom.view', 'settings.users.create']), ENTRIES)),
+    ).toEqual([['masters', ['masters.uom']]]);
+  });
+
+  it('never shows an unbuilt screen, even to Admin', () => {
+    const screens = visibleMenu(user([], true), ENTRIES).flatMap((group) =>
+      group.items.map((item) => item.screen),
+    );
+    expect(screens).not.toContain('masters.customer');
+    expect(screens).toEqual(['masters.item', 'masters.uom', 'settings.users']);
+  });
+
+  it('shows nothing without a session or permissions', () => {
+    expect(visibleMenu(null, ENTRIES)).toEqual([]);
+    expect(visibleMenu(user([]), ENTRIES)).toEqual([]);
+  });
+
+  it('takes labels from the shared SCREENS registry', () => {
+    const [masters] = visibleMenu(user(['masters.uom.view']), ENTRIES);
+    expect(masters?.items[0]).toMatchObject({
+      label: SCREENS['masters.uom'].label,
+      path: '/masters.uom',
+    });
+  });
+
+  it('keeps the ERP group order', () => {
+    expect(MENU_GROUPS.map((group) => group.id)).toEqual([
+      'masters',
+      'crm',
+      'sales',
+      'purchase',
+      'inventory',
+      'accounts',
+      'production',
+      'settings',
+    ]);
+  });
+});
+
+describe('the menu config', () => {
+  it('lists every screen of the registry once, with a unique path', () => {
+    const screens = MENU_ENTRIES.map((menuEntry) => menuEntry.screen);
+    expect([...screens].sort()).toEqual(Object.keys(SCREENS).sort());
+    const paths = MENU_ENTRIES.map((menuEntry) => menuEntry.path);
+    expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  it('shows Units today: the only built screen', () => {
+    expect(visibleMenu(user([], true)).flatMap((group) => group.items.map((i) => i.path))).toEqual([
+      '/masters/uoms',
+    ]);
+  });
+});
+
+describe('isMenuPathActive', () => {
+  it.each([
+    ['/', '/', true],
+    ['/masters/uoms', '/', false],
+    ['/masters/uoms', '/masters/uoms', true],
+    ['/masters/uoms/new', '/masters/uoms', true],
+    ['/masters/uoms/1/edit', '/masters/uoms', true],
+    ['/masters/uomsx', '/masters/uoms', false],
+    ['/masters', '/masters/uoms', false],
+  ])('%s with link %s → %s', (pathname, path, active) => {
+    expect(isMenuPathActive(pathname, path)).toBe(active);
+  });
+});
+
+describe('breadcrumbsFromMatches', () => {
+  it('builds crumbs from route handles; group crumbs and the current page are not links', () => {
+    const crumbs = breadcrumbsFromMatches([
+      { pathname: '/', handle: undefined },
+      { pathname: '/masters', handle: { breadcrumb: 'Masters', breadcrumbLink: false } },
+      { pathname: '/masters/uoms', handle: { breadcrumb: 'Units (UOM)' } },
+      { pathname: '/masters/uoms/7', handle: { breadcrumb: 'Details' } },
+      { pathname: '/masters/uoms/7/edit', handle: { breadcrumb: 'Edit' } },
+      { pathname: '/masters/uoms/7/edit', handle: null },
+    ]);
+    expect(crumbs).toEqual([
+      { label: 'Masters', href: null },
+      { label: 'Units (UOM)', href: '/masters/uoms' },
+      { label: 'Details', href: '/masters/uoms/7' },
+      { label: 'Edit', href: null },
+    ]);
+  });
+
+  it('is empty on the home page and ignores odd handles', () => {
+    expect(breadcrumbsFromMatches([{ pathname: '/', handle: { breadcrumb: '' } }])).toEqual([]);
+    expect(breadcrumbsFromMatches([{ pathname: '/', handle: 'Home' }])).toEqual([]);
+    expect(breadcrumbsFromMatches([{ pathname: '/', handle: { breadcrumb: 42 } }])).toEqual([]);
+  });
+});
+
+describe('initials', () => {
+  it.each([
+    ['Ravi Kumar', 'RK'],
+    ['ravi', 'RA'],
+    ['  Ravi  Kumar Shah ', 'RS'],
+    ['', '?'],
+  ])('%j → %j', (name, expected) => {
+    expect(initials(name)).toBe(expected);
+  });
+});

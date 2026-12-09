@@ -49,7 +49,7 @@ export function ChangePasswordPage() {
         <CardTitle>Change your password</CardTitle>
         <CardDescription>
           {user.mustChangePassword
-            ? 'Your company admin has reset your password. Choose a new password to continue.'
+            ? 'Your password was reset. Choose a new one to continue.'
             : 'Enter your current password, then choose a new one.'}
         </CardDescription>
       </CardHeader>

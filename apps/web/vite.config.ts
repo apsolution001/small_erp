@@ -29,6 +29,25 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    rolldownOptions: {
+      output: {
+        // The framework every page needs, in its own chunks: it changes far less often than the
+        // app, so browsers keep it cached across deploys, and the app entry stays small. Only
+        // libraries the first page always loads belong here; a group pulls its whole chunk in
+        // eagerly, so screen-only libraries (TanStack Table, date-fns) stay in their lazy chunks.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'router', test: /[\\/]node_modules[\\/]react-router[\\/]/ },
+            { name: 'zod', test: /[\\/]node_modules[\\/]zod[\\/]/ },
+            {
+              name: 'tanstack',
+              test: /[\\/]node_modules[\\/]@tanstack[\\/](query-core|react-query|form-core|react-form|store|react-store)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
   },
   test: {
     environment: 'node',

@@ -2,7 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
-import { createQueryClient } from './core/api/query-client';
+import { createAppQueryClient } from './core/auth/session-sync';
 import { router } from './core/router';
 import './index.css';
 
@@ -11,7 +11,7 @@ if (!rootElement) {
   throw new Error('Root element #root is missing from index.html');
 }
 
-const queryClient = createQueryClient();
+const queryClient = createAppQueryClient();
 
 createRoot(rootElement).render(
   <StrictMode>

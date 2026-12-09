@@ -1,0 +1,117 @@
+/**
+ * The sidebar menu: ONE config for every screen. Adding a screen is one line in `MENU_ENTRIES`
+ * (its SCREENS key, path and icon); set `built: true` in the same commit that adds its routes.
+ *
+ * Owner rule: the menu shows only screens that are built AND that the user can view
+ * (`<screen>.view`; Admin has all). A group with no visible entry is hidden. Groups follow the ERP
+ * order: Masters → CRM → Sales → Purchase → Inventory → Accounts → Production → Settings. An entry's
+ * group and label come from the shared SCREENS registry, so they are never written twice.
+ */
+import { SCREENS, type ScreenKey } from '@erp/shared';
+import {
+  Building2,
+  CalendarClock,
+  LayoutDashboard,
+  Package,
+  Ruler,
+  ShieldCheck,
+  Truck,
+  UserRound,
+  Users,
+  Warehouse,
+  type LucideIcon,
+} from 'lucide-react';
+import { canViewScreen, type PermissionSubject } from '../permissions/permissions';
+
+export type MenuGroupId =
+  'masters' | 'crm' | 'sales' | 'purchase' | 'inventory' | 'accounts' | 'production' | 'settings';
+
+export interface MenuGroup {
+  readonly id: MenuGroupId;
+  readonly label: string;
+}
+
+/** Menu groups in ERP order. */
+export const MENU_GROUPS: readonly MenuGroup[] = [
+  { id: 'masters', label: 'Masters' },
+  { id: 'crm', label: 'CRM' },
+  { id: 'sales', label: 'Sales' },
+  { id: 'purchase', label: 'Purchase' },
+  { id: 'inventory', label: 'Inventory' },
+  { id: 'accounts', label: 'Accounts' },
+  { id: 'production', label: 'Production' },
+  { id: 'settings', label: 'Settings' },
+];
+
+export interface MenuEntry {
+  readonly screen: ScreenKey;
+  readonly path: string;
+  readonly icon: LucideIcon;
+  /** False until the screen's routes exist; unbuilt screens never show. */
+  readonly built: boolean;
+}
+
+/** Every screen of the menu, in display order within its group. */
+export const MENU_ENTRIES: readonly MenuEntry[] = [
+  { screen: 'masters.customer', path: '/masters/customers', icon: UserRound, built: false },
+  { screen: 'masters.supplier', path: '/masters/suppliers', icon: Truck, built: false },
+  { screen: 'masters.item', path: '/masters/items', icon: Package, built: false },
+  { screen: 'masters.uom', path: '/masters/uoms', icon: Ruler, built: true },
+  { screen: 'masters.warehouse', path: '/masters/warehouses', icon: Warehouse, built: false },
+  {
+    screen: 'masters.paymentTerm',
+    path: '/masters/payment-terms',
+    icon: CalendarClock,
+    built: false,
+  },
+  { screen: 'masters.company', path: '/settings/company', icon: Building2, built: false },
+  { screen: 'settings.users', path: '/settings/users', icon: Users, built: false },
+  { screen: 'settings.roles', path: '/settings/roles', icon: ShieldCheck, built: false },
+];
+
+/** The home page sits above the groups and is shown to every logged-in user. */
+export const HOME_MENU_ITEM = { label: 'Dashboard', path: '/', icon: LayoutDashboard } as const;
+
+export interface VisibleMenuItem {
+  readonly screen: ScreenKey;
+  readonly label: string;
+  readonly path: string;
+  readonly icon: LucideIcon;
+}
+
+export interface VisibleMenuGroup extends MenuGroup {
+  readonly items: readonly VisibleMenuItem[];
+}
+
+/** The menu group of a screen (from SCREENS; compile error if a group is missing here). */
+export function screenMenuGroup(screen: ScreenKey): MenuGroupId {
+  return SCREENS[screen].group;
+}
+
+/** The groups and entries this user sees: built + viewable entries, groups without one dropped. */
+export function visibleMenu(
+  session: PermissionSubject | null | undefined,
+  entries: readonly MenuEntry[] = MENU_ENTRIES,
+  groups: readonly MenuGroup[] = MENU_GROUPS,
+): VisibleMenuGroup[] {
+  const shown = entries.filter((entry) => entry.built && canViewScreen(session, entry.screen));
+  return groups
+    .map((group) => ({
+      ...group,
+      items: shown
+        .filter((entry) => screenMenuGroup(entry.screen) === group.id)
+        .map((entry) => ({
+          screen: entry.screen,
+          label: SCREENS[entry.screen].label,
+          path: entry.path,
+          icon: entry.icon,
+        })),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+/** A menu link is active on its own page and every page below it (`/masters/uoms/123/edit`). */
+export function isMenuPathActive(pathname: string, path: string): boolean {
+  if (path === '/') return pathname === '/';
+  return pathname === path || pathname.startsWith(`${path}/`);
+}

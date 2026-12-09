@@ -1,55 +1,73 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
+import { uomRoutes } from '@/modules/masters/uom/uom.routes';
 import { AuthLayout } from './auth/AuthLayout';
 import { ChangePasswordPage } from './auth/ChangePasswordPage';
+import { SessionLoading } from './auth/components/SessionLoading';
 import { GuestOnly } from './auth/GuestOnly';
 import { LoginPage } from './auth/LoginPage';
 import { RequireSession } from './auth/RequireSession';
 import { SignupPage } from './auth/SignupPage';
+import type { RouteHandle } from './layout/breadcrumbs';
 import { AppLayout } from './layout/AppLayout';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { RouteErrorPage } from './pages/RouteErrorPage';
 
 /**
- * The route table. Each module adds its pages under the `AppLayout` route, lazy-loaded so every
- * module is its own chunk:
- *   { path: 'masters/items', lazy: () => import('@/modules/masters/item/routes') }
+ * The route table. Each feature exports its routes (`<feature>.routes.tsx`, pages lazy-loaded so
+ * every screen is its own chunk) and is added under its module group here; its menu entry is in
+ * `layout/menu.ts`. A route's `handle.breadcrumb` is its breadcrumb label.
  *
  * Guards wrap the layouts, so nothing of a page renders before the session is known:
  * - `GuestOnly` (login, sign-up): a logged-in user goes on to the app.
  * - `RequireSession passwordChangeRoute` (change password): logged in, even while the password
  *   must be changed.
  * - `RequireSession` (the app): logged in, and the password does not have to be changed.
+ * - `RequirePermission` (inside a feature): the user's role allows the screen or action, else 403.
  */
 export const routes: RouteObject[] = [
   {
-    element: <GuestOnly />,
+    // Shown while a lazy page of the first URL loads, and when a page fails to render or load.
+    HydrateFallback: SessionLoading,
+    ErrorBoundary: RouteErrorPage,
     children: [
       {
-        element: <AuthLayout />,
+        element: <GuestOnly />,
         children: [
-          { path: 'login', element: <LoginPage /> },
-          { path: 'signup', element: <SignupPage /> },
+          {
+            element: <AuthLayout />,
+            children: [
+              { path: 'login', element: <LoginPage /> },
+              { path: 'signup', element: <SignupPage /> },
+            ],
+          },
         ],
       },
-    ],
-  },
-  {
-    element: <RequireSession passwordChangeRoute />,
-    children: [
       {
-        element: <AuthLayout />,
-        children: [{ path: 'change-password', element: <ChangePasswordPage /> }],
-      },
-    ],
-  },
-  {
-    element: <RequireSession />,
-    children: [
-      {
-        element: <AppLayout />,
+        element: <RequireSession passwordChangeRoute />,
         children: [
-          { index: true, element: <HomePage /> },
-          { path: '*', element: <NotFoundPage /> },
+          {
+            element: <AuthLayout />,
+            children: [{ path: 'change-password', element: <ChangePasswordPage /> }],
+          },
+        ],
+      },
+      {
+        element: <RequireSession />,
+        children: [
+          {
+            element: <AppLayout />,
+            children: [
+              { index: true, element: <HomePage /> },
+              {
+                path: 'masters',
+                handle: { breadcrumb: 'Masters', breadcrumbLink: false } satisfies RouteHandle,
+                // `/masters` alone is not a page.
+                children: [{ index: true, element: <NotFoundPage /> }, uomRoutes],
+              },
+              { path: '*', element: <NotFoundPage /> },
+            ],
+          },
         ],
       },
     ],

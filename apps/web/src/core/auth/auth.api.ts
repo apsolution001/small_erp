@@ -42,12 +42,9 @@ export function useChangePassword() {
   return useMutation({
     mutationFn: (body: ChangePasswordRequest) =>
       api.post(AUTH_ROUTES.changePassword, sessionResponseSchema, body),
+    // A session that ended meanwhile (`unauthorized`) is handled app-wide (`session-sync.ts`).
     onSuccess: (session) => {
       updateSession(queryClient, session);
-    },
-    onError: (error) => {
-      // The session ended meanwhile: mark it logged out so the guard sends the user to login.
-      if (isApiError(error) && error.code === 'unauthorized') updateSession(queryClient, null);
     },
   });
 }

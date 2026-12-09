@@ -1,7 +1,7 @@
 import { healthResponseSchema } from '@erp/shared';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './api-error';
-import { createApiClient } from './client';
+import { createApiClient, filenameFromDisposition } from './client';
 
 const HEALTHY = { status: 'ok', uptimeSeconds: 5, database: 'up', redis: 'up' };
 
@@ -71,5 +71,57 @@ describe('api client', () => {
       code: 'network_error',
       isNetwork: true,
     });
+  });
+});
+
+const CSV = 'code,name\nKG,Kilogram\n';
+
+describe('api client download', () => {
+  it('returns the file and its name, sending the query', async () => {
+    const calls: string[] = [];
+    const api = clientAnswering(
+      () =>
+        new Response(CSV, {
+          status: 200,
+          headers: {
+            'content-type': 'text/csv',
+            'content-disposition': 'attachment; filename="units-2026-12-09.csv"',
+          },
+        }),
+      calls,
+    );
+    const file = await api.download('/masters/uoms/export', 'units.csv', {
+      query: { status: 'all', q: 'k' },
+    });
+    expect(file.filename).toBe('units-2026-12-09.csv');
+    expect(await file.blob.text()).toBe(CSV);
+    expect(calls).toEqual(['http://api.test/api/masters/uoms/export?status=all&q=k']);
+  });
+
+  it('turns an error answer into an ApiError (e.g. no export permission)', async () => {
+    const api = clientAnswering(() =>
+      jsonResponse(403, { error: { code: 'forbidden', message: 'No permission.' } }),
+    );
+    await expect(api.download('/masters/uoms/export', 'units.csv')).rejects.toMatchObject({
+      code: 'forbidden',
+      status: 403,
+    });
+  });
+});
+
+describe('filenameFromDisposition', () => {
+  it.each([
+    [null, 'units.csv'],
+    ['attachment', 'units.csv'],
+    ['attachment; filename="a.csv"', 'a.csv'],
+    ['attachment; filename=b.csv', 'b.csv'],
+    ['attachment; filename*=UTF-8\'\'%E0%A4%85.csv; filename="x.csv"', 'अ.csv'],
+    ["attachment; filename*=UTF-8''%E0%A4", 'units.csv'],
+    ['attachment; filename="../../etc/passwd"', 'passwd'],
+    ['attachment; filename="..\\..\\boot.ini"', 'boot.ini'],
+    ['attachment; filename=".."', 'units.csv'],
+    ['attachment; filename=""', 'units.csv'],
+  ])('%j → %j', (header, expected) => {
+    expect(filenameFromDisposition(header, 'units.csv')).toBe(expected);
   });
 });
