@@ -4,11 +4,16 @@
  * company isolation. Each simulated browser keeps its own cookies and client IP.
  */
 import { randomUUID } from 'node:crypto';
-import { API_BASE_PATH, apiErrorBodySchema, sessionResponseSchema } from '@erp/shared';
+import {
+  API_BASE_PATH,
+  apiErrorBodySchema,
+  DOCUMENT_TYPES,
+  sessionResponseSchema,
+} from '@erp/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { account, companies, session, user } from '../../db/schema/index.js';
+import { account, companies, documentPrefixes, session, user } from '../../db/schema/index.js';
 import {
   acquireTestDatabase,
   DB_HOOK_TIMEOUT_MS,
@@ -99,6 +104,20 @@ describe.skipIf(testDatabaseUrl() === null)('auth API (needs the test database)'
       const me = await browser.get(authUrl('session'));
       expect(me.statusCode).toBe(200);
       expect(sessionResponseSchema.parse(me.json())).toEqual(body);
+    });
+
+    it('gives the new company exactly one default prefix per document type', async () => {
+      const { session: signedUp } = await signUpCompany(new Browser(app));
+      const rows = await tdb.db
+        .select({ documentType: documentPrefixes.documentType, prefix: documentPrefixes.prefix })
+        .from(documentPrefixes)
+        .where(eq(documentPrefixes.companyId, signedUp.company.id));
+      const expected = Object.entries(DOCUMENT_TYPES).map(([documentType, { defaultPrefix }]) => ({
+        documentType,
+        prefix: defaultPrefix,
+      }));
+      expect(rows).toHaveLength(15);
+      expect(rows).toEqual(expect.arrayContaining(expected));
     });
 
     it('409 email_taken for an existing email in any case, and leaves no company behind', async () => {

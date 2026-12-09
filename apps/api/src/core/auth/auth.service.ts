@@ -4,7 +4,7 @@
  * identical for an unknown email and a wrong password, applies the one-device rule and writes the
  * audit trail of every auth event (SEC-005):
  *
- *   auth.signup                company + roles + first Admin user created
+ *   auth.signup                company + roles + document prefixes + first Admin user created
  *   auth.login.success         a session was started
  *   auth.login.failed          wrong password, unknown email (SHA-256 of the email only),
  *                              locked email or switched-off account
@@ -31,6 +31,7 @@ import {
   findLoginCandidate,
   findPasswordHash,
   insertCompany,
+  insertDefaultDocumentPrefixes,
   insertUserWithCredential,
   loadSessionSubjectIn,
   setPassword,
@@ -112,8 +113,8 @@ function lockedError(ctx: FlowContext, retryAfterSeconds: number): AppError {
 }
 
 /**
- * Public sign-up: the company, its three default roles, its first user (Admin) and the credential
- * are created in ONE transaction, then the user is signed in. 409 `email_taken` for any email that
+ * Public sign-up: the company, its three default roles, its default document number prefixes, its
+ * first user (Admin) and the credential are created in ONE transaction, then the user is signed in. 409 `email_taken` for any email that
  * already has an account (emails are stored lower-case, so case does not matter).
  */
 export async function signUp(ctx: FlowContext, input: SignupInput): Promise<SessionResponse> {
@@ -125,6 +126,7 @@ export async function signUp(ctx: FlowContext, input: SignupInput): Promise<Sess
       // From here on the transaction runs as the tenant role, bound to the new company.
       await enterTenant(tx, companyId);
       const adminRoleId = await createDefaultRoles({ tx, companyId });
+      await insertDefaultDocumentPrefixes({ tx, companyId });
       const createdId = await insertUserWithCredential(tx, {
         companyId,
         roleId: adminRoleId,

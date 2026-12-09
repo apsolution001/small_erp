@@ -5,11 +5,23 @@
  * known. Everything that touches company tables (roles, permissions) runs in a transaction bound
  * to the user's company (`enterTenantOfUser`, core/tenant/with-tenant.ts).
  */
-import { ALL_PERMISSIONS, type PermissionKey } from '@erp/shared';
+import {
+  ALL_PERMISSIONS,
+  DOCUMENT_TYPES,
+  type DocumentType,
+  type PermissionKey,
+} from '@erp/shared';
 import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from '../../db/client.js';
-import { account, companies, rolePermissions, roles, user } from '../../db/schema/index.js';
-import { enterTenantOfUser } from '../tenant/with-tenant.js';
+import {
+  account,
+  companies,
+  documentPrefixes,
+  rolePermissions,
+  roles,
+  user,
+} from '../../db/schema/index.js';
+import { enterTenantOfUser, type TenantTx } from '../tenant/with-tenant.js';
 import type { AccessSubject } from './auth-context.js';
 
 /** Better Auth's provider id for email + password accounts. */
@@ -26,6 +38,22 @@ export async function insertCompany(tx: Tx, name: string): Promise<string> {
   const [company] = await tx.insert(companies).values({ name }).returning({ id: companies.id });
   if (!company) throw new Error('Company insert returned no row');
   return company.id;
+}
+
+/**
+ * One row per document type with its default number prefix (`DOCUMENT_TYPES`, document-numbering
+ * skill) for a new company. `t` is the sign-up transaction, already bound to that company
+ * (`document_prefixes` is behind RLS).
+ */
+export async function insertDefaultDocumentPrefixes(t: TenantTx): Promise<void> {
+  const types = Object.keys(DOCUMENT_TYPES) as DocumentType[];
+  await t.tx.insert(documentPrefixes).values(
+    types.map((documentType) => ({
+      companyId: t.companyId,
+      documentType,
+      prefix: DOCUMENT_TYPES[documentType].defaultPrefix,
+    })),
+  );
 }
 
 export interface NewUser {
