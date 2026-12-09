@@ -47,24 +47,27 @@ async function redisStatus(app: FastifyInstance): Promise<DependencyStatus> {
  * `GET /api/health`, used by the web app, the dev scripts, Docker and the reverse proxy.
  * Always answers 200 while the process runs (liveness); `status` is `degraded` when the database
  * or Redis is down. Exempt from the rate limit, because the container checks it every 30 s.
+ *
+ * SEC-003: which dependency is down is internal detail. `database` and `redis` are sent to
+ * signed-in users only; anonymous callers get `status` and `uptimeSeconds`. The route is public;
+ * a session that cannot be resolved (database down) counts as anonymous (access.plugin.ts).
  */
 export const healthRoutes: FastifyPluginCallback = (app, _options, done) => {
   app.withTypeProvider<ZodTypeProvider>().get(
     `${API_BASE_PATH}/health`,
     {
       schema: { response: { 200: healthResponseSchema } },
-      // No rate limit (checked every 30 s) and no session lookup: health must not need the database.
-      config: { rateLimit: false, resolveSession: false },
+      // No rate limit: Docker checks it every 30 s.
+      config: { access: 'public', rateLimit: false },
     },
-    async () => {
+    async (request) => {
       const [database, redis] = await Promise.all([databaseStatus(app), redisStatus(app)]);
       const degraded = database === 'down' || redis === 'down';
-      return {
+      const summary = {
         status: degraded ? ('degraded' as const) : ('ok' as const),
         uptimeSeconds: Math.round(process.uptime()),
-        database,
-        redis,
       };
+      return request.auth ? { ...summary, database, redis } : summary;
     },
   );
   done();

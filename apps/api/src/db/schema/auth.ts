@@ -12,7 +12,8 @@
  * - `company_id`: the one company the user belongs to (the tenant of every request);
  * - `mobile`: optional 10-digit Indian mobile;
  * - `must_change_password`: set by the admin password reset; blocks the app until changed;
- * - `is_active`: false = the user cannot log in and existing sessions stop working.
+ * - `is_active`: false = the user cannot log in and existing sessions stop working;
+ * - `role_id`: the user's role in their company (`roles`, settings.ts); Admin has every permission.
  *
  * Emails are stored lower-case (the shared contract lower-cases them); the check constraint keeps
  * it that way, so the plain unique key is also unique regardless of case.
@@ -21,6 +22,7 @@ import { sql } from 'drizzle-orm';
 import { boolean, check, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { auditTimestamps, idColumn, timestamptz } from './columns.js';
 import { companies } from './companies.js';
+import { roles } from './settings.js';
 
 export const user = pgTable(
   'user',
@@ -36,10 +38,16 @@ export const user = pgTable(
     mobile: text('mobile'),
     mustChangePassword: boolean('must_change_password').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
+    roleId: uuid('role_id')
+      .notNull()
+      .references(() => roles.id),
     ...auditTimestamps(),
   },
   (t) => [
     index('user_company_id_idx').on(t.companyId),
+    index('user_role_id_idx').on(t.roleId),
+    index('user_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
+    index('user_email_trgm_idx').using('gin', t.email.op('gin_trgm_ops')),
     check('user_email_lower_ck', sql`${t.email} = lower(${t.email})`),
   ],
 );

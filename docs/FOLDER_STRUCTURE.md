@@ -21,39 +21,52 @@ small_erp/
 │  │  │  ├─ server.ts              starts the app, graceful shutdown
 │  │  │  ├─ core/                  used by every module, one clear file per purpose
 │  │  │  │  ├─ config/env.ts        environment variables, validated at startup
-│  │  │  │  ├─ http/               errors, validation, security, rate limit, request id + logs
+│  │  │  │  ├─ http/               errors (+ DB error translation), validation, security, origin check, rate limit, request id + logs
 │  │  │  │  ├─ health/             GET /api/health
 │  │  │  │  ├─ auth/               login system (Better Auth sessions + our flows)
 │  │  │  │  │  ├─ better-auth.ts         Better Auth instance, session lifetime, server-only session endpoints
-│  │  │  │  │  ├─ auth.plugin.ts         request.auth on every request, app.betterAuth, app.loginThrottle
-│  │  │  │  │  ├─ guard.ts               authGuard() + requireAuth(): 401 / 403 password_change_required
+│  │  │  │  │  ├─ auth.plugin.ts         request.auth, app.resolveSession, app.betterAuth, app.loginThrottle
+│  │  │  │  │  ├─ guard.ts               requireAuth(): the typed request.auth (access is enforced by permissions/)
 │  │  │  │  │  ├─ auth.routes.ts         /api/auth/signup, login, logout, session, change-password
-│  │  │  │  │  ├─ auth.service.ts        sign-up, login, logout, change-password flows
-│  │  │  │  │  ├─ auth.repo.ts           user, company and credential queries
-│  │  │  │  │  ├─ auth-context.ts        AuthContext type ({ user, company }) + SessionResponse mapping
-│  │  │  │  │  ├─ session-resolver.ts    session cookie → AuthContext
+│  │  │  │  │  ├─ auth.service.ts        sign-up, login, logout, change-password flows + their audit rows
+│  │  │  │  │  ├─ auth.repo.ts           user, company, credential and session-subject queries
+│  │  │  │  │  ├─ auth-context.ts        AuthContext ({ user, company, role, permissions }) + SessionResponse mapping
+│  │  │  │  │  ├─ session-resolver.ts    session cookie → AuthContext (once per request)
+│  │  │  │  │  ├─ sessions.ts            one device at a time: end older / other / all sessions (audited)
 │  │  │  │  │  ├─ login-throttle.ts      per-email lockout (Redis, memory fallback)
 │  │  │  │  │  ├─ password.ts            hash / verify (Better Auth format), temporary passwords
 │  │  │  │  │  ├─ admin-password-reset.ts  logic of the admin:reset-password script
 │  │  │  │  │  ├─ http.ts                Fastify ↔ Better Auth headers and cookies
 │  │  │  │  │  ├─ test-support.ts        Browser (cookie jar) + signUpCompany() for tests
 │  │  │  │  │  └─ *.test.ts
+│  │  │  │  ├─ permissions/        access.plugin.ts (default-deny `config.access`, the ONE access hook), default-roles.ts
+│  │  │  │  ├─ tenant/             with-tenant.ts (transaction + app.company_id + RLS role), request-scope.ts (scopeOf, ServiceContext)
+│  │  │  │  ├─ audit/              audit.ts: writeAudit (same transaction), changedFields, secret stripping
+│  │  │  │  ├─ list/               list-page.ts (search / status / sort / paging / all rows), options.ts (dropdowns)
+│  │  │  │  ├─ masters/            next-code.ts (CUST-0001 …), active-reference.ts (inactive / other-company refs)
+│  │  │  │  ├─ export/             csv.ts (CSV export, formula-injection safe)
 │  │  │  │  ├─ redis.ts            shared Redis connection
 │  │  │  │  ├─ testing.ts          buildTestApp() and other test helpers
-│  │  │  │  └─ (later) tenant/, permissions/, stock/, numbering/
+│  │  │  │  └─ (later) stock/, numbering/
 │  │  │  ├─ db/
 │  │  │  │  ├─ schema/<module>.ts    Drizzle tables for one module (masters.ts, sales.ts …)
 │  │  │  │  ├─ schema/companies.ts   companies: the tenant root (no company_id)
-│  │  │  │  ├─ schema/auth.ts        Better Auth user / session / account / verification
+│  │  │  │  ├─ schema/auth.ts        Better Auth user / session / account / verification (+ user.role_id)
+│  │  │  │  ├─ schema/settings.ts    roles, role_permissions
+│  │  │  │  ├─ schema/audit.ts       audit_log (write-only)
+│  │  │  │  ├─ schema/masters.ts     uoms (and later the other masters)
 │  │  │  │  ├─ schema/columns.ts     shared id + timestamp column helpers
 │  │  │  │  ├─ schema/index.ts      re-exports every module file
 │  │  │  │  ├─ testing/test-database.ts  acquireTestDatabase(): the small_erp_test database
-│  │  │  │  ├─ client.ts, plugin.ts, migrate.ts
+│  │  │  │  ├─ pg-errors.ts          PostgreSQL error inspection (unique violation → field error)
+│  │  │  │  ├─ client.ts, plugin.ts, migrate.ts, migrations.test.ts
+│  │  │  ├─ modules/routes.ts      registers every feature's routes (one line per feature)
 │  │  │  ├─ modules/<module>/<feature>/
-│  │  │  │  ├─ <feature>.routes.ts   Fastify routes: auth + permission + Zod, nothing else
-│  │  │  │  ├─ <feature>.service.ts  business rules, transactions
-│  │  │  │  ├─ <feature>.repo.ts     Drizzle queries (always scoped by company_id)
+│  │  │  │  ├─ <feature>.routes.ts   Fastify routes: `config.access` + Zod + service call, nothing else
+│  │  │  │  ├─ <feature>.service.ts  business rules, one `withTenant` transaction + its audit row
+│  │  │  │  ├─ <feature>.repo.ts     Drizzle queries on a TenantTx (always also filtered by company_id)
 │  │  │  │  └─ <feature>.test.ts     Vitest integration tests
+│  │  │  ├─ modules/settings/users/test-support.ts  signUpAdmin(), signInWithRole() for every module test
 │  │  │  ├─ scripts/               server scripts run by hand (reset-password.ts → `admin:reset-password`)
 │  │  │  └─ jobs/                   (later) BullMQ workers: pdf, excel-import, notifications
 │  │  └─ package.json
@@ -62,22 +75,40 @@ small_erp/
 │  │  │  ├─ main.tsx
 │  │  │  ├─ index.css              Tailwind + shadcn theme (generated by shadcn init)
 │  │  │  ├─ core/
-│  │  │  │  ├─ api/                api client, ApiError, QueryClient
+│  │  │  │  ├─ api/                api client (+ file download), ApiError, QueryClient, save-file
 │  │  │  │  ├─ auth/               session hooks, route guards, login / sign-up / change-password pages
+│  │  │  │  │  └─ session-sync.ts       app QueryClient: cache cleared on user/company change, global 401 / password_change_required
 │  │  │  │  ├─ forms/              useAppForm (TanStack Form), field components, server error → field mapping
+│  │  │  │  │  ├─ FieldShell.tsx, use-field-props.ts   shared label / error / a11y frame of every field
+│  │  │  │  │  ├─ TextField, TextareaField, NumberField, SelectField, ComboboxField, SwitchField
+│  │  │  │  │  ├─ FormActions.tsx       Save + Cancel row
+│  │  │  │  │  └─ select-options.ts     SelectField options from the shared backend constants
+│  │  │  │  ├─ options/            server-searched dropdown: options.ts (pure, include / inactive rules), OptionsCombobox
+│  │  │  │  ├─ active-status/      Active / Inactive: badge, filter options, deactivate / activate confirm button
+│  │  │  │  ├─ permissions/        hasPermission, usePermission, <Can>, <RequirePermission> route guard (403)
+│  │  │  │  ├─ page/               PageHeader, PageQueryState (loading / not found / error), DetailList, record id, formats
+│  │  │  │  ├─ hooks/              use-mobile (shadcn), use-debounced-value
 │  │  │  │  ├─ health/             system status hook + card
-│  │  │  │  ├─ layout/             app frame
-│  │  │  │  ├─ pages/              home, not found
+│  │  │  │  ├─ layout/             app frame: shadcn sidebar, header, breadcrumbs, user menu
+│  │  │  │  │  ├─ menu.ts               THE menu config (screen → path + icon + built) and the visibility filter
+│  │  │  │  │  └─ breadcrumbs.ts        crumbs from route `handle.breadcrumb`
+│  │  │  │  ├─ pages/              home, not found, 403, route error
 │  │  │  │  ├─ lib/cn.ts           the shadcn "utils" alias target
-│  │  │  │  └─ router.tsx          route table (modules add lazy routes here)
-│  │  │  ├─ modules/<module>/<feature>/
-│  │  │  │  ├─ <Feature>ListPage.tsx
-│  │  │  │  ├─ <Feature>FormPage.tsx  create + edit (TanStack Form + shared Zod schema)
-│  │  │  │  ├─ <Feature>ViewPage.tsx
-│  │  │  │  ├─ <feature>.api.ts       TanStack Query hooks for this feature
-│  │  │  │  └─ components/            pieces only this feature uses
+│  │  │  │  └─ router.tsx          route table (each feature's `<feature>.routes.tsx` is added here)
+│  │  │  ├─ modules/<module>/
+│  │  │  │  ├─ master-api.ts          (masters only) createMasterApi: list / record / create / update / (de)activate / export / options hooks
+│  │  │  │  └─ <feature>/
+│  │  │  │     ├─ <feature>.api.ts       API hooks (`createMasterApi(...)`), list config, page paths
+│  │  │  │     ├─ <feature>.routes.tsx   routes: lazy pages + permission guards + breadcrumbs
+│  │  │  │     ├─ <Feature>ListPage.tsx  columns + DataTable
+│  │  │  │     ├─ <Feature>FormPage.tsx  create + edit pages (TanStack Form, backend-only validation)
+│  │  │  │     ├─ <Feature>ViewPage.tsx
+│  │  │  │     └─ components/            pieces only this feature uses
 │  │  │  ├─ components/ui/            shadcn/ui components (generated by `shadcn add`, never hand-edited)
-│  │  │  └─ components/data-table/    (later) the one shared DataTable for all lists
+│  │  │  └─ components/data-table/    the one shared DataTable for all lists (TanStack Table v9, server paging/sort/search)
+│  │  │     ├─ list-state.ts            list state ⇄ URL (pure, tested); use-list-state.ts (the hook)
+│  │  │     ├─ columns.ts               table features + `dataTableColumnHelper<Row>()`
+│  │  │     └─ DataTable.tsx + Toolbar, Search, ColumnsMenu, SortableHeader, Pagination, BodyState
 │  │  ├─ e2e/<module>/<feature>.spec.ts  Playwright
 │  │  └─ package.json
 │  └─ site/                        (built LAST, after the app UI is final) Astro marketing site
@@ -101,6 +132,7 @@ Use kebab-case folder names. They match the README scope:
 | Module folder | Feature folders |
 |---|---|
 | `masters` | `company`, `customer`, `supplier`, `item`, `uom`, `warehouse`, `payment-term` |
+| `settings` | `users`, `roles` |
 | `crm` | `lead`, `contact`, `follow-up`, `opportunity` |
 | `sales` | `quotation`, `sales-order`, `delivery-challan`, `sales-invoice`, `sales-return` |
 | `purchase` | `purchase-order`, `grn`, `purchase-bill`, `purchase-return` |
@@ -110,6 +142,49 @@ Use kebab-case folder names. They match the README scope:
 | `projects` | `project` |
 
 A new module or feature needs a row here **in the same commit**.
+
+## Building a master (API)
+
+`apps/api/src/modules/masters/uom/` is the reference. For a new master, copy its four files:
+
+1. **Schema** (`db/schema/masters.ts`): `company_id` + index, `lower(code)` unique index per company,
+   a trigram GIN index on every searched column, `is_active`, timestamps, `created_by` /
+   `updated_by`. `db:generate`, then a custom migration (`drizzle-kit generate --custom`) with
+   `ENABLE` + `FORCE ROW LEVEL SECURITY` and the `<table>_tenant_isolation` policy (see
+   `0003_tenant_security_and_role_backfill.sql`).
+2. **`<feature>.repo.ts`**: functions take a `TenantTx`; one column map, one `listSpec`,
+   list / all rows / options / find (`forUpdate`) / reference / insert / update; export the unique
+   index name.
+3. **`<feature>.service.ts`**: each call is ONE `withTenant(...)` with its `writeAudit(...)`; unique
+   violation → `fieldErrors([{ path: 'code', … }])`; newly selected references through
+   `assertActiveReferences`; auto codes through `nextCode(t, …, CODE_PREFIXES.customer)`.
+4. **`<feature>.routes.ts`**: every route has `config.access: { permission: 'masters.<x>.<action>' }`
+   and the shared schemas; add one line to `modules/routes.ts`.
+5. **`<feature>.test.ts`**: copy `uom.test.ts` (CRUD, duplicate code, inactive, list, options,
+   export, isolation, permissions).
+
+## Building a master screen (web)
+
+`modules/masters/uom/` is the reference. For a new master (customer, supplier, item, warehouse,
+payment term), copy its four files and change only what differs:
+
+1. **`<feature>.api.ts`**: `createMasterApi<Record, Input>({ path, key, recordSchema, listSchema, exportFileName })`
+   with the shared schemas; the list config's `sortable` from the shared `<feature>ListQuerySchema`
+   (plus `filters: { itemType: [...] }` for extra filters); the page paths.
+2. **`<Feature>ListPage.tsx`**: module-level columns (`dataTableColumnHelper<Row>()`, the column id is
+   the server's sort name), `useListState(CONFIG)`, `api.useList(toListQuery(list.state))`,
+   `<DataTable columns list query rowHref … />`. Extra filters go in the `filters` prop. New and
+   Export buttons in `<Can>`.
+3. **`<Feature>FormPage.tsx`**: `<Feature>CreatePage` + `<Feature>EditPage` around one form. Form values
+   are what the user types (strings); no client validation; `serverFormErrors` + `applyServerFieldErrors`
+   on failure; fields `field.TextField / NumberField / TextareaField / SelectField (options from
+   select-options.ts) / ComboboxField (source = <other>Api.options) / SwitchField`; `form.FormActions`.
+   Auto-code masters: prefill `code` from `GET …/next-code`.
+4. **`<Feature>ViewPage.tsx`**: `PageQueryState` until loaded, `PageHeader` with `ActiveBadge`,
+   `ActiveToggleButton` (in `<Can permission="…deactivate">`) and Edit (in `<Can permission="…edit">`),
+   `DetailList` of the fields.
+5. **`<feature>.routes.tsx`** + one line in `core/router.tsx` (under its module) + set `built: true` in
+   `core/layout/menu.ts`.
 
 ## Where things never go
 

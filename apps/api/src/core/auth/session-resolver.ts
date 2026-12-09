@@ -1,11 +1,13 @@
 /**
- * Resolves the Better Auth session cookie of a request to `{ user, company }`.
+ * Resolves the Better Auth session cookie of a request to the full `AuthContext` (user, company,
+ * role, permissions), once per request.
  *
  * - No session cookie → null at once, without touching the database (anonymous requests and tests
  *   without a database stay cheap).
  * - Otherwise Better Auth's `getSession` (rejects expired sessions, clears a stale cookie, slides
- *   the expiry once a day), then one read of the user and company. The cookies Better Auth sets
- *   are returned so the auth plugin can add them to the reply.
+ *   the expiry once a day), then one transaction bound to the user's company that reads the user,
+ *   company, role and permissions. The cookies Better Auth sets are returned so the auth plugin
+ *   can add them to the reply.
  * - An inactive user counts as signed out: their sessions stop working at once.
  */
 import { getSessionCookie } from 'better-auth/cookies';
@@ -22,7 +24,7 @@ export interface ResolvedSession {
   setCookies: string[];
 }
 
-const NO_SESSION: ResolvedSession = Object.freeze({ context: null, setCookies: [] });
+export const NO_SESSION: ResolvedSession = Object.freeze({ context: null, setCookies: [] });
 
 /** Lazy, so a request without a session cookie never creates Better Auth or touches the database. */
 export interface SessionSources {
@@ -46,7 +48,13 @@ export async function resolveSession(
   const subject = await loadSessionSubject(sources.db(), found.user.id);
   if (!subject?.isActive) return { context: null, setCookies };
   return {
-    context: { user: subject.user, company: subject.company, sessionId: found.session.id },
+    context: {
+      user: subject.user,
+      company: subject.company,
+      role: subject.role,
+      permissions: subject.permissions,
+      sessionId: found.session.id,
+    },
     setCookies,
   };
 }

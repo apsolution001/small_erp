@@ -9,9 +9,10 @@
  *   POST /api/auth/change-password  200 SessionResponse    401 unauthorized / invalid_credentials
  *
  * Sign-up and login get strict per-IP limits on top of the global one; the per-email lockout is
- * enforced inside the login flow (`login-throttle.ts`). Session, logout and change password stay
- * open to a user who must change a temporary password; every other protected route answers 403
- * `password_change_required` for them (`guard.ts`).
+ * enforced inside the login flow (`login-throttle.ts`). Access (core/permissions/access.plugin.ts):
+ * sign-up, login and logout are `'public'`; session and change password are `'session'`, so they
+ * stay open to a user who must change a temporary password (every other protected route answers
+ * 403 `password_change_required` for them).
  */
 import {
   API_BASE_PATH,
@@ -26,7 +27,7 @@ import type { FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastif
 import type { ZodTypeProvider } from '../http/validation.js';
 import { toSessionResponse } from './auth-context.js';
 import { changePassword, logIn, logOut, signUp, type FlowContext } from './auth.service.js';
-import { authGuard, requireAuth } from './guard.js';
+import { requireAuth } from './guard.js';
 
 const MINUTE_MS = 60_000;
 
@@ -36,8 +37,6 @@ export const AUTH_RATE_LIMITS = {
   logIn: { max: 10, timeWindow: MINUTE_MS },
   changePassword: { max: 10, timeWindow: MINUTE_MS },
 } as const satisfies Record<string, RateLimitOptions>;
-
-const PENDING_PASSWORD_CHANGE_OK = { allowPendingPasswordChange: true } as const;
 
 export const authRoutes: FastifyPluginCallback = (app, _options, done) => {
   const routes = app.withTypeProvider<ZodTypeProvider>();
@@ -54,7 +53,7 @@ export const authRoutes: FastifyPluginCallback = (app, _options, done) => {
     url(AUTH_ROUTES.signup),
     {
       schema: { body: signupRequestSchema, response: { 201: sessionResponseSchema } },
-      config: { rateLimit: AUTH_RATE_LIMITS.signUp },
+      config: { access: 'public', rateLimit: AUTH_RATE_LIMITS.signUp },
     },
     async (request, reply) => {
       const session = await signUp(flow(request, reply), request.body);
@@ -66,38 +65,29 @@ export const authRoutes: FastifyPluginCallback = (app, _options, done) => {
     url(AUTH_ROUTES.login),
     {
       schema: { body: loginRequestSchema, response: { 200: sessionResponseSchema } },
-      config: { rateLimit: AUTH_RATE_LIMITS.logIn },
+      config: { access: 'public', rateLimit: AUTH_RATE_LIMITS.logIn },
     },
     (request, reply) => logIn(flow(request, reply), request.body),
   );
 
-  routes.post(url(AUTH_ROUTES.logout), async (request, reply) => {
+  routes.post(url(AUTH_ROUTES.logout), { config: { access: 'public' } }, async (request, reply) => {
     await logOut(flow(request, reply));
     return reply.code(204).send();
   });
 
   routes.get(
     url(AUTH_ROUTES.session),
-    {
-      preParsing: authGuard(PENDING_PASSWORD_CHANGE_OK),
-      schema: { response: { 200: sessionResponseSchema } },
-    },
-    (request) => toSessionResponse(requireAuth(request, PENDING_PASSWORD_CHANGE_OK)),
+    { config: { access: 'session' }, schema: { response: { 200: sessionResponseSchema } } },
+    (request) => toSessionResponse(requireAuth(request)),
   );
 
   routes.post(
     url(AUTH_ROUTES.changePassword),
     {
-      preParsing: authGuard(PENDING_PASSWORD_CHANGE_OK),
       schema: { body: changePasswordRequestSchema, response: { 200: sessionResponseSchema } },
-      config: { rateLimit: AUTH_RATE_LIMITS.changePassword },
+      config: { access: 'session', rateLimit: AUTH_RATE_LIMITS.changePassword },
     },
-    (request, reply) =>
-      changePassword(
-        flow(request, reply),
-        requireAuth(request, PENDING_PASSWORD_CHANGE_OK),
-        request.body,
-      ),
+    (request, reply) => changePassword(flow(request, reply), requireAuth(request), request.body),
   );
 
   done();

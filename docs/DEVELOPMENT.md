@@ -49,7 +49,19 @@ API tests that need PostgreSQL use their own database, **`small_erp_test`**, on 
 - **No database configured** (no `apps/api/.env` and no `DATABASE_URL`): those tests are skipped. With `apps/api/.env` present, Postgres must be running (`corepack pnpm dev` starts it), or the tests fail.
 - **Redis:** the login-lockout test uses logical database 15 of the dev Redis (`127.0.0.1:6380/15`, or `TEST_REDIS_URL`) and is skipped when Redis is not running.
 
-Helpers: `apps/api/src/db/testing/test-database.ts` (`acquireTestDatabase()` in `beforeAll`, `release()` in `afterAll`) and `apps/api/src/core/auth/test-support.ts` (signed-in test browsers).
+Helpers: `apps/api/src/db/testing/test-database.ts` (`acquireTestDatabase()` in `beforeAll`, `release()` in `afterAll`), `apps/api/src/core/auth/test-support.ts` (signed-in test browsers) and `apps/api/src/modules/settings/users/test-support.ts` (`signUpAdmin()`, `signInWithRole(app, admin, 'Staff')`).
+
+## Database roles and Row-Level Security
+
+Migration `0001` creates a cluster-wide role **`small_erp_app`** (no login, no superuser, no
+BYPASSRLS) and makes the migrating user a member. Every company-data transaction switches to it
+(`core/tenant/with-tenant.ts`), so the RLS policies apply even though the API connects as the
+database owner. The user that runs `db:migrate` therefore needs `CREATEROLE` (the local Docker user
+is a superuser, so nothing to do in dev). The role is shared by `small_erp` and `small_erp_test`
+on the same server.
+
+The audit trail (`audit_log`) is write-only: a trigger refuses UPDATE, DELETE and TRUNCATE for
+everyone, the owner included. Wiping a database means dropping the schema (as the tests do).
 
 ## Forgotten password (admin reset)
 

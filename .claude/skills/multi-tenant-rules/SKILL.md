@@ -47,3 +47,15 @@ Small ERP is one app shared by many organizations. **One company = one organizat
 - [ ] Linked records are checked to belong to the same company
 - [ ] File paths and job payloads carry the company
 - [ ] Cross-company tests exist and pass
+
+## How it is implemented (Wave 0, 2026-12-09)
+
+- **Tenant transaction:** `withTenant(db, scope.companyId, async (t) => …)` in `apps/api/src/core/tenant/with-tenant.ts`. In one transaction it runs `set_config('app.company_id', <company>, true)` and `set_config('role', 'small_erp_app', true)`. Both are transaction-local, so a pooled connection never carries a company into the next request.
+- **Why the role switch:** the API connects as the table owner (a superuser in dev). Owners and superusers skip RLS, even with `FORCE`. `small_erp_app` (migration 0001) has no superuser or BYPASSRLS right, so the policies always apply inside `withTenant`.
+- **Policies:** every company table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and `USING / WITH CHECK (company_id = app_current_company())`. `app_current_company()` reads the setting; unset → NULL → no rows. A child table without `company_id` checks through its parent (`role_permissions` via `roles`). See `drizzle/0003_tenant_security_and_role_backfill.sql`.
+- **Repos take a `TenantTx`** (`{ tx, companyId }`), so they cannot run outside a tenant, and they still filter by `t.companyId`.
+- **Global tables:** `companies` and the Better Auth tables (`user`, `session`, `account`, `verification`) have no RLS. Queries on `user` filter by `company_id` by hand.
+- **`company_id` source:** `scopeOf(request).companyId` (from the session) only.
+- **Audit trail:** `audit_log` has RLS too. A company reads only its own rows. Inserts must match the current tenant. Rows without a company (a login for an unknown email) can only be written by `withoutTenant`.
+- **Foreign keys skip RLS** (PostgreSQL rule). A service must check that a linked record belongs to the company with `assertActiveReferences` (`core/masters/active-reference.ts`), which loads the record inside the tenant.
+- **New company table checklist:** Drizzle table → `db:generate` → custom migration (`drizzle-kit generate --custom`) with ENABLE + FORCE + the policy. Then add a cross-company test like `core/tenant/tenant-security.test.ts`.

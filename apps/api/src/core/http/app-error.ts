@@ -52,3 +52,20 @@ export function errorBody(
 ): ApiErrorBody {
   return { error: { code, message, ...(details ? { details } : {}) } };
 }
+
+/** One invalid field of a `validation_failed` answer (contract `validationDetailsSchema`). */
+export interface FieldIssue {
+  /** Field path joined with "." (e.g. `code`, `lines.0.qty`). */
+  path: string;
+  /** User-facing text naming the field, the value and the fix. */
+  message: string;
+  code?: string;
+}
+
+/**
+ * 400 `validation_failed` for rules only the server can check (a duplicate code, an inactive
+ * reference), in the same shape as schema errors, so the form shows them under each field.
+ */
+export function fieldErrors(fields: readonly FieldIssue[]): AppError {
+  return new AppError('validation_failed', undefined, { fields: [...fields] });
+}

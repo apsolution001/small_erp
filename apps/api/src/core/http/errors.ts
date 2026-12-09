@@ -6,6 +6,8 @@
  * - invalid query / body → 400 `validation_failed` with `details.fields`, or the field's own code
  *   when a shared-schema refinement carries `params.errorCode`
  * - `AppError` → its code; rate limit → 429 `rate_limited`; unknown route → 404 `not_found`
+ * - a PostgreSQL error a user can cause (a duplicate the feature did not map to a field, a missing
+ *   or still-used linked record, a value out of range) → a clear 4xx, never a 500
  * - anything else → 500 `internal_error`, logged with the stack; the client never sees internals
  *   (development adds `details.debug` with the error message to speed up local debugging).
  */
@@ -13,6 +15,7 @@ import { API_ERROR_STATUS, type ApiErrorCode } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
 import fp from 'fastify-plugin';
 import type { z } from 'zod';
+import { PG_CODES, pgErrorOf } from '../../db/pg-errors.js';
 import { AppError } from './app-error.js';
 import { RequestValidationError, ResponseValidationError } from './validation.js';
 
@@ -86,6 +89,45 @@ function statusError(status: number): AppError {
   return new AppError(code);
 }
 
+/**
+ * Database errors a user's input can cause. Features map their own unique keys to field errors
+ * first; this is the safety net for everything else. Unknown SQLSTATEs stay 500 (our bug).
+ */
+export function databaseAppError(error: unknown): AppError | undefined {
+  const found = pgErrorOf(error);
+  if (!found) return undefined;
+  switch (found.code) {
+    case PG_CODES.uniqueViolation:
+      return new AppError('conflict', 'This value is already used. Change it and try again.');
+    case PG_CODES.foreignKeyViolation:
+      return found.detail?.includes('is still referenced')
+        ? new AppError(
+            'not_allowed',
+            'This record is used elsewhere, so it cannot be removed. Deactivate it instead.',
+          )
+        : new AppError(
+            'validation_failed',
+            'A linked record was not found. It may have been removed; choose it again.',
+          );
+    case PG_CODES.notNullViolation:
+    case PG_CODES.checkViolation:
+    case PG_CODES.stringTooLong:
+    case PG_CODES.numericOutOfRange:
+    case PG_CODES.invalidDatetime:
+    case PG_CODES.datetimeOutOfRange:
+    case PG_CODES.invalidText:
+      return new AppError(
+        'validation_failed',
+        'A value is not valid. Check the form and try again.',
+      );
+    case PG_CODES.serializationFailure:
+    case PG_CODES.deadlockDetected:
+      return new AppError('conflict', 'Someone else saved at the same moment. Try again.');
+    default:
+      return undefined;
+  }
+}
+
 export interface ClassifiedError {
   appError: AppError;
   /** True when the failure is ours (5xx): log it with the stack. */
@@ -104,6 +146,10 @@ export function classifyError(error: unknown): ClassifiedError {
   }
   if (error instanceof ResponseValidationError) {
     return { appError: new AppError('internal_error'), isServerFault: true };
+  }
+  const fromDatabase = databaseAppError(error);
+  if (fromDatabase) {
+    return { appError: fromDatabase, isServerFault: false };
   }
   const code = errorCodeOf(error);
   const byCode = code === undefined ? undefined : fastifyCodeError(code);
@@ -124,7 +170,10 @@ const errorsPlugin: FastifyPluginCallback<ErrorPluginOptions> = (app, options, d
       const issues = error instanceof ResponseValidationError ? error.issues : undefined;
       request.log.error({ err: error, issues }, 'request failed');
     } else {
-      request.log.info({ code: appError.code, status: appError.statusCode }, 'request rejected');
+      request.log.info(
+        { code: appError.code, status: appError.statusCode, pgCode: pgErrorOf(error)?.code },
+        'request rejected',
+      );
     }
     let body = appError.toBody();
     if (isServerFault && options.exposeDebugDetails && error instanceof Error) {

@@ -1,14 +1,16 @@
 /**
- * Drizzle queries of the login system. Users, companies and credentials only; sessions are
- * Better Auth's, except the bulk deletes below (password change and admin reset end sessions).
+ * Drizzle queries of the login system: companies, users and credentials.
  *
- * These are the only queries in the app that are not scoped by `company_id`: they run before a
- * company is known (login, sign-up) or by the user id taken from the session.
+ * Users, companies and credentials are global tables (no RLS): login runs before a company is
+ * known. Everything that touches company tables (roles, permissions) runs in a transaction bound
+ * to the user's company (`enterTenantOfUser`, core/tenant/with-tenant.ts).
  */
-import { and, eq, ne } from 'drizzle-orm';
+import { ALL_PERMISSIONS, type PermissionKey } from '@erp/shared';
+import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from '../../db/client.js';
-import { account, companies, session, user } from '../../db/schema/index.js';
-import type { AuthContext } from './auth-context.js';
+import { account, companies, rolePermissions, roles, user } from '../../db/schema/index.js';
+import { enterTenantOfUser } from '../tenant/with-tenant.js';
+import type { AccessSubject } from './auth-context.js';
 
 /** Better Auth's provider id for email + password accounts. */
 export const CREDENTIAL_PROVIDER = 'credential';
@@ -18,31 +20,35 @@ export const USER_EMAIL_UNIQUE = 'user_email_unique';
 
 type Queryable = Db | Tx;
 
-export interface NewCompanyWithAdmin {
-  companyName: string;
+const KNOWN_PERMISSIONS: ReadonlySet<string> = new Set(ALL_PERMISSIONS);
+
+export async function insertCompany(tx: Tx, name: string): Promise<string> {
+  const [company] = await tx.insert(companies).values({ name }).returning({ id: companies.id });
+  if (!company) throw new Error('Company insert returned no row');
+  return company.id;
+}
+
+export interface NewUser {
+  companyId: string;
+  roleId: string;
   name: string;
   email: string;
   mobile: string | null;
   passwordHash: string;
+  mustChangePassword: boolean;
 }
 
-/**
- * Creates the company, its first user and the user's credential. Call inside one transaction:
- * a failure at any step (e.g. the email is taken) leaves nothing behind. Returns the user id.
- */
-export async function insertCompanyWithAdmin(tx: Tx, input: NewCompanyWithAdmin): Promise<string> {
-  const [company] = await tx
-    .insert(companies)
-    .values({ name: input.companyName })
-    .returning({ id: companies.id });
-  if (!company) throw new Error('Company insert returned no row');
+/** Creates a user and their email + password credential. Returns the user id. */
+export async function insertUserWithCredential(tx: Tx, input: NewUser): Promise<string> {
   const [created] = await tx
     .insert(user)
     .values({
       name: input.name,
       email: input.email,
       mobile: input.mobile,
-      companyId: company.id,
+      companyId: input.companyId,
+      roleId: input.roleId,
+      mustChangePassword: input.mustChangePassword,
     })
     .returning({ id: user.id });
   if (!created) throw new Error('User insert returned no row');
@@ -57,6 +63,7 @@ export async function insertCompanyWithAdmin(tx: Tx, input: NewCompanyWithAdmin)
 
 export interface LoginCandidate {
   userId: string;
+  companyId: string;
   isActive: boolean;
   /** Null when the user has no email + password credential. */
   passwordHash: string | null;
@@ -67,7 +74,12 @@ export async function findLoginCandidate(
   email: string,
 ): Promise<LoginCandidate | null> {
   const [found] = await db
-    .select({ userId: user.id, isActive: user.isActive, passwordHash: account.password })
+    .select({
+      userId: user.id,
+      companyId: user.companyId,
+      isActive: user.isActive,
+      passwordHash: account.password,
+    })
     .from(user)
     .leftJoin(
       account,
@@ -90,23 +102,23 @@ export async function findPasswordHash(db: Queryable, userId: string): Promise<s
 export async function findUserIdByEmail(
   db: Queryable,
   email: string,
-): Promise<{ id: string; isActive: boolean } | null> {
+): Promise<{ id: string; companyId: string; isActive: boolean } | null> {
   const [found] = await db
-    .select({ id: user.id, isActive: user.isActive })
+    .select({ id: user.id, companyId: user.companyId, isActive: user.isActive })
     .from(user)
     .where(eq(user.email, email))
     .limit(1);
   return found ?? null;
 }
 
-export type SessionSubject = Pick<AuthContext, 'user' | 'company'> & { isActive: boolean };
+export type SessionSubject = AccessSubject & { isActive: boolean };
 
-/** The user and their company, as the session answer needs them. */
-export async function loadSessionSubject(
-  db: Queryable,
-  userId: string,
-): Promise<SessionSubject | null> {
-  const [found] = await db
+/**
+ * The user, company, role and permissions, as the session needs them. `tx` must already be bound
+ * to the user's company (roles are behind RLS).
+ */
+export async function loadSessionSubjectIn(tx: Tx, userId: string): Promise<SessionSubject | null> {
+  const [found] = await tx
     .select({
       id: user.id,
       name: user.name,
@@ -116,12 +128,32 @@ export async function loadSessionSubject(
       isActive: user.isActive,
       companyId: companies.id,
       companyName: companies.name,
+      roleId: roles.id,
+      roleName: roles.name,
+      roleIsAdmin: roles.isAdmin,
     })
     .from(user)
     .innerJoin(companies, eq(companies.id, user.companyId))
+    .innerJoin(roles, and(eq(roles.id, user.roleId), eq(roles.companyId, user.companyId)))
     .where(eq(user.id, userId))
     .limit(1);
   if (!found) return null;
+
+  let permissions: ReadonlySet<PermissionKey>;
+  if (found.roleIsAdmin) {
+    permissions = new Set(ALL_PERMISSIONS);
+  } else {
+    const rows = await tx
+      .select({ permission: rolePermissions.permission })
+      .from(rolePermissions)
+      .where(eq(rolePermissions.roleId, found.roleId));
+    // A key removed from the registry later is ignored, never sent to the browser.
+    permissions = new Set(
+      rows
+        .map((row) => row.permission)
+        .filter((key): key is PermissionKey => KNOWN_PERMISSIONS.has(key)),
+    );
+  }
   return {
     user: {
       id: found.id,
@@ -131,8 +163,18 @@ export async function loadSessionSubject(
       mustChangePassword: found.mustChangePassword,
     },
     company: { id: found.companyId, name: found.companyName },
+    role: { id: found.roleId, name: found.roleName, isAdmin: found.roleIsAdmin },
+    permissions,
     isActive: found.isActive,
   };
+}
+
+/** `loadSessionSubjectIn` in its own transaction bound to the user's company. */
+export function loadSessionSubject(db: Db, userId: string): Promise<SessionSubject | null> {
+  return db.transaction(async (tx) => {
+    const companyId = await enterTenantOfUser(tx, userId);
+    return companyId === null ? null : loadSessionSubjectIn(tx, userId);
+  });
 }
 
 /**
@@ -159,36 +201,4 @@ export async function setPassword(
     });
   }
   await tx.update(user).set({ mustChangePassword }).where(eq(user.id, userId));
-}
-
-/** Ends every session of the user, or every session except `keepSessionId`. */
-export async function deleteSessionsOfUser(
-  tx: Queryable,
-  userId: string,
-  keepSessionId?: string,
-): Promise<void> {
-  await tx
-    .delete(session)
-    .where(
-      keepSessionId === undefined
-        ? eq(session.userId, userId)
-        : and(eq(session.userId, userId), ne(session.id, keepSessionId)),
-    );
-}
-
-/** True when `error` (or one of its causes) is a unique violation of `constraint`. */
-export function isUniqueViolation(error: unknown, constraint: string): boolean {
-  for (let current: unknown = error, depth = 0; current && depth < 5; depth += 1) {
-    if (
-      typeof current === 'object' &&
-      'code' in current &&
-      current.code === '23505' &&
-      'constraint_name' in current &&
-      current.constraint_name === constraint
-    ) {
-      return true;
-    }
-    current = typeof current === 'object' && 'cause' in current ? current.cause : undefined;
-  }
-  return false;
 }

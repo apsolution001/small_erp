@@ -11,6 +11,7 @@ import {
   createRedisLoginThrottle,
   LOGIN_LOCK_MS,
   LOGIN_MAX_FAILURES,
+  LOGIN_MAX_FAILURES_DEGRADED,
   type LoginThrottle,
 } from './login-throttle.js';
 
@@ -103,8 +104,8 @@ describe('redis login throttle', () => {
   });
 });
 
-describe('login throttle fallback', () => {
-  it('counts in memory while Redis fails, and logs the outage once', async () => {
+describe('login throttle fallback (SEC-001)', () => {
+  it('while Redis fails: a stricter memory budget, and the outage is logged once', async () => {
     const broken = {
       eval: () => Promise.reject(new Error('Connection is closed.')),
       del: () => Promise.reject(new Error('Connection is closed.')),
@@ -116,8 +117,15 @@ describe('login throttle fallback', () => {
     } as unknown as FastifyBaseLogger;
     const throttle = createLoginThrottle({ redis: broken, logger });
     const email = uniqueEmail();
-    await failTimes(throttle, email, LOGIN_MAX_FAILURES);
-    expect((await throttle.begin(email)).allowed).toBe(false);
+    expect(LOGIN_MAX_FAILURES_DEGRADED).toBeLessThan(LOGIN_MAX_FAILURES);
+    for (let i = 0; i < LOGIN_MAX_FAILURES_DEGRADED; i += 1) {
+      expect(await throttle.begin(email)).toEqual({ allowed: true });
+      const failure = await throttle.fail(email);
+      expect(failure.lockEngaged).toBe(i === LOGIN_MAX_FAILURES_DEGRADED - 1);
+    }
+    const locked = await throttle.begin(email);
+    expect(locked.allowed).toBe(false);
+    if (!locked.allowed) expect(locked.retryAfterSeconds).toBe(LOGIN_LOCK_MS / 1000);
     expect(warnings).toHaveLength(1);
   });
 });

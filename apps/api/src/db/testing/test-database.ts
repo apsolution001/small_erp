@@ -90,8 +90,13 @@ export interface TestDatabase extends Database {
   release: () => Promise<void>;
 }
 
-/** Locks, wipes and migrates the test database. */
-export async function acquireTestDatabase(): Promise<TestDatabase> {
+export interface AcquireOptions {
+  /** Apply every migration after the wipe (default true). The migration tests apply their own. */
+  migrate?: boolean;
+}
+
+/** Locks, wipes and (by default) migrates the test database. */
+export async function acquireTestDatabase(options: AcquireOptions = {}): Promise<TestDatabase> {
   const url = testDatabaseUrl();
   if (url === null) {
     throw new Error('No test database configured (set TEST_DATABASE_URL or DATABASE_URL)');
@@ -107,7 +112,7 @@ export async function acquireTestDatabase(): Promise<TestDatabase> {
       'drop schema if exists drizzle cascade; drop schema if exists public cascade; create schema public;',
     );
     database = createDatabase({ DATABASE_URL: url }, { maxConnections: 4 });
-    await runMigrations(database.db);
+    if (options.migrate !== false) await runMigrations(database.db);
   } catch (error) {
     await database?.close();
     await lock`select pg_advisory_unlock(${LOCK_KEY})`;

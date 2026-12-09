@@ -4,10 +4,16 @@
  * `account_locked`. A correct password clears the count.
  *
  * - Counted in Redis when `app.redis` exists (shared by every API instance, survives restarts), in
- *   memory otherwise (tests, Redis not configured). If a Redis command fails, that call falls back
- *   to the in-memory store, so a Redis outage never turns into "no lockout" or into a 500.
+ *   memory otherwise (tests, Redis not configured).
+ * - Redis outage (SEC-001): the memory store cannot see the failures counted in Redis or on the
+ *   other API instances, so falling back to the normal budget would hand every instance a fresh
+ *   5 guesses. While Redis fails, the fallback store therefore allows only
+ *   `LOGIN_MAX_FAILURES_DEGRADED` (2) failures per email per instance before the 15-minute lock.
+ *   The outage and the recovery are logged once each. A Redis outage never becomes "no lockout" or
+ *   a 500.
  * - An attempt is counted BEFORE its password is checked (`begin`), so parallel guesses cannot all
- *   slip past the limit; `fail` locks once the count reaches the limit; `clear` resets on success.
+ *   slip past the limit; `fail` locks once the count reaches the limit (and says so, for the audit
+ *   trail); `clear` resets on success.
  * - Keys hold a SHA-256 of the normalised email, whether or not an account exists, so the answers
  *   are the same for registered and unknown emails and Redis holds no plain email addresses.
  */
@@ -20,14 +26,21 @@ const MINUTE_MS = 60_000;
 export const LOGIN_MAX_FAILURES = 5;
 export const LOGIN_WINDOW_MS = 15 * MINUTE_MS;
 export const LOGIN_LOCK_MS = 15 * MINUTE_MS;
+/** Failures allowed per email per API instance while Redis is down (see SEC-001 above). */
+export const LOGIN_MAX_FAILURES_DEGRADED = 2;
 
 export type LoginAttempt = { allowed: true } | { allowed: false; retryAfterSeconds: number };
+
+/** `lockEngaged`: this failure used up the budget and started the lock. */
+export interface LoginFailure {
+  lockEngaged: boolean;
+}
 
 export interface LoginThrottle {
   /** Counts an attempt for `email`; refused while locked or when the limit is already used up. */
   begin(email: string): Promise<LoginAttempt>;
   /** The attempt's password was wrong; locks the email once the limit is reached. */
-  fail(email: string): Promise<void>;
+  fail(email: string): Promise<LoginFailure>;
   /** The password was right: the count and any lock end. */
   clear(email: string): Promise<void>;
 }
@@ -49,7 +62,15 @@ interface MemoryEntry {
 /** Entries are swept once the map holds this many (bounded memory under an email flood). */
 const MEMORY_SWEEP_AT = 10_000;
 
-export function createMemoryLoginThrottle(now: () => number = Date.now): LoginThrottle {
+export interface MemoryThrottleOptions {
+  now?: () => number;
+  /** Failures allowed per window before the lock. Default `LOGIN_MAX_FAILURES`. */
+  maxFailures?: number;
+}
+
+export function createMemoryLoginThrottle(options: MemoryThrottleOptions = {}): LoginThrottle {
+  const now = options.now ?? Date.now;
+  const maxFailures = options.maxFailures ?? LOGIN_MAX_FAILURES;
   const entries = new Map<string, MemoryEntry>();
 
   function sweep(at: number): void {
@@ -86,7 +107,7 @@ export function createMemoryLoginThrottle(now: () => number = Date.now): LoginTh
         });
       }
       const attempts = entry.attempts + 1;
-      if (attempts > LOGIN_MAX_FAILURES) {
+      if (attempts > maxFailures) {
         entries.set(key, { attempts: 0, windowEndsAt: at, lockedUntil: at + LOGIN_LOCK_MS });
         return Promise.resolve({ allowed: false, retryAfterSeconds: secondsOf(LOGIN_LOCK_MS) });
       }
@@ -97,10 +118,11 @@ export function createMemoryLoginThrottle(now: () => number = Date.now): LoginTh
       const at = now();
       const key = emailKey(email);
       const entry = current(key, at);
-      if (entry.attempts >= LOGIN_MAX_FAILURES) {
+      if (entry.attempts >= maxFailures) {
         entries.set(key, { attempts: 0, windowEndsAt: at, lockedUntil: at + LOGIN_LOCK_MS });
+        return Promise.resolve({ lockEngaged: true });
       }
-      return Promise.resolve();
+      return Promise.resolve({ lockEngaged: false });
     },
     clear(email) {
       entries.delete(emailKey(email));
@@ -126,12 +148,16 @@ end
 return 0
 `;
 
-/** KEYS as above; ARGV = max, lock ms. Locks when the counted attempts reached the limit. */
+/**
+ * KEYS as above; ARGV = max, lock ms. Locks when the counted attempts reached the limit.
+ * Returns 1 when this call started the lock, else 0.
+ */
 const FAIL_SCRIPT = `
 local attempts = tonumber(redis.call('GET', KEYS[2]) or '0')
 if attempts >= tonumber(ARGV[1]) then
   redis.call('SET', KEYS[1], '1', 'PX', ARGV[2])
   redis.call('DEL', KEYS[2])
+  return 1
 end
 return 0
 `;
@@ -162,7 +188,15 @@ export function createRedisLoginThrottle(redis: Redis): LoginThrottle {
     },
     async fail(email) {
       const [lock, attempts] = keys(email);
-      await redis.eval(FAIL_SCRIPT, 2, lock, attempts, LOGIN_MAX_FAILURES, LOGIN_LOCK_MS);
+      const result = await redis.eval(
+        FAIL_SCRIPT,
+        2,
+        lock,
+        attempts,
+        LOGIN_MAX_FAILURES,
+        LOGIN_LOCK_MS,
+      );
+      return { lockEngaged: Number(result) === 1 };
     },
     async clear(email) {
       const [lock, attempts] = keys(email);
@@ -173,16 +207,20 @@ export function createRedisLoginThrottle(redis: Redis): LoginThrottle {
 
 /**
  * The app's throttle: Redis when available, memory otherwise. A failing Redis call is logged
- * (once per outage) and answered by the memory store instead.
+ * (once per outage) and answered by the STRICTER degraded memory store instead (SEC-001).
  */
 export function createLoginThrottle(options: {
   redis: Redis | null;
   logger: FastifyBaseLogger;
+  now?: () => number;
 }): LoginThrottle {
-  const memory = createMemoryLoginThrottle();
-  const { redis, logger } = options;
-  if (!redis) return memory;
+  const { redis, logger, now } = options;
+  if (!redis) return createMemoryLoginThrottle(now ? { now } : {});
   const primary = createRedisLoginThrottle(redis);
+  const memory = createMemoryLoginThrottle({
+    maxFailures: LOGIN_MAX_FAILURES_DEGRADED,
+    ...(now ? { now } : {}),
+  });
   let degraded = false;
 
   async function run<T>(work: () => Promise<T>, fallback: () => Promise<T>): Promise<T> {
@@ -196,7 +234,10 @@ export function createLoginThrottle(options: {
     } catch (error) {
       if (!degraded) {
         degraded = true;
-        logger.warn({ err: error }, 'redis unavailable; login lockout is counted in memory');
+        logger.warn(
+          { err: error, degradedMaxFailures: LOGIN_MAX_FAILURES_DEGRADED },
+          'redis unavailable; login lockout is counted in memory with a stricter limit',
+        );
       }
       return fallback();
     }

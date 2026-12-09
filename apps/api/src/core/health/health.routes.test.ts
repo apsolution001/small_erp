@@ -25,17 +25,14 @@ function fakeRedis(ping: () => Promise<string>): Redis {
 }
 
 describe('GET /api/health', () => {
-  it('reports ok with no database or Redis configured', async () => {
+  it('reports ok with no database or Redis configured; anonymous gets no details', async () => {
     const app = await buildTestApp();
     try {
       const response = await app.inject({ method: 'GET', url: '/api/health' });
       expect(response.statusCode).toBe(200);
       const body = healthResponseSchema.parse(response.json());
-      expect(body).toMatchObject({
-        status: 'ok',
-        database: 'not_configured',
-        redis: 'not_configured',
-      });
+      expect(body.status).toBe('ok');
+      expect(Object.keys(body).sort()).toEqual(['status', 'uptimeSeconds']);
     } finally {
       await app.close();
     }
@@ -46,24 +43,23 @@ describe('GET /api/health', () => {
     try {
       const response = await app.inject({ method: 'GET', url: '/api/health' });
       expect(response.statusCode).toBe(200);
-      expect(healthResponseSchema.parse(response.json())).toMatchObject({
-        status: 'degraded',
-        database: 'down',
-      });
+      const body = healthResponseSchema.parse(response.json());
+      expect(body.status).toBe('degraded');
+      // Which dependency is down is internal (SEC-003): signed-in users only.
+      expect(body.database).toBeUndefined();
     } finally {
       await app.close();
     }
   });
 
-  it('reports redis up when it answers the ping', async () => {
-    const redis = fakeRedis(() => Promise.resolve('PONG'));
+  it('reports degraded when Redis does not answer the ping', async () => {
+    const redis = fakeRedis(() => Promise.reject(new Error('down')));
     const app = await buildTestApp({ deps: { redis } });
     try {
       const response = await app.inject({ method: 'GET', url: '/api/health' });
-      expect(healthResponseSchema.parse(response.json())).toMatchObject({
-        status: 'ok',
-        redis: 'up',
-      });
+      const body = healthResponseSchema.parse(response.json());
+      expect(body.status).toBe('degraded');
+      expect(body.redis).toBeUndefined();
     } finally {
       await app.close();
     }

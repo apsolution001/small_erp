@@ -6,5 +6,8 @@
  * company-scoped unique keys and a Row-Level Security policy. `companies` (the tenant root) and the
  * auth tables are the global exceptions.
  */
+export * from './audit.js';
 export * from './auth.js';
 export * from './companies.js';
+export * from './masters.js';
+export * from './settings.js';

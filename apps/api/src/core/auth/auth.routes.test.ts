@@ -3,6 +3,7 @@
  * login with lockout, logout, session, change password, the `must_change_password` gate and
  * company isolation. Each simulated browser keeps its own cookies and client IP.
  */
+import { randomUUID } from 'node:crypto';
 import { API_BASE_PATH, apiErrorBodySchema, sessionResponseSchema } from '@erp/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
@@ -16,7 +17,7 @@ import {
 } from '../../db/testing/test-database.js';
 import { buildTestApp } from '../testing.js';
 import { AdminPasswordResetError, resetUserPassword } from './admin-password-reset.js';
-import { authGuard, requireAuth } from './guard.js';
+import { requireAuth } from './guard.js';
 import { LOGIN_MAX_FAILURES } from './login-throttle.js';
 import { authUrl, Browser, nextEmail, signUpCompany, TEST_PASSWORD } from './test-support.js';
 
@@ -39,8 +40,8 @@ describe.skipIf(testDatabaseUrl() === null)('auth API (needs the test database)'
   beforeAll(async () => {
     tdb = await acquireTestDatabase();
     app = await buildTestApp({ deps: { db: tdb.handle } });
-    // A protected route like every future module route: guard + tenant from the session only.
-    app.post(PROTECTED_URL, { preParsing: authGuard() }, (request) => {
+    // A protected route like every module route: access declared + tenant from the session only.
+    app.post(PROTECTED_URL, { config: { access: 'authenticated' } }, (request) => {
       const { company, user: signedIn } = requireAuth(request);
       return { companyId: company.id, userId: signedIn.id };
     });
@@ -356,13 +357,16 @@ describe.skipIf(testDatabaseUrl() === null)('auth API (needs the test database)'
       expect((await browser.get(authUrl('session'))).statusCode).toBe(200);
     });
 
-    it('sets the new password, keeps this session and ends the other ones', async () => {
+    it('sets the new password, keeps this session and ends any other one', async () => {
       const here = new Browser(app);
       const { email } = await signUpCompany(here);
-      const elsewhere = new Browser(app);
-      expect(
-        (await elsewhere.post(authUrl('login'), { email, password: TEST_PASSWORD })).statusCode,
-      ).toBe(200);
+      // A second live session (two logins that raced): a copy of this one's row.
+      const row = await userRow(email);
+      const [current] = await tdb.db.select().from(session).where(eq(session.userId, row.id));
+      if (!current) throw new Error('no session');
+      await tdb.db
+        .insert(session)
+        .values({ ...current, id: randomUUID(), token: `${current.token}-other` });
 
       const newPassword = 'Another-pass-2026';
       const response = await here.post(authUrl('changePassword'), {
@@ -373,7 +377,8 @@ describe.skipIf(testDatabaseUrl() === null)('auth API (needs the test database)'
       expect(sessionResponseSchema.parse(response.json()).user.mustChangePassword).toBe(false);
 
       expect((await here.get(authUrl('session'))).statusCode).toBe(200);
-      expect((await elsewhere.get(authUrl('session'))).statusCode).toBe(401);
+      const left = await tdb.db.select().from(session).where(eq(session.userId, row.id));
+      expect(left.map((s) => s.id)).toEqual([current.id]);
       const oldLogin = await new Browser(app).post(authUrl('login'), {
         email,
         password: TEST_PASSWORD,

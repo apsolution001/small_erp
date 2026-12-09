@@ -8,6 +8,34 @@
       "when": 1796810109647,
       "tag": "0000_companies_and_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796812202778,
+      "tag": "0001_extensions_and_app_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796812214028,
+      "tag": "0002_roles_audit_uoms",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796812225524,
+      "tag": "0003_tenant_security_and_role_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796812255008,
+      "tag": "0004_user_role_required",
+      "breakpoints": true
     }
   ]
 }

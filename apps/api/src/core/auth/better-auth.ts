@@ -122,11 +122,13 @@ export function createBetterAuth(settings: BetterAuthSettings) {
     emailAndPassword: { enabled: false },
     user: {
       // Better Auth 1.7 checks the Drizzle schema at startup and refuses a NOT NULL column it does
-      // not know. `company_id` is written only by our sign-up; `input: false` means no Better Auth
-      // endpoint would ever take it from a client. (mobile, must_change_password and is_active are
-      // nullable or have defaults, so they need no declaration.)
+      // not know. `company_id` and `role_id` are written only by our own flows; `input: false`
+      // means no Better Auth endpoint would ever take them from a client. (mobile,
+      // must_change_password and is_active are nullable or have defaults, so they need no
+      // declaration.)
       additionalFields: {
         companyId: { type: 'string', required: true, input: false },
+        roleId: { type: 'string', required: true, input: false },
       },
     },
     session: {

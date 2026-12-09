@@ -1,0 +1,142 @@
+/**
+ * Access control, default deny (fixes ERP review M2).
+ *
+ * Every route MUST declare who may call it, in `config.access`:
+ *
+ *   'public'                    anyone (sign-up, login, logout, health)
+ *   'session'                   signed in, even while a password change is pending
+ *                               (session, change password)
+ *   'authenticated'             signed in with no pending password change
+ *   { permission: 'masters.uom.create' }   signed in, no pending change, and the role has it
+ *                                          (the Admin role has every permission)
+ *
+ * - At startup: an `onRoute` hook throws for any route without a valid `access`, so a forgotten
+ *   declaration can never ship as an open route.
+ * - Per request: ONE `preParsing` hook (after the rate limit, before the body is read, so an
+ *   anonymous client cannot make the server parse a body or learn its schema) resolves the
+ *   session and enforces, in order: session → password-change rule → permission.
+ * - A permission denial answers 403 `forbidden` and writes an audit row (outcome `denied`, action
+ *   = the permission key).
+ * - On a `'public'` route a session that cannot be resolved (database down) counts as anonymous,
+ *   so health and login keep answering.
+ */
+import { ALL_PERMISSIONS, type PermissionKey } from '@erp/shared';
+import type { FastifyPluginCallback, FastifyRequest, RouteOptions } from 'fastify';
+import fp from 'fastify-plugin';
+import { clientOf, writeAudit } from '../audit/audit.js';
+import { hasPermission, type AuthContext } from '../auth/auth-context.js';
+import { AppError } from '../http/app-error.js';
+import { withTenant } from '../tenant/with-tenant.js';
+
+export type RouteAccess =
+  'public' | 'session' | 'authenticated' | { readonly permission: PermissionKey };
+
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    /** Who may call the route. Required on every route (see access.plugin.ts). */
+    access?: RouteAccess;
+  }
+}
+
+const KNOWN_PERMISSIONS: ReadonlySet<string> = new Set(ALL_PERMISSIONS);
+
+export function isRouteAccess(value: unknown): value is RouteAccess {
+  if (value === 'public' || value === 'session' || value === 'authenticated') return true;
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'permission' in value &&
+    typeof value.permission === 'string' &&
+    KNOWN_PERMISSIONS.has(value.permission)
+  );
+}
+
+function routeName(route: Pick<RouteOptions, 'method' | 'url'>): string {
+  const method = Array.isArray(route.method) ? route.method.join(',') : route.method;
+  return `${method} ${route.url}`;
+}
+
+/** Throws for a route without a valid `config.access` (runs when the route is registered). */
+export function assertRouteDeclaresAccess(route: RouteOptions): void {
+  const config = route.config as { access?: unknown } | undefined;
+  if (!isRouteAccess(config?.access)) {
+    throw new Error(
+      `${routeName(route)} must declare config.access ('public' | 'session' | 'authenticated' | { permission }) with a registered permission key`,
+    );
+  }
+}
+
+/** Session → password-change rule → permission. Returns the permission that was denied, if any. */
+export function checkAccess(access: RouteAccess, auth: AuthContext | null): PermissionKey | null {
+  if (access === 'public') return null;
+  if (!auth) throw new AppError('unauthorized');
+  if (access === 'session') return null;
+  if (auth.user.mustChangePassword) throw new AppError('password_change_required');
+  if (access === 'authenticated') return null;
+  return hasPermission(auth, access.permission) ? null : access.permission;
+}
+
+const accessPlugin: FastifyPluginCallback = (app, _options, done) => {
+  app.addHook('onRoute', assertRouteDeclaresAccess);
+
+  async function auditDenied(
+    request: FastifyRequest,
+    auth: AuthContext,
+    permission: PermissionKey,
+  ): Promise<void> {
+    try {
+      await withTenant(app.db, auth.company.id, (t) =>
+        writeAudit(
+          t.tx,
+          { companyId: auth.company.id, userId: auth.user.id, client: clientOf(request) },
+          {
+            action: permission,
+            outcome: 'denied',
+            changes: { method: request.method, route: request.routeOptions.url ?? request.url },
+          },
+        ),
+      );
+    } catch (error) {
+      // The 403 still goes out; a lost audit row is an incident for the logs, not for the user.
+      request.log.error({ err: error, permission }, 'audit: could not record a denied request');
+    }
+  }
+
+  app.addHook('preParsing', async (request, _reply, payload) => {
+    if (request.is404) return payload;
+    const { access } = request.routeOptions.config;
+    // Unreachable (the onRoute check refuses such routes), but deny rather than assume.
+    if (!isRouteAccess(access)) throw new AppError('forbidden');
+
+    let resolved;
+    try {
+      resolved = await app.resolveSession(request);
+    } catch (error) {
+      if (access !== 'public') throw error;
+      request.log.warn(
+        { err: error },
+        'session lookup failed on a public route; treated as anonymous',
+      );
+      resolved = null;
+    }
+    if (resolved) {
+      request.auth = resolved.context;
+      if (resolved.setCookies.length > 0) request.authSetCookies = resolved.setCookies;
+    }
+
+    const denied = checkAccess(access, request.auth);
+    if (denied !== null && request.auth) {
+      await auditDenied(request, request.auth, denied);
+      throw new AppError('forbidden');
+    }
+    return payload;
+  });
+
+  done();
+};
+
+export default fp(accessPlugin, {
+  name: 'erp-access',
+  fastify: '5.x',
+  dependencies: ['erp-auth', 'erp-db'],
+});

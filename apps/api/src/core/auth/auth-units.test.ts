@@ -1,15 +1,16 @@
 /**
- * Unit tests of the auth building blocks that need no database: lockout counting, the guard,
- * password helpers, unique-violation detection, APP_URL config and the routes without a session.
+ * Unit tests of the auth building blocks that need no database: lockout counting, the access
+ * check, password helpers, unique-violation detection, APP_URL config and the routes without a
+ * session.
  */
 import { PASSWORD_MIN_LENGTH } from '@erp/shared';
-import type { FastifyRequest } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from '../config/env.js';
 import { buildTestApp, TEST_ENV } from '../testing.js';
+import { isUniqueViolation } from '../../db/pg-errors.js';
+import { checkAccess } from '../permissions/access.plugin.js';
 import type { AuthContext } from './auth-context.js';
-import { isUniqueViolation, USER_EMAIL_UNIQUE } from './auth.repo.js';
-import { requireAuth } from './guard.js';
+import { USER_EMAIL_UNIQUE } from './auth.repo.js';
 import {
   createMemoryLoginThrottle,
   LOGIN_LOCK_MS,
@@ -21,7 +22,7 @@ import { generateTemporaryPassword, hashPassword, passwordMatches } from './pass
 describe('memory login throttle', () => {
   function setup() {
     let now = 1_000_000;
-    const throttle = createMemoryLoginThrottle(() => now);
+    const throttle = createMemoryLoginThrottle({ now: () => now });
     return {
       throttle,
       advance: (ms: number) => {
@@ -80,8 +81,8 @@ describe('memory login throttle', () => {
   });
 });
 
-describe('requireAuth', () => {
-  const context = (mustChangePassword: boolean): AuthContext => ({
+describe('checkAccess (session, then password-change rule, then permission)', () => {
+  const context = (mustChangePassword: boolean, isAdmin = false): AuthContext => ({
     user: {
       id: '7d1f3c39-3c2c-4a0e-9a35-1c1f6c7b0b11',
       name: 'Asha',
@@ -90,26 +91,43 @@ describe('requireAuth', () => {
       mustChangePassword,
     },
     company: { id: '1b6f6f5e-8a77-4c3e-9c2b-6c0f2f0e9a01', name: 'Acme' },
+    role: { id: '3c1d7a52-58a4-4f51-8e3a-0d9b7c6a5e42', name: 'Staff', isAdmin },
+    permissions: new Set(['masters.uom.view'] as const),
     sessionId: '9c1d7a52-58a4-4f51-8e3a-0d9b7c6a5e41',
   });
-  const request = (auth: AuthContext | null) => ({ auth }) as FastifyRequest;
 
-  it('401 without a session', () => {
-    expect(() => requireAuth(request(null))).toThrow(
-      expect.objectContaining({ code: 'unauthorized', statusCode: 401 }),
-    );
+  it('public: anyone', () => {
+    expect(checkAccess('public', null)).toBeNull();
   });
 
-  it('403 password_change_required unless the route allows it', () => {
-    const pending = request(context(true));
-    expect(() => requireAuth(pending)).toThrow(
+  it('401 without a session on every other level', () => {
+    for (const access of [
+      'session',
+      'authenticated',
+      { permission: 'masters.uom.view' },
+    ] as const) {
+      expect(() => checkAccess(access, null)).toThrow(
+        expect.objectContaining({ code: 'unauthorized', statusCode: 401 }),
+      );
+    }
+  });
+
+  it("403 password_change_required unless the route is 'session'", () => {
+    expect(checkAccess('session', context(true))).toBeNull();
+    expect(() => checkAccess('authenticated', context(true))).toThrow(
       expect.objectContaining({ code: 'password_change_required', statusCode: 403 }),
     );
-    expect(requireAuth(pending, { allowPendingPasswordChange: true }).company.name).toBe('Acme');
+    expect(() => checkAccess({ permission: 'masters.uom.view' }, context(true))).toThrow(
+      expect.objectContaining({ code: 'password_change_required' }),
+    );
   });
 
-  it('returns the context of a normal session', () => {
-    expect(requireAuth(request(context(false))).user.email).toBe('asha@example.com');
+  it('returns the missing permission; Admin has every permission', () => {
+    expect(checkAccess({ permission: 'masters.uom.view' }, context(false))).toBeNull();
+    expect(checkAccess({ permission: 'masters.uom.create' }, context(false))).toBe(
+      'masters.uom.create',
+    );
+    expect(checkAccess({ permission: 'settings.users.edit' }, context(false, true))).toBeNull();
   });
 });
 
@@ -188,7 +206,7 @@ describe('auth routes without a database', () => {
     }
   });
 
-  it('health ignores a session cookie (no database lookup)', async () => {
+  it('health answers 200 to a session cookie it cannot check (no database)', async () => {
     const app = await buildTestApp();
     try {
       const response = await app.inject({

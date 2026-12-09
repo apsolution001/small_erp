@@ -16,20 +16,21 @@ function errorOf(body: unknown): ApiErrorBody['error'] {
 async function addFailingRoutes(app: FastifyInstance): Promise<void> {
   await app.register(
     (child, _options, done) => {
-      child.get('/conflict', () => {
+      const open = { config: { access: 'public' as const } };
+      child.get('/conflict', open, () => {
         throw new AppError('conflict');
       });
-      child.get('/stock', () => {
+      child.get('/stock', open, () => {
         throw new AppError('insufficient_stock', 'Only 4 KG of Steel Rod left in Main Store.', {
           available: 4,
           requested: 10,
         });
       });
-      child.get('/crash', () => {
+      child.get('/crash', open, () => {
         throw new Error(SECRET_DETAIL);
       });
-      child.post('/echo', (request) => request.body);
-      child.get('/db', (request) => {
+      child.post('/echo', open, (request) => request.body);
+      child.get('/db', open, (request) => {
         const { db } = request.server; // throws: no database is configured
         return { ok: db === request.server.db };
       });

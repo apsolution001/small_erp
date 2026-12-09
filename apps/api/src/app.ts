@@ -5,6 +5,7 @@ import { authRoutes } from './core/auth/auth.routes.js';
 import type { AppConfig } from './core/config/env.js';
 import { healthRoutes } from './core/health/health.routes.js';
 import errorsPlugin from './core/http/errors.js';
+import originCheckPlugin from './core/http/origin-check.js';
 import rateLimitPlugin from './core/http/rate-limit.js';
 import requestContextPlugin, {
   genReqId,
@@ -13,8 +14,10 @@ import requestContextPlugin, {
 } from './core/http/request-context.js';
 import securityPlugin from './core/http/security.js';
 import validationPlugin from './core/http/validation.js';
+import accessPlugin from './core/permissions/access.plugin.js';
 import redisPlugin, { createRedisClient } from './core/redis.js';
 import dbPlugin, { openDatabase, type DatabaseHandle } from './db/plugin.js';
+import { moduleRoutes } from './modules/routes.js';
 
 /** JSON bodies up to 1 MiB (Fastify's default): ERP documents are small. */
 const JSON_BODY_LIMIT_BYTES = 1024 * 1024;
@@ -67,15 +70,21 @@ export async function buildApp(
     });
     await app.register(validationPlugin);
     await app.register(securityPlugin, { webOrigins: config.WEB_ORIGIN });
+    await app.register(originCheckPlugin, {
+      allowedOrigins: [config.APP_URL, ...config.WEB_ORIGIN],
+    });
     await app.register(rateLimitPlugin, {
       max: config.RATE_LIMIT_MAX,
       timeWindowMs: config.RATE_LIMIT_WINDOW_MS,
     });
     await app.register(errorsPlugin, { exposeDebugDetails: config.NODE_ENV === 'development' });
     await app.register(authPlugin, { config });
+    // Before any route: every route registered after it must declare `config.access`.
+    await app.register(accessPlugin);
 
     await app.register(healthRoutes);
     await app.register(authRoutes);
+    await app.register(moduleRoutes);
   } catch (error) {
     // Release whatever was opened (Redis, database pool) before reporting the failure.
     await app.close().catch(() => undefined);

@@ -1,20 +1,39 @@
 /**
- * The signed-in user and their company as every handler sees them (`request.auth`).
+ * The signed-in user as every handler sees them (`request.auth`): user, company, role and the
+ * permission keys of the role, resolved ONCE per request by the access hook.
  *
- * `company.id` is the tenant of the request: future modules scope every query by it
- * (multi-tenant-rules skill). It comes only from the session, never from the request.
+ * `company.id` is the tenant of the request: every query is scoped by it (multi-tenant-rules
+ * skill). It comes only from the session, never from the request.
  */
-import type { SessionCompany, SessionResponse, SessionUser } from '@erp/shared';
+import {
+  ALL_PERMISSIONS,
+  type PermissionKey,
+  type SessionCompany,
+  type SessionResponse,
+  type SessionRole,
+  type SessionUser,
+} from '@erp/shared';
 
-export interface AuthContext {
+export interface AccessSubject {
   user: SessionUser;
   company: SessionCompany;
+  role: SessionRole;
+  /** Admin: every key of the registry. Others: their role's ticked keys. */
+  permissions: ReadonlySet<PermissionKey>;
+}
+
+export interface AuthContext extends AccessSubject {
   /** The Better Auth session row behind the cookie (change password keeps this one alive). */
   sessionId: string;
 }
 
+/** True when the subject may do `permission` (Admin may do everything). */
+export function hasPermission(subject: AccessSubject, permission: PermissionKey): boolean {
+  return subject.role.isAdmin || subject.permissions.has(permission);
+}
+
 /** The contract answer of signup, login, change password and `GET /api/auth/session`. */
-export function toSessionResponse(subject: Pick<AuthContext, 'user' | 'company'>): SessionResponse {
+export function toSessionResponse(subject: AccessSubject): SessionResponse {
   return {
     user: {
       id: subject.user.id,
@@ -24,8 +43,8 @@ export function toSessionResponse(subject: Pick<AuthContext, 'user' | 'company'>
       mustChangePassword: subject.user.mustChangePassword,
     },
     company: { id: subject.company.id, name: subject.company.name },
-    // Roles and permissions are filled in by the roles step; until then the contract defaults.
-    role: null,
-    permissions: [],
+    role: { id: subject.role.id, name: subject.role.name, isAdmin: subject.role.isAdmin },
+    // Registry order, so the answer is stable.
+    permissions: ALL_PERMISSIONS.filter((key) => subject.permissions.has(key)),
   };
 }

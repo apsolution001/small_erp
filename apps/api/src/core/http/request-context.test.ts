@@ -8,7 +8,7 @@ describe('structured logging', () => {
 
   beforeAll(async () => {
     app = await buildTestApp({ env: { LOG_LEVEL: 'info' }, deps: { logStream: logs.stream } });
-    app.post('/api/test/log', (request) => {
+    app.post('/api/test/log', { config: { access: 'public' } }, (request) => {
       request.log.info({ headers: request.headers, body: request.body }, 'test request');
       return { ok: true };
     });
