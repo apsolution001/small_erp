@@ -1,0 +1,232 @@
+/**
+ * Drizzle queries of the login system: companies, users and credentials.
+ *
+ * Users, companies and credentials are global tables (no RLS): login runs before a company is
+ * known. Everything that touches company tables (roles, permissions) runs in a transaction bound
+ * to the user's company (`enterTenantOfUser`, core/tenant/with-tenant.ts).
+ */
+import {
+  ALL_PERMISSIONS,
+  DOCUMENT_TYPES,
+  type DocumentType,
+  type PermissionKey,
+} from '@erp/shared';
+import { and, eq } from 'drizzle-orm';
+import type { Db, Tx } from '../../db/client.js';
+import {
+  account,
+  companies,
+  documentPrefixes,
+  rolePermissions,
+  roles,
+  user,
+} from '../../db/schema/index.js';
+import { enterTenantOfUser, type TenantTx } from '../tenant/with-tenant.js';
+import type { AccessSubject } from './auth-context.js';
+
+/** Better Auth's provider id for email + password accounts. */
+export const CREDENTIAL_PROVIDER = 'credential';
+
+/** Postgres constraint behind "this email already has an account". */
+export const USER_EMAIL_UNIQUE = 'user_email_unique';
+
+type Queryable = Db | Tx;
+
+const KNOWN_PERMISSIONS: ReadonlySet<string> = new Set(ALL_PERMISSIONS);
+
+export async function insertCompany(tx: Tx, name: string): Promise<string> {
+  const [company] = await tx.insert(companies).values({ name }).returning({ id: companies.id });
+  if (!company) throw new Error('Company insert returned no row');
+  return company.id;
+}
+
+/**
+ * One row per document type with its default number prefix (`DOCUMENT_TYPES`, document-numbering
+ * skill) for a new company. `t` is the sign-up transaction, already bound to that company
+ * (`document_prefixes` is behind RLS).
+ */
+export async function insertDefaultDocumentPrefixes(t: TenantTx): Promise<void> {
+  const types = Object.keys(DOCUMENT_TYPES) as DocumentType[];
+  await t.tx.insert(documentPrefixes).values(
+    types.map((documentType) => ({
+      companyId: t.companyId,
+      documentType,
+      prefix: DOCUMENT_TYPES[documentType].defaultPrefix,
+    })),
+  );
+}
+
+export interface NewUser {
+  companyId: string;
+  roleId: string;
+  name: string;
+  email: string;
+  mobile: string | null;
+  passwordHash: string;
+  mustChangePassword: boolean;
+}
+
+/** Creates a user and their email + password credential. Returns the user id. */
+export async function insertUserWithCredential(tx: Tx, input: NewUser): Promise<string> {
+  const [created] = await tx
+    .insert(user)
+    .values({
+      name: input.name,
+      email: input.email,
+      mobile: input.mobile,
+      companyId: input.companyId,
+      roleId: input.roleId,
+      mustChangePassword: input.mustChangePassword,
+    })
+    .returning({ id: user.id });
+  if (!created) throw new Error('User insert returned no row');
+  await tx.insert(account).values({
+    accountId: created.id,
+    providerId: CREDENTIAL_PROVIDER,
+    userId: created.id,
+    password: input.passwordHash,
+  });
+  return created.id;
+}
+
+export interface LoginCandidate {
+  userId: string;
+  companyId: string;
+  isActive: boolean;
+  /** Null when the user has no email + password credential. */
+  passwordHash: string | null;
+}
+
+export async function findLoginCandidate(
+  db: Queryable,
+  email: string,
+): Promise<LoginCandidate | null> {
+  const [found] = await db
+    .select({
+      userId: user.id,
+      companyId: user.companyId,
+      isActive: user.isActive,
+      passwordHash: account.password,
+    })
+    .from(user)
+    .leftJoin(
+      account,
+      and(eq(account.userId, user.id), eq(account.providerId, CREDENTIAL_PROVIDER)),
+    )
+    .where(eq(user.email, email))
+    .limit(1);
+  return found ?? null;
+}
+
+export async function findPasswordHash(db: Queryable, userId: string): Promise<string | null> {
+  const [found] = await db
+    .select({ hash: account.password })
+    .from(account)
+    .where(and(eq(account.userId, userId), eq(account.providerId, CREDENTIAL_PROVIDER)))
+    .limit(1);
+  return found?.hash ?? null;
+}
+
+export async function findUserIdByEmail(
+  db: Queryable,
+  email: string,
+): Promise<{ id: string; companyId: string; isActive: boolean } | null> {
+  const [found] = await db
+    .select({ id: user.id, companyId: user.companyId, isActive: user.isActive })
+    .from(user)
+    .where(eq(user.email, email))
+    .limit(1);
+  return found ?? null;
+}
+
+export type SessionSubject = AccessSubject & { isActive: boolean };
+
+/**
+ * The user, company, role and permissions, as the session needs them. `tx` must already be bound
+ * to the user's company (roles are behind RLS).
+ */
+export async function loadSessionSubjectIn(tx: Tx, userId: string): Promise<SessionSubject | null> {
+  const [found] = await tx
+    .select({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      mobile: user.mobile,
+      mustChangePassword: user.mustChangePassword,
+      isActive: user.isActive,
+      companyId: companies.id,
+      companyName: companies.name,
+      roleId: roles.id,
+      roleName: roles.name,
+      roleIsAdmin: roles.isAdmin,
+    })
+    .from(user)
+    .innerJoin(companies, eq(companies.id, user.companyId))
+    .innerJoin(roles, and(eq(roles.id, user.roleId), eq(roles.companyId, user.companyId)))
+    .where(eq(user.id, userId))
+    .limit(1);
+  if (!found) return null;
+
+  let permissions: ReadonlySet<PermissionKey>;
+  if (found.roleIsAdmin) {
+    permissions = new Set(ALL_PERMISSIONS);
+  } else {
+    const rows = await tx
+      .select({ permission: rolePermissions.permission })
+      .from(rolePermissions)
+      .where(eq(rolePermissions.roleId, found.roleId));
+    // A key removed from the registry later is ignored, never sent to the browser.
+    permissions = new Set(
+      rows
+        .map((row) => row.permission)
+        .filter((key): key is PermissionKey => KNOWN_PERMISSIONS.has(key)),
+    );
+  }
+  return {
+    user: {
+      id: found.id,
+      name: found.name,
+      email: found.email,
+      mobile: found.mobile,
+      mustChangePassword: found.mustChangePassword,
+    },
+    company: { id: found.companyId, name: found.companyName },
+    role: { id: found.roleId, name: found.roleName, isAdmin: found.roleIsAdmin },
+    permissions,
+    isActive: found.isActive,
+  };
+}
+
+/** `loadSessionSubjectIn` in its own transaction bound to the user's company. */
+export function loadSessionSubject(db: Db, userId: string): Promise<SessionSubject | null> {
+  return db.transaction(async (tx) => {
+    const companyId = await enterTenantOfUser(tx, userId);
+    return companyId === null ? null : loadSessionSubjectIn(tx, userId);
+  });
+}
+
+/**
+ * Stores a new password hash and the `must_change_password` flag in one go. Creates the credential
+ * row when the user has none (a user created without a password can still be given one).
+ */
+export async function setPassword(
+  tx: Tx,
+  userId: string,
+  passwordHash: string,
+  mustChangePassword: boolean,
+): Promise<void> {
+  const updated = await tx
+    .update(account)
+    .set({ password: passwordHash })
+    .where(and(eq(account.userId, userId), eq(account.providerId, CREDENTIAL_PROVIDER)))
+    .returning({ id: account.id });
+  if (updated.length === 0) {
+    await tx.insert(account).values({
+      accountId: userId,
+      providerId: CREDENTIAL_PROVIDER,
+      userId,
+      password: passwordHash,
+    });
+  }
+  await tx.update(user).set({ mustChangePassword }).where(eq(user.id, userId));
+}

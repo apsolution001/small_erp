@@ -1,0 +1,43 @@
+/**
+ * The document behind a stock ledger row: its type's name (`goodsReceipt` → "Goods Receipt", from
+ * the shared `DOCUMENT_TYPES`) and, for types that have a screen, its View page and the permission
+ * needed to open it. Pure, unit-tested.
+ *
+ * Stock is moved by GRN and purchase return (purchase) and opening stock and adjustment (inventory).
+ * A type without a screen yet (sales, production …) shows its name and number, without a link.
+ */
+import { DOCUMENT_TYPES, type DocumentType, type PermissionKey } from '@erp/shared';
+import { goodsReceiptPaths } from '@/modules/purchase/receipt/receipt.api';
+import { purchaseReturnPaths } from '@/modules/purchase/return/return.api';
+import { stockAdjustmentPaths } from '../adjustment/adjustment.api';
+import { openingStockPaths } from '../opening-stock/opening-stock.api';
+
+interface DocumentPage {
+  readonly permission: PermissionKey;
+  readonly view: (id: string) => string;
+}
+
+const DOCUMENT_PAGES: Partial<Record<DocumentType, DocumentPage>> = {
+  openingStock: { permission: 'inventory.openingStock.view', view: openingStockPaths.view },
+  stockAdjustment: { permission: 'inventory.adjustment.view', view: stockAdjustmentPaths.view },
+  goodsReceipt: { permission: 'purchase.receipt.view', view: goodsReceiptPaths.view },
+  purchaseReturn: { permission: 'purchase.return.view', view: purchaseReturnPaths.view },
+};
+
+function isDocumentType(value: string): value is DocumentType {
+  return Object.hasOwn(DOCUMENT_TYPES, value);
+}
+
+/** "Goods Receipt" for `goodsReceipt`; an unknown key is shown as it came (like the CSV export). */
+export function documentTypeLabel(documentType: string): string {
+  return isDocumentType(documentType) ? DOCUMENT_TYPES[documentType].label : documentType;
+}
+
+/** The View page of a ledger row's document, or `null` when its type has no screen. */
+export function ledgerDocumentPage(
+  documentType: string,
+  documentId: string,
+): { readonly to: string; readonly permission: PermissionKey } | null {
+  const page = isDocumentType(documentType) ? DOCUMENT_PAGES[documentType] : undefined;
+  return page === undefined ? null : { to: page.view(documentId), permission: page.permission };
+}

@@ -1,0 +1,104 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796810109647,
+      "tag": "0000_companies_and_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796812202778,
+      "tag": "0001_extensions_and_app_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796812214028,
+      "tag": "0002_roles_audit_uoms",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796812225524,
+      "tag": "0003_tenant_security_and_role_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796812255008,
+      "tag": "0004_user_role_required",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796813682144,
+      "tag": "0005_masters_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796813688298,
+      "tag": "0006_masters_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796814283561,
+      "tag": "0007_engines_and_crm_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796814293389,
+      "tag": "0008_engines_and_crm_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796815410489,
+      "tag": "0009_crm_permissions_for_managers",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796815624380,
+      "tag": "0010_thin_ezekiel",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796816168767,
+      "tag": "0011_purchase_and_inventory_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796816170253,
+      "tag": "0012_purchase_and_inventory_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796816395295,
+      "tag": "0013_purchase_inventory_permissions_for_managers",
+      "breakpoints": true
+    }
+  ]
+}

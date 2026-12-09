@@ -1,0 +1,242 @@
+import { INDIAN_STATES, type Supplier } from '@erp/shared';
+import { useNavigate } from 'react-router';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { FieldGroup } from '@/components/ui/field';
+import { useAppForm } from '@/core/forms/app-form';
+import { applyServerFieldErrors } from '@/core/forms/field-errors';
+import { FormAlert } from '@/core/forms/FormAlert';
+import { recordOptions } from '@/core/forms/select-options';
+import { serverFormErrors, type ServerFormErrorOptions } from '@/core/forms/server-errors';
+import { PageHeader } from '@/core/page/PageHeader';
+import { PageQueryState } from '@/core/page/PageQueryState';
+import { useRecordId } from '@/core/page/record-id';
+import { paymentTermApi } from '../payment-term/payment-term.api';
+import { supplierApi, supplierPaths, type SupplierRequest } from './supplier.api';
+
+/**
+ * Form values: the text the user typed (the backend trims, upper-cases and validates). The address
+ * is nested like the API body, so a server error on `address.stateCode` lands on that field.
+ * `paymentTermId` is `''` when none is chosen.
+ */
+interface SupplierFormValues {
+  code: string;
+  name: string;
+  contactPerson: string;
+  mobile: string;
+  email: string;
+  gstin: string;
+  address: { address: string; city: string; stateCode: string; pincode: string };
+  paymentTermId: string;
+}
+
+const ERRORS: ServerFormErrorOptions = {
+  fields: [
+    'code',
+    'name',
+    'contactPerson',
+    'mobile',
+    'email',
+    'gstin',
+    'address.address',
+    'address.city',
+    'address.stateCode',
+    'address.pincode',
+    'paymentTermId',
+  ],
+};
+
+/** States / union territories from the backend's fixed list, e.g. "27 — Maharashtra". */
+const STATE_OPTIONS = recordOptions(INDIAN_STATES, { withKey: true });
+
+function emptyValues(code: string): SupplierFormValues {
+  return {
+    code,
+    name: '',
+    contactPerson: '',
+    mobile: '',
+    email: '',
+    gstin: '',
+    address: { address: '', city: '', stateCode: '', pincode: '' },
+    paymentTermId: '',
+  };
+}
+
+function toFormValues(supplier: Supplier): SupplierFormValues {
+  return {
+    code: supplier.code,
+    name: supplier.name,
+    contactPerson: supplier.contactPerson ?? '',
+    mobile: supplier.mobile ?? '',
+    email: supplier.email ?? '',
+    gstin: supplier.gstin ?? '',
+    address: {
+      address: supplier.address.address ?? '',
+      city: supplier.address.city ?? '',
+      stateCode: supplier.address.stateCode,
+      pincode: supplier.address.pincode ?? '',
+    },
+    paymentTermId: supplier.paymentTerm?.id ?? '',
+  };
+}
+
+/** The body of a save. The payment term is optional: none chosen is sent as `null`. */
+function toRequest(values: SupplierFormValues): SupplierRequest {
+  return { ...values, paymentTermId: values.paymentTermId === '' ? null : values.paymentTermId };
+}
+
+/**
+ * `/masters/suppliers/new`: the code is prefilled with the suggested next code (editable). If the
+ * suggestion cannot be loaded the form still opens with an empty code, so the user can type one.
+ */
+export function SupplierCreatePage() {
+  const nextCode = supplierApi.useNextCode();
+
+  if (nextCode.isPending) {
+    return (
+      <PageQueryState query={nextCode} backTo={supplierPaths.list} backLabel="All suppliers" />
+    );
+  }
+  return <SupplierForm supplier={null} suggestedCode={nextCode.data?.code ?? ''} />;
+}
+
+/** `/masters/suppliers/:id/edit`: loads the supplier, then the same form. */
+export function SupplierEditPage() {
+  const id = useRecordId();
+  const query = supplierApi.useRecord(id);
+
+  if (id === null || query.data === undefined) {
+    return (
+      <PageQueryState
+        query={id === null ? null : query}
+        backTo={supplierPaths.list}
+        backLabel="All suppliers"
+      />
+    );
+  }
+  // Keyed by id: the form starts from this record's values and is not reset by refetches.
+  return <SupplierForm key={query.data.id} supplier={query.data} suggestedCode="" />;
+}
+
+/** Create + edit form, one Card per section. After saving, the supplier's View page opens. */
+function SupplierForm({
+  supplier,
+  suggestedCode,
+}: {
+  supplier: Supplier | null;
+  suggestedCode: string;
+}) {
+  const navigate = useNavigate();
+  const create = supplierApi.useCreate();
+  const update = supplierApi.useUpdate(supplier?.id ?? '');
+  const save = supplier === null ? create : update;
+  const form = useAppForm({
+    defaultValues: supplier === null ? emptyValues(suggestedCode) : toFormValues(supplier),
+    onSubmit: async ({ value, formApi }) => {
+      let saved: Supplier;
+      try {
+        saved = await save.mutateAsync(toRequest(value));
+      } catch (error) {
+        applyServerFieldErrors(formApi, serverFormErrors(error, ERRORS).fields);
+        return;
+      }
+      await navigate(supplierPaths.view(saved.id), { replace: true });
+    },
+  });
+  const formError = save.isError ? serverFormErrors(save.error, ERRORS).form : null;
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-4">
+      <PageHeader title={supplier === null ? 'New supplier' : `Edit ${supplier.code}`} />
+      <form.AppForm>
+        <form.Form>
+          <div className="flex flex-col gap-4">
+            <FormAlert message={formError} />
+            <Card>
+              <CardHeader>
+                <CardTitle>Details</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <FieldGroup>
+                  <form.AppField name="code">
+                    {(field) => (
+                      <field.TextField
+                        label="Code"
+                        required
+                        description="Suggested automatically; you may change it."
+                      />
+                    )}
+                  </form.AppField>
+                  <form.AppField name="name">
+                    {(field) => <field.TextField label="Name" required />}
+                  </form.AppField>
+                  <form.AppField name="contactPerson">
+                    {(field) => <field.TextField label="Contact person" />}
+                  </form.AppField>
+                  <form.AppField name="mobile">
+                    {(field) => <field.TextField label="Mobile" type="tel" />}
+                  </form.AppField>
+                  <form.AppField name="email">
+                    {(field) => <field.TextField label="Email" type="email" />}
+                  </form.AppField>
+                  <form.AppField name="gstin">
+                    {(field) => <field.TextField label="GSTIN" />}
+                  </form.AppField>
+                </FieldGroup>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Address</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <FieldGroup>
+                  <form.AppField name="address.address">
+                    {(field) => <field.TextareaField label="Address" />}
+                  </form.AppField>
+                  <form.AppField name="address.city">
+                    {(field) => <field.TextField label="City" />}
+                  </form.AppField>
+                  <form.AppField name="address.stateCode">
+                    {(field) => (
+                      <field.SelectField
+                        label="State"
+                        options={STATE_OPTIONS}
+                        placeholder="Choose a state"
+                        required
+                      />
+                    )}
+                  </form.AppField>
+                  <form.AppField name="address.pincode">
+                    {(field) => <field.TextField label="Pincode" />}
+                  </form.AppField>
+                </FieldGroup>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Payment term</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <FieldGroup>
+                  <form.AppField name="paymentTermId">
+                    {(field) => (
+                      <field.ComboboxField
+                        label="Payment term"
+                        source={paymentTermApi.options}
+                        placeholder="Choose a payment term"
+                        clearable
+                      />
+                    )}
+                  </form.AppField>
+                </FieldGroup>
+              </CardContent>
+            </Card>
+            <form.FormActions
+              cancelTo={supplier === null ? supplierPaths.list : supplierPaths.view(supplier.id)}
+            />
+          </div>
+        </form.Form>
+      </form.AppForm>
+    </div>
+  );
+}

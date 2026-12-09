@@ -1,0 +1,154 @@
+import { createBrowserRouter, type RouteObject } from 'react-router';
+import { leadRoutes } from '@/modules/crm/lead/lead.routes';
+import { contactRoutes } from '@/modules/crm/contact/contact.routes';
+import { followUpRoutes } from '@/modules/crm/follow-up/follow-up.routes';
+import { opportunityRoutes } from '@/modules/crm/opportunity/opportunity.routes';
+import { purchaseOrderRoutes } from '@/modules/purchase/order/order.routes';
+import { goodsReceiptRoutes } from '@/modules/purchase/receipt/receipt.routes';
+import { purchaseBillRoutes } from '@/modules/purchase/bill/bill.routes';
+import { purchaseReturnRoutes } from '@/modules/purchase/return/return.routes';
+import { openingStockRoutes } from '@/modules/inventory/opening-stock/opening-stock.routes';
+import { stockAdjustmentRoutes } from '@/modules/inventory/adjustment/adjustment.routes';
+import { stockLedgerRoutes } from '@/modules/inventory/stock-ledger/stock-ledger.routes';
+import { stockOnHandRoutes } from '@/modules/inventory/stock-on-hand/stock-on-hand.routes';
+import { lowStockRoutes } from '@/modules/inventory/low-stock/low-stock.routes';
+import { customerRoutes } from '@/modules/masters/customer/customer.routes';
+import { itemRoutes } from '@/modules/masters/item/item.routes';
+import { paymentTermRoutes } from '@/modules/masters/payment-term/payment-term.routes';
+import { supplierRoutes } from '@/modules/masters/supplier/supplier.routes';
+import { uomRoutes } from '@/modules/masters/uom/uom.routes';
+import { warehouseRoutes } from '@/modules/masters/warehouse/warehouse.routes';
+import { companySettingsRoutes } from '@/modules/settings/company/company.routes';
+import { roleRoutes } from '@/modules/settings/roles/roles.routes';
+import { userRoutes } from '@/modules/settings/users/users.routes';
+import { AuthLayout } from './auth/AuthLayout';
+import { ChangePasswordPage } from './auth/ChangePasswordPage';
+import { SessionLoading } from './auth/components/SessionLoading';
+import { GuestOnly } from './auth/GuestOnly';
+import { LoginPage } from './auth/LoginPage';
+import { RequireSession } from './auth/RequireSession';
+import { SignupPage } from './auth/SignupPage';
+import type { RouteHandle } from './layout/breadcrumbs';
+import { AppLayout } from './layout/AppLayout';
+import { HomePage } from './pages/HomePage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { RouteErrorPage } from './pages/RouteErrorPage';
+
+/**
+ * The route table. Each feature exports its routes (`<feature>.routes.tsx`, pages lazy-loaded so
+ * every screen is its own chunk) and is added under its module group here; its menu entry is in
+ * `layout/menu.ts`. A route's `handle.breadcrumb` is its breadcrumb label.
+ *
+ * Guards wrap the layouts, so nothing of a page renders before the session is known:
+ * - `GuestOnly` (login, sign-up): a logged-in user goes on to the app.
+ * - `RequireSession passwordChangeRoute` (change password): logged in, even while the password
+ *   must be changed.
+ * - `RequireSession` (the app): logged in, and the password does not have to be changed.
+ * - `RequirePermission` (inside a feature): the user's role allows the screen or action, else 403.
+ */
+export const routes: RouteObject[] = [
+  {
+    // Shown while a lazy page of the first URL loads, and when a page fails to render or load.
+    HydrateFallback: SessionLoading,
+    ErrorBoundary: RouteErrorPage,
+    children: [
+      {
+        element: <GuestOnly />,
+        children: [
+          {
+            element: <AuthLayout />,
+            children: [
+              { path: 'login', element: <LoginPage /> },
+              { path: 'signup', element: <SignupPage /> },
+            ],
+          },
+        ],
+      },
+      {
+        element: <RequireSession passwordChangeRoute />,
+        children: [
+          {
+            element: <AuthLayout />,
+            children: [{ path: 'change-password', element: <ChangePasswordPage /> }],
+          },
+        ],
+      },
+      {
+        element: <RequireSession />,
+        children: [
+          {
+            element: <AppLayout />,
+            children: [
+              { index: true, element: <HomePage /> },
+              {
+                path: 'masters',
+                handle: { breadcrumb: 'Masters', breadcrumbLink: false } satisfies RouteHandle,
+                // `/masters` alone is not a page.
+                children: [
+                  { index: true, element: <NotFoundPage /> },
+                  uomRoutes,
+                  itemRoutes,
+                  customerRoutes,
+                  supplierRoutes,
+                  paymentTermRoutes,
+                  warehouseRoutes,
+                ],
+              },
+              {
+                path: 'crm',
+                handle: { breadcrumb: 'CRM', breadcrumbLink: false } satisfies RouteHandle,
+                // `/crm` alone is not a page.
+                children: [
+                  { index: true, element: <NotFoundPage /> },
+                  leadRoutes,
+                  contactRoutes,
+                  followUpRoutes,
+                  opportunityRoutes,
+                ],
+              },
+              {
+                path: 'purchase',
+                handle: { breadcrumb: 'Purchase', breadcrumbLink: false } satisfies RouteHandle,
+                // `/purchase` alone is not a page.
+                children: [
+                  { index: true, element: <NotFoundPage /> },
+                  purchaseOrderRoutes,
+                  goodsReceiptRoutes,
+                  purchaseBillRoutes,
+                  purchaseReturnRoutes,
+                ],
+              },
+              {
+                path: 'inventory',
+                handle: { breadcrumb: 'Inventory', breadcrumbLink: false } satisfies RouteHandle,
+                // `/inventory` alone is not a page.
+                children: [
+                  { index: true, element: <NotFoundPage /> },
+                  openingStockRoutes,
+                  stockAdjustmentRoutes,
+                  stockLedgerRoutes,
+                  stockOnHandRoutes,
+                  lowStockRoutes,
+                ],
+              },
+              {
+                path: 'settings',
+                handle: { breadcrumb: 'Settings', breadcrumbLink: false } satisfies RouteHandle,
+                // `/settings` alone is not a page.
+                children: [
+                  { index: true, element: <NotFoundPage /> },
+                  companySettingsRoutes,
+                  userRoutes,
+                  roleRoutes,
+                ],
+              },
+              { path: '*', element: <NotFoundPage /> },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+];
+
+export const router = createBrowserRouter(routes);

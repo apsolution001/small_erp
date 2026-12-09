@@ -1,0 +1,168 @@
+/**
+ * The sidebar menu: ONE config for every screen. Adding a screen is one line in `MENU_ENTRIES`
+ * (its SCREENS key, path and icon); set `built: true` in the same commit that adds its routes.
+ *
+ * Owner rule: the menu shows only screens that are built AND that the user can view
+ * (`<screen>.view`; Admin has all). A group with no visible entry is hidden. Groups follow the ERP
+ * order: Masters → CRM → Sales → Purchase → Inventory → Accounts → Production → Settings. An entry's
+ * group and label come from the shared SCREENS registry, so they are never written twice.
+ */
+import { SCREENS, type ScreenKey } from '@erp/shared';
+import {
+  BookOpenText,
+  Boxes,
+  Building2,
+  CalendarClock,
+  Contact,
+  Kanban,
+  LayoutDashboard,
+  Package,
+  PackageCheck,
+  PackagePlus,
+  ReceiptText,
+  Ruler,
+  ShieldCheck,
+  ShoppingCart,
+  SlidersHorizontal,
+  Target,
+  TriangleAlert,
+  Truck,
+  Undo2,
+  UserRound,
+  Users,
+  Warehouse,
+  type LucideIcon,
+} from 'lucide-react';
+import { useLowStockCount } from '@/modules/inventory/low-stock/use-low-stock-count';
+import { canViewScreen, type PermissionSubject } from '../permissions/permissions';
+
+export type MenuGroupId =
+  'masters' | 'crm' | 'sales' | 'purchase' | 'inventory' | 'accounts' | 'production' | 'settings';
+
+export interface MenuGroup {
+  readonly id: MenuGroupId;
+  readonly label: string;
+}
+
+/** Menu groups in ERP order. */
+export const MENU_GROUPS: readonly MenuGroup[] = [
+  { id: 'masters', label: 'Masters' },
+  { id: 'crm', label: 'CRM' },
+  { id: 'sales', label: 'Sales' },
+  { id: 'purchase', label: 'Purchase' },
+  { id: 'inventory', label: 'Inventory' },
+  { id: 'accounts', label: 'Accounts' },
+  { id: 'production', label: 'Production' },
+  { id: 'settings', label: 'Settings' },
+];
+
+export interface MenuEntry {
+  readonly screen: ScreenKey;
+  readonly path: string;
+  readonly icon: LucideIcon;
+  /** False until the screen's routes exist; unbuilt screens never show. */
+  readonly built: boolean;
+  /** Optional count shown on the menu entry (a hook; undefined or 0 = no badge). */
+  readonly useBadge?: () => number | undefined;
+}
+
+/** Every screen of the menu, in display order within its group. */
+export const MENU_ENTRIES: readonly MenuEntry[] = [
+  { screen: 'masters.customer', path: '/masters/customers', icon: UserRound, built: true },
+  { screen: 'masters.supplier', path: '/masters/suppliers', icon: Truck, built: true },
+  { screen: 'masters.item', path: '/masters/items', icon: Package, built: true },
+  { screen: 'masters.uom', path: '/masters/uoms', icon: Ruler, built: true },
+  { screen: 'masters.warehouse', path: '/masters/warehouses', icon: Warehouse, built: true },
+  {
+    screen: 'masters.paymentTerm',
+    path: '/masters/payment-terms',
+    icon: CalendarClock,
+    built: true,
+  },
+  { screen: 'crm.lead', path: '/crm/leads', icon: Target, built: true },
+  { screen: 'crm.contact', path: '/crm/contacts', icon: Contact, built: true },
+  { screen: 'crm.followUp', path: '/crm/follow-ups', icon: CalendarClock, built: true },
+  { screen: 'crm.opportunity', path: '/crm/opportunities', icon: Kanban, built: true },
+  { screen: 'purchase.order', path: '/purchase/orders', icon: ShoppingCart, built: true },
+  { screen: 'purchase.receipt', path: '/purchase/receipts', icon: PackageCheck, built: true },
+  { screen: 'purchase.bill', path: '/purchase/bills', icon: ReceiptText, built: true },
+  { screen: 'purchase.return', path: '/purchase/returns', icon: Undo2, built: true },
+  {
+    screen: 'inventory.openingStock',
+    path: '/inventory/opening-stock',
+    icon: PackagePlus,
+    built: true,
+  },
+  {
+    screen: 'inventory.adjustment',
+    path: '/inventory/adjustments',
+    icon: SlidersHorizontal,
+    built: true,
+  },
+  {
+    screen: 'inventory.stockLedger',
+    path: '/inventory/stock-ledger',
+    icon: BookOpenText,
+    built: true,
+  },
+  { screen: 'inventory.stockOnHand', path: '/inventory/stock-on-hand', icon: Boxes, built: true },
+  {
+    screen: 'inventory.lowStock',
+    path: '/inventory/low-stock',
+    icon: TriangleAlert,
+    built: true,
+    useBadge: useLowStockCount,
+  },
+  { screen: 'masters.company', path: '/settings/company', icon: Building2, built: true },
+  { screen: 'settings.users', path: '/settings/users', icon: Users, built: true },
+  { screen: 'settings.roles', path: '/settings/roles', icon: ShieldCheck, built: true },
+];
+
+/** The home page sits above the groups and is shown to every logged-in user. */
+export const HOME_MENU_ITEM = { label: 'Dashboard', path: '/', icon: LayoutDashboard } as const;
+
+export interface VisibleMenuItem {
+  readonly screen: ScreenKey;
+  readonly label: string;
+  readonly path: string;
+  readonly icon: LucideIcon;
+  readonly useBadge?: () => number | undefined;
+}
+
+export interface VisibleMenuGroup extends MenuGroup {
+  readonly items: readonly VisibleMenuItem[];
+}
+
+/** The menu group of a screen (from SCREENS; compile error if a group is missing here). */
+export function screenMenuGroup(screen: ScreenKey): MenuGroupId {
+  return SCREENS[screen].group;
+}
+
+/** The groups and entries this user sees: built + viewable entries, groups without one dropped. */
+export function visibleMenu(
+  session: PermissionSubject | null | undefined,
+  entries: readonly MenuEntry[] = MENU_ENTRIES,
+  groups: readonly MenuGroup[] = MENU_GROUPS,
+): VisibleMenuGroup[] {
+  const shown = entries.filter((entry) => entry.built && canViewScreen(session, entry.screen));
+  return groups
+    .map((group) => ({
+      ...group,
+      items: shown
+        .filter((entry) => screenMenuGroup(entry.screen) === group.id)
+        .map((entry) => ({
+          screen: entry.screen,
+          label: SCREENS[entry.screen].label,
+          path: entry.path,
+          icon: entry.icon,
+          ...(entry.useBadge ? { useBadge: entry.useBadge } : {}),
+        })),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+/** A menu link is active on its own page and every page below it (`/masters/uoms/123/edit`). */
+export function isMenuPathActive(pathname: string, path: string): boolean {
+  if (path === '/') return pathname === '/';
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
