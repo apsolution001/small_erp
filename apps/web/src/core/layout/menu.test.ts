@@ -108,9 +108,11 @@ describe('the menu config', () => {
         '/crm/contacts',
         '/crm/follow-ups',
         '/crm/opportunities',
+        '/purchase/orders',
+        '/purchase/receipts',
       ]),
     );
-    expect(paths).toHaveLength(13);
+    expect(paths).toHaveLength(15);
   });
 });
 

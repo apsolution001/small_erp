@@ -80,8 +80,8 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
   { screen: 'crm.contact', path: '/crm/contacts', icon: Contact, built: true },
   { screen: 'crm.followUp', path: '/crm/follow-ups', icon: CalendarClock, built: true },
   { screen: 'crm.opportunity', path: '/crm/opportunities', icon: Kanban, built: true },
-  { screen: 'purchase.order', path: '/purchase/orders', icon: ShoppingCart, built: false },
-  { screen: 'purchase.receipt', path: '/purchase/receipts', icon: PackageCheck, built: false },
+  { screen: 'purchase.order', path: '/purchase/orders', icon: ShoppingCart, built: true },
+  { screen: 'purchase.receipt', path: '/purchase/receipts', icon: PackageCheck, built: true },
   { screen: 'purchase.bill', path: '/purchase/bills', icon: ReceiptText, built: false },
   { screen: 'purchase.return', path: '/purchase/returns', icon: Undo2, built: false },
   {
