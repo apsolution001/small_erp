@@ -64,6 +64,13 @@
       "when": 1796814293389,
       "tag": "0008_engines_and_crm_security",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796815410489,
+      "tag": "0009_crm_permissions_for_managers",
+      "breakpoints": true
     }
   ]
 }

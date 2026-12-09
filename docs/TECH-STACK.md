@@ -40,6 +40,7 @@
 | PDF (invoice, PO, challan) | Headless Chromium (Playwright) with HTML/CSS templates | Templates with the organization's logo |
 | Excel import / export | exceljs | Upload masters and opening stock (Basic ERP feature) |
 | File storage (logos, PDFs, uploads) | **Our own server disk** | No Cloudflare R2, no AWS S3 |
+| File upload | **@fastify/multipart** (official Fastify plugin, exact version) | Company logo now; Excel import and attachments later. Size and type limits set per route |
 | Tests | Vitest (unit + integration) + Playwright (e2e) | Same tools for frontend and API |
 | Marketing website | **Astro** + Tailwind CSS, static output, in `apps/site` | **Display only** (product, features, pricing, contact). Fast and good for Google search. No login, data or business logic: sign-up and login buttons link to the React app, and any form posts to the Fastify API |
 | Hosting | Own VPS, Docker Compose, Nginx + Let's Encrypt | Same as our other apps |
@@ -144,3 +145,4 @@ Versions: the latest stable version at build time, pinned in `package.json`.
 | 2026-12-09 | Added the **Astro** marketing website (`apps/site`, display only). Made "no Redux / no global store" explicit. |
 | 2026-12-09 | Added **TanStack Table** for list screens (shadcn Data Table). UI rule: shadcn first, shadcn default spacing. |
 | 2026-12-09 | Tooling fixed (same as NestingWebApp): pnpm, ESLint + Prettier, React Router, tsx, postgres.js, ioredis, Fastify helmet/cors/rate-limit, lucide-react, date-fns. |
+| 2026-12-09 | Added **@fastify/multipart** for file uploads (owner approved; company logo first). |

@@ -20,6 +20,16 @@ export const sortDirectionSchema = z.enum(['asc', 'desc']);
  * Each list narrows `sort` to its own sortable columns with `listQuerySchema(['code','name'])`.
  */
 export function listQuerySchema<const S extends readonly [string, ...string[]]>(sortable: S) {
+  return pageQuerySchema(sortable).extend({
+    status: activeFilterSchema.default('active'),
+  });
+}
+
+/**
+ * Paging, search and sort WITHOUT the active/inactive filter: for lists of work records (CRM
+ * leads, follow-ups…) that have their own status field. Same rules as `listQuerySchema`.
+ */
+export function pageQuerySchema<const S extends readonly [string, ...string[]]>(sortable: S) {
   return z.object({
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce
@@ -31,7 +41,6 @@ export function listQuerySchema<const S extends readonly [string, ...string[]]>(
     q: z.string().trim().max(100).optional(),
     sort: z.enum(sortable).optional(),
     dir: sortDirectionSchema.default('asc'),
-    status: activeFilterSchema.default('active'),
   });
 }
 

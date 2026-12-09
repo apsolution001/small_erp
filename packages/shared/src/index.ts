@@ -11,3 +11,4 @@ export * from './masters/parties.js';
 export * from './masters/uom.js';
 export * from './masters/warehouse-payment-term.js';
 export * from './settings/users-roles.js';
+export * from './crm/crm.js';

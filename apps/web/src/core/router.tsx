@@ -1,4 +1,8 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
+import { leadRoutes } from '@/modules/crm/lead/lead.routes';
+import { contactRoutes } from '@/modules/crm/contact/contact.routes';
+import { followUpRoutes } from '@/modules/crm/follow-up/follow-up.routes';
+import { opportunityRoutes } from '@/modules/crm/opportunity/opportunity.routes';
 import { customerRoutes } from '@/modules/masters/customer/customer.routes';
 import { itemRoutes } from '@/modules/masters/item/item.routes';
 import { paymentTermRoutes } from '@/modules/masters/payment-term/payment-term.routes';
@@ -79,6 +83,18 @@ export const routes: RouteObject[] = [
                   supplierRoutes,
                   paymentTermRoutes,
                   warehouseRoutes,
+                ],
+              },
+              {
+                path: 'crm',
+                handle: { breadcrumb: 'CRM', breadcrumbLink: false } satisfies RouteHandle,
+                // `/crm` alone is not a page.
+                children: [
+                  { index: true, element: <NotFoundPage /> },
+                  leadRoutes,
+                  contactRoutes,
+                  followUpRoutes,
+                  opportunityRoutes,
                 ],
               },
               {

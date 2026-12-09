@@ -30,7 +30,7 @@ const MASTER_ACTIONS = [
 
 export interface ScreenDefinition {
   /** Menu group the screen belongs to. */
-  readonly group: 'masters' | 'settings';
+  readonly group: 'masters' | 'crm' | 'settings';
   readonly label: string;
   readonly actions: readonly PermissionAction[];
 }
@@ -47,6 +47,22 @@ export const SCREENS = {
   'masters.uom': { group: 'masters', label: 'Units (UOM)', actions: MASTER_ACTIONS },
   'masters.warehouse': { group: 'masters', label: 'Warehouses', actions: MASTER_ACTIONS },
   'masters.paymentTerm': { group: 'masters', label: 'Payment terms', actions: MASTER_ACTIONS },
+  'crm.lead': { group: 'crm', label: 'Leads', actions: ['view', 'create', 'edit', 'export'] },
+  'crm.contact': {
+    group: 'crm',
+    label: 'Contacts',
+    actions: ['view', 'create', 'edit', 'deactivate', 'export'],
+  },
+  'crm.followUp': {
+    group: 'crm',
+    label: 'Follow-ups',
+    actions: ['view', 'create', 'edit', 'export'],
+  },
+  'crm.opportunity': {
+    group: 'crm',
+    label: 'Opportunities',
+    actions: ['view', 'create', 'edit', 'export'],
+  },
   'settings.users': {
     group: 'settings',
     label: 'Users',
