@@ -14,6 +14,12 @@ export const apiErrorCodeSchema = z.enum([
   'rate_limited',
   'internal_error',
   'service_unavailable',
+  // login system
+  'invalid_credentials',
+  'email_taken',
+  'account_locked',
+  'account_disabled',
+  'password_change_required',
   // stock: a save would take stock on hand below zero (negative stock is blocked)
   'insufficient_stock',
   // document numbering: the month's PPP-MMYY-NNNN series has reached 9999
@@ -45,6 +51,11 @@ export const API_ERROR_STATUS: Record<ApiErrorCode, number> = {
   rate_limited: 429,
   internal_error: 500,
   service_unavailable: 503,
+  invalid_credentials: 401,
+  email_taken: 409,
+  account_locked: 429,
+  account_disabled: 403,
+  password_change_required: 403,
   insufficient_stock: 422,
   document_series_full: 422,
 };
@@ -59,6 +70,11 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   rate_limited: 'Too many requests. Wait a minute and try again.',
   internal_error: 'Something went wrong on our side. Try again in a minute.',
   service_unavailable: 'The service is not available right now. Try again in a few minutes.',
+  invalid_credentials: 'Email or password is wrong. Try again.',
+  email_taken: 'An account with this email already exists. Log in instead.',
+  account_locked: 'Too many failed attempts. Try again in 15 minutes.',
+  account_disabled: 'This account is switched off. Contact your company admin.',
+  password_change_required: 'Change your password to continue.',
   insufficient_stock: 'Not enough stock. Check the available quantity and try again.',
   document_series_full:
     'This month has reached 9999 documents of this type. Contact your company admin.',
