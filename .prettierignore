@@ -1,0 +1,9 @@
+# Docs are written by hand (and by agents) in their own style
+docs/
+*.md
+
+# Generated
+pnpm-lock.yaml
+**/dist/
+**/coverage/
+apps/api/drizzle/*.sql

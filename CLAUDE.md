@@ -9,6 +9,7 @@ A multi-organization small ERP. Read these before any work:
 1. [`README.md`](README.md): **what** we build (37 Basic ERP features) and what is **not** in scope.
 2. [`docs/TECH-STACK.md`](docs/TECH-STACK.md): the **fixed** stack. Use nothing outside it.
 3. [`docs/FOLDER_STRUCTURE.md`](docs/FOLDER_STRUCTURE.md): where every file goes.
+   [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md): how to run it. Before every commit, run `corepack pnpm check`.
 4. SecondBrain: `D:\cipherverse\SecondBrain\projects\SmallERP\Status.md`, then `Index.md`. Durable decisions and gotchas go there, not in this repo.
 
 ## Hard rules
@@ -21,6 +22,7 @@ A multi-organization small ERP. Read these before any work:
 - **UI:** shadcn/ui components first, with **shadcn default spacing**. Don't add custom padding or margins, and don't restyle per screen. Every list uses the shared `DataTable` (TanStack Table). Build a custom component only when shadcn has none.
 - **Fixed lists live in the backend:** item type (RM / FG / Scrap) and other fixed dropdowns come from backend constants. Users cannot add values.
 - **Permissions:** every API route checks the user's permission. Roles and reports are built in, so don't list them as features.
+- **Marketing site (`apps/site`, Astro) is built LAST,** once the app UI is final, so it can show real screens. Don't start it earlier.
 - **Layer order:** db schema → shared Zod → api → web → tests. Use the `new-erp-module` skill for any new master or document.
 - **No guessing:** if a business rule isn't written in the README, a skill or SecondBrain, ask the owner. Don't invent it.
 

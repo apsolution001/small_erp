@@ -1,0 +1,44 @@
+# Local development services: PostgreSQL 17 + Redis 7.
+# Values come from apps/api/.env (the same file the API reads), so the
+# database credentials and ports always match DATABASE_URL / REDIS_URL.
+#
+#   docker compose --env-file apps/api/.env -f infra/docker-compose.dev.yml up -d --wait
+#
+# Ports are bound to 127.0.0.1 only, so nothing is exposed to the network.
+name: small-erp-dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in apps/api/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in apps/api/.env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in apps/api/.env}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5433}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '127.0.0.1:${REDIS_PORT:-6380}:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  postgres-data:
+  redis-data:

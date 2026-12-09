@@ -110,5 +110,6 @@ Every stock change is recorded in the **stock ledger**, so stock on hand can alw
 |---|---|
 | [`docs/TECH-STACK.md`](docs/TECH-STACK.md) | The fixed tech stack. Nothing outside it |
 | [`docs/FOLDER_STRUCTURE.md`](docs/FOLDER_STRUCTURE.md) | Where every file goes |
+| [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | How to run and check the project |
 | [`CLAUDE.md`](CLAUDE.md) | Rules for AI agents working in this repo |
 | `ERP how much cover.xlsx` (owner's sheet) | Full scope list: Basic vs Big / Custom ERP |

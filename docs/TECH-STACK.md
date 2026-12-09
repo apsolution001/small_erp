@@ -44,6 +44,24 @@
 | Marketing website | **Astro** + Tailwind CSS, static output, in `apps/site` | **Display only** (product, features, pricing, contact). Fast and good for Google search. No login, data or business logic: sign-up and login buttons link to the React app, and any form posts to the Fastify API |
 | Hosting | Own VPS, Docker Compose, Nginx + Let's Encrypt | Same as our other apps |
 
+### Tooling (same as NestingWebApp)
+
+| Area | Choice |
+|---|---|
+| Node | 24 (`.nvmrc`) |
+| Package manager | **pnpm** through corepack, workspaces (`apps/*`, `packages/*`) |
+| Lint and format | ESLint (typescript-eslint strict, react-hooks) + Prettier (+ Tailwind plugin) |
+| Page routing | **React Router** |
+| API dev runner | tsx watch |
+| Postgres driver | postgres (postgres.js), used by Drizzle |
+| Redis client | ioredis (rate limits, BullMQ) |
+| API security | @fastify/helmet, @fastify/cors, @fastify/rate-limit |
+| Icons, dates | lucide-react (shadcn default), date-fns |
+| shadcn base | Radix (`radix-ui`), style `radix-nova`, base colour neutral, Geist font |
+| Pre-push gate | `.githooks/pre-push` runs `pnpm check` (lint, format, typecheck, tests, build) |
+
+TanStack Table and TanStack Form are added with the first list screen and form (TanStack Table is now v9; the shadcn Data Table pattern must be checked against it then).
+
 Versions: the latest stable version at build time, pinned in `package.json`.
 
 ## Which part of the stack builds each module
@@ -100,6 +118,10 @@ Versions: the latest stable version at build time, pinned in `package.json`.
 | AWS S3, Cloudflare R2 | Own server disk |
 | AG Grid, MUI DataGrid, other table libraries | TanStack Table + shadcn Data Table |
 | MUI, Ant Design, Chakra, Mantine, other component kits | shadcn/ui |
+| TanStack Router, Wouter | React Router |
+| npm, yarn, bun workspaces | pnpm |
+| Biome, Rome | ESLint + Prettier |
+| pg (node-postgres), node-redis | postgres.js, ioredis |
 | Redux, Zustand, MobX (any global store) | TanStack Query (server data) + React state / Context (UI) |
 | React Hook Form, Formik | TanStack Form |
 | pdfmake, jsPDF, Puppeteer | Playwright (PDF) |
@@ -121,3 +143,4 @@ Versions: the latest stable version at build time, pinned in `package.json`.
 | 2026-12-09 | Locked the rest: **TanStack Form** + Zod for forms, Vitest + Playwright for tests, Playwright PDF + exceljs, one database with `company_id` + Row-Level Security. |
 | 2026-12-09 | Added the **Astro** marketing website (`apps/site`, display only). Made "no Redux / no global store" explicit. |
 | 2026-12-09 | Added **TanStack Table** for list screens (shadcn Data Table). UI rule: shadcn first, shadcn default spacing. |
+| 2026-12-09 | Tooling fixed (same as NestingWebApp): pnpm, ESLint + Prettier, React Router, tsx, postgres.js, ioredis, Fastify helmet/cors/rate-limit, lucide-react, date-fns. |
