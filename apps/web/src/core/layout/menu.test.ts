@@ -91,10 +91,22 @@ describe('the menu config', () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
-  it('shows Units today: the only built screen', () => {
-    expect(visibleMenu(user([], true)).flatMap((group) => group.items.map((i) => i.path))).toEqual([
-      '/masters/uoms',
-    ]);
+  it('shows every built screen to an Admin: all masters and settings', () => {
+    const paths = visibleMenu(user([], true)).flatMap((group) => group.items.map((i) => i.path));
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        '/masters/customers',
+        '/masters/suppliers',
+        '/masters/items',
+        '/masters/uoms',
+        '/masters/warehouses',
+        '/masters/payment-terms',
+        '/settings/company',
+        '/settings/users',
+        '/settings/roles',
+      ]),
+    );
+    expect(paths).toHaveLength(9);
   });
 });
 

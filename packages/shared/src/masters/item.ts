@@ -7,6 +7,7 @@ import {
   moneySchema,
   optionalText,
   quantitySchema,
+  requiredNumber,
   recordMetaSchema,
 } from './common.js';
 
@@ -26,7 +27,7 @@ export const itemInputSchema = z.object({
   itemType: itemTypeSchema,
   uomId: z.uuid('Choose a unit.'),
   hsnCode: hsnSchema.prefault(''),
-  gstRate: z.coerce.number().pipe(gstRateSchema),
+  gstRate: requiredNumber('Choose a GST rate.').pipe(gstRateSchema),
   salePrice: moneySchema.prefault('0'),
   purchasePrice: moneySchema.prefault('0'),
   reorderLevel: quantitySchema.prefault('0'),

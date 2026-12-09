@@ -5,6 +5,7 @@ import { listQuerySchema } from '../core/list.js';
 import { DOCUMENT_TYPES, documentPrefixesSchema } from './company.js';
 import { customerInputSchema } from './parties.js';
 import { itemInputSchema } from './item.js';
+import { paymentTermInputSchema } from './warehouse-payment-term.js';
 import { masterCodeSchema, moneySchema } from './common.js';
 
 const defaultPrefixes = Object.fromEntries(
@@ -101,5 +102,41 @@ describe('list query', () => {
     expect(schema.parse({})).toEqual({ page: 1, pageSize: 50, dir: 'asc', status: 'active' });
     expect(schema.safeParse({ pageSize: '500' }).success).toBe(false);
     expect(schema.safeParse({ sort: 'password' }).success).toBe(false);
+  });
+});
+
+describe('required numbers are never silently 0', () => {
+  const base = {
+    code: 'I1',
+    name: 'Rod',
+    itemType: 'RM',
+    uomId: '0b4a4f0e-8f3a-4c1e-9d0a-0f0f0f0f0f0f',
+  };
+
+  it('rejects an empty, null or missing GST rate with a clear message', () => {
+    for (const gstRate of ['', '  ', null, undefined]) {
+      const result = itemInputSchema.safeParse({ ...base, gstRate });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.message).toBe('Choose a GST rate.');
+    }
+    expect(itemInputSchema.parse({ ...base, gstRate: '0' }).gstRate).toBe(0);
+  });
+
+  it('rejects empty payment-term days and decimals', () => {
+    expect(
+      paymentTermInputSchema.safeParse({ name: 'Net', days: '' }).error?.issues[0]?.message,
+    ).toBe('Enter the number of days.');
+    expect(paymentTermInputSchema.safeParse({ name: 'Net', days: '1.5' }).success).toBe(false);
+    expect(paymentTermInputSchema.parse({ name: 'Net', days: ' 30 ' }).days).toBe(30);
+  });
+
+  it('names the missing document type', () => {
+    const rest: Record<string, string> = { ...defaultPrefixes };
+    delete rest.payment;
+    const result = documentPrefixesSchema.safeParse(rest);
+    expect(result.error?.issues[0]).toMatchObject({
+      path: ['payment'],
+      message: 'Enter a prefix.',
+    });
   });
 });

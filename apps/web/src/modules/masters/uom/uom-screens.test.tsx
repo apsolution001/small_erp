@@ -101,11 +101,12 @@ describe('app shell', () => {
     expect(html).toContain('Welcome, Ravi Kumar');
   });
 
-  it('hides screens (and their empty group) the user cannot view, and unbuilt screens', () => {
+  it('shows only the screens the user can view, and hides empty groups', () => {
     const html = render('/', session(['masters.item.view']), shell);
+    expect(html).toContain('Items');
     expect(html).not.toContain('Units (UOM)');
-    expect(html).not.toContain('>Masters<');
-    expect(html).not.toContain('Items');
+    expect(html).not.toContain('Customers');
+    expect(html).not.toContain('>Settings<');
   });
 });
 

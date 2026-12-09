@@ -118,12 +118,12 @@ export const followUps = pgTable(
     index('follow_ups_assigned_status_idx').on(t.assignedTo, t.status),
     index('follow_ups_lead_idx').on(t.leadId),
     index('follow_ups_customer_idx').on(t.customerId),
-    check('follow_ups_type_ck', sql`${t.type} in ('CALL', 'MEETING', 'EMAIL', 'WHATSAPP', 'VISIT')`),
-    check('follow_ups_status_ck', sql`${t.status} in ('PLANNED', 'DONE', 'CANCELLED')`),
     check(
-      'follow_ups_one_party_ck',
-      sql`(${t.leadId} is null) <> (${t.customerId} is null)`,
+      'follow_ups_type_ck',
+      sql`${t.type} in ('CALL', 'MEETING', 'EMAIL', 'WHATSAPP', 'VISIT')`,
     ),
+    check('follow_ups_status_ck', sql`${t.status} in ('PLANNED', 'DONE', 'CANCELLED')`),
+    check('follow_ups_one_party_ck', sql`(${t.leadId} is null) <> (${t.customerId} is null)`),
   ],
 );
 
@@ -153,10 +153,7 @@ export const opportunities = pgTable(
       'opportunities_stage_ck',
       sql`${t.stage} in ('NEW', 'PROPOSAL', 'NEGOTIATION', 'WON', 'LOST')`,
     ),
-    check(
-      'opportunities_one_party_ck',
-      sql`(${t.leadId} is null) <> (${t.customerId} is null)`,
-    ),
+    check('opportunities_one_party_ck', sql`(${t.leadId} is null) <> (${t.customerId} is null)`),
     check('opportunities_value_ck', sql`${t.expectedValue} >= 0`),
   ],
 );

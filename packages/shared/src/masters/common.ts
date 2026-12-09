@@ -78,6 +78,24 @@ export const quantitySchema = z
   .trim()
   .regex(/^\d{1,12}(\.\d{1,3})?$/, 'Enter a quantity with up to 3 decimals.');
 
+/**
+ * A required number typed in a form. Empty text, null or a missing value is an error with
+ * `message` — never silently 0 (z.coerce.number would turn '' into 0, e.g. "0% GST").
+ */
+export function requiredNumber(message: string) {
+  return z.preprocess(
+    (value) => {
+      if (value === null || value === undefined) return undefined;
+      if (typeof value === 'string') {
+        const text = value.trim();
+        return text === '' ? undefined : Number(text);
+      }
+      return value;
+    },
+    z.number({ error: message }),
+  );
+}
+
 /** Audit fields shown on a record. */
 export const recordMetaSchema = z.object({
   isActive: z.boolean(),

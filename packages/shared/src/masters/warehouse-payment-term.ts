@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { listQuerySchema, listResponseSchema } from '../core/list.js';
-import { masterCodeSchema, masterNameSchema, optionalText, recordMetaSchema } from './common.js';
+import {
+  masterCodeSchema,
+  masterNameSchema,
+  optionalText,
+  recordMetaSchema,
+  requiredNumber,
+} from './common.js';
 
 // ---------- warehouse ----------
 
@@ -29,7 +35,9 @@ export const warehouseListResponseSchema = listResponseSchema(warehouseSchema);
 /** E.g. "Net 30" = 30 days. No code (owner-approved field list). Name unique per company. */
 export const paymentTermInputSchema = z.object({
   name: z.string().trim().min(1, 'Enter the name.').max(60, 'Name is too long.'),
-  days: z.coerce.number().int().min(0, 'Use 0 to 365 days.').max(365, 'Use 0 to 365 days.'),
+  days: requiredNumber('Enter the number of days.').pipe(
+    z.int('Use whole days.').min(0, 'Use 0 to 365 days.').max(365, 'Use 0 to 365 days.'),
+  ),
 });
 export type PaymentTermInput = z.input<typeof paymentTermInputSchema>;
 

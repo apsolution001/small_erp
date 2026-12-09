@@ -53,20 +53,20 @@ export interface MenuEntry {
 
 /** Every screen of the menu, in display order within its group. */
 export const MENU_ENTRIES: readonly MenuEntry[] = [
-  { screen: 'masters.customer', path: '/masters/customers', icon: UserRound, built: false },
-  { screen: 'masters.supplier', path: '/masters/suppliers', icon: Truck, built: false },
-  { screen: 'masters.item', path: '/masters/items', icon: Package, built: false },
+  { screen: 'masters.customer', path: '/masters/customers', icon: UserRound, built: true },
+  { screen: 'masters.supplier', path: '/masters/suppliers', icon: Truck, built: true },
+  { screen: 'masters.item', path: '/masters/items', icon: Package, built: true },
   { screen: 'masters.uom', path: '/masters/uoms', icon: Ruler, built: true },
-  { screen: 'masters.warehouse', path: '/masters/warehouses', icon: Warehouse, built: false },
+  { screen: 'masters.warehouse', path: '/masters/warehouses', icon: Warehouse, built: true },
   {
     screen: 'masters.paymentTerm',
     path: '/masters/payment-terms',
     icon: CalendarClock,
-    built: false,
+    built: true,
   },
-  { screen: 'masters.company', path: '/settings/company', icon: Building2, built: false },
-  { screen: 'settings.users', path: '/settings/users', icon: Users, built: false },
-  { screen: 'settings.roles', path: '/settings/roles', icon: ShieldCheck, built: false },
+  { screen: 'masters.company', path: '/settings/company', icon: Building2, built: true },
+  { screen: 'settings.users', path: '/settings/users', icon: Users, built: true },
+  { screen: 'settings.roles', path: '/settings/roles', icon: ShieldCheck, built: true },
 ];
 
 /** The home page sits above the groups and is shown to every logged-in user. */

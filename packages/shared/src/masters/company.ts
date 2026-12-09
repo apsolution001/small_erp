@@ -29,7 +29,8 @@ const DOCUMENT_TYPE_KEYS = Object.keys(DOCUMENT_TYPES) as [DocumentType, ...Docu
 export const documentTypeSchema = z.enum(DOCUMENT_TYPE_KEYS);
 
 export const documentPrefixSchema = z
-  .string()
+  // A missing document type is reported on that type's row.
+  .string({ error: 'Enter a prefix.' })
   .trim()
   .toUpperCase()
   .pipe(z.string().regex(/^[A-Z]{3}$/, 'Use exactly 3 letters.'));
