@@ -10,15 +10,16 @@
  *     <form.FormActions cancelTo="/masters/uoms" />
  *   </form.Form></form.AppForm>
  *
- * Field components: TextField, TextareaField, NumberField, SelectField (small fixed lists from the
- * backend constants), ComboboxField (server-searched master reference), SwitchField (switch or
- * checkbox). Form components: Form, SubmitButton, FormActions (Save + Cancel).
+ * Field components: TextField, TextareaField, NumberField, DateField (`YYYY-MM-DD`), SelectField
+ * (small fixed lists from the backend constants), ComboboxField (server-searched master
+ * reference), SwitchField (switch or checkbox). Form components: Form, SubmitButton, FormActions (Save + Cancel).
  *
  * No client-side validators: validation runs on the backend only, and its `validation_failed`
  * answer is mapped onto the fields (`server-errors.ts`, `field-errors.ts`).
  */
 import { createFormHook } from '@tanstack/react-form';
 import { ComboboxField } from './ComboboxField';
+import { DateField } from './DateField';
 import { fieldContext, formContext } from './form-context';
 import { FormActions } from './FormActions';
 import { FormElement } from './FormElement';
@@ -36,6 +37,7 @@ export const { useAppForm } = createFormHook({
     TextField,
     TextareaField,
     NumberField,
+    DateField,
     SelectField,
     ComboboxField,
     SwitchField,

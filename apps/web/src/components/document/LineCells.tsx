@@ -1,0 +1,184 @@
+import type { KeyboardEvent, ReactNode } from 'react';
+import type { AnyFormApi } from '@tanstack/react-form';
+import { FieldError } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import type { SelectOption } from '@/core/forms/select-options';
+import { OptionsCombobox } from '@/core/options/OptionsCombobox';
+import { itemApi } from '@/modules/masters/item/item.api';
+import type { DocumentItemRef } from './document-items';
+import { useLineField, type LineFieldProps } from './use-line-field';
+
+/** Cells of `DocumentLinesEditor`. Each is labelled for screen readers (the table header is visual). */
+
+interface CellProps {
+  readonly form: AnyFormApi;
+  /** Field name, e.g. `lines[2].qty`. */
+  readonly name: string;
+  /** Accessible name, e.g. "Quantity, line 3". */
+  readonly label: string;
+  /** Enter inside a line (never submits the form from a line; see the editor). */
+  readonly onEnter?: () => void;
+}
+
+function enterHandler(onEnter: (() => void) | undefined) {
+  return (event: KeyboardEvent) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    onEnter?.();
+  };
+}
+
+/** The cell's server message under the control. */
+export function CellError({
+  props,
+}: {
+  props: Pick<LineFieldProps<unknown>, 'errorId' | 'messages'>;
+}) {
+  return <FieldError id={props.errorId} errors={props.messages.map((message) => ({ message }))} />;
+}
+
+/** Item picker (server-searched item dropdown); `locked` shows the item as text instead. */
+export function LineItemCell({
+  form,
+  name,
+  label,
+  locked,
+  item,
+  onItemChosen,
+}: CellProps & {
+  readonly locked: boolean;
+  /** The chosen item when known (for the locked text). */
+  readonly item: DocumentItemRef | null;
+  /** Called after the user picks another item (prefill). */
+  readonly onItemChosen?: (itemId: string) => void;
+}) {
+  const props = useLineField<string>(form, name);
+  return (
+    <div className="flex flex-col gap-1">
+      {locked ? (
+        <span id={props.id} aria-label={label}>
+          {item === null ? '—' : `${item.code} — ${item.name}`}
+        </span>
+      ) : (
+        <OptionsCombobox
+          id={props.id}
+          source={itemApi.options}
+          value={props.value === '' ? null : props.value}
+          placeholder="Choose an item"
+          invalid={props.invalid}
+          describedBy={props.errorId}
+          onBlur={props.onBlur}
+          onChange={(id) => {
+            const next = id ?? '';
+            if (next === props.value) return;
+            props.onChange(next);
+            if (next !== '') onItemChosen?.(next);
+          }}
+        />
+      )}
+      <CellError props={props} />
+    </div>
+  );
+}
+
+/** A decimal typed as text (quantity, rate, discount %), with an optional unit after it. */
+export function LineNumberCell({
+  form,
+  name,
+  label,
+  onEnter,
+  decimals,
+  suffix,
+}: CellProps & {
+  /** Allowed decimals, for the phone keypad only. */
+  readonly decimals?: number;
+  /** Shown after the input, e.g. the unit `KG` or `%`. */
+  readonly suffix?: ReactNode;
+}) {
+  const props = useLineField<string>(form, name);
+  const inputProps = {
+    id: props.id,
+    name: props.name,
+    type: 'text',
+    inputMode: decimals === 0 ? ('numeric' as const) : ('decimal' as const),
+    autoComplete: 'off',
+    'aria-label': label,
+    'aria-invalid': props.invalid || undefined,
+    'aria-describedby': props.errorId,
+    value: props.value,
+    onBlur: props.onBlur,
+    onKeyDown: enterHandler(onEnter),
+    onChange: (event: { target: { value: string } }) => {
+      props.onChange(event.target.value);
+    },
+  };
+  return (
+    <div className="flex flex-col gap-1">
+      {suffix === undefined ? (
+        <Input {...inputProps} />
+      ) : (
+        <InputGroup>
+          <InputGroupInput {...inputProps} />
+          <InputGroupAddon align="inline-end">
+            <InputGroupText>{suffix}</InputGroupText>
+          </InputGroupAddon>
+        </InputGroup>
+      )}
+      <CellError props={props} />
+    </div>
+  );
+}
+
+/** A small fixed list from the backend constants (GST rate, add / remove). */
+export function LineSelectCell({
+  form,
+  name,
+  label,
+  options,
+  placeholder = 'Choose…',
+}: CellProps & { readonly options: readonly SelectOption[]; readonly placeholder?: string }) {
+  const props = useLineField<string>(form, name);
+  return (
+    <div className="flex flex-col gap-1">
+      <Select
+        name={props.name}
+        value={props.value}
+        onValueChange={props.onChange}
+        onOpenChange={(open) => {
+          if (!open) props.onBlur();
+        }}
+      >
+        <SelectTrigger
+          id={props.id}
+          className="w-full"
+          aria-label={label}
+          aria-invalid={props.invalid || undefined}
+          aria-describedby={props.errorId}
+        >
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <CellError props={props} />
+    </div>
+  );
+}
