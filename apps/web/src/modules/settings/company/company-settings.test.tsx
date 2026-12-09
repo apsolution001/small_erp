@@ -257,3 +257,34 @@ describe('company settings form page', () => {
     expect(html).not.toContain('id="documentPrefixes.salesOrder"');
   });
 });
+
+describe('company settings view page: logo', () => {
+  const WITH_LOGO: CompanySettings = { ...COMPANY, logoUpdatedAt: '2026-12-09T11:00:00.000Z' };
+  const LOGO_SRC = 'src="/api/settings/company/logo?v=2026-12-09T11%3A00%3A00.000Z"';
+
+  it('shows the logo (cache-busted URL) with Upload and Remove to an editor', () => {
+    const html = render('/settings/company', session([], true), WITH_LOGO);
+    expect(html).toContain(LOGO_SRC);
+    expect(html).toContain('alt="Ravi Steel logo"');
+    expect(html).toContain('Upload logo');
+    expect(html).toContain('Remove logo');
+    expect(html).toContain('accept="image/png,image/jpeg,image/webp"');
+    expect(html).not.toContain('No logo');
+  });
+
+  it('shows a placeholder and only Upload when there is no logo', () => {
+    const html = render('/settings/company', session([], true));
+    expect(html).toContain('No logo');
+    expect(html).not.toContain('/api/settings/company/logo');
+    expect(html).toContain('Upload logo');
+    expect(html).not.toContain('Remove logo');
+  });
+
+  it('shows the logo but no Upload or Remove to a view-only user', () => {
+    const html = render('/settings/company', session(['masters.company.view']), WITH_LOGO);
+    expect(html).toContain(LOGO_SRC);
+    expect(html).not.toContain('Upload logo');
+    expect(html).not.toContain('Remove logo');
+    expect(html).not.toContain('type="file"');
+  });
+});

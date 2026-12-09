@@ -5,12 +5,14 @@
  *   GET   /api/settings/company   details + document number prefixes   masters.company.view
  *   PATCH /api/settings/company   full details + all 15 prefixes       masters.company.edit
  *
- * The company logo is not part of this API yet (no file upload in the stack).
+ * The logo (upload, remove, read) is in company-logo.routes.ts, registered from here in its own
+ * context so its multipart parser stays local to it.
  */
 import { API_BASE_PATH, companySettingsInputSchema, companySettingsSchema } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
+import { companyLogoRoutes } from './company-logo.routes.js';
 import { getCompanySettings, updateCompanySettings } from './company.service.js';
 
 const BASE = `${API_BASE_PATH}/settings/company`;
@@ -35,6 +37,8 @@ export const companySettingsRoutes: FastifyPluginCallback = (app, _options, done
     },
     (request) => updateCompanySettings(serviceContext(request), request.body),
   );
+
+  void app.register(companyLogoRoutes);
 
   done();
 };

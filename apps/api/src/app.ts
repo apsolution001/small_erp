@@ -18,6 +18,7 @@ import accessPlugin from './core/permissions/access.plugin.js';
 import redisPlugin, { createRedisClient } from './core/redis.js';
 import dbPlugin, { openDatabase, type DatabaseHandle } from './db/plugin.js';
 import { moduleRoutes } from './modules/routes.js';
+import { fileStoragePlugin } from './modules/settings/company/company-logo.storage.js';
 
 /** JSON bodies up to 1 MiB (Fastify's default): ERP documents are small. */
 const JSON_BODY_LIMIT_BYTES = 1024 * 1024;
@@ -84,6 +85,8 @@ export async function buildApp(
 
     await app.register(healthRoutes);
     await app.register(authRoutes);
+    // Where uploaded files live (FILE_STORAGE_DIR, absolute); the logo routes read it per request.
+    await app.register(fileStoragePlugin, { root: config.FILE_STORAGE_DIR });
     await app.register(moduleRoutes);
   } catch (error) {
     // Release whatever was opened (Redis, database pool) before reporting the failure.

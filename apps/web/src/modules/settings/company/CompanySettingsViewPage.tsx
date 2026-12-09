@@ -19,6 +19,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { Can } from '@/core/permissions/Can';
 import { companySettingsPaths, useCompanySettings } from './company.api';
+import { CompanyLogo } from './CompanyLogo';
 import { exampleDocumentNumber } from './document-number-example';
 
 const STATE_OPTIONS = recordOptions(INDIAN_STATES, { withKey: true });
@@ -29,7 +30,10 @@ function stateLabel(code: string | null): string | null {
   return STATE_OPTIONS.find((option) => option.value === code)?.label ?? code;
 }
 
-/** `/settings/company`: the company's details and its document number prefixes; Edit per permission. */
+/**
+ * `/settings/company`: the company's logo, details and document number prefixes; Edit, Upload logo
+ * and Remove logo per permission.
+ */
 export function CompanySettingsViewPage() {
   const query = useCompanySettings();
   // The example numbers use the month the page was opened in.
@@ -62,6 +66,9 @@ export function CompanySettingsViewPage() {
         </CardHeader>
         <CardContent>
           <DetailList>
+            <DetailItem label="Logo">
+              <CompanyLogo company={company} />
+            </DetailItem>
             <DetailItem label="Name">{company.name}</DetailItem>
             <DetailItem label="GSTIN">{company.gstin}</DetailItem>
             <DetailItem label="PAN">{company.pan}</DetailItem>

@@ -9,7 +9,7 @@
  * transaction bound to the session's company.
  */
 import type { DocumentType } from '@erp/shared';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { companies, documentPrefixes } from '../../../db/schema/index.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 
@@ -72,6 +72,37 @@ export async function updateCompany(t: TenantTx, values: CompanyDetails): Promis
   const [row] = await t.tx
     .update(companies)
     .set(values)
+    .where(eq(companies.id, t.companyId))
+    .returning(companyColumns);
+  if (!row) throw new Error(`Company ${t.companyId} vanished inside its own transaction`);
+  return row;
+}
+
+/** The stored logo file name (null = no logo). `forUpdate` locks the company row. */
+export async function findCompanyLogo(
+  t: TenantTx,
+  options: { forUpdate?: boolean } = {},
+): Promise<{ logoFileName: string | null } | null> {
+  const query = t.tx
+    .select({ logoFileName: companies.logoFileName })
+    .from(companies)
+    .where(eq(companies.id, t.companyId));
+  const [row] = options.forUpdate === true ? await query.for('update') : await query;
+  return row ?? null;
+}
+
+/**
+ * Points the company at a new logo file (or none). `logo_updated_at` takes the database clock when
+ * a logo is stored and is cleared with it; the web app uses it to bust the image cache.
+ * `updated_at` moves too (schema `$onUpdate`).
+ */
+export async function setCompanyLogo(
+  t: TenantTx,
+  logoFileName: string | null,
+): Promise<CompanyRow> {
+  const [row] = await t.tx
+    .update(companies)
+    .set({ logoFileName, logoUpdatedAt: logoFileName === null ? null : sql`now()` })
     .where(eq(companies.id, t.companyId))
     .returning(companyColumns);
   if (!row) throw new Error(`Company ${t.companyId} vanished inside its own transaction`);

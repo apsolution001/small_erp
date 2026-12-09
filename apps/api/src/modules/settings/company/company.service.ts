@@ -61,7 +61,10 @@ function prefixMapOf(rows: readonly PrefixRow[]): Partial<PrefixMap> {
  * 0006, and every save writes all of them); a gap is a data fault, reported loudly, never filled
  * with a guessed prefix.
  */
-function toCompanySettings(company: CompanyRow, rows: readonly PrefixRow[]): CompanySettings {
+export function toCompanySettings(
+  company: CompanyRow,
+  rows: readonly PrefixRow[],
+): CompanySettings {
   const found = prefixMapOf(rows);
   const missing = DOCUMENT_TYPE_KEYS.filter((type) => found[type] === undefined);
   if (missing.length > 0) {
