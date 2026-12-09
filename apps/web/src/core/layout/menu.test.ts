@@ -91,7 +91,7 @@ describe('the menu config', () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
-  it('shows every built screen to an Admin: all masters and settings', () => {
+  it('shows every built screen to an Admin: masters, CRM and settings', () => {
     const paths = visibleMenu(user([], true)).flatMap((group) => group.items.map((i) => i.path));
     expect(paths).toEqual(
       expect.arrayContaining([
@@ -104,9 +104,13 @@ describe('the menu config', () => {
         '/settings/company',
         '/settings/users',
         '/settings/roles',
+        '/crm/leads',
+        '/crm/contacts',
+        '/crm/follow-ups',
+        '/crm/opportunities',
       ]),
     );
-    expect(paths).toHaveLength(9);
+    expect(paths).toHaveLength(13);
   });
 });
 

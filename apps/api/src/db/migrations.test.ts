@@ -96,5 +96,7 @@ describe.skipIf(testDatabaseUrl() === null)('roles backfill migration', () => {
       where table_name = 'user' and column_name = 'role_id'
     `);
     expect(nullable[0]?.is_nullable).toBe('NO');
-  });
+    // Replays every migration from an empty schema; the list grows with each module, so the
+    // default 5 s is too tight when all test files run in parallel.
+  }, 30_000);
 });
