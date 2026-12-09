@@ -50,6 +50,20 @@
       "when": 1796813688298,
       "tag": "0006_masters_security",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796814283561,
+      "tag": "0007_engines_and_crm_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796814293389,
+      "tag": "0008_engines_and_crm_security",
+      "breakpoints": true
     }
   ]
 }

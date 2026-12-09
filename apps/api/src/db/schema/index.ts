@@ -11,3 +11,5 @@ export * from './auth.js';
 export * from './companies.js';
 export * from './masters.js';
 export * from './settings.js';
+export * from './crm.js';
+export * from './stock.js';
