@@ -13,7 +13,7 @@
  * Every change is audited in its own transaction; changes that can reduce the number of active
  * Admins first lock the company's Admin role row, so they cannot race each other.
  */
-import type { CompanyUser } from '@erp/shared';
+import type { CompanyUser, OptionsResponse } from '@erp/shared';
 import { writeAudit } from '../../../core/audit/audit.js';
 import {
   insertUserWithCredential,
@@ -29,7 +29,14 @@ import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { isUniqueViolation } from '../../../db/pg-errors.js';
 import { countActiveAdmins, findRoleReference, lockAdminRole } from '../roles/roles.repo.js';
-import { findUser, listUsers, updateUser, type UserRow, type UserSort } from './users.repo.js';
+import {
+  findUser,
+  listUsers,
+  updateUser,
+  userOptions,
+  type UserRow,
+  type UserSort,
+} from './users.repo.js';
 
 const ENTITY = 'user';
 const NOT_FOUND = 'This user was not found. They may have been removed.';
@@ -125,6 +132,14 @@ export async function listUserPage(
 ): Promise<ListPage<CompanyUser>> {
   const page = await withTenant(ctx.db, ctx.scope.companyId, (t) => listUsers(t, query));
   return { ...page, items: page.items.map(toCompanyUser) };
+}
+
+/** The company's active users for a "person" dropdown (plus `include`, whatever its status). */
+export function listUserOptions(
+  ctx: ServiceContext,
+  query: { q?: string | undefined; include?: string | undefined },
+): Promise<OptionsResponse> {
+  return withTenant(ctx.db, ctx.scope.companyId, (t) => userOptions(t, query));
 }
 
 export async function getUser(ctx: ServiceContext, id: string): Promise<CompanyUser> {

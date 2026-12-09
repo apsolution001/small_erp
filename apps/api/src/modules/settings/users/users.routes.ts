@@ -2,6 +2,7 @@
  * Settings → Users (contract `settings/users-roles.ts`).
  *
  *   GET   /api/settings/users                     list (paged, search, sort, status)  settings.users.view
+ *   GET   /api/settings/users/options             people dropdown (active, include)   signed in*
  *   GET   /api/settings/users/:id                 one user                            settings.users.view
  *   POST  /api/settings/users                     create (temporary password)         settings.users.create
  *   PATCH /api/settings/users/:id                 update (name, mobile, role)         settings.users.edit
@@ -9,12 +10,16 @@
  *   POST  /api/settings/users/:id/logout          end all their sessions              settings.users.edit
  *   POST  /api/settings/users/:id/deactivate      deactivate (ends sessions)          settings.users.deactivate
  *   POST  /api/settings/users/:id/activate        activate                            settings.users.deactivate
+ *
+ * * Any signed-in user may pick a person to assign work to (CRM leads, follow-ups).
  */
 import {
   API_BASE_PATH,
   companyUserSchema,
   createUserInputSchema,
   idParamsSchema,
+  optionsQuerySchema,
+  optionsResponseSchema,
   resetUserPasswordInputSchema,
   updateUserInputSchema,
   userListQuerySchema,
@@ -26,6 +31,7 @@ import { serviceContext } from '../../../core/tenant/request-scope.js';
 import {
   createUser,
   getUser,
+  listUserOptions,
   listUserPage,
   logOutUser,
   resetUserPassword,
@@ -48,6 +54,17 @@ export const userRoutes: FastifyPluginCallback = (app, _options, done) => {
       schema: { querystring: userListQuerySchema, response: { 200: userListResponseSchema } },
     },
     (request) => listUserPage(serviceContext(request), request.query),
+  );
+
+  routes.get(
+    `${BASE}/options`,
+    {
+      // Anyone signed in may pick a person to assign work to. Only id, name and active flag of
+      // the company's own users are returned (no email, mobile or role).
+      config: { access: 'authenticated' },
+      schema: { querystring: optionsQuerySchema, response: { 200: optionsResponseSchema } },
+    },
+    (request) => listUserOptions(serviceContext(request), request.query),
   );
 
   routes.get(

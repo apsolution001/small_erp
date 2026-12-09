@@ -20,7 +20,7 @@ import { changedFields, createdFields, writeAudit } from '../../../core/audit/au
 import { AppError, fieldErrors, type FieldIssue } from '../../../core/http/app-error.js';
 import type { ListPage, ListQuery } from '../../../core/list/list-page.js';
 import { assertActiveReferences } from '../../../core/masters/active-reference.js';
-import type { ServiceContext } from '../../../core/tenant/request-scope.js';
+import type { RequestScope, ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { isUniqueViolation } from '../../../db/pg-errors.js';
 import { findPaymentTermReference } from '../payment-term/payment-term.repo.js';
@@ -134,8 +134,8 @@ export function toValues(input: CustomerData): CustomerValues {
   };
 }
 
-/** Validates the cross-field rules, then returns the values to store. */
-function validValues(input: CustomerData): CustomerValues {
+/** Validates the cross-field rules (field errors), then returns the values to store. */
+export function validCustomerValues(input: CustomerData): CustomerValues {
   const issues = customerRuleIssues(input);
   if (issues.length > 0) throw fieldErrors(issues);
   return toValues(input);
@@ -151,8 +151,11 @@ function duplicateCode(code: string): AppError {
   ]);
 }
 
-/** Runs a write; a clash on the code's unique index becomes a field error. */
-async function savingCode<T>(code: string, work: () => Promise<T>): Promise<T> {
+/**
+ * Runs a write; a clash on the code's unique index becomes a field error on `code`. Wrap the
+ * WHOLE transaction (the violation aborts it, so it can only be translated once it has ended).
+ */
+export async function savingCustomerCode<T>(code: string, work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
@@ -215,20 +218,31 @@ export async function getCustomer(ctx: ServiceContext, id: string): Promise<Cust
   return toCustomer(row);
 }
 
+/**
+ * Creates a customer INSIDE an existing tenant transaction (the Customer API, and a lead's
+ * "Convert to customer"): payment term check, insert, audit `masters.customer.create`. `values`
+ * come from `validCustomerValues`; wrap the transaction in `savingCustomerCode`.
+ */
+export async function insertCustomerRecord(
+  t: TenantTx,
+  scope: RequestScope,
+  values: CustomerValues,
+): Promise<Customer> {
+  await assertPaymentTerm(t, values.paymentTermId);
+  const id = await insertCustomer(t, values, scope.userId);
+  await writeAudit(t.tx, scope, {
+    action: 'masters.customer.create',
+    entityType: ENTITY,
+    entityId: id,
+    changes: createdFields(values),
+  });
+  return toCustomer(await reread(t, id));
+}
+
 export function createCustomer(ctx: ServiceContext, input: CustomerData): Promise<Customer> {
-  const values = validValues(input);
-  return savingCode(values.code, () =>
-    withTenant(ctx.db, ctx.scope.companyId, async (t) => {
-      await assertPaymentTerm(t, values.paymentTermId);
-      const id = await insertCustomer(t, values, ctx.scope.userId);
-      await writeAudit(t.tx, ctx.scope, {
-        action: 'masters.customer.create',
-        entityType: ENTITY,
-        entityId: id,
-        changes: createdFields(values),
-      });
-      return toCustomer(await reread(t, id));
-    }),
+  const values = validCustomerValues(input);
+  return savingCustomerCode(values.code, () =>
+    withTenant(ctx.db, ctx.scope.companyId, (t) => insertCustomerRecord(t, ctx.scope, values)),
   );
 }
 
@@ -237,8 +251,8 @@ export function updateCustomerRecord(
   id: string,
   input: CustomerData,
 ): Promise<Customer> {
-  const values = validValues(input);
-  return savingCode(values.code, () =>
+  const values = validCustomerValues(input);
+  return savingCustomerCode(values.code, () =>
     withTenant(ctx.db, ctx.scope.companyId, async (t) => {
       const before = await existing(t, id);
       await assertPaymentTerm(t, values.paymentTermId, before.paymentTermId);

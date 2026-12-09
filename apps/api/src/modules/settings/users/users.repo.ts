@@ -3,16 +3,20 @@
  * known), so EVERY query here filters by `t.companyId` explicitly; the joined `roles` row is
  * RLS-scoped as well. Creating a user reuses the auth repo (user + credential in one go).
  */
-import { and, eq, sql } from 'drizzle-orm';
+import type { OptionsResponse } from '@erp/shared';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { roles, user } from '../../../db/schema/index.js';
 import {
   listOrderBy,
   listPage,
   listSpec,
   listWhere,
+  searchCondition,
   type ListPage,
   type ListQuery,
 } from '../../../core/list/list-page.js';
+import { optionsPage } from '../../../core/list/options.js';
+import type { ReferenceRow } from '../../../core/masters/active-reference.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 
 export interface UserRow {
@@ -93,4 +97,43 @@ export async function updateUser(
     .update(user)
     .set(values)
     .where(and(inCompany(t), eq(user.id, id)));
+}
+
+const optionColumns = {
+  id: user.id,
+  code: sql<string | null>`null`,
+  name: user.name,
+  isActive: user.isActive,
+};
+
+/** People dropdown (assign a lead or a follow-up): the company's active users, by name. */
+export function userOptions(
+  t: TenantTx,
+  query: { q?: string | undefined; include?: string | undefined },
+): Promise<OptionsResponse> {
+  return optionsPage(query, {
+    search: (limit) =>
+      t.tx
+        .select(optionColumns)
+        .from(user)
+        .where(and(inCompany(t), eq(user.isActive, true), searchCondition(spec.search, query.q)))
+        .orderBy(sql`lower(${user.name})`, asc(user.id))
+        .limit(limit),
+    byId: async (id) => {
+      const [row] = await t.tx
+        .select(optionColumns)
+        .from(user)
+        .where(and(inCompany(t), eq(user.id, id)));
+      return row ?? null;
+    },
+  });
+}
+
+/** For records that reference a user (a lead's or follow-up's assignee): status + name. */
+export async function findUserReference(t: TenantTx, id: string): Promise<ReferenceRow | null> {
+  const [row] = await t.tx
+    .select({ isActive: user.isActive, display: user.name })
+    .from(user)
+    .where(and(inCompany(t), eq(user.id, id)));
+  return row ?? null;
 }
