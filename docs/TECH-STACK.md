@@ -60,7 +60,7 @@
 | shadcn base | Radix (`radix-ui`), style `radix-nova`, base colour neutral, Geist font |
 | Pre-push gate | `.githooks/pre-push` runs `pnpm check` (lint, format, typecheck, tests, build) |
 
-TanStack Table and TanStack Form are added with the first list screen and form (TanStack Table is now v9; the shadcn Data Table pattern must be checked against it then).
+TanStack Form (1.x, reads the shared Zod schemas directly) was added with the login pages. TanStack Table is added with the first list screen (it is now v9; check the shadcn Data Table pattern against it then).
 
 Versions: the latest stable version at build time, pinned in `package.json`.
 
