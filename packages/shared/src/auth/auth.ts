@@ -80,7 +80,7 @@ export const changePasswordRequestSchema = z
   })
   .refine((value) => value.newPassword !== value.currentPassword, {
     path: ['newPassword'],
-    message: 'Choose a password different from the current one.',
+    error: 'Choose a password different from the current one.',
   });
 export type ChangePasswordRequest = z.input<typeof changePasswordRequestSchema>;
 
