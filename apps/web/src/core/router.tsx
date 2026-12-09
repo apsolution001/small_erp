@@ -1,5 +1,13 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
+import { customerRoutes } from '@/modules/masters/customer/customer.routes';
+import { itemRoutes } from '@/modules/masters/item/item.routes';
+import { paymentTermRoutes } from '@/modules/masters/payment-term/payment-term.routes';
+import { supplierRoutes } from '@/modules/masters/supplier/supplier.routes';
 import { uomRoutes } from '@/modules/masters/uom/uom.routes';
+import { warehouseRoutes } from '@/modules/masters/warehouse/warehouse.routes';
+import { companySettingsRoutes } from '@/modules/settings/company/company.routes';
+import { roleRoutes } from '@/modules/settings/roles/roles.routes';
+import { userRoutes } from '@/modules/settings/users/users.routes';
 import { AuthLayout } from './auth/AuthLayout';
 import { ChangePasswordPage } from './auth/ChangePasswordPage';
 import { SessionLoading } from './auth/components/SessionLoading';
@@ -63,7 +71,26 @@ export const routes: RouteObject[] = [
                 path: 'masters',
                 handle: { breadcrumb: 'Masters', breadcrumbLink: false } satisfies RouteHandle,
                 // `/masters` alone is not a page.
-                children: [{ index: true, element: <NotFoundPage /> }, uomRoutes],
+                children: [
+                  { index: true, element: <NotFoundPage /> },
+                  uomRoutes,
+                  itemRoutes,
+                  customerRoutes,
+                  supplierRoutes,
+                  paymentTermRoutes,
+                  warehouseRoutes,
+                ],
+              },
+              {
+                path: 'settings',
+                handle: { breadcrumb: 'Settings', breadcrumbLink: false } satisfies RouteHandle,
+                // `/settings` alone is not a page.
+                children: [
+                  { index: true, element: <NotFoundPage /> },
+                  companySettingsRoutes,
+                  userRoutes,
+                  roleRoutes,
+                ],
               },
               { path: '*', element: <NotFoundPage /> },
             ],

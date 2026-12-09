@@ -3,7 +3,13 @@
  * `config.access` is checked at startup). A new feature adds ONE line here.
  */
 import type { FastifyPluginAsync } from 'fastify';
+import { customerRoutes } from './masters/customer/customer.routes.js';
+import { itemRoutes } from './masters/item/item.routes.js';
+import { paymentTermRoutes } from './masters/payment-term/payment-term.routes.js';
+import { supplierRoutes } from './masters/supplier/supplier.routes.js';
 import { uomRoutes } from './masters/uom/uom.routes.js';
+import { warehouseRoutes } from './masters/warehouse/warehouse.routes.js';
+import { companySettingsRoutes } from './settings/company/company.routes.js';
 import { roleRoutes } from './settings/roles/roles.routes.js';
 import { userRoutes } from './settings/users/users.routes.js';
 
@@ -11,6 +17,12 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   // Settings
   await app.register(roleRoutes);
   await app.register(userRoutes);
+  await app.register(companySettingsRoutes);
   // Masters
   await app.register(uomRoutes);
+  await app.register(paymentTermRoutes);
+  await app.register(warehouseRoutes);
+  await app.register(customerRoutes);
+  await app.register(supplierRoutes);
+  await app.register(itemRoutes);
 };
