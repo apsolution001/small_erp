@@ -140,16 +140,32 @@ const optionColumns = {
   isActive: items.isActive,
 };
 
-export function itemOptions(
-  t: TenantTx,
-  query: { q?: string | undefined; include?: string | undefined },
-): Promise<OptionsResponse> {
+/** Parsed `itemOptionsQuerySchema`: search, the saved value, and an optional item type. */
+export interface ItemOptionsQuery {
+  q?: string | undefined;
+  include?: string | undefined;
+  itemType?: ItemType | undefined;
+}
+
+/**
+ * Active items for a dropdown, optionally of one type only (FG / RM / SCRAP pickers). `include`
+ * still returns the saved item whatever its type or status, so a form can show its name.
+ */
+export function itemOptions(t: TenantTx, query: ItemOptionsQuery): Promise<OptionsResponse> {
+  const byType = query.itemType === undefined ? undefined : eq(items.itemType, query.itemType);
   return optionsPage(query, {
     search: (limit) =>
       t.tx
         .select(optionColumns)
         .from(items)
-        .where(and(inCompany(t), eq(items.isActive, true), searchCondition(spec.search, query.q)))
+        .where(
+          and(
+            inCompany(t),
+            eq(items.isActive, true),
+            byType,
+            searchCondition(spec.search, query.q),
+          ),
+        )
         .orderBy(asc(items.code), asc(items.id))
         .limit(limit),
     byId: async (id) => {
