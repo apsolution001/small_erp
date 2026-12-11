@@ -183,6 +183,13 @@
       "when": 1797013996145,
       "tag": "0025_accounts_permissions_for_managers",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797014038932,
+      "tag": "0026_purchase_order_print_permission",
+      "breakpoints": true
     }
   ]
 }

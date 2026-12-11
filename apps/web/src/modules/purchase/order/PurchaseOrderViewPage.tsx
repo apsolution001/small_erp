@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/table';
 import { formatAmount, formatDate, formatQuantity } from '@/components/document/document-format';
 import { DocumentActions } from '@/components/document/DocumentActions';
+import { DocumentPdfButton } from '@/components/document/DocumentPdfButton';
 import { DocumentStatusBadge } from '@/components/document/DocumentStatusBadge';
 import { DocumentTotals } from '@/components/document/DocumentTotals';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
@@ -27,6 +28,7 @@ import {
   PURCHASE_ORDER_STATUS_KINDS,
   purchaseOrderApi,
   purchaseOrderPaths,
+  purchaseOrderPdfPath,
 } from './order.api';
 
 /**
@@ -65,6 +67,11 @@ export function PurchaseOrderViewPage() {
         }
         actions={
           <>
+            <DocumentPdfButton
+              path={purchaseOrderPdfPath(order.id)}
+              fileName={`${order.number ?? 'purchase-order-draft'}.pdf`}
+              permission="purchase.order.print"
+            />
             {order.status !== 'DRAFT' && (
               <Can permission="purchase.receipt.view">
                 <Button variant="outline" asChild>

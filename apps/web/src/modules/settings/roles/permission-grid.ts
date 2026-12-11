@@ -30,6 +30,7 @@ export const ACTION_LABELS: Readonly<Record<PermissionAction, string>> = {
   import: 'Import',
   post: 'Post',
   cancel: 'Cancel',
+  print: 'Print',
 };
 
 export interface GridRow {

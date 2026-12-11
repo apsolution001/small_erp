@@ -11,6 +11,7 @@
  *   DELETE /api/purchase/orders/:id          delete a DRAFT                        purchase.order.edit
  *   POST   /api/purchase/orders/:id/post     DRAFT → SENT, number assigned         purchase.order.post
  *   POST   /api/purchase/orders/:id/cancel   SENT → CANCELLED                      purchase.order.cancel
+ *   GET    /api/purchase/orders/:id/pdf      the PO as an A4 PDF (order-print.ts)  purchase.order.print
  *
  * Deleting a draft uses `edit`: the permission registry has no `delete` action for documents, and
  * a draft is the creator's work in progress.
@@ -27,7 +28,10 @@ import {
 import type { FastifyPluginCallback } from 'fastify';
 import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
+import { sendPdf } from '../../../core/pdf/pdf.plugin.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
+import { printFilesOf } from '../../settings/company/company-print.js';
+import { printPurchaseOrder } from './order-print.js';
 import type { PurchaseOrderHeaderRow } from './order.repo.js';
 import {
   cancelPurchaseOrder,
@@ -158,6 +162,23 @@ export const purchaseOrderRoutes: FastifyPluginCallback = (app, _options, done) 
       schema: { params: idParamsSchema, response: { 200: purchaseOrderSchema } },
     },
     (request) => cancelPurchaseOrder(serviceContext(request), request.params.id),
+  );
+
+  routes.get(
+    `${BASE}/:id/pdf`,
+    {
+      config: { access: { permission: 'purchase.order.print' } },
+      schema: { params: idParamsSchema },
+    },
+    async (request, reply) => {
+      const pdf = await printPurchaseOrder(
+        serviceContext(request),
+        printFilesOf(request),
+        app.pdf,
+        request.params.id,
+      );
+      return sendPdf(reply, pdf.fileName, pdf.bytes);
+    },
   );
 
   done();
