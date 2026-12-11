@@ -22,6 +22,7 @@ import { dailyProductionRoutes } from '@/modules/production/daily-production/dai
 import { customerRoutes } from '@/modules/masters/customer/customer.routes';
 import { itemRoutes } from '@/modules/masters/item/item.routes';
 import { paymentTermRoutes } from '@/modules/masters/payment-term/payment-term.routes';
+import { projectRoutes } from '@/modules/masters/project/project.routes';
 import { supplierRoutes } from '@/modules/masters/supplier/supplier.routes';
 import { uomRoutes } from '@/modules/masters/uom/uom.routes';
 import { warehouseRoutes } from '@/modules/masters/warehouse/warehouse.routes';
@@ -152,6 +153,8 @@ export const routes: RouteObject[] = [
                   lowStockRoutes,
                 ],
               },
+              // Projects is its own menu group with one screen: `/projects` is its list.
+              projectRoutes,
               {
                 path: 'production',
                 handle: { breadcrumb: 'Production', breadcrumbLink: false } satisfies RouteHandle,

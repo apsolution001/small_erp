@@ -26,6 +26,7 @@ import { dailyProductionRoutes } from './production/daily-production/daily-produ
 import { customerRoutes } from './masters/customer/customer.routes.js';
 import { itemRoutes } from './masters/item/item.routes.js';
 import { paymentTermRoutes } from './masters/payment-term/payment-term.routes.js';
+import { projectRoutes } from './masters/project/project.routes.js';
 import { supplierRoutes } from './masters/supplier/supplier.routes.js';
 import { uomRoutes } from './masters/uom/uom.routes.js';
 import { warehouseRoutes } from './masters/warehouse/warehouse.routes.js';
@@ -70,4 +71,6 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   await app.register(lowStockRoutes);
   // Production
   await app.register(dailyProductionRoutes);
+  // Projects
+  await app.register(projectRoutes);
 };

@@ -16,6 +16,7 @@ export const CODE_PREFIXES = {
   supplier: 'SUPP',
   item: 'ITEM',
   warehouse: 'WH',
+  project: 'PRJ',
 } as const;
 export type CodedMaster = keyof typeof CODE_PREFIXES;
 

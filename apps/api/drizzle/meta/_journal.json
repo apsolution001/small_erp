@@ -148,6 +148,20 @@
       "when": 1797009153684,
       "tag": "0020_daily_production_security_and_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797013859199,
+      "tag": "0021_projects_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797013869720,
+      "tag": "0022_projects_security_and_permissions",
+      "breakpoints": true
     }
   ]
 }
