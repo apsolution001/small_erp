@@ -1,0 +1,477 @@
+/**
+ * Sales order business rules (contract `sales/sales-order.ts`, life cycle `core/documents.ts`):
+ * - every call runs in ONE tenant transaction (`withTenant`) with its audit row;
+ * - DRAFT: created, edited (full input) and deleted freely; no number;
+ * - POST: DRAFT → CONFIRMED, number `PPP-MMYY-NNNN` (`salesOrder`) from the document date; the
+ *   linked quotation must still be SENT;
+ * - deliveries move CONFIRMED ↔ PARTLY_DELIVERED ↔ DELIVERED (`sales-common/sales-order-delivery.ts`,
+ *   called by the delivery challan); this service never writes delivered quantities;
+ * - CANCEL: CONFIRMED → CANCELLED, refused once anything was delivered (cancel the challans first);
+ * - customer, payment term and items must be ACTIVE records of the company when newly chosen;
+ *   the ones already on the draft stay allowed (active-reference rule);
+ * - the optional quotation: a SENT quotation of the same customer (`sales-order-quotation.ts`);
+ * - line amounts and totals are computed HERE (`core/gst.ts`, split by the company's state and the
+ *   customer's BILLING state); the client's amounts are never trusted;
+ * - another company's id is simply "not found" (404).
+ */
+import {
+  SALES_ORDER_STATUSES,
+  type salesOrderInputSchema,
+  salesOrderStatusSchema,
+  taxModeFor,
+  taxModeSchema,
+  type SalesOrder,
+} from '@erp/shared';
+import type { z } from 'zod';
+import {
+  changedFields,
+  createdFields,
+  writeAudit,
+  type AuditEvent,
+} from '../../../core/audit/audit.js';
+import { AppError } from '../../../core/http/app-error.js';
+import type { ListPage } from '../../../core/list/list-page.js';
+import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js';
+import { numericToMilli } from '../../../core/stock/quantity.js';
+import type { ServiceContext } from '../../../core/tenant/request-scope.js';
+import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
+import { pgErrorOf, PG_CODES } from '../../../db/pg-errors.js';
+import { findPaymentTermReference } from '../../masters/payment-term/payment-term.repo.js';
+import {
+  lineItemIssues,
+  normalisePricedLine,
+  pricedLineAudit,
+  priceLines,
+  referenceIssues,
+  throwIssues,
+} from '../../documents/document-lines.js';
+import {
+  companyStateCode,
+  customerCheck,
+  findCustomerParty,
+} from '../../documents/document-parties.js';
+import {
+  isoOrNull,
+  requireDraftToChange,
+  requireDraftToPost,
+  requirePostedToCancel,
+} from '../../documents/document-state.js';
+import { DELIVERABLE_STATUSES, pendingQtyOf } from '../sales-common/sales-order-delivery.js';
+import { quotationLinkIssues, requireQuotationOpenToPost } from './sales-order-quotation.js';
+import {
+  allSalesOrders,
+  deleteSalesOrderRow,
+  findSalesOrder,
+  findSalesOrderLines,
+  insertSalesOrder,
+  listSalesOrders,
+  markSalesOrderCancelled,
+  markSalesOrderConfirmed,
+  replaceSalesOrderLines,
+  updateSalesOrderHeader,
+  type SalesOrderExportQuery,
+  type SalesOrderHeaderRow,
+  type SalesOrderHeaderValues,
+  type SalesOrderLineRow,
+  type SalesOrderLineValues,
+  type SalesOrderListQuery,
+} from './sales-order.repo.js';
+
+const ENTITY = 'salesOrder';
+const LABEL = 'sales order';
+const NOT_FOUND = 'This sales order was not found. It may have been deleted.';
+
+export type SalesOrderValues = z.output<typeof salesOrderInputSchema>;
+export type SalesOrderRow = Omit<SalesOrder, 'lines'>;
+export interface SalesOrderPending {
+  salesOrder: SalesOrderRow;
+  lines: {
+    salesOrderLineId: string;
+    item: SalesOrder['lines'][number]['item'];
+    pendingQty: string;
+  }[];
+}
+
+// ---------- mapping ----------
+
+export function salesOrderStatusLabel(status: string): string {
+  const parsed = salesOrderStatusSchema.safeParse(status);
+  return parsed.success ? SALES_ORDER_STATUSES[parsed.data] : status;
+}
+
+export function toSalesOrderRow(row: SalesOrderHeaderRow): SalesOrderRow {
+  return {
+    id: row.id,
+    number: row.number,
+    documentDate: row.documentDate,
+    notes: row.notes,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    postedAt: isoOrNull(row.postedAt),
+    cancelledAt: isoOrNull(row.cancelledAt),
+    status: salesOrderStatusSchema.parse(row.status),
+    customer: {
+      id: row.customerId,
+      code: row.customerCode,
+      name: row.customerName,
+      stateCode: row.customerStateCode,
+    },
+    // Only a SENT quotation (which has a number) can be linked.
+    quotation:
+      row.quotationId === null ? null : { id: row.quotationId, number: row.quotationNumber ?? '' },
+    customerPoNo: row.customerPoNo,
+    customerPoDate: row.customerPoDate,
+    expectedDeliveryDate: row.expectedDeliveryDate,
+    paymentTerm:
+      row.paymentTermId === null || row.paymentTermName === null
+        ? null
+        : { id: row.paymentTermId, name: row.paymentTermName },
+    taxMode: taxModeSchema.parse(row.taxMode),
+    taxableTotal: row.taxableTotal,
+    cgstTotal: row.cgstTotal,
+    sgstTotal: row.sgstTotal,
+    igstTotal: row.igstTotal,
+    grandTotal: row.grandTotal,
+  };
+}
+
+function itemRefOf(line: SalesOrderLineRow) {
+  return {
+    id: line.itemId,
+    code: line.itemCode,
+    name: line.itemName,
+    uomCode: line.uomCode,
+    uomDecimals: line.uomDecimals,
+  };
+}
+
+export function toSalesOrder(
+  row: SalesOrderHeaderRow,
+  lines: readonly SalesOrderLineRow[],
+): SalesOrder {
+  return {
+    ...toSalesOrderRow(row),
+    lines: lines.map((line) => ({
+      id: line.id,
+      lineNo: line.lineNo,
+      item: itemRefOf(line),
+      qty: line.qty,
+      deliveredQty: line.deliveredQty,
+      pendingQty: pendingQtyOf(line),
+      quotationLineId: line.quotationLineId,
+      rate: line.rate,
+      discountPct: line.discountPct,
+      gstRate: Number(line.gstRate),
+      taxableAmount: line.taxableAmount,
+      cgstAmount: line.cgstAmount,
+      sgstAmount: line.sgstAmount,
+      igstAmount: line.igstAmount,
+      lineTotal: line.lineTotal,
+    })),
+  };
+}
+
+// ---------- helpers ----------
+
+async function existing(t: TenantTx, id: string): Promise<SalesOrderHeaderRow> {
+  const row = await findSalesOrder(t, id, { forUpdate: true });
+  if (!row) throw new AppError('not_found', NOT_FOUND);
+  return row;
+}
+
+async function reload(t: TenantTx, id: string): Promise<SalesOrder> {
+  const row = await findSalesOrder(t, id);
+  if (!row) throw new Error(`Sales order ${id} vanished inside its own transaction`);
+  return toSalesOrder(row, await findSalesOrderLines(t, id));
+}
+
+interface AuditLine {
+  itemId: string;
+  qty: string;
+  rate: string;
+  discountPct: string;
+  gstRate: number;
+  quotationLineId: string | null;
+}
+
+/** One line in a short text form; the quotation line is named when there is one. */
+function lineAudit(line: AuditLine): string {
+  const quoted = line.quotationLineId === null ? '' : ` (quotation line ${line.quotationLineId})`;
+  return `${pricedLineAudit(line)}${quoted}`;
+}
+
+/** The fields an audit row compares (lines in a short text form). */
+function auditSnapshot(header: SalesOrderHeaderValues, lines: readonly AuditLine[]) {
+  return {
+    customerId: header.customerId,
+    quotationId: header.quotationId,
+    documentDate: header.documentDate,
+    customerPoNo: header.customerPoNo,
+    customerPoDate: header.customerPoDate,
+    expectedDeliveryDate: header.expectedDeliveryDate,
+    paymentTermId: header.paymentTermId,
+    notes: header.notes,
+    lines: lines.map(lineAudit),
+    grandTotal: header.grandTotal,
+  };
+}
+
+function savedSnapshot(row: SalesOrderHeaderRow, lines: readonly SalesOrderLineRow[]) {
+  return auditSnapshot(
+    row,
+    lines.map((line) => ({
+      itemId: line.itemId,
+      qty: line.qty,
+      rate: line.rate,
+      discountPct: line.discountPct,
+      gstRate: Number(line.gstRate),
+      quotationLineId: line.quotationLineId,
+    })),
+  );
+}
+
+interface SavedDraft {
+  customerId: string;
+  paymentTermId: string | null;
+  itemIds: ReadonlySet<string>;
+}
+
+/**
+ * Validates a draft save against the database and computes every amount. One
+ * `validation_failed` lists all bad fields (customer, payment term, quotation, items, decimals).
+ */
+async function prepare(t: TenantTx, input: SalesOrderValues, saved: SavedDraft | null) {
+  const customer = await findCustomerParty(t, input.customerId);
+  const issues = await referenceIssues([
+    customerCheck(customer, input.customerId, saved?.customerId),
+    {
+      path: 'paymentTermId',
+      label: 'Payment term',
+      id: input.paymentTermId,
+      savedId: saved?.paymentTermId,
+      load: (id) => findPaymentTermReference(t, id),
+    },
+  ]);
+  const lines = input.lines.map((line) => ({
+    ...normalisePricedLine(line),
+    quotationLineId: line.quotationLineId,
+  }));
+  const checked = await lineItemIssues(t, lines, saved?.itemIds);
+  issues.push(...checked.issues);
+  // Quotation rules only make sense against a valid customer.
+  if (!issues.some((issue) => issue.path === 'customerId')) {
+    issues.push(...(await quotationLinkIssues(t, input)));
+  }
+  throwIssues(issues);
+  if (!customer) throw new Error('Customer passed its reference check but was not loaded');
+
+  const taxMode = taxModeFor(await companyStateCode(t), customer.stateCode);
+  const priced = priceLines(lines, taxMode);
+  const header: SalesOrderHeaderValues = {
+    customerId: input.customerId,
+    quotationId: input.quotationId,
+    documentDate: input.documentDate,
+    customerPoNo: input.customerPoNo,
+    customerPoDate: input.customerPoDate,
+    expectedDeliveryDate: input.expectedDeliveryDate,
+    paymentTermId: input.paymentTermId,
+    notes: input.notes,
+    taxMode,
+    ...priced.totals,
+  };
+  const pricedLines: SalesOrderLineValues[] = priced.lines.map((line, index) => ({
+    ...line,
+    quotationLineId: lines[index]?.quotationLineId ?? null,
+  }));
+  return { header, lines: pricedLines };
+}
+
+/** A delete / line replace refused by a foreign key: another document points at this draft. */
+async function removingDraft<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (pgErrorOf(error)?.code === PG_CODES.foreignKeyViolation) {
+      throw new AppError(
+        'not_allowed',
+        'Another document refers to this sales order, so it cannot be changed or deleted.',
+        undefined,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+}
+
+function audit(t: TenantTx, ctx: ServiceContext, event: Omit<AuditEvent, 'entityType'>) {
+  return writeAudit(t.tx, ctx.scope, { entityType: ENTITY, ...event });
+}
+
+// ---------- reads ----------
+
+export async function listSalesOrderPage(
+  ctx: ServiceContext,
+  query: SalesOrderListQuery,
+): Promise<ListPage<SalesOrderRow>> {
+  const page = await withTenant(ctx.db, ctx.scope.companyId, (t) => listSalesOrders(t, query));
+  return { ...page, items: page.items.map(toSalesOrderRow) };
+}
+
+export async function getSalesOrder(ctx: ServiceContext, id: string): Promise<SalesOrder> {
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+    const row = await findSalesOrder(t, id);
+    if (!row) throw new AppError('not_found', NOT_FOUND);
+    return toSalesOrder(row, await findSalesOrderLines(t, id));
+  });
+}
+
+/**
+ * Lines still to deliver, for a new delivery challan. Only a CONFIRMED or PARTLY_DELIVERED order
+ * can be delivered against; any other status answers with no lines.
+ */
+export function getSalesOrderPending(ctx: ServiceContext, id: string): Promise<SalesOrderPending> {
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+    const row = await findSalesOrder(t, id);
+    if (!row) throw new AppError('not_found', NOT_FOUND);
+    const lines = DELIVERABLE_STATUSES.has(row.status) ? await findSalesOrderLines(t, id) : [];
+    return {
+      salesOrder: toSalesOrderRow(row),
+      lines: lines
+        .filter((line) => numericToMilli(line.qty) > numericToMilli(line.deliveredQty))
+        .map((line) => ({
+          salesOrderLineId: line.id,
+          item: itemRefOf(line),
+          pendingQty: pendingQtyOf(line),
+        })),
+    };
+  });
+}
+
+// ---------- draft writes ----------
+
+export function createSalesOrder(
+  ctx: ServiceContext,
+  input: SalesOrderValues,
+): Promise<SalesOrder> {
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+    const prepared = await prepare(t, input, null);
+    const id = await insertSalesOrder(t, prepared.header, ctx.scope.userId);
+    await replaceSalesOrderLines(t, id, prepared.lines);
+    await audit(t, ctx, {
+      action: 'sales.order.create',
+      entityId: id,
+      changes: createdFields(auditSnapshot(prepared.header, prepared.lines)),
+    });
+    return reload(t, id);
+  });
+}
+
+export function updateSalesOrder(
+  ctx: ServiceContext,
+  id: string,
+  input: SalesOrderValues,
+): Promise<SalesOrder> {
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+    const before = await existing(t, id);
+    requireDraftToChange(before.status, LABEL, 'edit');
+    const beforeLines = await findSalesOrderLines(t, id);
+    const prepared = await prepare(t, input, {
+      customerId: before.customerId,
+      paymentTermId: before.paymentTermId,
+      itemIds: new Set(beforeLines.map((line) => line.itemId)),
+    });
+    const changes = changedFields(
+      savedSnapshot(before, beforeLines),
+      auditSnapshot(prepared.header, prepared.lines),
+    );
+    if (!changes) return toSalesOrder(before, beforeLines);
+    await updateSalesOrderHeader(t, id, prepared.header, ctx.scope.userId);
+    await removingDraft(() => replaceSalesOrderLines(t, id, prepared.lines));
+    await audit(t, ctx, { action: 'sales.order.update', entityId: id, changes });
+    return reload(t, id);
+  });
+}
+
+export function deleteSalesOrder(ctx: ServiceContext, id: string): Promise<void> {
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+    const before = await existing(t, id);
+    requireDraftToChange(before.status, LABEL, 'delete');
+    const lines = await findSalesOrderLines(t, id);
+    await removingDraft(() => deleteSalesOrderRow(t, id));
+    await audit(t, ctx, {
+      action: 'sales.order.delete',
+      entityId: id,
+      changes: { deleted: savedSnapshot(before, lines) },
+    });
+  });
+}
+
+// ---------- post / cancel ----------
+
+export function postSalesOrder(ctx: ServiceContext, id: string): Promise<SalesOrder> {
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+    const before = await existing(t, id);
+    requireDraftToPost(before.status, LABEL);
+    await requireQuotationOpenToPost(t, before.quotationId, before.customerId);
+    const number = await nextDocumentNumber(t, 'salesOrder', before.documentDate);
+    await markSalesOrderConfirmed(t, id, number, ctx.scope.userId);
+    await audit(t, ctx, {
+      action: 'sales.order.post',
+      entityId: id,
+      changes: { number: { to: number }, status: { from: before.status, to: 'CONFIRMED' } },
+    });
+    return reload(t, id);
+  });
+}
+
+export function cancelSalesOrder(ctx: ServiceContext, id: string): Promise<SalesOrder> {
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+    const before = await existing(t, id);
+    requirePostedToCancel(before.status, LABEL);
+    // The header lock above queues this behind any delivery challan posting against the order
+    // (it takes the same row lock), so the delivered quantities read here are final.
+    const lines = await findSalesOrderLines(t, id);
+    const delivered = lines.some((line) => numericToMilli(line.deliveredQty) > 0n);
+    if (delivered || before.status !== 'CONFIRMED') {
+      throw new AppError(
+        'not_allowed',
+        `Goods were already delivered against ${before.number ?? 'this sales order'}, so it can't be cancelled. Cancel those delivery challans first.`,
+      );
+    }
+    await markSalesOrderCancelled(t, id, ctx.scope.userId);
+    await audit(t, ctx, {
+      action: 'sales.order.cancel',
+      entityId: id,
+      changes: { status: { from: before.status, to: 'CANCELLED' } },
+    });
+    return reload(t, id);
+  });
+}
+
+// ---------- export ----------
+
+export function exportSalesOrders(
+  ctx: ServiceContext,
+  query: SalesOrderExportQuery,
+): Promise<SalesOrderHeaderRow[]> {
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+    const rows = await allSalesOrders(t, query);
+    await audit(t, ctx, {
+      action: 'sales.order.export',
+      changes: {
+        filters: {
+          q: query.q ?? null,
+          status: query.status ?? null,
+          customerId: query.customerId ?? null,
+          quotationId: query.quotationId ?? null,
+          dateFrom: query.dateFrom ?? null,
+          dateTo: query.dateTo ?? null,
+          sort: query.sort ?? null,
+          dir: query.dir,
+        },
+        rows: rows.length,
+      },
+    });
+    return rows;
+  });
+}
