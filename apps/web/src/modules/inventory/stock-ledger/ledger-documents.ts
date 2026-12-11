@@ -3,7 +3,8 @@
  * the shared `DOCUMENT_TYPES`) and, for types that have a screen, its View page and the permission
  * needed to open it. Pure, unit-tested.
  *
- * Stock is moved by GRN and purchase return (purchase) and opening stock and adjustment (inventory).
+ * Stock is moved by GRN and purchase return (purchase) and opening stock, adjustment and transfer
+ * (inventory).
  * A type without a screen yet (sales, production …) shows its name and number, without a link.
  */
 import { DOCUMENT_TYPES, type DocumentType, type PermissionKey } from '@erp/shared';
@@ -11,6 +12,7 @@ import { goodsReceiptPaths } from '@/modules/purchase/receipt/receipt.api';
 import { purchaseReturnPaths } from '@/modules/purchase/return/return.api';
 import { stockAdjustmentPaths } from '../adjustment/adjustment.api';
 import { openingStockPaths } from '../opening-stock/opening-stock.api';
+import { stockTransferPaths } from '../stock-transfer/stock-transfer.api';
 
 interface DocumentPage {
   readonly permission: PermissionKey;
@@ -20,6 +22,7 @@ interface DocumentPage {
 const DOCUMENT_PAGES: Partial<Record<DocumentType, DocumentPage>> = {
   openingStock: { permission: 'inventory.openingStock.view', view: openingStockPaths.view },
   stockAdjustment: { permission: 'inventory.adjustment.view', view: stockAdjustmentPaths.view },
+  stockTransfer: { permission: 'inventory.stockTransfer.view', view: stockTransferPaths.view },
   goodsReceipt: { permission: 'purchase.receipt.view', view: goodsReceiptPaths.view },
   purchaseReturn: { permission: 'purchase.return.view', view: purchaseReturnPaths.view },
 };

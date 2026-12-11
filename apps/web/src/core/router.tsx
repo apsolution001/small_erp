@@ -9,6 +9,7 @@ import { purchaseBillRoutes } from '@/modules/purchase/bill/bill.routes';
 import { purchaseReturnRoutes } from '@/modules/purchase/return/return.routes';
 import { openingStockRoutes } from '@/modules/inventory/opening-stock/opening-stock.routes';
 import { stockAdjustmentRoutes } from '@/modules/inventory/adjustment/adjustment.routes';
+import { stockTransferRoutes } from '@/modules/inventory/stock-transfer/stock-transfer.routes';
 import { stockLedgerRoutes } from '@/modules/inventory/stock-ledger/stock-ledger.routes';
 import { stockOnHandRoutes } from '@/modules/inventory/stock-on-hand/stock-on-hand.routes';
 import { lowStockRoutes } from '@/modules/inventory/low-stock/low-stock.routes';
@@ -126,6 +127,7 @@ export const routes: RouteObject[] = [
                   { index: true, element: <NotFoundPage /> },
                   openingStockRoutes,
                   stockAdjustmentRoutes,
+                  stockTransferRoutes,
                   stockLedgerRoutes,
                   stockOnHandRoutes,
                   lowStockRoutes,

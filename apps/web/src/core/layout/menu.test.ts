@@ -114,12 +114,13 @@ describe('the menu config', () => {
         '/purchase/returns',
         '/inventory/opening-stock',
         '/inventory/adjustments',
+        '/inventory/stock-transfers',
         '/inventory/stock-ledger',
         '/inventory/stock-on-hand',
         '/inventory/low-stock',
       ]),
     );
-    expect(paths).toHaveLength(22);
+    expect(paths).toHaveLength(23);
   });
 });
 

@@ -9,6 +9,7 @@
  */
 import { SCREENS, type ScreenKey } from '@erp/shared';
 import {
+  ArrowLeftRight,
   BookOpenText,
   Boxes,
   Building2,
@@ -97,6 +98,12 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
     screen: 'inventory.adjustment',
     path: '/inventory/adjustments',
     icon: SlidersHorizontal,
+    built: true,
+  },
+  {
+    screen: 'inventory.stockTransfer',
+    path: '/inventory/stock-transfers',
+    icon: ArrowLeftRight,
     built: true,
   },
   {
