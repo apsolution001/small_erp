@@ -21,6 +21,7 @@ import {
   goodsReceipts,
   items,
   openingStocks,
+  productionEntries,
   purchaseReturns,
   stockAdjustments,
   stockLedger,
@@ -138,7 +139,7 @@ function selectRows(t: TenantTx, openingBalance: string) {
       documentId: stockLedger.documentId,
       documentNumber: sql<
         string | null
-      >`coalesce(${openingStocks.number}, ${stockAdjustments.number}, ${goodsReceipts.number}, ${purchaseReturns.number}, ${stockTransfers.number})`,
+      >`coalesce(${openingStocks.number}, ${stockAdjustments.number}, ${goodsReceipts.number}, ${purchaseReturns.number}, ${stockTransfers.number}, ${productionEntries.number})`,
       warehouseId: stockLedger.warehouseId,
       warehouseCode: warehouses.code,
       warehouseName: warehouses.name,
@@ -158,7 +159,8 @@ function selectRows(t: TenantTx, openingBalance: string) {
     .leftJoin(stockAdjustments, documentJoin('stockAdjustment', stockAdjustments))
     .leftJoin(goodsReceipts, documentJoin('goodsReceipt', goodsReceipts))
     .leftJoin(purchaseReturns, documentJoin('purchaseReturn', purchaseReturns))
-    .leftJoin(stockTransfers, documentJoin('stockTransfer', stockTransfers));
+    .leftJoin(stockTransfers, documentJoin('stockTransfer', stockTransfers))
+    .leftJoin(productionEntries, documentJoin('dailyProduction', productionEntries));
 }
 
 function orderOf(dir: 'asc' | 'desc'): SQL[] {

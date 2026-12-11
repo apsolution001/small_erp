@@ -16,4 +16,5 @@ export * from './documents.js';
 export * from './stock.js';
 export * from './inventory.js';
 export * from './purchase.js';
+export * from './production.js';
 export * from './sales.js';

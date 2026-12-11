@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { gstRateSchema, hsnSchema } from '../core/india.js';
-import { listQuerySchema, listResponseSchema } from '../core/list.js';
+import { listQuerySchema, listResponseSchema, optionsQuerySchema } from '../core/list.js';
 import {
   masterCodeSchema,
   masterNameSchema,
@@ -55,3 +55,11 @@ export const itemListQuerySchema = listQuerySchema(['code', 'name', 'itemType'])
   itemType: itemTypeSchema.optional(),
 });
 export const itemListResponseSchema = listResponseSchema(itemSchema);
+
+/**
+ * Item dropdown (`GET /masters/items/options`): the common options query plus an optional item type,
+ * so a picker can offer only FG, RM or SCRAP items (Daily Production sections).
+ */
+export const itemOptionsQuerySchema = optionsQuerySchema.extend({
+  itemType: itemTypeSchema.optional(),
+});

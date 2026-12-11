@@ -32,6 +32,7 @@ import {
   updateItem,
   type ItemExportQuery,
   type ItemListQuery,
+  type ItemOptionsQuery,
   type ItemRow,
   type ItemValues,
 } from './item.repo.js';
@@ -195,7 +196,7 @@ export async function listItemPage(
 
 export function listItemOptions(
   ctx: ServiceContext,
-  query: { q?: string | undefined; include?: string | undefined },
+  query: ItemOptionsQuery,
 ): Promise<OptionsResponse> {
   return withTenant(ctx.db, ctx.scope.companyId, (t) => itemOptions(t, query));
 }

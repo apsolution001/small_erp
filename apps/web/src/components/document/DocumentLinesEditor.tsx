@@ -20,6 +20,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { clearServerFieldError, errorMessages } from '@/core/forms/field-errors';
+import type { OptionsSource } from '@/core/options/options';
 import { useFieldContext } from '@/core/forms/form-context';
 import { listOptions, recordOptions } from '@/core/forms/select-options';
 import { cn } from '@/core/lib/cn';
@@ -63,6 +64,8 @@ export interface DocumentLinesEditorProps<TLine extends DocumentLineValues> {
   readonly prefillRate?: 'purchasePrice' | 'salePrice';
   /** Hide "Add line" and "Remove" (lines come only from another document, e.g. a return). */
   readonly fixedLines?: boolean;
+  /** The item picker's source; default every item. E.g. only FG items (`itemOptionsByType.FG`). */
+  readonly itemSource?: OptionsSource;
 }
 
 /** Sets a line field from code (prefill) and drops its stale server message. */
@@ -212,6 +215,7 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
   extraColumns = [],
   prefillRate,
   fixedLines = false,
+  itemSource,
   onEnter,
   onRemove,
 }: DocumentLinesEditorProps<TLine> & {
@@ -270,6 +274,7 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
           label={`Item, line ${String(lineNo)}`}
           locked={locked}
           item={item}
+          {...(itemSource === undefined ? {} : { source: itemSource })}
           onItemChosen={(chosenId) => {
             void prefill(chosenId);
           }}

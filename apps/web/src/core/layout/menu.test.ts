@@ -119,9 +119,10 @@ describe('the menu config', () => {
         '/inventory/stock-ledger',
         '/inventory/stock-on-hand',
         '/inventory/low-stock',
+        '/production/daily-production',
       ]),
     );
-    expect(paths).toHaveLength(23);
+    expect(paths).toHaveLength(25);
   });
 });
 

@@ -134,6 +134,20 @@
       "when": 1797006823666,
       "tag": "0018_stock_transfer_security_and_manager_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797008971102,
+      "tag": "0019_daily_production_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797009153684,
+      "tag": "0020_daily_production_security_and_permissions",
+      "breakpoints": true
     }
   ]
 }

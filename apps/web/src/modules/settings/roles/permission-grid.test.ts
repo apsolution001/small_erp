@@ -27,6 +27,7 @@ describe('grid layout from the registry', () => {
       'Sales',
       'Purchase',
       'Inventory',
+      'Production',
       'Settings',
     ]);
     for (const group of groups) {

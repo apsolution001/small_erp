@@ -9,6 +9,7 @@ import {
   itemSchema,
   itemTypeSchema,
   nextCodeResponseSchema,
+  optionsResponseSchema,
   type Item,
   type ItemInput,
   type ItemType,
@@ -16,6 +17,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import type { ListConfig } from '@/components/data-table/list-state';
 import { api } from '@/core/api/client';
+import type { OptionsSource } from '@/core/options/options';
 import { createMasterApi } from '../master-api';
 
 const PATH = '/masters/items';
@@ -52,6 +54,29 @@ type ItemSort = NonNullable<ReturnType<typeof itemListQuerySchema.parse>['sort']
 export const ITEM_LIST: ListConfig<ItemSort> = {
   sortable: itemListQuerySchema.shape.sort.unwrap().options,
   filters: { itemType: itemTypeSchema.options },
+};
+
+/**
+ * Item dropdown limited to one item type (`GET /masters/items/options?itemType=FG`), e.g. the
+ * finished goods / raw material / scrap sections of Daily Production. Its cache keys sit below the
+ * item options key, so saving an item refreshes them too.
+ */
+function itemOptionsOfType(itemType: ItemType): OptionsSource {
+  return {
+    key: [...itemApi.keys.options, itemType],
+    fetch: (query, signal) =>
+      api.get(`${PATH}/options`, optionsResponseSchema, {
+        query: { ...query, itemType },
+        signal,
+      }),
+  };
+}
+
+/** One source per fixed item type (module constants, so their query keys stay stable). */
+export const itemOptionsByType: Readonly<Record<ItemType, OptionsSource>> = {
+  RM: itemOptionsOfType('RM'),
+  FG: itemOptionsOfType('FG'),
+  SCRAP: itemOptionsOfType('SCRAP'),
 };
 
 /** `RM` → "Raw material" (the backend's fixed list). */
