@@ -47,13 +47,7 @@ const REPORT_ACTIONS = ['view', 'export'] as const satisfies readonly Permission
 export interface ScreenDefinition {
   /** Menu group the screen belongs to. */
   readonly group:
-    | 'masters'
-    | 'crm'
-    | 'sales'
-    | 'purchase'
-    | 'inventory'
-    | 'production'
-    | 'settings';
+    'masters' | 'crm' | 'sales' | 'purchase' | 'inventory' | 'production' | 'settings';
   readonly label: string;
   readonly actions: readonly PermissionAction[];
 }
