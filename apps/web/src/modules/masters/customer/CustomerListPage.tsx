@@ -10,6 +10,7 @@ import { ActiveBadge } from '@/core/active-status/ActiveBadge';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { serverFormErrors } from '@/core/forms/server-errors';
 import { PageHeader } from '@/core/page/PageHeader';
+import { ImportExcelButton } from '@/core/excel-import/ImportExcelButton';
 import { Can } from '@/core/permissions/Can';
 import { CUSTOMER_LIST, customerApi, customerPaths } from './customer.api';
 
@@ -56,6 +57,7 @@ export function CustomerListPage() {
                 {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
               </Button>
             </Can>
+            <ImportExcelButton target="customer" invalidate={customerApi.keys.all} />
             <Can permission="masters.customer.create">
               <Button asChild>
                 <Link to={customerPaths.create}>

@@ -37,6 +37,7 @@ import { warehouseRoutes } from './masters/warehouse/warehouse.routes.js';
 import { companySettingsRoutes } from './settings/company/company.routes.js';
 import { roleRoutes } from './settings/roles/roles.routes.js';
 import { userRoutes } from './settings/users/users.routes.js';
+import { excelImportRoutes } from './imports/imports.routes.js';
 
 export const moduleRoutes: FastifyPluginAsync = async (app) => {
   // Settings
@@ -82,4 +83,6 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   await app.register(partyLedgerRoutes);
   await app.register(outstandingRoutes);
   await app.register(gstTdsRoutes);
+  // Excel import (masters + opening stock)
+  await app.register(excelImportRoutes);
 };

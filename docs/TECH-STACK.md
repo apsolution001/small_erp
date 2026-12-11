@@ -147,3 +147,4 @@ Versions: the latest stable version at build time, pinned in `package.json`.
 | 2026-12-09 | Tooling fixed (same as NestingWebApp): pnpm, ESLint + Prettier, React Router, tsx, postgres.js, ioredis, Fastify helmet/cors/rate-limit, lucide-react, date-fns. |
 | 2026-12-09 | Added **@fastify/multipart** for file uploads (owner approved; company logo first). |
 | 2026-12-11 | **Playwright** (exact version) added to the API for document PDFs. Interactive prints (one document, user waiting) render **inline** in the API with a concurrency cap and timeout, not as a BullMQ job; bulk / emailed PDFs will be BullMQ jobs calling the same renderer. |
+| 2026-12-11 | **exceljs** (4.4.0, already approved) added with the Excel import of masters and opening stock. Imports run **inline** in the API request, capped at 5 MB and 5,000 rows per file (validated and written in seconds in one transaction); BullMQ stays the plan for larger imports once a worker process exists. |

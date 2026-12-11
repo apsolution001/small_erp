@@ -10,6 +10,7 @@ import { ActiveBadge } from '@/core/active-status/ActiveBadge';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { serverFormErrors } from '@/core/forms/server-errors';
 import { PageHeader } from '@/core/page/PageHeader';
+import { ImportExcelButton } from '@/core/excel-import/ImportExcelButton';
 import { Can } from '@/core/permissions/Can';
 import { UOM_LIST, uomApi, uomPaths } from './uom.api';
 
@@ -49,6 +50,7 @@ export function UomListPage() {
                 {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
               </Button>
             </Can>
+            <ImportExcelButton target="uom" invalidate={uomApi.keys.all} />
             <Can permission="masters.uom.create">
               <Button asChild>
                 <Link to={uomPaths.create}>

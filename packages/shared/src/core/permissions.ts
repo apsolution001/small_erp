@@ -114,7 +114,8 @@ export const SCREENS = {
   'inventory.openingStock': {
     group: 'inventory',
     label: 'Opening stock',
-    actions: DOCUMENT_ACTIONS,
+    // + import: the Excel upload of opening stock (README Phase 3).
+    actions: [...DOCUMENT_ACTIONS, 'import'],
   },
   'inventory.adjustment': {
     group: 'inventory',
