@@ -106,6 +106,11 @@ export const SCREENS = {
     label: 'Stock adjustments',
     actions: DOCUMENT_ACTIONS,
   },
+  'inventory.stockTransfer': {
+    group: 'inventory',
+    label: 'Stock transfers',
+    actions: DOCUMENT_ACTIONS,
+  },
   'inventory.stockLedger': { group: 'inventory', label: 'Stock ledger', actions: REPORT_ACTIONS },
   'inventory.stockOnHand': { group: 'inventory', label: 'Stock on hand', actions: REPORT_ACTIONS },
   'inventory.lowStock': { group: 'inventory', label: 'Low stock', actions: REPORT_ACTIONS },

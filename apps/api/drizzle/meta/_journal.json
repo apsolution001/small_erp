@@ -120,6 +120,20 @@
       "when": 1797002707063,
       "tag": "0016_sales_permissions_for_managers",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797006693739,
+      "tag": "0017_stock_transfer_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797006823666,
+      "tag": "0018_stock_transfer_security_and_manager_permissions",
+      "breakpoints": true
     }
   ]
 }

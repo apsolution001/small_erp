@@ -33,7 +33,8 @@ export const openingStockInputSchema = z.object({
 });
 export type OpeningStockInput = z.input<typeof openingStockInputSchema>;
 
-const qtyLineSchema = z.object({
+/** A saved quantity-only line (opening stock, stock transfer; adjustments add a direction). */
+export const qtyLineSchema = z.object({
   id: z.uuid(),
   lineNo: z.int(),
   item: documentItemRefSchema,
