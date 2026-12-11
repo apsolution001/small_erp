@@ -1,0 +1,189 @@
+/**
+ * Reads behind the invoice form's challan picker and line prefill (`sales-invoice-billable.contract.ts`):
+ * the customer's posted challans that still have something to invoice, and one challan's lines
+ * with their delivered and invoiced quantities and the price to suggest. Every query filters by
+ * `t.companyId` (RLS is the second net); joined rows are limited to the same company.
+ */
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import {
+  customers,
+  deliveryChallanLines,
+  deliveryChallans,
+  items,
+  salesInvoiceLines,
+  salesInvoices,
+  salesOrderLines,
+  salesOrders,
+  uoms,
+  warehouses,
+} from '../../../db/schema/index.js';
+import { searchCondition } from '../../../core/list/list-page.js';
+import type { TenantTx } from '../../../core/tenant/with-tenant.js';
+
+export interface BillableChallanOption {
+  id: string;
+  number: string;
+  documentDate: string;
+  warehouseName: string;
+}
+
+export interface BillableChallanHeader {
+  id: string;
+  number: string | null;
+  status: string;
+  documentDate: string;
+  customerId: string;
+  customerCode: string;
+  customerName: string;
+  customerStateCode: string;
+  salesOrderId: string | null;
+  salesOrderNumber: string | null;
+}
+
+export interface BillableChallanLine {
+  id: string;
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  uomCode: string;
+  uomDecimals: number;
+  qty: string;
+  /** Sum on POSTED invoices (`numeric` text). */
+  invoicedQty: string;
+  /** The SO line's price; null when the challan line has no SO line. */
+  orderRate: string | null;
+  orderDiscountPct: string | null;
+  orderGstRate: string | null;
+  itemSalePrice: string;
+  itemGstRate: string;
+}
+
+/** Quantity of a challan line already on POSTED invoices (a correlated sum, `numeric`). */
+const invoicedSum = (t: TenantTx) => sql<string>`coalesce((
+  select sum(${salesInvoiceLines.qty})
+    from ${salesInvoiceLines}
+    join ${salesInvoices}
+      on ${salesInvoices.id} = ${salesInvoiceLines.documentId}
+     and ${salesInvoices.companyId} = ${t.companyId}
+   where ${salesInvoiceLines.companyId} = ${t.companyId}
+     and ${salesInvoiceLines.deliveryChallanLineId} = ${deliveryChallanLines.id}
+     and ${salesInvoices.status} = 'POSTED'
+), 0)`;
+
+/**
+ * The customer's POSTED challans with at least one line not fully invoiced, newest first, at most
+ * `limit`, searched on the challan number.
+ */
+export function billableChallanOptions(
+  t: TenantTx,
+  customerId: string,
+  q: string | undefined,
+  limit: number,
+): Promise<BillableChallanOption[]> {
+  const somethingLeft = sql`exists (
+    select 1 from ${deliveryChallanLines}
+     where ${deliveryChallanLines.companyId} = ${t.companyId}
+       and ${deliveryChallanLines.documentId} = ${deliveryChallans.id}
+       and ${deliveryChallanLines.qty} > ${invoicedSum(t)}
+  )`;
+  return t.tx
+    .select({
+      id: deliveryChallans.id,
+      number: sql<string>`coalesce(${deliveryChallans.number}, '')`,
+      documentDate: deliveryChallans.documentDate,
+      warehouseName: warehouses.name,
+    })
+    .from(deliveryChallans)
+    .innerJoin(
+      warehouses,
+      and(eq(warehouses.id, deliveryChallans.warehouseId), eq(warehouses.companyId, t.companyId)),
+    )
+    .where(
+      and(
+        eq(deliveryChallans.companyId, t.companyId),
+        eq(deliveryChallans.customerId, customerId),
+        eq(deliveryChallans.status, 'POSTED'),
+        searchCondition([deliveryChallans.number], q),
+        somethingLeft,
+      ),
+    )
+    .orderBy(desc(deliveryChallans.documentDate), desc(deliveryChallans.number))
+    .limit(limit);
+}
+
+/** One challan of the company with its customer and sales order, or null. */
+export async function findBillableChallan(
+  t: TenantTx,
+  id: string,
+): Promise<BillableChallanHeader | null> {
+  const [row] = await t.tx
+    .select({
+      id: deliveryChallans.id,
+      number: deliveryChallans.number,
+      status: deliveryChallans.status,
+      documentDate: deliveryChallans.documentDate,
+      customerId: deliveryChallans.customerId,
+      customerCode: customers.code,
+      customerName: customers.name,
+      customerStateCode: customers.billingStateCode,
+      salesOrderId: deliveryChallans.salesOrderId,
+      salesOrderNumber: salesOrders.number,
+    })
+    .from(deliveryChallans)
+    .innerJoin(
+      customers,
+      and(eq(customers.id, deliveryChallans.customerId), eq(customers.companyId, t.companyId)),
+    )
+    .leftJoin(
+      salesOrders,
+      and(
+        eq(salesOrders.id, deliveryChallans.salesOrderId),
+        eq(salesOrders.companyId, t.companyId),
+      ),
+    )
+    .where(and(eq(deliveryChallans.companyId, t.companyId), eq(deliveryChallans.id, id)));
+  return row ?? null;
+}
+
+/** The challan's lines in line order, with invoiced qty, SO line price and item sale price. */
+export function findBillableChallanLines(
+  t: TenantTx,
+  deliveryChallanId: string,
+): Promise<BillableChallanLine[]> {
+  return t.tx
+    .select({
+      id: deliveryChallanLines.id,
+      itemId: deliveryChallanLines.itemId,
+      itemCode: items.code,
+      itemName: items.name,
+      uomCode: uoms.code,
+      uomDecimals: uoms.decimals,
+      qty: deliveryChallanLines.qty,
+      invoicedQty: sql<string>`(${invoicedSum(t)})::text`,
+      orderRate: salesOrderLines.rate,
+      orderDiscountPct: salesOrderLines.discountPct,
+      orderGstRate: salesOrderLines.gstRate,
+      itemSalePrice: items.salePrice,
+      itemGstRate: items.gstRate,
+    })
+    .from(deliveryChallanLines)
+    .innerJoin(
+      items,
+      and(eq(items.id, deliveryChallanLines.itemId), eq(items.companyId, t.companyId)),
+    )
+    .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .leftJoin(
+      salesOrderLines,
+      and(
+        eq(salesOrderLines.id, deliveryChallanLines.salesOrderLineId),
+        eq(salesOrderLines.companyId, t.companyId),
+      ),
+    )
+    .where(
+      and(
+        eq(deliveryChallanLines.companyId, t.companyId),
+        eq(deliveryChallanLines.documentId, deliveryChallanId),
+      ),
+    )
+    .orderBy(asc(deliveryChallanLines.lineNo));
+}
