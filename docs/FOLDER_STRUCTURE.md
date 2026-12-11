@@ -145,7 +145,7 @@ Use kebab-case folder names. They match the README scope:
 | `sales` | `quotation`, `sales-order`, `delivery-challan`, `sales-invoice`, `sales-return` |
 | `purchase` | `purchase-order`, `grn`, `purchase-bill`, `purchase-return` |
 | `inventory` | `opening-stock`, `stock-ledger`, `stock-adjustment`, `reorder-alert`, `stock-transfer`, `bin` |
-| `accounts` | `ledger`, `receipt`, `payment`, `outstanding` |
+| `accounts` | `ledger`, `receipt`, `payment`, `outstanding`, `gst-tds` (shared by the reports: `party-sources.ts`, `accounts-dates.ts`) |
 | `production` | `daily-production` |
 | `projects` | `project` |
 

@@ -25,6 +25,7 @@ import {
   purchaseBillPaths,
   type PurchaseBillRow,
 } from './bill.api';
+import { BillPaymentBadge } from './BillPaymentBadge';
 
 const column = dataTableColumnHelper<PurchaseBillRow>();
 // Column ids are the server's sort names (number, documentDate, dueDate, grandTotal).
@@ -57,6 +58,16 @@ const COLUMNS = column.columns([
     header: 'Grand total',
     cell: (info) => formatAmount(info.getValue()),
     meta: { align: 'end' },
+  }),
+  column.accessor('balance', {
+    header: 'Balance',
+    cell: (info) => (info.row.original.status === 'POSTED' ? formatAmount(info.getValue()) : ''),
+    meta: { align: 'end' },
+  }),
+  column.accessor('paymentStatus', {
+    header: 'Payment',
+    cell: (info) =>
+      info.row.original.status === 'POSTED' ? <BillPaymentBadge status={info.getValue()} /> : null,
   }),
 ]);
 

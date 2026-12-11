@@ -37,6 +37,7 @@ const COMPANY: CompanySettings = {
   name: 'Ravi Steel',
   gstin: '27ABCDE1234F1Z5',
   pan: 'ABCDE1234F',
+  tan: null,
   address: 'Plot 12, MIDC',
   city: 'Pune',
   stateCode: '27',

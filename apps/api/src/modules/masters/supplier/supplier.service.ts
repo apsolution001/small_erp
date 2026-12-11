@@ -8,6 +8,9 @@
  * - the payment term is optional; a NEWLY selected one must be an active payment term of the same
  *   company (`assertActiveReferences`), keeping the saved one is always allowed;
  * - an inactive supplier is "do not use for new work": never deleted;
+ * - TDS % (0–100) and the opening balance (+ its date when above 0) are optional; once posted
+ *   payments settle part of the opening balance, it can't drop below what they settled nor be
+ *   dated after the first of them (`assertOpeningBalanceCovered`, under the supplier row lock);
  * - another company's id is simply "not found" (404).
  */
 import {
@@ -25,6 +28,8 @@ import { CODE_PREFIXES, nextCode } from '../../../core/masters/next-code.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { isUniqueViolation } from '../../../db/pg-errors.js';
+import { assertOpeningBalanceCovered } from '../../accounts/payment/payment-guards.js';
+import { openingBalanceValues, toMoneyScale } from '../opening-balance.js';
 import {
   allSuppliers,
   findPaymentTermReference,
@@ -74,6 +79,9 @@ export function toSupplier(row: SupplierRow): Supplier {
       row.paymentTermId !== null && row.paymentTermName !== null
         ? { id: row.paymentTermId, name: row.paymentTermName }
         : null,
+    tdsPct: row.tdsPct,
+    openingBalance: row.openingBalance,
+    openingBalanceDate: row.openingBalanceDate,
     isActive: row.isActive,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -94,6 +102,8 @@ export function toSupplierValues(input: SupplierInputData): SupplierValues {
     stateCode: input.address.stateCode,
     pincode: input.address.pincode,
     paymentTermId: input.paymentTermId,
+    tdsPct: toMoneyScale(input.tdsPct),
+    ...openingBalanceValues(input),
   };
 }
 
@@ -222,6 +232,7 @@ export function updateSupplierRecord(
       const changes = changedFields(before, values);
       if (!changes) return toSupplier(before);
       await checkPaymentTerm(t, values.paymentTermId, before.paymentTermId);
+      await assertOpeningBalanceCovered(t, id, values);
       const row = await updateSupplier(t, id, values, ctx.scope.userId);
       await writeAudit(t.tx, ctx.scope, {
         action: 'masters.supplier.update',

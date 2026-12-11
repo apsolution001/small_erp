@@ -15,6 +15,7 @@ export interface CompanyFormValues {
   name: string;
   gstin: string;
   pan: string;
+  tan: string;
   address: string;
   city: string;
   stateCode: StateCode | null;
@@ -33,6 +34,7 @@ export const COMPANY_FORM_ERRORS: ServerFormErrorOptions = {
     'name',
     'gstin',
     'pan',
+    'tan',
     'address',
     'city',
     'stateCode',
@@ -51,6 +53,7 @@ export function toCompanyFormValues(company: CompanySettings): CompanyFormValues
     name: company.name,
     gstin: company.gstin ?? '',
     pan: company.pan ?? '',
+    tan: company.tan ?? '',
     address: company.address ?? '',
     city: company.city ?? '',
     // The record carries the code as a plain string; it is sent back as it is and the backend

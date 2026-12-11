@@ -19,3 +19,4 @@ export * from './purchase.js';
 export * from './production.js';
 export * from './sales.js';
 export * from './projects.js';
+export * from './accounts.js';

@@ -1,0 +1,194 @@
+import type { PartyLedger } from '@erp/shared';
+import { Download } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { dataTableColumnHelper } from '@/components/data-table/columns';
+import { DataTable } from '@/components/data-table/DataTable';
+import { formatDate } from '@/components/document/document-format';
+import { DateRangeFilter, UrlFilterCombobox } from '@/components/document/DocumentListFilters';
+import { useDocumentList, type UrlFilters } from '@/components/document/use-document-list';
+import { useAuthenticatedSession } from '@/core/auth/session-context';
+import { FormAlert } from '@/core/forms/FormAlert';
+import { serverFormErrors } from '@/core/forms/server-errors';
+import { DetailItem, DetailList } from '@/core/page/DetailList';
+import { PageHeader } from '@/core/page/PageHeader';
+import { Can } from '@/core/permissions/Can';
+import { hasPermission } from '@/core/permissions/permissions';
+import { supplierApi } from '@/modules/masters/supplier/supplier.api';
+import { purchaseBillPaths } from '@/modules/purchase/bill/bill.api';
+import { formatMoneyCell, formatPayable, ledgerEntryLabel } from '../accounts-format';
+import { paymentPaths } from '../payment/payment.api';
+import { PARTY_LEDGER_LIST, PARTY_LEDGER_URL_FILTERS, partyLedgerApi } from './ledger.api';
+
+type LedgerRow = PartyLedger['items'][number];
+type LedgerFilterName = keyof typeof PARTY_LEDGER_URL_FILTERS;
+
+/** The row's document as a link to its View page when the user may open it. */
+function LedgerEntryCell({ row }: { row: LedgerRow }) {
+  const session = useAuthenticatedSession();
+  const label = ledgerEntryLabel(row.entryType, row.number);
+  if (row.documentId === null) return label;
+  const page =
+    row.entryType === 'PURCHASE_BILL'
+      ? { to: purchaseBillPaths.view(row.documentId), permission: 'purchase.bill.view' as const }
+      : { to: paymentPaths.view(row.documentId), permission: 'accounts.payment.view' as const };
+  if (!hasPermission(session, page.permission)) return label;
+  return (
+    <Link className="underline underline-offset-4" to={page.to}>
+      {label}
+    </Link>
+  );
+}
+
+const column = dataTableColumnHelper<LedgerRow>();
+// The `date` id is the server's sort name.
+const COLUMNS = column.columns([
+  column.accessor('date', { header: 'Date', cell: (info) => formatDate(info.getValue()) }),
+  column.display({
+    id: 'entry',
+    header: 'Entry',
+    cell: (info) => <LedgerEntryCell row={info.row.original} />,
+  }),
+  column.accessor('reference', { header: 'Reference' }),
+  column.accessor('debit', {
+    header: 'Debit',
+    cell: (info) => formatMoneyCell(info.getValue()),
+    meta: { align: 'end' },
+  }),
+  column.accessor('credit', {
+    header: 'Credit',
+    cell: (info) => formatMoneyCell(info.getValue()),
+    meta: { align: 'end' },
+  }),
+  column.accessor('tds', {
+    header: 'of which TDS',
+    cell: (info) => formatMoneyCell(info.getValue()),
+    meta: { align: 'end' },
+  }),
+  column.accessor('balance', {
+    header: 'Balance',
+    cell: (info) => formatPayable(info.getValue()),
+    meta: { align: 'end' },
+  }),
+]);
+
+function LedgerFilters({ urlFilters }: { urlFilters: UrlFilters<LedgerFilterName> }) {
+  return (
+    <>
+      <UrlFilterCombobox
+        urlFilters={urlFilters}
+        name="partyId"
+        source={supplierApi.options}
+        placeholder="Choose a supplier"
+      />
+      <DateRangeFilter urlFilters={urlFilters} />
+    </>
+  );
+}
+
+/** The party, its balance before the range, the range's totals and the closing balance. */
+function LedgerSummary({
+  answer,
+  dateFrom,
+}: {
+  answer: PartyLedger;
+  dateFrom: string | undefined;
+}) {
+  return (
+    <Card>
+      <CardContent>
+        <DetailList>
+          <DetailItem label="Supplier">{`${answer.party.code} — ${answer.party.name}`}</DetailItem>
+          <DetailItem
+            label={
+              dateFrom === undefined ? 'Opening balance' : `Balance before ${formatDate(dateFrom)}`
+            }
+          >
+            {formatPayable(answer.openingBalance)}
+          </DetailItem>
+          <DetailItem label="Total debit (paid)">{formatMoneyCell(answer.totalDebit)}</DetailItem>
+          <DetailItem label="Total credit (billed)">
+            {formatMoneyCell(answer.totalCredit)}
+          </DetailItem>
+          <DetailItem label="Closing balance">{formatPayable(answer.closingBalance)}</DetailItem>
+        </DetailList>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * `/accounts/ledger?partyId=&dateFrom=&dateTo=`: a supplier's posted bills (credit) and payments
+ * incl. TDS (debit), oldest first, with the running balance (Cr = we owe). Nothing is requested
+ * until a supplier is chosen.
+ */
+export function PartyLedgerPage() {
+  const { list, urlFilters, query, exportQuery } = useDocumentList(
+    PARTY_LEDGER_LIST,
+    PARTY_LEDGER_URL_FILTERS,
+  );
+  const { partyId, dateFrom } = urlFilters.values;
+  const report = partyLedgerApi.useReport(partyId === undefined ? null : query);
+  const exportCsv = partyLedgerApi.useExport();
+  const answer = report.data;
+
+  let body: ReactNode;
+  if (partyId === undefined) {
+    body = (
+      <>
+        <div className="flex flex-wrap items-center gap-2">
+          <LedgerFilters urlFilters={urlFilters} />
+        </div>
+        <Card>
+          <CardContent className="text-muted-foreground">
+            Choose a supplier to see its bills, payments and running balance.
+          </CardContent>
+        </Card>
+      </>
+    );
+  } else {
+    body = (
+      <>
+        {answer !== undefined && <LedgerSummary answer={answer} dateFrom={dateFrom} />}
+        <DataTable
+          columns={COLUMNS}
+          list={list}
+          query={report}
+          hideSearch
+          filters={<LedgerFilters urlFilters={urlFilters} />}
+          hideStatusFilter
+          emptyMessage="No bills or payments for these filters."
+        />
+      </>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title="Party ledger"
+        description="A supplier's bills and payments, with the balance after each one."
+        actions={
+          <Can permission="accounts.ledger.export">
+            <Button
+              variant="outline"
+              disabled={partyId === undefined || exportCsv.isPending}
+              onClick={() => {
+                exportCsv.mutate(exportQuery);
+              }}
+            >
+              <Download />
+              {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+            </Button>
+          </Can>
+        }
+      />
+      <FormAlert
+        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+      />
+      {body}
+    </div>
+  );
+}

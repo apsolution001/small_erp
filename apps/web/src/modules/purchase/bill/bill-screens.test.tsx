@@ -170,6 +170,9 @@ const POSTED: PurchaseBill = {
   sgstTotal: '30.78',
   igstTotal: '0.00',
   grandTotal: '403.56',
+  paidAmount: '0.00',
+  balance: '403.56',
+  paymentStatus: 'UNPAID',
   lines: [
     {
       id: 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f',

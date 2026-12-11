@@ -27,6 +27,8 @@ const SHREE: Customer = {
   shippingSameAsBilling: true,
   shipping: null,
   paymentTerm: { id: '5f1d3a2b-8c4e-4d6f-a1b2-c3d4e5f60718', name: 'Net 30' },
+  openingBalance: '0.00',
+  openingBalanceDate: null,
   isActive: true,
   createdAt: '2026-12-09T10:00:00.000Z',
   updatedAt: '2026-12-09T10:00:00.000Z',

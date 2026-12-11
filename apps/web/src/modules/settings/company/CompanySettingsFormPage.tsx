@@ -84,6 +84,14 @@ function CompanySettingsForm({ company }: { company: CompanySettings }) {
                   <form.AppField name="pan">
                     {(field) => <field.TextField label="PAN" />}
                   </form.AppField>
+                  <form.AppField name="tan">
+                    {(field) => (
+                      <field.TextField
+                        label="TAN"
+                        description="For TDS deducted on supplier payments (like ABCD12345E)."
+                      />
+                    )}
+                  </form.AppField>
                 </FieldGroup>
               </CardContent>
             </Card>

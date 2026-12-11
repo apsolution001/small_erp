@@ -11,6 +11,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
 import { Can } from '@/core/permissions/Can';
+import { openingBalanceText } from '../opening-balance';
 import { supplierApi, supplierPaths } from './supplier.api';
 
 /** "27 — Maharashtra"; an unknown code (not in the backend's list) is shown as stored. */
@@ -75,6 +76,10 @@ export function SupplierViewPage() {
             <DetailItem label="Mobile">{supplier.mobile}</DetailItem>
             <DetailItem label="Email">{supplier.email}</DetailItem>
             <DetailItem label="GSTIN">{supplier.gstin}</DetailItem>
+            <DetailItem label="TDS %">{supplier.tdsPct}</DetailItem>
+            <DetailItem label="Opening balance">
+              {openingBalanceText(supplier.openingBalance, supplier.openingBalanceDate)}
+            </DetailItem>
             <DetailItem label="Status">
               <ActiveBadge isActive={supplier.isActive} />
             </DetailItem>

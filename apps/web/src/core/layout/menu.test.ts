@@ -120,11 +120,15 @@ describe('the menu config', () => {
         '/inventory/stock-ledger',
         '/inventory/stock-on-hand',
         '/inventory/low-stock',
+        '/accounts/payments',
+        '/accounts/ledger',
+        '/accounts/outstanding',
+        '/accounts/gst-tds',
         '/production/daily-production',
         '/projects',
       ]),
     );
-    expect(paths).toHaveLength(26);
+    expect(paths).toHaveLength(30);
   });
 });
 

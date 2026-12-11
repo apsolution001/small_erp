@@ -11,6 +11,8 @@ export const companies = pgTable('companies', {
   // Company settings screen (all optional; GSTIN / PAN / pincode formats checked by the API).
   gstin: text('gstin'),
   pan: text('pan'),
+  /** TAN for TDS (format checked by the API); shown on the GST & TDS summary. */
+  tan: text('tan'),
   address: text('address'),
   city: text('city'),
   stateCode: text('state_code'),

@@ -48,6 +48,9 @@ const columns = {
   pincode: suppliers.pincode,
   paymentTermId: suppliers.paymentTermId,
   paymentTermName: paymentTerms.name,
+  tdsPct: suppliers.tdsPct,
+  openingBalance: suppliers.openingBalance,
+  openingBalanceDate: suppliers.openingBalanceDate,
   isActive: suppliers.isActive,
   createdAt: suppliers.createdAt,
   updatedAt: suppliers.updatedAt,
@@ -66,6 +69,11 @@ export interface SupplierValues {
   stateCode: string;
   pincode: string | null;
   paymentTermId: string | null;
+  /** TDS % on payments (`"1.00"`). */
+  tdsPct: string;
+  /** Opening balance (we owe the supplier) and its date (null when the balance is 0). */
+  openingBalance: string;
+  openingBalanceDate: string | null;
 }
 
 export interface SupplierRow extends SupplierValues {

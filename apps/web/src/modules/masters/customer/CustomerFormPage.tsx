@@ -231,6 +231,32 @@ function CustomerForm({
               </CardContent>
             </Card>
 
+            <Card>
+              <CardHeader>
+                <CardTitle>Opening balance</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <FieldGroup>
+                  <form.AppField name="openingBalance">
+                    {(field) => (
+                      <field.NumberField
+                        label="Opening balance"
+                        description="What this customer owed you when you started using the app. Leave empty for none."
+                      />
+                    )}
+                  </form.AppField>
+                  <form.AppField name="openingBalanceDate">
+                    {(field) => (
+                      <field.DateField
+                        label="Opening balance date"
+                        description="Needed when there is an opening balance."
+                      />
+                    )}
+                  </form.AppField>
+                </FieldGroup>
+              </CardContent>
+            </Card>
+
             <form.FormActions
               cancelTo={customer === null ? customerPaths.list : customerPaths.view(customer.id)}
             />

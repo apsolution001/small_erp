@@ -131,6 +131,11 @@ export const purchaseBills = pgTable(
     dueDate: date('due_date'),
     paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id),
     ...taxTotals(),
+    /**
+     * Settled by posted payments (incl. TDS); raised on payment post, lowered on payment cancel
+     * (accounts/payment). The check is the last line of defence against over-allocation.
+     */
+    paidAmount: numeric('paid_amount', { precision: 15, scale: 2 }).notNull().default('0'),
   },
   (t) => [
     uniqueIndex('purchase_bills_company_number_uq').on(t.companyId, t.number),
@@ -139,6 +144,10 @@ export const purchaseBills = pgTable(
     index('purchase_bills_number_trgm_idx').using('gin', t.number.op('gin_trgm_ops')),
     statusCheck('purchase_bills', t.status, ['DRAFT', 'POSTED', 'CANCELLED']),
     taxModeCheck('purchase_bills', t.taxMode),
+    check(
+      'purchase_bills_paid_amount_ck',
+      sql`${t.paidAmount} >= 0 and ${t.paidAmount} <= ${t.grandTotal}`,
+    ),
   ],
 );
 

@@ -19,6 +19,10 @@ import { stockLedgerRoutes } from '@/modules/inventory/stock-ledger/stock-ledger
 import { stockOnHandRoutes } from '@/modules/inventory/stock-on-hand/stock-on-hand.routes';
 import { lowStockRoutes } from '@/modules/inventory/low-stock/low-stock.routes';
 import { dailyProductionRoutes } from '@/modules/production/daily-production/daily-production.routes';
+import { paymentRoutes } from '@/modules/accounts/payment/payment.routes';
+import { partyLedgerRoutes } from '@/modules/accounts/ledger/ledger.routes';
+import { outstandingRoutes } from '@/modules/accounts/outstanding/outstanding.routes';
+import { gstTdsRoutes } from '@/modules/accounts/gst-tds/gst-tds.routes';
 import { customerRoutes } from '@/modules/masters/customer/customer.routes';
 import { itemRoutes } from '@/modules/masters/item/item.routes';
 import { paymentTermRoutes } from '@/modules/masters/payment-term/payment-term.routes';
@@ -160,6 +164,18 @@ export const routes: RouteObject[] = [
                 handle: { breadcrumb: 'Production', breadcrumbLink: false } satisfies RouteHandle,
                 // `/production` alone is not a page.
                 children: [{ index: true, element: <NotFoundPage /> }, dailyProductionRoutes],
+              },
+              {
+                path: 'accounts',
+                handle: { breadcrumb: 'Accounts', breadcrumbLink: false } satisfies RouteHandle,
+                // `/accounts` alone is not a page.
+                children: [
+                  { index: true, element: <NotFoundPage /> },
+                  paymentRoutes,
+                  partyLedgerRoutes,
+                  outstandingRoutes,
+                  gstTdsRoutes,
+                ],
               },
               {
                 path: 'settings',
