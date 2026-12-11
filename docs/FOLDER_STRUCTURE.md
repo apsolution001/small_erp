@@ -56,6 +56,7 @@ small_erp/
 │  │  │  │  ├─ schema/audit.ts       audit_log (write-only)
 │  │  │  │  ├─ schema/masters.ts     uoms (and later the other masters)
 │  │  │  │  ├─ schema/columns.ts     shared id + timestamp column helpers
+│  │  │  │  ├─ schema/documents.ts   document header / line / tax-total / status-check column helpers
 │  │  │  │  ├─ schema/index.ts      re-exports every module file
 │  │  │  │  ├─ testing/test-database.ts  acquireTestDatabase(): the small_erp_test database
 │  │  │  │  ├─ pg-errors.ts          PostgreSQL error inspection (unique violation → field error)
@@ -67,6 +68,13 @@ small_erp/
 │  │  │  │  ├─ <feature>.repo.ts     Drizzle queries on a TenantTx (always also filtered by company_id)
 │  │  │  │  └─ <feature>.test.ts     Vitest integration tests
 │  │  │  ├─ modules/settings/users/test-support.ts  signUpAdmin(), signInWithRole() for every module test
+│  │  │  ├─ modules/documents/     building blocks of purchase AND sales documents: document-lines (items,
+│  │  │  │                         unit decimals, server GST pricing), document-state (DRAFT/post/cancel
+│  │  │  │                         guards), document-parties (supplier / customer billing state + company
+│  │  │  │                         state), test-support (error readers)
+│  │  │  ├─ modules/<module>/<module>-common/  what two features of ONE module share (purchase-common:
+│  │  │  │                         GRN reference lock, test company; sales-common: SO delivery, challan
+│  │  │  │                         reference lock, test company)
 │  │  │  ├─ scripts/               server scripts run by hand (reset-password.ts → `admin:reset-password`)
 │  │  │  └─ jobs/                   (later) BullMQ workers: pdf, excel-import, notifications
 │  │  └─ package.json

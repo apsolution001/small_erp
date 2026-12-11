@@ -61,14 +61,14 @@ import {
   QTY_SCALE,
   referenceIssues,
   throwIssues,
-} from '../purchase-common/document-lines.js';
-import { findSupplierParty, supplierCheck } from '../purchase-common/document-parties.js';
+} from '../../documents/document-lines.js';
+import { findSupplierParty, supplierCheck } from '../../documents/document-parties.js';
 import {
   isoOrNull,
   requireDraftToChange,
   requireDraftToPost,
   requirePostedToCancel,
-} from '../purchase-common/document-state.js';
+} from '../../documents/document-state.js';
 import { toScale } from '../../masters/item/item.service.js';
 import {
   allGoodsReceipts,

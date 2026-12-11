@@ -3,12 +3,15 @@
  * the shared `DOCUMENT_TYPES`) and, for types that have a screen, its View page and the permission
  * needed to open it. Pure, unit-tested.
  *
- * Stock is moved by GRN and purchase return (purchase) and opening stock and adjustment (inventory).
- * A type without a screen yet (sales, production …) shows its name and number, without a link.
+ * Stock is moved by GRN and purchase return (purchase), delivery challan and sales return (sales),
+ * and opening stock and adjustment (inventory). A type without a screen yet (production …) shows
+ * its name and number, without a link.
  */
 import { DOCUMENT_TYPES, type DocumentType, type PermissionKey } from '@erp/shared';
 import { goodsReceiptPaths } from '@/modules/purchase/receipt/receipt.api';
 import { purchaseReturnPaths } from '@/modules/purchase/return/return.api';
+import { deliveryChallanPaths } from '@/modules/sales/delivery-challan/delivery-challan.api';
+import { salesReturnPaths } from '@/modules/sales/sales-return/sales-return.api';
 import { stockAdjustmentPaths } from '../adjustment/adjustment.api';
 import { openingStockPaths } from '../opening-stock/opening-stock.api';
 
@@ -22,6 +25,8 @@ const DOCUMENT_PAGES: Partial<Record<DocumentType, DocumentPage>> = {
   stockAdjustment: { permission: 'inventory.adjustment.view', view: stockAdjustmentPaths.view },
   goodsReceipt: { permission: 'purchase.receipt.view', view: goodsReceiptPaths.view },
   purchaseReturn: { permission: 'purchase.return.view', view: purchaseReturnPaths.view },
+  deliveryChallan: { permission: 'sales.deliveryChallan.view', view: deliveryChallanPaths.view },
+  salesReturn: { permission: 'sales.return.view', view: salesReturnPaths.view },
 };
 
 function isDocumentType(value: string): value is DocumentType {

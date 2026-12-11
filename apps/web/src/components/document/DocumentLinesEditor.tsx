@@ -56,8 +56,11 @@ export interface DocumentLinesEditorProps<TLine extends DocumentLineValues> {
   /** A line whose item can't be changed (it is linked to a PO / GRN line). */
   readonly isItemLocked?: (line: TLine) => boolean;
   readonly extraColumns?: readonly DocumentLineExtraColumn<TLine>[];
-  /** Priced mode: also fill an EMPTY rate from the item's purchase price when an item is chosen. */
-  readonly prefillRate?: boolean;
+  /**
+   * Priced mode: also fill an EMPTY rate from this price of the item when an item is chosen
+   * (`purchasePrice` on purchase documents, `salePrice` on sales documents). Unset: no rate prefill.
+   */
+  readonly prefillRate?: 'purchasePrice' | 'salePrice';
   /** Hide "Add line" and "Remove" (lines come only from another document, e.g. a return). */
   readonly fixedLines?: boolean;
 }
@@ -207,7 +210,7 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
   knownItems,
   isItemLocked,
   extraColumns = [],
-  prefillRate = false,
+  prefillRate,
   fixedLines = false,
   onEnter,
   onRemove,
@@ -249,8 +252,8 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
     // The user may have picked another item (or removed the line) meanwhile.
     if (form.getFieldValue(`${base}.itemId`) !== chosenId) return;
     setLineValue(form, `${base}.gstRate`, String(record.gstRate));
-    if (prefillRate && form.getFieldValue(`${base}.rate`) === '') {
-      setLineValue(form, `${base}.rate`, record.purchasePrice);
+    if (prefillRate !== undefined && form.getFieldValue(`${base}.rate`) === '') {
+      setLineValue(form, `${base}.rate`, record[prefillRate]);
     }
   };
 

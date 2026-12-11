@@ -15,13 +15,13 @@ import {
   documentListQuerySchema,
   documentMetaSchema,
   documentNotesSchema,
+  documentStatusSchema,
   linesSchema,
   qtyLineInputSchema,
   requiredDateSchema,
 } from '../core/documents.js';
 import { pageQuerySchema, listResponseSchema } from '../core/list.js';
 import { itemTypeSchema } from '../masters/item.js';
-import { documentStatusSchema } from '../purchase/purchase.js';
 
 // ---------- opening stock ----------
 

@@ -108,6 +108,7 @@ describe('the menu config', () => {
         '/crm/contacts',
         '/crm/follow-ups',
         '/crm/opportunities',
+        '/sales/quotations',
         '/purchase/orders',
         '/purchase/receipts',
         '/purchase/bills',
@@ -119,7 +120,7 @@ describe('the menu config', () => {
         '/inventory/low-stock',
       ]),
     );
-    expect(paths).toHaveLength(22);
+    expect(paths).toHaveLength(23);
   });
 });
 

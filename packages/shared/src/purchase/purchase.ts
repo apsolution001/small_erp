@@ -15,6 +15,7 @@ import {
   documentListQuerySchema,
   documentMetaSchema,
   documentNotesSchema,
+  documentStatusSchema,
   documentTotalsSchema,
   linesSchema,
   nameRefSchema,
@@ -88,13 +89,6 @@ export const purchaseOrderListQuerySchema = documentListQuerySchema([
 export const purchaseOrderListResponseSchema = listResponseSchema(purchaseOrderRowSchema);
 
 // ---------- goods receipt (GRN) ----------
-
-export const DOCUMENT_STATUSES = {
-  DRAFT: 'Draft',
-  POSTED: 'Posted',
-  CANCELLED: 'Cancelled',
-} as const;
-export const documentStatusSchema = z.enum(['DRAFT', 'POSTED', 'CANCELLED']);
 
 export const goodsReceiptLineInputSchema = z.object({
   itemId: z.uuid('Choose an item.'),

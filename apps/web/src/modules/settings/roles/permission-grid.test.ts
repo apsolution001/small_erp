@@ -24,6 +24,7 @@ describe('grid layout from the registry', () => {
     expect(groups.map((group) => group.label)).toEqual([
       'Masters',
       'CRM',
+      'Sales',
       'Purchase',
       'Inventory',
       'Settings',

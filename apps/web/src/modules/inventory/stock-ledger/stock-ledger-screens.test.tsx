@@ -143,6 +143,11 @@ describe('ledger documents', () => {
     );
     expect(ledgerDocumentPage('goodsReceipt', GRN_ID)?.permission).toBe('purchase.receipt.view');
     expect(ledgerDocumentPage('purchaseReturn', GRN_ID)?.to).toBe(`/purchase/returns/${GRN_ID}`);
+    expect(ledgerDocumentPage('deliveryChallan', GRN_ID)).toEqual({
+      to: `/sales/delivery-challans/${GRN_ID}`,
+      permission: 'sales.deliveryChallan.view',
+    });
+    expect(ledgerDocumentPage('salesReturn', GRN_ID)?.to).toBe(`/sales/returns/${GRN_ID}`);
     expect(ledgerDocumentPage('salesInvoice', INVOICE_ID)).toBeNull();
     expect(ledgerDocumentPage('unknown', INVOICE_ID)).toBeNull();
   });

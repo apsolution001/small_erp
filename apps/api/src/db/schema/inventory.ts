@@ -1,7 +1,7 @@
 /**
  * Inventory documents (owner-approved 2026-12-09): Opening Stock (stock IN) and Stock Adjustment
  * (IN or OUT, OUT blocked when stock would go negative). Same DRAFT → POSTED → CANCELLED life as
- * purchase documents (see `documentColumns` in purchase.ts). Stock Ledger, Stock on Hand and the
+ * purchase documents (see `documentColumns` in documents.ts). Stock Ledger, Stock on Hand and the
  * Low-stock list are reports over `stock_ledger` / `stock_balances` (no tables of their own).
  */
 import { sql } from 'drizzle-orm';
@@ -18,7 +18,7 @@ import {
 import { idColumn } from './columns.js';
 import { companies } from './companies.js';
 import { items, warehouses } from './masters.js';
-import { documentColumns } from './purchase.js';
+import { documentColumns } from './documents.js';
 
 export const openingStocks = pgTable(
   'opening_stocks',

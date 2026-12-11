@@ -46,7 +46,7 @@ const REPORT_ACTIONS = ['view', 'export'] as const satisfies readonly Permission
 
 export interface ScreenDefinition {
   /** Menu group the screen belongs to. */
-  readonly group: 'masters' | 'crm' | 'purchase' | 'inventory' | 'settings';
+  readonly group: 'masters' | 'crm' | 'sales' | 'purchase' | 'inventory' | 'settings';
   readonly label: string;
   readonly actions: readonly PermissionAction[];
 }
@@ -79,6 +79,15 @@ export const SCREENS = {
     label: 'Opportunities',
     actions: ['view', 'create', 'edit', 'export'],
   },
+  'sales.quotation': { group: 'sales', label: 'Quotations', actions: DOCUMENT_ACTIONS },
+  'sales.order': { group: 'sales', label: 'Sales orders', actions: DOCUMENT_ACTIONS },
+  'sales.deliveryChallan': {
+    group: 'sales',
+    label: 'Delivery challans',
+    actions: DOCUMENT_ACTIONS,
+  },
+  'sales.invoice': { group: 'sales', label: 'Sales invoices', actions: DOCUMENT_ACTIONS },
+  'sales.return': { group: 'sales', label: 'Sales returns', actions: DOCUMENT_ACTIONS },
   'purchase.order': { group: 'purchase', label: 'Purchase orders', actions: DOCUMENT_ACTIONS },
   'purchase.receipt': {
     group: 'purchase',

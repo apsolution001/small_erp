@@ -7,6 +7,11 @@ import { leadRoutes } from './crm/lead/lead.routes.js';
 import { contactRoutes } from './crm/contact/contact.routes.js';
 import { followUpRoutes } from './crm/follow-up/follow-up.routes.js';
 import { opportunityRoutes } from './crm/opportunity/opportunity.routes.js';
+import { quotationRoutes } from './sales/quotation/quotation.routes.js';
+import { salesOrderRoutes } from './sales/sales-order/sales-order.routes.js';
+import { deliveryChallanRoutes } from './sales/delivery-challan/delivery-challan.routes.js';
+import { salesInvoiceRoutes } from './sales/sales-invoice/sales-invoice.routes.js';
+import { salesReturnRoutes } from './sales/sales-return/sales-return.routes.js';
 import { purchaseOrderRoutes } from './purchase/order/order.routes.js';
 import { goodsReceiptRoutes } from './purchase/receipt/receipt.routes.js';
 import { purchaseBillRoutes } from './purchase/bill/bill.routes.js';
@@ -43,6 +48,12 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   await app.register(contactRoutes);
   await app.register(followUpRoutes);
   await app.register(opportunityRoutes);
+  // Sales
+  await app.register(quotationRoutes);
+  await app.register(salesOrderRoutes);
+  await app.register(deliveryChallanRoutes);
+  await app.register(salesInvoiceRoutes);
+  await app.register(salesReturnRoutes);
   // Purchase
   await app.register(purchaseOrderRoutes);
   await app.register(goodsReceiptRoutes);

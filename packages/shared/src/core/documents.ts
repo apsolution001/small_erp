@@ -1,5 +1,5 @@
 /**
- * Building blocks every business document shares (purchase now; sales, production later).
+ * Building blocks every business document shares (purchase, sales, inventory; production later).
  *
  * Life cycle (owner decision 2026-12-09): DRAFT (editable, deletable, no number) → POSTED via
  * `POST …/:id/post` (number `PPP-MMYY-NNNN` from the document date, stock posted where the
@@ -12,6 +12,14 @@ import { pageQuerySchema } from './list.js';
 import { moneySchema, optionalText, quantitySchema, requiredNumber } from '../masters/common.js';
 
 export const MAX_DOCUMENT_LINES = 200;
+
+/** The common life cycle of a document that is simply posted (GRN, bill, challan, invoice …). */
+export const DOCUMENT_STATUSES = {
+  DRAFT: 'Draft',
+  POSTED: 'Posted',
+  CANCELLED: 'Cancelled',
+} as const;
+export const documentStatusSchema = z.enum(['DRAFT', 'POSTED', 'CANCELLED']);
 
 /** A required date picked in a form: `YYYY-MM-DD`. */
 export const requiredDateSchema = z.iso.date('Enter a valid date.');

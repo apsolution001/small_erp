@@ -3,6 +3,11 @@ import { leadRoutes } from '@/modules/crm/lead/lead.routes';
 import { contactRoutes } from '@/modules/crm/contact/contact.routes';
 import { followUpRoutes } from '@/modules/crm/follow-up/follow-up.routes';
 import { opportunityRoutes } from '@/modules/crm/opportunity/opportunity.routes';
+import { quotationRoutes } from '@/modules/sales/quotation/quotation.routes';
+import { salesOrderRoutes } from '@/modules/sales/sales-order/sales-order.routes';
+import { deliveryChallanRoutes } from '@/modules/sales/delivery-challan/delivery-challan.routes';
+import { salesInvoiceRoutes } from '@/modules/sales/sales-invoice/sales-invoice.routes';
+import { salesReturnRoutes } from '@/modules/sales/sales-return/sales-return.routes';
 import { purchaseOrderRoutes } from '@/modules/purchase/order/order.routes';
 import { goodsReceiptRoutes } from '@/modules/purchase/receipt/receipt.routes';
 import { purchaseBillRoutes } from '@/modules/purchase/bill/bill.routes';
@@ -104,6 +109,19 @@ export const routes: RouteObject[] = [
                   contactRoutes,
                   followUpRoutes,
                   opportunityRoutes,
+                ],
+              },
+              {
+                path: 'sales',
+                handle: { breadcrumb: 'Sales', breadcrumbLink: false } satisfies RouteHandle,
+                // `/sales` alone is not a page.
+                children: [
+                  { index: true, element: <NotFoundPage /> },
+                  quotationRoutes,
+                  salesOrderRoutes,
+                  deliveryChallanRoutes,
+                  salesInvoiceRoutes,
+                  salesReturnRoutes,
                 ],
               },
               {

@@ -7,7 +7,6 @@
  *   await co.admin.browser.post('/api/purchase/orders', { supplierId: co.supplierMh.id, … });
  */
 import {
-  apiErrorBodySchema,
   itemSchema,
   paymentTermSchema,
   supplierSchema,
@@ -18,32 +17,15 @@ import {
   type Warehouse,
 } from '@erp/shared';
 import { eq } from 'drizzle-orm';
-import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import type { Db } from '../../../db/client.js';
 import { companies } from '../../../db/schema/index.js';
 import { stockOnHand } from '../../../core/stock/stock.service.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
+import { expectStatus } from '../../documents/test-support.js';
 import { signUpAdmin, type SignedInUser } from '../../settings/users/test-support.js';
 
-export function errorOf(response: LightMyRequestResponse) {
-  return apiErrorBodySchema.parse(response.json()).error;
-}
-
-export function fieldsOf(response: LightMyRequestResponse) {
-  return (errorOf(response).details?.fields ?? []) as {
-    path: string;
-    code?: string;
-    message: string;
-  }[];
-}
-
-export function expectStatus(response: LightMyRequestResponse, status: number): void {
-  if (response.statusCode !== status) {
-    throw new Error(
-      `Expected ${String(status)}, got ${String(response.statusCode)} ${response.body}`,
-    );
-  }
-}
+export { errorOf, expectStatus, fieldsOf } from '../../documents/test-support.js';
 
 async function created<T>(
   admin: SignedInUser,
