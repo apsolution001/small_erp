@@ -39,7 +39,6 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   await app.register(customerRoutes);
   await app.register(supplierRoutes);
   await app.register(itemRoutes);
-  await app.register(projectRoutes);
   // CRM
   await app.register(leadRoutes);
   await app.register(contactRoutes);
@@ -56,4 +55,6 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   await app.register(stockLedgerRoutes);
   await app.register(stockOnHandRoutes);
   await app.register(lowStockRoutes);
+  // Projects
+  await app.register(projectRoutes);
 };

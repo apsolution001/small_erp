@@ -78,6 +78,7 @@ describe('visibleMenu', () => {
       'inventory',
       'accounts',
       'production',
+      'projects',
       'settings',
     ]);
   });
@@ -91,7 +92,7 @@ describe('the menu config', () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
-  it('shows every built screen to an Admin: masters, CRM and settings', () => {
+  it('shows every built screen to an Admin: masters, CRM, projects and settings', () => {
     const paths = visibleMenu(user([], true)).flatMap((group) => group.items.map((i) => i.path));
     expect(paths).toEqual(
       expect.arrayContaining([
@@ -117,9 +118,10 @@ describe('the menu config', () => {
         '/inventory/stock-ledger',
         '/inventory/stock-on-hand',
         '/inventory/low-stock',
+        '/projects',
       ]),
     );
-    expect(paths).toHaveLength(22);
+    expect(paths).toHaveLength(23);
   });
 });
 

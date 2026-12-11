@@ -1,8 +1,17 @@
 /**
- * Projects: basic project tracking with optional customer reference, dates, status and owner.
- * Tasks within a project track completion (% done = done/total).
+ * Projects contracts (README "Projects: basic project tracking"; owner-approved defaults
+ * 2026-12-11): a project master and its simple task list. No links to documents, costs,
+ * timesheets or attachments (Job Costing is Big ERP).
+ *
+ * - Code `PRJ-0001` is suggested (`GET /api/projects/next-code`) and editable, unique per company.
+ * - The project's lifecycle `status` (PLANNED … CANCELLED) is separate from `isActive`
+ *   (inactive = "do not use for new work", like every master). In the list query the generic
+ *   `status` stays the Active / Inactive filter; the lifecycle filter is `projectStatus`.
+ * - % complete = done tasks / all tasks, rounded down; 0 when the project has no task.
+ * - Overdue = a target end date before today while the project is not COMPLETED / CANCELLED.
  */
 import { z } from 'zod';
+import { optionalDateSchema } from '../core/documents.js';
 import { listQuerySchema, listResponseSchema } from '../core/list.js';
 import {
   masterCodeSchema,
@@ -12,7 +21,11 @@ import {
   recordMetaSchema,
 } from './common.js';
 
-/** Project status: fixed backend list. */
+const userRefSchema = z.object({ id: z.uuid(), name: z.string() });
+const customerRefSchema = z.object({ id: z.uuid(), code: z.string(), name: z.string() });
+
+// ---------- fixed lists (backend-owned; users pick, never add) ----------
+
 export const PROJECT_STATUSES = {
   PLANNED: 'Planned',
   ACTIVE: 'Active',
@@ -20,73 +33,120 @@ export const PROJECT_STATUSES = {
   COMPLETED: 'Completed',
   CANCELLED: 'Cancelled',
 } as const;
-export type ProjectStatus = keyof typeof PROJECT_STATUSES;
-export const projectStatusSchema = z.enum(['PLANNED', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED']);
+export const projectStatusSchema = z.enum(
+  ['PLANNED', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED'],
+  { error: 'Choose a status.' },
+);
+export type ProjectStatus = z.infer<typeof projectStatusSchema>;
 
-/** Task status within a project. */
-export const TASK_STATUSES = {
-  OPEN: 'Open',
-  DONE: 'Done',
-} as const;
-export type TaskStatus = keyof typeof TASK_STATUSES;
-export const taskStatusSchema = z.enum(['OPEN', 'DONE']);
+/** Statuses that end a project: such a project is never overdue. */
+export const CLOSED_PROJECT_STATUSES: readonly ProjectStatus[] = ['COMPLETED', 'CANCELLED'];
 
-/** Date string ISO format YYYY-MM-DD. */
-const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a date in YYYY-MM-DD format.');
+export const PROJECT_TASK_STATUSES = { OPEN: 'Open', DONE: 'Done' } as const;
+export const projectTaskStatusSchema = z.enum(['OPEN', 'DONE'], { error: 'Choose a status.' });
+export type ProjectTaskStatus = z.infer<typeof projectTaskStatusSchema>;
 
-const refSchema = z.object({ id: z.uuid(), name: z.string() });
+/** Most tasks one project may hold (same cap as the lines of a document). */
+export const MAX_PROJECT_TASKS = 200;
 
-export const projectTaskInputSchema = z.object({
-  title: z.string().trim().min(1, 'Enter a task title.').max(200),
-  assigneeUserId: z.uuid().nullable().prefault(null),
-  dueDate: dateSchema.nullable().prefault(null),
-  status: taskStatusSchema.prefault('OPEN'),
-});
-export type ProjectTaskInput = z.input<typeof projectTaskInputSchema>;
+// ---------- project ----------
 
-export const projectTaskSchema = z.object({
-  id: z.uuid(),
-  title: z.string(),
-  assigneeUserId: z.uuid().nullable(),
-  dueDate: z.string().nullable(),
-  status: taskStatusSchema,
-  createdAt: z.iso.datetime({ offset: true }),
-  updatedAt: z.iso.datetime({ offset: true }),
-});
-export type ProjectTask = z.infer<typeof projectTaskSchema>;
+/** Optional amount: empty → null, else money with up to 2 decimals (never negative). */
+const optionalMoneySchema = z
+  .string()
+  .trim()
+  .transform((value) => (value === '' ? null : value))
+  .pipe(moneySchema.nullable())
+  .prefault('');
 
-export const projectInputSchema = z.object({
-  code: masterCodeSchema,
-  name: masterNameSchema,
-  customerId: z.uuid().nullable().prefault(null),
-  startDate: dateSchema.nullable().prefault(null),
-  targetEndDate: dateSchema.nullable().prefault(null),
-  actualEndDate: dateSchema.nullable().prefault(null),
-  status: projectStatusSchema.prefault('PLANNED'),
-  ownerUserId: z.uuid().nullable().prefault(null),
-  value: moneySchema.nullable().prefault(null),
-  description: optionalText(500),
-});
+const TARGET_BEFORE_START = 'Target end date must be on or after the start date.';
+
+export const projectInputSchema = z
+  .object({
+    code: masterCodeSchema,
+    name: masterNameSchema,
+    customerId: z.uuid('Choose a customer from the list.').nullable().prefault(null),
+    startDate: optionalDateSchema,
+    targetEndDate: optionalDateSchema,
+    actualEndDate: optionalDateSchema,
+    status: projectStatusSchema.prefault('PLANNED'),
+    ownerId: z.uuid('Choose the owner.'),
+    value: optionalMoneySchema,
+    description: optionalText(2000),
+  })
+  .refine(
+    (value) =>
+      value.startDate === null ||
+      value.targetEndDate === null ||
+      value.targetEndDate >= value.startDate,
+    { path: ['targetEndDate'], error: TARGET_BEFORE_START },
+  );
+/** The create / edit body (PATCH sends the full input). */
 export type ProjectInput = z.input<typeof projectInputSchema>;
 
 export const projectSchema = z.object({
   id: z.uuid(),
   code: z.string(),
   name: z.string(),
-  customer: refSchema.nullable(),
-  startDate: z.string().nullable(),
-  targetEndDate: z.string().nullable(),
-  actualEndDate: z.string().nullable(),
+  customer: customerRefSchema.nullable(),
+  startDate: z.iso.date().nullable(),
+  targetEndDate: z.iso.date().nullable(),
+  actualEndDate: z.iso.date().nullable(),
   status: projectStatusSchema,
-  owner: refSchema.nullable(),
+  owner: userRefSchema,
+  /** numeric(15,2) as text (`"150000.00"`), or null when not given. */
   value: z.string().nullable(),
   description: z.string().nullable(),
-  tasks: z.array(projectTaskSchema).optional(),
+  taskCount: z.int().nonnegative(),
+  doneTaskCount: z.int().nonnegative(),
+  /** 0–100, rounded down; 0 when there is no task. */
+  percentComplete: z.int().min(0).max(100),
+  /** Target end date before today (India time) and not Completed / Cancelled. */
+  isOverdue: z.boolean(),
   ...recordMetaSchema.shape,
 });
 export type Project = z.infer<typeof projectSchema>;
 
-export const projectListQuerySchema = listQuerySchema(['code', 'name']).extend({
-  status: projectStatusSchema.optional(),
+export const projectListQuerySchema = listQuerySchema([
+  'code',
+  'name',
+  'status',
+  'targetEndDate',
+]).extend({
+  projectStatus: projectStatusSchema.optional(),
+  customerId: z.uuid().optional(),
+  ownerId: z.uuid().optional(),
+  /** `overdue=true` keeps overdue projects only; absent = no overdue filter. */
+  overdue: z.literal('true').optional(),
 });
 export const projectListResponseSchema = listResponseSchema(projectSchema);
+
+// ---------- tasks ----------
+
+export const projectTaskInputSchema = z.object({
+  title: z.string().trim().min(1, 'Enter the task.').max(200, 'Use at most 200 characters.'),
+  assigneeId: z.uuid('Choose someone from the list.').nullable().prefault(null),
+  dueDate: optionalDateSchema,
+  status: projectTaskStatusSchema.prefault('OPEN'),
+});
+/** The create / edit body of a task (PATCH sends the full input). */
+export type ProjectTaskInput = z.input<typeof projectTaskInputSchema>;
+
+export const projectTaskSchema = z.object({
+  id: z.uuid(),
+  projectId: z.uuid(),
+  title: z.string(),
+  assignee: userRefSchema.nullable(),
+  dueDate: z.iso.date().nullable(),
+  status: projectTaskStatusSchema,
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+export type ProjectTask = z.infer<typeof projectTaskSchema>;
+
+/** `GET /api/projects/:id/tasks`: every task of the project (at most `MAX_PROJECT_TASKS`). */
+export const projectTaskListResponseSchema = z.object({ items: z.array(projectTaskSchema) });
+export type ProjectTaskList = z.infer<typeof projectTaskListResponseSchema>;
+
+/** `/api/projects/:id/tasks/:taskId`. */
+export const projectTaskParamsSchema = z.object({ id: z.uuid(), taskId: z.uuid() });

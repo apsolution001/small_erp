@@ -1,59 +1,41 @@
--- Enable RLS on projects and project_tasks
+-- Projects: Row-Level Security on every new company table (multi-tenant-rules skill).
+-- Same pattern as 0003 / 0006 / 0008 / 0012.
 ALTER TABLE "projects" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "projects" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY "projects_tenant_isolation" ON "projects"
+  USING ("company_id" = app_current_company())
+  WITH CHECK ("company_id" = app_current_company());
+--> statement-breakpoint
 ALTER TABLE "project_tasks" ENABLE ROW LEVEL SECURITY;
-
--- RLS policy for projects: tenant isolation
-CREATE POLICY "projects_tenant_isolation" ON "projects" AS (permissive) FOR (all)
-	USING (
-		"company_id" = current_setting('app.current_company_id')::uuid
-	);
-
--- RLS policy for project_tasks: tenant isolation
-CREATE POLICY "project_tasks_tenant_isolation" ON "project_tasks" AS (permissive) FOR (all)
-	USING (
-		"company_id" = current_setting('app.current_company_id')::uuid
-	);
-
--- Add projects permissions for managers (all project actions)
+--> statement-breakpoint
+ALTER TABLE "project_tasks" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY "project_tasks_tenant_isolation" ON "project_tasks"
+  USING ("company_id" = app_current_company())
+  WITH CHECK ("company_id" = app_current_company());
+--> statement-breakpoint
+-- The Projects screen was added to the permission registry (2026-12-11). New companies get it
+-- through DEFAULT_ROLES at sign-up (Manager = every non-settings permission; Staff = view only,
+-- owner decision 2026-12-11). Existing companies' default Manager and Staff roles get the same
+-- grants here; Admin needs nothing (it has every permission); custom roles are left to the
+-- company admin.
 INSERT INTO "role_permissions" ("role_id", "permission")
-SELECT r."id", 'masters.project.view'
-FROM "role" r
-WHERE r."name" = 'Manager' AND r."role_type" = 'manager'
+SELECT r."id", p."permission"
+FROM "roles" r
+CROSS JOIN (VALUES
+  ('projects.project.view'),
+  ('projects.project.create'),
+  ('projects.project.edit'),
+  ('projects.project.deactivate'),
+  ('projects.project.export')
+) AS p("permission")
+WHERE r."name" = 'Manager' AND r."is_default"
 ON CONFLICT DO NOTHING;
-
+--> statement-breakpoint
 INSERT INTO "role_permissions" ("role_id", "permission")
-SELECT r."id", 'masters.project.create'
-FROM "role" r
-WHERE r."name" = 'Manager' AND r."role_type" = 'manager'
-ON CONFLICT DO NOTHING;
-
-INSERT INTO "role_permissions" ("role_id", "permission")
-SELECT r."id", 'masters.project.edit'
-FROM "role" r
-WHERE r."name" = 'Manager' AND r."role_type" = 'manager'
-ON CONFLICT DO NOTHING;
-
-INSERT INTO "role_permissions" ("role_id", "permission")
-SELECT r."id", 'masters.project.deactivate'
-FROM "role" r
-WHERE r."name" = 'Manager' AND r."role_type" = 'manager'
-ON CONFLICT DO NOTHING;
-
-INSERT INTO "role_permissions" ("role_id", "permission")
-SELECT r."id", 'masters.project.export'
-FROM "role" r
-WHERE r."name" = 'Manager' AND r."role_type" = 'manager'
-ON CONFLICT DO NOTHING;
-
--- Add projects permissions for staff (view and create only)
-INSERT INTO "role_permissions" ("role_id", "permission")
-SELECT r."id", 'masters.project.view'
-FROM "role" r
-WHERE r."name" = 'Staff' AND r."role_type" = 'staff'
-ON CONFLICT DO NOTHING;
-
-INSERT INTO "role_permissions" ("role_id", "permission")
-SELECT r."id", 'masters.project.create'
-FROM "role" r
-WHERE r."name" = 'Staff' AND r."role_type" = 'staff'
+SELECT r."id", 'projects.project.view'
+FROM "roles" r
+WHERE r."name" = 'Staff' AND r."is_default"
 ON CONFLICT DO NOTHING;

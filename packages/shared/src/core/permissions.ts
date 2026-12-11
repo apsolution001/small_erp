@@ -46,7 +46,7 @@ const REPORT_ACTIONS = ['view', 'export'] as const satisfies readonly Permission
 
 export interface ScreenDefinition {
   /** Menu group the screen belongs to. */
-  readonly group: 'masters' | 'crm' | 'purchase' | 'inventory' | 'settings';
+  readonly group: 'masters' | 'crm' | 'purchase' | 'inventory' | 'projects' | 'settings';
   readonly label: string;
   readonly actions: readonly PermissionAction[];
 }
@@ -63,7 +63,6 @@ export const SCREENS = {
   'masters.uom': { group: 'masters', label: 'Units (UOM)', actions: MASTER_ACTIONS },
   'masters.warehouse': { group: 'masters', label: 'Warehouses', actions: MASTER_ACTIONS },
   'masters.paymentTerm': { group: 'masters', label: 'Payment terms', actions: MASTER_ACTIONS },
-  'masters.project': { group: 'masters', label: 'Projects', actions: MASTER_ACTIONS },
   'crm.lead': { group: 'crm', label: 'Leads', actions: ['view', 'create', 'edit', 'export'] },
   'crm.contact': {
     group: 'crm',
@@ -101,6 +100,12 @@ export const SCREENS = {
   'inventory.stockLedger': { group: 'inventory', label: 'Stock ledger', actions: REPORT_ACTIONS },
   'inventory.stockOnHand': { group: 'inventory', label: 'Stock on hand', actions: REPORT_ACTIONS },
   'inventory.lowStock': { group: 'inventory', label: 'Low stock', actions: REPORT_ACTIONS },
+  // A master with its own menu group; no bulk import (owner-approved field list 2026-12-11).
+  'projects.project': {
+    group: 'projects',
+    label: 'Projects',
+    actions: ['view', 'create', 'edit', 'deactivate', 'export'],
+  },
   'settings.users': {
     group: 'settings',
     label: 'Users',
@@ -147,8 +152,11 @@ export const DEFAULT_ROLES = {
   },
   staff: {
     name: 'Staff',
+    // View and create on masters; Projects view only (owner decision 2026-12-11).
     permissions: ALL_PERMISSIONS.filter(
-      (key) => key.startsWith('masters.') && (key.endsWith('.view') || key.endsWith('.create')),
+      (key) =>
+        (key.startsWith('masters.') && (key.endsWith('.view') || key.endsWith('.create'))) ||
+        key === 'projects.project.view',
     ),
   },
 } as const;

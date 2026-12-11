@@ -4,8 +4,9 @@
  *
  * Owner rule: the menu shows only screens that are built AND that the user can view
  * (`<screen>.view`; Admin has all). A group with no visible entry is hidden. Groups follow the ERP
- * order: Masters → CRM → Sales → Purchase → Inventory → Accounts → Production → Settings. An entry's
- * group and label come from the shared SCREENS registry, so they are never written twice.
+ * order: Masters → CRM → Sales → Purchase → Inventory → Accounts → Production → Projects →
+ * Settings. An entry's group and label come from the shared SCREENS registry, so they are never
+ * written twice.
  */
 import { SCREENS, type ScreenKey } from '@erp/shared';
 import {
@@ -13,8 +14,8 @@ import {
   Boxes,
   Building2,
   CalendarClock,
-  CheckSquare2,
   Contact,
+  FolderKanban,
   Kanban,
   LayoutDashboard,
   Package,
@@ -38,7 +39,15 @@ import { useLowStockCount } from '@/modules/inventory/low-stock/use-low-stock-co
 import { canViewScreen, type PermissionSubject } from '../permissions/permissions';
 
 export type MenuGroupId =
-  'masters' | 'crm' | 'sales' | 'purchase' | 'inventory' | 'accounts' | 'production' | 'settings';
+  | 'masters'
+  | 'crm'
+  | 'sales'
+  | 'purchase'
+  | 'inventory'
+  | 'accounts'
+  | 'production'
+  | 'projects'
+  | 'settings';
 
 export interface MenuGroup {
   readonly id: MenuGroupId;
@@ -54,6 +63,7 @@ export const MENU_GROUPS: readonly MenuGroup[] = [
   { id: 'inventory', label: 'Inventory' },
   { id: 'accounts', label: 'Accounts' },
   { id: 'production', label: 'Production' },
+  { id: 'projects', label: 'Projects' },
   { id: 'settings', label: 'Settings' },
 ];
 
@@ -80,7 +90,6 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
     icon: CalendarClock,
     built: true,
   },
-  { screen: 'masters.project', path: '/masters/projects', icon: CheckSquare2, built: true },
   { screen: 'crm.lead', path: '/crm/leads', icon: Target, built: true },
   { screen: 'crm.contact', path: '/crm/contacts', icon: Contact, built: true },
   { screen: 'crm.followUp', path: '/crm/follow-ups', icon: CalendarClock, built: true },
@@ -115,6 +124,7 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
     built: true,
     useBadge: useLowStockCount,
   },
+  { screen: 'projects.project', path: '/projects', icon: FolderKanban, built: true },
   { screen: 'masters.company', path: '/settings/company', icon: Building2, built: true },
   { screen: 'settings.users', path: '/settings/users', icon: Users, built: true },
   { screen: 'settings.roles', path: '/settings/roles', icon: ShieldCheck, built: true },

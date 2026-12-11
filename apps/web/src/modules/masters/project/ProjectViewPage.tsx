@@ -1,20 +1,40 @@
-import { useNavigate } from 'react-router';
+import type { Project } from '@erp/shared';
+import { Pencil } from 'lucide-react';
+import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { formatDate } from '@/components/document/document-format';
 import { ActiveBadge } from '@/core/active-status/ActiveBadge';
 import { ActiveToggleButton } from '@/core/active-status/ActiveToggleButton';
-import { Can } from '@/core/permissions';
+import { DetailItem, DetailList } from '@/core/page/DetailList';
+import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
-import { DetailList, type DetailListItem } from '@/core/page/DetailList';
+import { Can } from '@/core/permissions/Can';
+import { customerPaths } from '../customer/customer.api';
+import { ProjectStatusBadge } from './components/ProjectStatusBadge';
+import { ProjectTasksCard } from './components/ProjectTasksCard';
 import { projectApi, projectPaths } from './project.api';
+import { progressText } from './project-display';
 
+/** The customer, linked to its page for users who may open it. */
+function CustomerLink({ customer }: { customer: NonNullable<Project['customer']> }) {
+  const label = `${customer.code} — ${customer.name}`;
+  return (
+    <Can permission="masters.customer.view" fallback={label}>
+      <Link className="underline" to={customerPaths.view(customer.id)}>
+        {label}
+      </Link>
+    </Can>
+  );
+}
+
+/** `/projects/:id`: one project with its tasks; Edit and Deactivate / Activate per permission. */
 export function ProjectViewPage() {
   const id = useRecordId();
-  const navigate = useNavigate();
   const query = projectApi.useRecord(id);
-  const toggleActive = projectApi.useToggleActive(id);
+  const setActive = projectApi.useSetActive(id ?? '');
 
   if (id === null || query.data === undefined) {
     return (
@@ -25,91 +45,68 @@ export function ProjectViewPage() {
       />
     );
   }
-
   const project = query.data;
-  const done = project.tasks?.filter((t) => t.status === 'DONE').length ?? 0;
-  const total = project.tasks?.length ?? 0;
-  const percentComplete = total > 0 ? Math.round((done / total) * 100) : 0;
-
-  const details: DetailListItem[] = [
-    { label: 'Code', value: project.code },
-    { label: 'Name', value: project.name },
-    { label: 'Customer', value: project.customer ? `${project.customer.name}` : '—' },
-    { label: 'Status', value: project.status },
-    { label: 'Start date', value: project.startDate || '—' },
-    { label: 'Target end date', value: project.targetEndDate || '—' },
-    { label: 'Actual end date', value: project.actualEndDate || '—' },
-    { label: 'Owner', value: project.owner?.name || '—' },
-    { label: 'Value', value: project.value || '—' },
-    { label: 'Description', value: project.description || '—' },
-    { label: 'Progress', value: `${done}/${total} tasks complete (${percentComplete}%)` },
-  ];
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <PageHeader title={project.code} />
-          <ActiveBadge isActive={project.isActive} />
-        </div>
-        <div className="flex gap-2">
-          <Can permission="masters.project.edit">
-            <Button
-              variant="outline"
-              onClick={() => navigate(projectPaths.edit(project.id))}
-            >
-              Edit
-            </Button>
-          </Can>
-          <Can permission="masters.project.deactivate">
-            <ActiveToggleButton
-              isActive={project.isActive}
-              onToggle={() => toggleActive.mutate({ isActive: !project.isActive })}
-              loading={toggleActive.isPending}
-            />
-          </Can>
-        </div>
-      </div>
-
+    <div className="flex max-w-3xl flex-col gap-4">
+      <PageHeader
+        title={project.code}
+        description={project.name}
+        badges={
+          <>
+            <ProjectStatusBadge status={project.status} isOverdue={project.isOverdue} />
+            <ActiveBadge isActive={project.isActive} />
+          </>
+        }
+        actions={
+          <>
+            <Can permission="projects.project.deactivate">
+              <ActiveToggleButton
+                entity="project"
+                recordName={project.code}
+                isActive={project.isActive}
+                onConfirm={(active) => setActive.mutateAsync(active)}
+              />
+            </Can>
+            <Can permission="projects.project.edit">
+              <Button asChild>
+                <Link to={projectPaths.edit(project.id)}>
+                  <Pencil />
+                  Edit
+                </Link>
+              </Button>
+            </Can>
+          </>
+        }
+      />
       <Card>
-        <CardHeader>
-          <CardTitle>Project details</CardTitle>
-        </CardHeader>
         <CardContent>
-          <DetailList items={details} />
+          <DetailList>
+            <DetailItem label="Code">{project.code}</DetailItem>
+            <DetailItem label="Name">{project.name}</DetailItem>
+            <DetailItem label="Customer">
+              {project.customer === null ? null : <CustomerLink customer={project.customer} />}
+            </DetailItem>
+            <DetailItem label="Owner">{project.owner.name}</DetailItem>
+            <DetailItem label="Status">
+              <ProjectStatusBadge status={project.status} isOverdue={project.isOverdue} />
+            </DetailItem>
+            <DetailItem label="Complete">{progressText(project)}</DetailItem>
+            <DetailItem label="Start date">{formatDate(project.startDate)}</DetailItem>
+            <DetailItem label="Target end date">{formatDate(project.targetEndDate)}</DetailItem>
+            <DetailItem label="Actual end date">{formatDate(project.actualEndDate)}</DetailItem>
+            <DetailItem label="Value">{project.value}</DetailItem>
+            <DetailItem label="Description">
+              {project.description === null ? null : (
+                <span className="whitespace-pre-line">{project.description}</span>
+              )}
+            </DetailItem>
+            <DetailItem label="Created">{formatDateTime(project.createdAt)}</DetailItem>
+            <DetailItem label="Last changed">{formatDateTime(project.updatedAt)}</DetailItem>
+          </DetailList>
         </CardContent>
       </Card>
-
-      {project.tasks && project.tasks.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Tasks</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-col gap-2">
-              {project.tasks.map((task) => (
-                <div key={task.id} className="flex items-center justify-between border-b pb-2">
-                  <div className="flex flex-col">
-                    <span className="font-medium">{task.title}</span>
-                    {task.dueDate && (
-                      <span className="text-sm text-gray-500">Due: {task.dueDate}</span>
-                    )}
-                  </div>
-                  <span
-                    className={`inline-block px-2 py-1 text-sm rounded ${
-                      task.status === 'DONE'
-                        ? 'bg-green-100 text-green-800'
-                        : 'bg-yellow-100 text-yellow-800'
-                    }`}
-                  >
-                    {task.status}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      <ProjectTasksCard project={project} />
     </div>
   );
 }

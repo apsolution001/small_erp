@@ -93,7 +93,6 @@ export const routes: RouteObject[] = [
                   supplierRoutes,
                   paymentTermRoutes,
                   warehouseRoutes,
-                  projectRoutes,
                 ],
               },
               {
@@ -133,6 +132,8 @@ export const routes: RouteObject[] = [
                   lowStockRoutes,
                 ],
               },
+              // Projects is its own menu group with one screen: `/projects` is its list.
+              projectRoutes,
               {
                 path: 'settings',
                 handle: { breadcrumb: 'Settings', breadcrumbLink: false } satisfies RouteHandle,
