@@ -72,6 +72,7 @@ export function CompanySettingsViewPage() {
             <DetailItem label="Name">{company.name}</DetailItem>
             <DetailItem label="GSTIN">{company.gstin}</DetailItem>
             <DetailItem label="PAN">{company.pan}</DetailItem>
+            <DetailItem label="TAN">{company.tan}</DetailItem>
             <DetailItem label="Last changed">{formatDateTime(company.updatedAt)}</DetailItem>
           </DetailList>
         </CardContent>

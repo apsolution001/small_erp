@@ -29,6 +29,7 @@ const SAVED: CompanySettings = {
   name: 'Ravi Steel',
   gstin: null,
   pan: null,
+  tan: null,
   address: null,
   city: null,
   stateCode: null,

@@ -27,6 +27,9 @@ export interface CustomerFormValues {
   shipping: AddressFormValues;
   /** Payment term id; `''` when none. */
   paymentTermId: string;
+  /** As typed; `''` → no opening balance. */
+  openingBalance: string;
+  openingBalanceDate: string;
 }
 
 const EMPTY_ADDRESS: AddressFormValues = { address: '', city: '', stateCode: '', pincode: '' };
@@ -43,6 +46,8 @@ export function emptyCustomerValues(code: string): CustomerFormValues {
     shippingSameAsBilling: true,
     shipping: { ...EMPTY_ADDRESS },
     paymentTermId: '',
+    openingBalance: '',
+    openingBalanceDate: '',
   };
 }
 
@@ -68,6 +73,8 @@ export function toCustomerFormValues(customer: Customer): CustomerFormValues {
     shippingSameAsBilling: customer.shippingSameAsBilling,
     shipping: toAddressValues(customer.shipping),
     paymentTermId: customer.paymentTerm?.id ?? '',
+    openingBalance: customer.openingBalance,
+    openingBalanceDate: customer.openingBalanceDate ?? '',
   };
 }
 
@@ -91,6 +98,8 @@ export function toCustomerRequest(values: CustomerFormValues): CustomerRequest {
     shippingSameAsBilling: values.shippingSameAsBilling,
     shipping: values.shippingSameAsBilling ? null : toAddressRequest(values.shipping),
     paymentTermId: values.paymentTermId === '' ? null : values.paymentTermId,
+    openingBalance: values.openingBalance,
+    openingBalanceDate: values.openingBalanceDate,
   };
 }
 
@@ -112,5 +121,7 @@ export const CUSTOMER_FORM_ERRORS: ServerFormErrorOptions = {
     'shippingSameAsBilling',
     ...ADDRESS_FIELDS.map((field) => `shipping.${field}`),
     'paymentTermId',
+    'openingBalance',
+    'openingBalanceDate',
   ],
 };

@@ -46,7 +46,7 @@ const REPORT_ACTIONS = ['view', 'export'] as const satisfies readonly Permission
 
 export interface ScreenDefinition {
   /** Menu group the screen belongs to. */
-  readonly group: 'masters' | 'crm' | 'purchase' | 'inventory' | 'settings';
+  readonly group: 'masters' | 'crm' | 'purchase' | 'inventory' | 'accounts' | 'settings';
   readonly label: string;
   readonly actions: readonly PermissionAction[];
 }
@@ -100,6 +100,10 @@ export const SCREENS = {
   'inventory.stockLedger': { group: 'inventory', label: 'Stock ledger', actions: REPORT_ACTIONS },
   'inventory.stockOnHand': { group: 'inventory', label: 'Stock on hand', actions: REPORT_ACTIONS },
   'inventory.lowStock': { group: 'inventory', label: 'Low stock', actions: REPORT_ACTIONS },
+  'accounts.payment': { group: 'accounts', label: 'Payments', actions: DOCUMENT_ACTIONS },
+  'accounts.ledger': { group: 'accounts', label: 'Party ledger', actions: REPORT_ACTIONS },
+  'accounts.outstanding': { group: 'accounts', label: 'Outstanding', actions: REPORT_ACTIONS },
+  'accounts.gstTds': { group: 'accounts', label: 'GST & TDS summary', actions: REPORT_ACTIONS },
   'settings.users': {
     group: 'settings',
     label: 'Users',

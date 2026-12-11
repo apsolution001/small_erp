@@ -24,6 +24,7 @@ import { Can } from '@/core/permissions/Can';
 import { purchaseOrderPaths } from '../order/order.api';
 import { goodsReceiptPaths } from '../receipt/receipt.api';
 import { purchaseBillApi, purchaseBillPaths } from './bill.api';
+import { BillPaymentBadge } from './BillPaymentBadge';
 
 const LINK_CLASS = 'underline underline-offset-4';
 
@@ -73,7 +74,7 @@ export function PurchaseBillViewPage() {
             onPost={() => post.mutateAsync()}
             onCancel={() => cancel.mutateAsync()}
             postEffect="It moves no stock (the goods came in on their goods receipts)."
-            cancelEffect="Its GRN quantities can then be billed again."
+            cancelEffect="Its GRN quantities can then be billed again. A bill settled by a payment can't be cancelled until that payment is cancelled."
           />
         }
       />
@@ -87,6 +88,15 @@ export function PurchaseBillViewPage() {
             <DetailItem label="Supplier bill date">{formatDate(bill.supplierBillDate)}</DetailItem>
             <DetailItem label="Due date">{formatDate(bill.dueDate)}</DetailItem>
             <DetailItem label="Payment term">{bill.paymentTerm?.name}</DetailItem>
+            {bill.status === 'POSTED' && (
+              <>
+                <DetailItem label="Payment">
+                  <BillPaymentBadge status={bill.paymentStatus} />
+                </DetailItem>
+                <DetailItem label="Paid">{formatAmount(bill.paidAmount)}</DetailItem>
+                <DetailItem label="Balance">{formatAmount(bill.balance)}</DetailItem>
+              </>
+            )}
             <DetailItem label="Purchase order">
               {bill.purchaseOrder !== null && (
                 <Can permission="purchase.order.view" fallback={bill.purchaseOrder.number}>
