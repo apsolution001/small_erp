@@ -45,6 +45,13 @@ small_erp/
 │  │  │  │  ├─ list/               list-page.ts (search / status / sort / paging / all rows), options.ts (dropdowns)
 │  │  │  │  ├─ masters/            next-code.ts (CUST-0001 …), active-reference.ts (inactive / other-company refs)
 │  │  │  │  ├─ export/             csv.ts (CSV export, formula-injection safe)
+│  │  │  │  ├─ pdf/                document printing (headless Chromium via Playwright)
+│  │  │  │  │  ├─ pdf-renderer.ts        HTML → PDF: one shared browser, a context per print, JS + network off, slots + timeout
+│  │  │  │  │  ├─ pdf.plugin.ts          `app.pdf` (injectable like db / redis) + sendPdf()
+│  │  │  │  │  ├─ printable-document.ts  THE shape every printed document is mapped into
+│  │  │  │  │  ├─ templates/             tax-document.template.ts (the shared A4 layout) + document.css.ts
+│  │  │  │  │  ├─ html.ts                auto-escaping html`` builder; print-format.ts; amount-in-words.ts; render-slots.ts
+│  │  │  │  │  └─ *.test.ts
 │  │  │  │  ├─ redis.ts            shared Redis connection
 │  │  │  │  ├─ testing.ts          buildTestApp() and other test helpers
 │  │  │  │  └─ (later) stock/, numbering/
@@ -185,6 +192,28 @@ payment term), copy its four files and change only what differs:
    `DetailList` of the fields.
 5. **`<feature>.routes.tsx`** + one line in `core/router.tsx` (under its module) + set `built: true` in
    `core/layout/menu.ts`.
+
+## Printing a document (PDF)
+
+`modules/purchase/order/order-print.ts` is the reference. The layout, escaping, formats, amount in
+words and the Chromium engine are shared (`core/pdf/`); a document adds only:
+
+1. **Permission:** add `'print'` to the screen's actions in `packages/shared/src/core/permissions.ts`
+   (`actions: [...DOCUMENT_ACTIONS, 'print']`) and a custom migration that grants
+   `<screen>.print` to every default Manager role (see `0014_purchase_order_print_permission.sql`).
+2. **`<feature>-print.ts`** (the "template file"): `load<Doc>Print(ctx, files, id)` reads the
+   document, its lines, the party block, the HSN codes and `findPrintCompanyRow(t)` in ONE
+   `withTenant`, then `toPrintCompany(row, files)`; a pure `toPrintable<Doc>(data)` maps it to a
+   `PrintableDocument` (title, number, watermark for DRAFT / CANCELLED, parties, details, body
+   `priced` with GST totals or `quantity` for a challan); `print<Doc>()` renders it with
+   `renderDocumentHtml` + `renderer.render(…, { footerText })`. Extra reads go in
+   `<feature>-print.repo.ts` (every query filtered by `t.companyId`).
+3. **Route** in `<feature>.routes.ts`: `GET …/:id/pdf`, `config.access: { permission: '<screen>.print' }`,
+   `sendPdf(reply, pdf.fileName, pdf.bytes)` with `printFilesOf(request)` and `app.pdf`.
+4. **Web:** `<DocumentPdfButton path=… fileName=… permission="<screen>.print" />` in the View
+   page's header actions (`components/document/DocumentPdfButton.tsx`).
+5. **Tests:** `<feature>-print.test.ts` with the recording renderer (`deps: { pdf }`): content,
+   permission (Staff 403), another company's document 404 and never rendered.
 
 ## Where things never go
 

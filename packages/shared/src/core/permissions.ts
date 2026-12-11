@@ -19,6 +19,8 @@ export const PERMISSION_ACTIONS = [
   // Documents: post (assign the number, move stock) and cancel (reverse).
   'post',
   'cancel',
+  // Documents: download / print the document's PDF (Phase 3 "Document printing").
+  'print',
 ] as const;
 export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
 
@@ -79,7 +81,11 @@ export const SCREENS = {
     label: 'Opportunities',
     actions: ['view', 'create', 'edit', 'export'],
   },
-  'purchase.order': { group: 'purchase', label: 'Purchase orders', actions: DOCUMENT_ACTIONS },
+  'purchase.order': {
+    group: 'purchase',
+    label: 'Purchase orders',
+    actions: [...DOCUMENT_ACTIONS, 'print'],
+  },
   'purchase.receipt': {
     group: 'purchase',
     label: 'Goods receipts (GRN)',
