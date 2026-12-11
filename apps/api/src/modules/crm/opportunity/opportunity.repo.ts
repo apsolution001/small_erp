@@ -12,8 +12,8 @@
  * Leads and users are read with this module's own small read-only queries (the Leads and Users
  * modules are not imported).
  */
-import { opportunityStageSchema, type OpportunityStage } from '@erp/shared';
-import { and, count, eq, sql, type SQL } from 'drizzle-orm';
+import { opportunityStageSchema, type OpportunityStage, type OptionsResponse } from '@erp/shared';
+import { and, asc, count, eq, sql, type SQL } from 'drizzle-orm';
 import { customers, leads, opportunities, user } from '../../../db/schema/index.js';
 import {
   allRows,
@@ -21,8 +21,10 @@ import {
   listPage,
   listSpec,
   listWhere,
+  searchCondition,
   type ListPage,
 } from '../../../core/list/list-page.js';
+import { optionsPage } from '../../../core/list/options.js';
 import type { ReferenceRow } from '../../../core/masters/active-reference.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 
@@ -261,4 +263,35 @@ export async function updateOpportunity(
   if (updated.length === 0) {
     throw new Error(`Opportunity ${id} vanished inside its own transaction`);
   }
+}
+
+const optionColumns = {
+  id: opportunities.id,
+  code: sql<string | null>`null`,
+  name: opportunities.title,
+  // Opportunities have no Active / Inactive status: every stage may be picked (e.g. a quotation).
+  isActive: sql<boolean>`true`,
+};
+
+/** Opportunity dropdown (searched on the title); `include` adds a saved one. */
+export function opportunityOptions(
+  t: TenantTx,
+  query: { q?: string | undefined; include?: string | undefined },
+): Promise<OptionsResponse> {
+  return optionsPage(query, {
+    search: (limit) =>
+      t.tx
+        .select(optionColumns)
+        .from(opportunities)
+        .where(and(inCompany(t), searchCondition([opportunities.title], query.q)))
+        .orderBy(sql`lower(${opportunities.title})`, asc(opportunities.id))
+        .limit(limit),
+    byId: async (id) => {
+      const [row] = await t.tx
+        .select(optionColumns)
+        .from(opportunities)
+        .where(and(inCompany(t), eq(opportunities.id, id)));
+      return row ?? null;
+    },
+  });
 }

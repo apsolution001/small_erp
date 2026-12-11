@@ -3,11 +3,14 @@
  * Each route declares its access, validates with the shared Zod schemas and calls the service.
  *
  *   GET   /api/crm/opportunities            list (paged, search, sort, stage, ownerId)  crm.opportunity.view
+ *   GET   /api/crm/opportunities/options    dropdown (title search, include)           signed in*
  *   GET   /api/crm/opportunities/export     CSV of all pages of the filters            crm.opportunity.export
  *   GET   /api/crm/opportunities/:id        one opportunity                            crm.opportunity.view
  *   POST  /api/crm/opportunities            create                                     crm.opportunity.create
  *   PATCH /api/crm/opportunities/:id        update (full input)                        crm.opportunity.edit
  *   PATCH /api/crm/opportunities/:id/stage  move on the pipeline board                 crm.opportunity.edit
+ *
+ * * Any signed-in user may pick an opportunity (a quotation's optional link) without the screen.
  */
 import {
   API_BASE_PATH,
@@ -18,6 +21,8 @@ import {
   opportunityListResponseSchema,
   opportunitySchema,
   opportunityStageInputSchema,
+  optionsQuerySchema,
+  optionsResponseSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
 import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
@@ -28,6 +33,7 @@ import {
   createOpportunity,
   exportOpportunities,
   getOpportunity,
+  listOpportunityOptions,
   listOpportunityPage,
   moveOpportunityStage,
   updateOpportunityRecord,
@@ -61,6 +67,17 @@ export const opportunityRoutes: FastifyPluginCallback = (app, _options, done) =>
       },
     },
     (request) => listOpportunityPage(serviceContext(request), request.query),
+  );
+
+  routes.get(
+    `${BASE}/options`,
+    {
+      // Dropdown rule: any signed-in user of the company may pick an opportunity on the screens
+      // they are allowed to use (a quotation's optional link). Only id and title are returned.
+      config: { access: 'authenticated' },
+      schema: { querystring: optionsQuerySchema, response: { 200: optionsResponseSchema } },
+    },
+    (request) => listOpportunityOptions(serviceContext(request), request.query),
   );
 
   routes.get(

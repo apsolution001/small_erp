@@ -9,6 +9,7 @@ import {
   customerSchema,
   opportunityListResponseSchema,
   opportunitySchema,
+  optionsResponseSchema,
   type Opportunity,
   type OpportunityInput,
 } from '@erp/shared';
@@ -571,6 +572,23 @@ describe.skipIf(testDatabaseUrl() === null)('CRM opportunities (needs the test d
       expect(list.total).toBe(0);
       const csv = await b.browser.get(`${BASE}/export`);
       expect(csv.body).not.toContain('Secret deal');
+    });
+
+    it('options: any signed-in user of the company, title search, include, no other company', async () => {
+      const target = await create(admin, input({ title: 'Options Zeta deal', stage: 'LOST' }));
+      const staff = await signInWithRole(app, admin, 'Staff');
+      const options = optionsResponseSchema.parse(
+        (await staff.browser.get(`${BASE}/options?q=zeta`)).json(),
+      );
+      expect(options.items).toEqual([
+        { id: target.id, code: null, name: 'Options Zeta deal', isActive: true },
+      ]);
+      const b = await signUpAdmin(app, 'Options Pipeline Co');
+      const fromB = optionsResponseSchema.parse(
+        (await b.browser.get(`${BASE}/options?include=${target.id}`)).json(),
+      );
+      expect(fromB.items.map((item) => item.id)).not.toContain(target.id);
+      expect((await new Browser(app).get(`${BASE}/options`)).statusCode).toBe(401);
     });
 
     it('a company_id in the body is ignored', async () => {

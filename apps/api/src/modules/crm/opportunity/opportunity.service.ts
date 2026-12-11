@@ -11,7 +11,12 @@
  *   without a stage change keeps the saved `closed_at`;
  * - every change is audited in the same transaction; another company's id is "not found" (404).
  */
-import { type Opportunity, type opportunityInputSchema, type OpportunityStage } from '@erp/shared';
+import {
+  type Opportunity,
+  type opportunityInputSchema,
+  type OpportunityStage,
+  type OptionsResponse,
+} from '@erp/shared';
 import type { z } from 'zod';
 import { changedFields, createdFields, writeAudit } from '../../../core/audit/audit.js';
 import { AppError, fieldErrors } from '../../../core/http/app-error.js';
@@ -27,6 +32,7 @@ import {
   findUserReference,
   insertOpportunity,
   listOpportunities,
+  opportunityOptions,
   updateOpportunity,
   type OpportunityExportQuery,
   type OpportunityListQuery,
@@ -182,6 +188,14 @@ export async function listOpportunityPage(
 ): Promise<ListPage<Opportunity>> {
   const page = await withTenant(ctx.db, ctx.scope.companyId, (t) => listOpportunities(t, query));
   return { ...page, items: page.items.map(toOpportunity) };
+}
+
+/** The opportunity dropdown (any signed-in user of the company; e.g. the quotation form). */
+export function listOpportunityOptions(
+  ctx: ServiceContext,
+  query: { q?: string | undefined; include?: string | undefined },
+): Promise<OptionsResponse> {
+  return withTenant(ctx.db, ctx.scope.companyId, (t) => opportunityOptions(t, query));
 }
 
 export async function getOpportunity(ctx: ServiceContext, id: string): Promise<Opportunity> {

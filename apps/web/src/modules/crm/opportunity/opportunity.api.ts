@@ -11,6 +11,7 @@
  *   GET   /crm/opportunities/export?…                                 CSV           → useExport
  *   GET   /settings/users/options?q&include                           owner dropdown → userOptions
  *   GET   /crm/leads/options?q&include                                lead dropdown  → leadOptions
+ *   GET   /crm/opportunities/options?q&include                        opportunity dropdown (quotation) → options
  *
  * Every save answers with the saved opportunity, which goes straight into the cache (its View page
  * shows it without another request); lists and the board columns it may appear in are refreshed.
@@ -103,6 +104,8 @@ export const opportunityApi = {
   userOptions: createOptionsSource('/settings/users', ['settings', 'user', 'options']),
   /** Lead dropdown of the form. */
   leadOptions: createOptionsSource('/crm/leads', ['crm', 'lead', 'options']),
+  /** Opportunity dropdown of other screens (a quotation's optional link); under this cache key. */
+  options: createOptionsSource('/crm/opportunities', ['crm', 'opportunity', 'options']),
 
   /** One page of the list; the previous page stays visible while the next one loads. */
   useList(query: ListQueryParams) {
