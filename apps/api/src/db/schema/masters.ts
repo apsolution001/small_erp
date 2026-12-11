@@ -204,6 +204,67 @@ export const items = pgTable(
   ],
 );
 
+/** Projects. Auto code `PRJ-0001`, editable. For tracking basic project delivery. */
+export const projects = pgTable(
+  'projects',
+  {
+    ...masterColumns(),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    customerId: uuid('customer_id').references(() => customers.id),
+    startDate: text('start_date'),
+    targetEndDate: text('target_end_date'),
+    actualEndDate: text('actual_end_date'),
+    status: text('status').notNull(), // PLANNED / ACTIVE / ON_HOLD / COMPLETED / CANCELLED
+    ownerUserId: uuid('owner_user_id').references(() => user.id),
+    value: numeric('value', { precision: 15, scale: 2 }),
+    description: text('description'),
+  },
+  (t) => [
+    index('projects_company_id_idx').on(t.companyId),
+    uniqueIndex('projects_company_code_uq').on(t.companyId, sql`lower(${t.code})`),
+    index('projects_code_trgm_idx').using('gin', t.code.op('gin_trgm_ops')),
+    index('projects_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
+    index('projects_customer_id_idx').on(t.customerId),
+    index('projects_owner_user_id_idx').on(t.ownerUserId),
+    index('projects_status_idx').on(t.status),
+    check('projects_status_ck', sql`${t.status} in ('PLANNED', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED')`),
+    check('projects_dates_ck', sql`${t.startDate} <= ${t.targetEndDate} or ${t.targetEndDate} is null`),
+  ],
+);
+
+/** Tasks within a project. Status OPEN / DONE. */
+export const projectTasks = pgTable(
+  'project_tasks',
+  {
+    id: idColumn(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id),
+    title: text('title').notNull(),
+    assigneeUserId: uuid('assignee_user_id').references(() => user.id),
+    dueDate: text('due_date'),
+    status: text('status').notNull(), // OPEN / DONE
+    ...auditTimestamps(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => user.id),
+    updatedBy: uuid('updated_by')
+      .notNull()
+      .references(() => user.id),
+  },
+  (t) => [
+    index('project_tasks_project_id_idx').on(t.projectId),
+    index('project_tasks_company_id_idx').on(t.companyId),
+    index('project_tasks_assignee_user_id_idx').on(t.assigneeUserId),
+    index('project_tasks_status_idx').on(t.status),
+    check('project_tasks_status_ck', sql`${t.status} in ('OPEN', 'DONE')`),
+  ],
+);
+
 /**
  * Document number prefixes per company and document type (`PPP-MMYY-NNNN`, document-numbering
  * skill). Defaults are created at sign-up; no two types in a company share a prefix.

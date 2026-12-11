@@ -19,6 +19,7 @@ import { lowStockRoutes } from './inventory/low-stock/low-stock.routes.js';
 import { customerRoutes } from './masters/customer/customer.routes.js';
 import { itemRoutes } from './masters/item/item.routes.js';
 import { paymentTermRoutes } from './masters/payment-term/payment-term.routes.js';
+import { projectRoutes } from './masters/project/project.routes.js';
 import { supplierRoutes } from './masters/supplier/supplier.routes.js';
 import { uomRoutes } from './masters/uom/uom.routes.js';
 import { warehouseRoutes } from './masters/warehouse/warehouse.routes.js';
@@ -38,6 +39,7 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   await app.register(customerRoutes);
   await app.register(supplierRoutes);
   await app.register(itemRoutes);
+  await app.register(projectRoutes);
   // CRM
   await app.register(leadRoutes);
   await app.register(contactRoutes);

@@ -8,6 +8,7 @@ export * from './masters/common.js';
 export * from './masters/company.js';
 export * from './masters/item.js';
 export * from './masters/parties.js';
+export * from './masters/projects.js';
 export * from './masters/uom.js';
 export * from './masters/warehouse-payment-term.js';
 export * from './settings/users-roles.js';
