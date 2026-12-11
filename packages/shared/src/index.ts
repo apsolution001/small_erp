@@ -16,3 +16,4 @@ export * from './core/gst.js';
 export * from './core/documents.js';
 export * from './inventory/inventory.js';
 export * from './purchase/purchase.js';
+export * from './imports/excel-import.js';

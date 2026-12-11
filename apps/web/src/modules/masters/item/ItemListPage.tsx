@@ -18,6 +18,7 @@ import { FormAlert } from '@/core/forms/FormAlert';
 import { recordOptions } from '@/core/forms/select-options';
 import { serverFormErrors } from '@/core/forms/server-errors';
 import { PageHeader } from '@/core/page/PageHeader';
+import { ImportExcelButton } from '@/core/excel-import/ImportExcelButton';
 import { Can } from '@/core/permissions/Can';
 import { ITEM_LIST, itemApi, itemPaths, itemTypeLabel } from './item.api';
 
@@ -95,6 +96,7 @@ export function ItemListPage() {
                 {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
               </Button>
             </Can>
+            <ImportExcelButton target="item" invalidate={itemApi.keys.all} />
             <Can permission="masters.item.create">
               <Button asChild>
                 <Link to={itemPaths.create}>

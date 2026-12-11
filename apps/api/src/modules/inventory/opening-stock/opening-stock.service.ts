@@ -20,7 +20,7 @@ import { AppError, fieldErrors, type FieldIssue } from '../../../core/http/app-e
 import type { ListPage } from '../../../core/list/list-page.js';
 import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js';
 import { postStock, reverseStock } from '../../../core/stock/stock.service.js';
-import type { ServiceContext } from '../../../core/tenant/request-scope.js';
+import type { RequestScope, ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import {
   allOpeningStocks,
@@ -134,28 +134,41 @@ export function getOpeningStock(ctx: ServiceContext, id: string): Promise<Openin
   return withTenant(ctx.db, ctx.scope.companyId, (t) => loadDocument(t, id));
 }
 
+/**
+ * Saves a new draft inside an open tenant transaction (with its audit row) and returns its id.
+ * Used by `createOpeningStock` and by the Excel import, which creates and posts many documents in
+ * ONE transaction.
+ */
+export async function createOpeningStockIn(
+  t: TenantTx,
+  scope: RequestScope,
+  input: OpeningStockBody,
+): Promise<string> {
+  await assertWarehouse(t, input.warehouseId);
+  await assertLines(t, input.lines);
+  const header = {
+    documentDate: input.documentDate,
+    warehouseId: input.warehouseId,
+    notes: input.notes,
+  };
+  const id = await insertOpeningStock(t, header, scope.userId);
+  await replaceOpeningStockLines(t, id, input.lines);
+  await writeAudit(t.tx, scope, {
+    action: 'inventory.openingStock.create',
+    entityType: ENTITY,
+    entityId: id,
+    changes: createdFields(snapshot(header, input.lines)),
+  });
+  return id;
+}
+
 export function createOpeningStock(
   ctx: ServiceContext,
   input: OpeningStockBody,
 ): Promise<OpeningStock> {
-  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
-    await assertWarehouse(t, input.warehouseId);
-    await assertLines(t, input.lines);
-    const header = {
-      documentDate: input.documentDate,
-      warehouseId: input.warehouseId,
-      notes: input.notes,
-    };
-    const id = await insertOpeningStock(t, header, ctx.scope.userId);
-    await replaceOpeningStockLines(t, id, input.lines);
-    await writeAudit(t.tx, ctx.scope, {
-      action: 'inventory.openingStock.create',
-      entityType: ENTITY,
-      entityId: id,
-      changes: createdFields(snapshot(header, input.lines)),
-    });
-    return loadDocument(t, id);
-  });
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) =>
+    loadDocument(t, await createOpeningStockIn(t, ctx.scope, input)),
+  );
 }
 
 /** Full replacement of a draft's header and lines. Nothing changed: no write, no audit row. */
@@ -239,40 +252,53 @@ async function assertFirstOpening(
   if (issues.length > 0) throw fieldErrors(issues);
 }
 
+/**
+ * Posts a draft inside an open tenant transaction: number + stock IN + audit row. Returns the
+ * number. Used by `postOpeningStock` and by the Excel import.
+ */
+export async function postOpeningStockIn(
+  t: TenantTx,
+  scope: RequestScope,
+  id: string,
+): Promise<string> {
+  const document = await lockedDocument(t, id);
+  assertDraft(document.status, 'post', LABEL);
+  const lines = await openingStockLinesOf(t, id);
+  // Posting is new stock work: the warehouse and every item must be active now.
+  await assertWarehouse(t, document.warehouseId);
+  await assertLines(t, lines);
+
+  await postStock(t, {
+    documentType: 'openingStock',
+    documentId: id,
+    postingDate: document.documentDate,
+    userId: scope.userId,
+    lines: lines.map((line, index) => ({
+      itemId: line.itemId,
+      warehouseId: document.warehouseId,
+      qty: line.qty,
+      direction: 'IN',
+      lineId: line.id,
+      path: `lines.${String(index)}`,
+    })),
+  });
+  await assertFirstOpening(t, document, lines);
+
+  const number = await nextDocumentNumber(t, 'openingStock', document.documentDate);
+  await markOpeningStockPosted(t, id, number, scope.userId);
+  await writeAudit(t.tx, scope, {
+    action: 'inventory.openingStock.post',
+    entityType: ENTITY,
+    entityId: id,
+    changes: { number: { to: number }, status: { from: 'DRAFT', to: 'POSTED' } },
+  });
+  return number;
+}
+
 /** Posts a draft: number + stock IN, one transaction. */
 export function postOpeningStock(ctx: ServiceContext, id: string): Promise<OpeningStock> {
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
-    const document = await lockedDocument(t, id);
-    assertDraft(document.status, 'post', LABEL);
-    const lines = await openingStockLinesOf(t, id);
-    // Posting is new stock work: the warehouse and every item must be active now.
-    await assertWarehouse(t, document.warehouseId);
-    await assertLines(t, lines);
-
-    await postStock(t, {
-      documentType: 'openingStock',
-      documentId: id,
-      postingDate: document.documentDate,
-      userId: ctx.scope.userId,
-      lines: lines.map((line, index) => ({
-        itemId: line.itemId,
-        warehouseId: document.warehouseId,
-        qty: line.qty,
-        direction: 'IN',
-        lineId: line.id,
-        path: `lines.${String(index)}`,
-      })),
-    });
-    await assertFirstOpening(t, document, lines);
-
-    const number = await nextDocumentNumber(t, 'openingStock', document.documentDate);
-    await markOpeningStockPosted(t, id, number, ctx.scope.userId);
-    await writeAudit(t.tx, ctx.scope, {
-      action: 'inventory.openingStock.post',
-      entityType: ENTITY,
-      entityId: id,
-      changes: { number: { to: number }, status: { from: 'DRAFT', to: 'POSTED' } },
-    });
+    await postOpeningStockIn(t, ctx.scope, id);
     return loadDocument(t, id);
   });
 }

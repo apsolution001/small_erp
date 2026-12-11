@@ -45,6 +45,8 @@ small_erp/
 │  │  │  │  ├─ list/               list-page.ts (search / status / sort / paging / all rows), options.ts (dropdowns)
 │  │  │  │  ├─ masters/            next-code.ts (CUST-0001 …), active-reference.ts (inactive / other-company refs)
 │  │  │  │  ├─ export/             csv.ts (CSV export, formula-injection safe)
+│  │  │  │  ├─ excel/              xlsx-guard.ts + worksheet-scan.ts (magic bytes, ZIP-bomb and parser-bomb caps), sheet-reader.ts (rows as text by header), template.ts (template + dropdowns), cell-text.ts, sheet-columns.ts
+│  │  │  │  ├─ import/             Excel import pipeline: importer.ts (what a target provides), import.service.ts (preview / all-or-nothing import + audit), import.routes.ts (template / preview / import per target), master-rows.ts, company-lookups.ts, row-checks.ts, batches.ts
 │  │  │  │  ├─ redis.ts            shared Redis connection
 │  │  │  │  ├─ testing.ts          buildTestApp() and other test helpers
 │  │  │  │  └─ (later) stock/, numbering/
@@ -67,6 +69,8 @@ small_erp/
 │  │  │  │  ├─ <feature>.repo.ts     Drizzle queries on a TenantTx (always also filtered by company_id)
 │  │  │  │  └─ <feature>.test.ts     Vitest integration tests
 │  │  │  ├─ modules/settings/users/test-support.ts  signUpAdmin(), signInWithRole() for every module test
+│  │  │  ├─ modules/<module>/<feature>/<feature>.import.ts  the feature's Excel importer (columns + rows → its own rules)
+│  │  │  ├─ modules/imports/imports.routes.ts  lists every importer for the shared pipeline (one line per target)
 │  │  │  ├─ scripts/               server scripts run by hand (reset-password.ts → `admin:reset-password`)
 │  │  │  └─ jobs/                   (later) BullMQ workers: pdf, excel-import, notifications
 │  │  └─ package.json
@@ -86,6 +90,7 @@ small_erp/
 │  │  │  │  ├─ options/            server-searched dropdown: options.ts (pure, include / inactive rules), OptionsCombobox
 │  │  │  │  ├─ active-status/      Active / Inactive: badge, filter options, deactivate / activate confirm button
 │  │  │  │  ├─ permissions/        hasPermission, usePermission, <Can>, <RequirePermission> route guard (403)
+│  │  │  │  ├─ excel-import/       "Import from Excel" button + dialog (template, preview errors in the DataTable, import), use-import-flow.ts, excel-import.api.ts
 │  │  │  │  ├─ page/               PageHeader, PageQueryState (loading / not found / error), DetailList, record id, formats
 │  │  │  │  ├─ hooks/              use-mobile (shadcn), use-debounced-value
 │  │  │  │  ├─ health/             system status hook + card
@@ -140,6 +145,7 @@ Use kebab-case folder names. They match the README scope:
 | `accounts` | `ledger`, `receipt`, `payment`, `outstanding` |
 | `production` | `daily-production` |
 | `projects` | `project` |
+| `imports` | none: `imports.routes.ts` lists the importers; each importer lives in its feature folder |
 
 A new module or feature needs a row here **in the same commit**.
 
