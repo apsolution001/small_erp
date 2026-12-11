@@ -1,0 +1,75 @@
+/**
+ * Production (owner-approved 2026-12-09, `daily-production-entry` skill): the Daily Production
+ * Entry. No BOM, work order or job card (Big / Custom ERP).
+ *
+ * One header per entry (date, optional shift, RM warehouse, FG warehouse, remarks = `notes`) and
+ * one lines table for its three sections, told apart by `kind`, which is also the item type the
+ * section accepts: FG (finished goods made, stock IN to the FG warehouse), RM (raw material used,
+ * stock OUT of the RM warehouse) and SCRAP (scrap generated, stock IN to the FG warehouse). Same
+ * DRAFT → POSTED → CANCELLED life as every document (`documentColumns`), number `PRD-MMYY-NNNN`.
+ * Stock is never stored here: posting writes `stock_ledger` through the core stock service.
+ */
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  integer,
+  numeric,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { idColumn } from './columns.js';
+import { companies } from './companies.js';
+import { items, warehouses } from './masters.js';
+import { documentColumns } from './purchase.js';
+
+export const productionEntries = pgTable(
+  'production_entries',
+  {
+    ...documentColumns(),
+    shift: text('shift'),
+    /** Raw material is taken OUT of this warehouse. */
+    rmWarehouseId: uuid('rm_warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    /** Finished goods and scrap go IN to this warehouse. */
+    fgWarehouseId: uuid('fg_warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+  },
+  (t) => [
+    uniqueIndex('production_entries_company_number_uq').on(t.companyId, t.number),
+    index('production_entries_company_date_idx').on(t.companyId, t.documentDate),
+    check('production_entries_status_ck', sql`${t.status} in ('DRAFT', 'POSTED', 'CANCELLED')`),
+  ],
+);
+
+export const productionEntryLines = pgTable(
+  'production_entry_lines',
+  {
+    id: idColumn(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id),
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => productionEntries.id, { onDelete: 'cascade' }),
+    /** FG / RM / SCRAP: the section, and the item type its items must have. */
+    kind: text('kind').notNull(),
+    /** 1…n within its section. */
+    lineNo: integer('line_no').notNull(),
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => items.id),
+    qty: numeric('qty', { precision: 15, scale: 3 }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('production_entry_lines_doc_kind_line_uq').on(t.documentId, t.kind, t.lineNo),
+    // The list's item filter ("entries with this item") and the company index.
+    index('production_entry_lines_company_item_idx').on(t.companyId, t.itemId),
+    check('production_entry_lines_qty_ck', sql`${t.qty} > 0`),
+    check('production_entry_lines_kind_ck', sql`${t.kind} in ('FG', 'RM', 'SCRAP')`),
+  ],
+);
