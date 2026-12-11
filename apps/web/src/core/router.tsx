@@ -12,6 +12,7 @@ import { stockAdjustmentRoutes } from '@/modules/inventory/adjustment/adjustment
 import { stockLedgerRoutes } from '@/modules/inventory/stock-ledger/stock-ledger.routes';
 import { stockOnHandRoutes } from '@/modules/inventory/stock-on-hand/stock-on-hand.routes';
 import { lowStockRoutes } from '@/modules/inventory/low-stock/low-stock.routes';
+import { dailyProductionRoutes } from '@/modules/production/daily-production/daily-production.routes';
 import { customerRoutes } from '@/modules/masters/customer/customer.routes';
 import { itemRoutes } from '@/modules/masters/item/item.routes';
 import { paymentTermRoutes } from '@/modules/masters/payment-term/payment-term.routes';
@@ -130,6 +131,12 @@ export const routes: RouteObject[] = [
                   stockOnHandRoutes,
                   lowStockRoutes,
                 ],
+              },
+              {
+                path: 'production',
+                handle: { breadcrumb: 'Production', breadcrumbLink: false } satisfies RouteHandle,
+                // `/production` alone is not a page.
+                children: [{ index: true, element: <NotFoundPage /> }, dailyProductionRoutes],
               },
               {
                 path: 'settings',

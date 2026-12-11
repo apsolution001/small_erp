@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/select';
 import type { SelectOption } from '@/core/forms/select-options';
 import { OptionsCombobox } from '@/core/options/OptionsCombobox';
+import type { OptionsSource } from '@/core/options/options';
 import { itemApi } from '@/modules/masters/item/item.api';
 import type { DocumentItemRef } from './document-items';
 import { useLineField, type LineFieldProps } from './use-line-field';
@@ -57,11 +58,14 @@ export function LineItemCell({
   label,
   locked,
   item,
+  source = itemApi.options,
   onItemChosen,
 }: CellProps & {
   readonly locked: boolean;
   /** The chosen item when known (for the locked text). */
   readonly item: DocumentItemRef | null;
+  /** Where the items come from; default every item (`itemApi.options`). */
+  readonly source?: OptionsSource;
   /** Called after the user picks another item (prefill). */
   readonly onItemChosen?: (itemId: string) => void;
 }) {
@@ -75,7 +79,7 @@ export function LineItemCell({
       ) : (
         <OptionsCombobox
           id={props.id}
-          source={itemApi.options}
+          source={source}
           value={props.value === '' ? null : props.value}
           placeholder="Choose an item"
           invalid={props.invalid}
