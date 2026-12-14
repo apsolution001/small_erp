@@ -5,11 +5,12 @@
  *   GET /accounts/outstanding?partyType&partyId&asOf&page&pageSize&sort&dir   → useReport
  *   GET /accounts/outstanding/export?<same filters>                           → useExport
  *
- * Payable tab (suppliers) now; the Receivable tab joins with Sales (`partyType=CUSTOMER`).
+ * Payable tab (suppliers) and Receivable tab (customers, `partyType=CUSTOMER`).
  */
 import { outstandingQuerySchema, outstandingResponseSchema } from '@erp/shared';
 import type { ListConfig } from '@/components/data-table/list-state';
 import { isIsoDate, isUuid } from '@/components/document/document-list';
+import { isReportPartyType } from '../party-sides';
 import { createAccountsReportApi } from '../report-api';
 
 export const outstandingApi = createAccountsReportApi({
@@ -26,5 +27,9 @@ export const OUTSTANDING_LIST: ListConfig<OutstandingSort> = {
   sortable: outstandingQuerySchema.shape.sort.unwrap().options,
 };
 
-/** Filters kept in the URL: one party and the ageing date (default today on the server). */
-export const OUTSTANDING_URL_FILTERS = { partyId: isUuid, asOf: isIsoDate };
+/** Filters kept in the URL: the tab, one party and the ageing date (default today on the server). */
+export const OUTSTANDING_URL_FILTERS = {
+  partyType: isReportPartyType,
+  partyId: isUuid,
+  asOf: isIsoDate,
+};

@@ -13,10 +13,17 @@ import { formatAmount } from '@/components/document/document-format';
 const BUCKETS = Object.keys(AGEING_BUCKETS) as AgeingBucket[];
 
 /**
- * Totals per supplier (balance per ageing bucket, money on account, net) and for all of them. A
- * summary of the report, not a list of records: every supplier of the filter, on one table.
+ * Totals per party (balance per ageing bucket, money on account, net) and for all of them. A
+ *  summary of the report, not a list of records: every party of the filter, on one table.
  */
-export function OutstandingPartyTotals({ answer }: { answer: Outstanding }) {
+export function OutstandingPartyTotals({
+  answer,
+  partyLabel,
+}: {
+  answer: Outstanding;
+  /** "Supplier" / "Customer". */
+  partyLabel: string;
+}) {
   if (answer.parties.length === 0) {
     return <p className="text-sm text-muted-foreground">Nothing is outstanding.</p>;
   }
@@ -25,7 +32,7 @@ export function OutstandingPartyTotals({ answer }: { answer: Outstanding }) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Supplier</TableHead>
+            <TableHead>{partyLabel}</TableHead>
             {BUCKETS.map((bucket) => (
               <TableHead key={bucket} className="text-right">
                 {AGEING_BUCKETS[bucket]}

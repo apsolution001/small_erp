@@ -120,6 +120,7 @@ describe('the menu config', () => {
         '/inventory/stock-ledger',
         '/inventory/stock-on-hand',
         '/inventory/low-stock',
+        '/accounts/receipts',
         '/accounts/payments',
         '/accounts/ledger',
         '/accounts/outstanding',
@@ -128,7 +129,7 @@ describe('the menu config', () => {
         '/projects',
       ]),
     );
-    expect(paths).toHaveLength(30);
+    expect(paths).toHaveLength(31);
   });
 });
 

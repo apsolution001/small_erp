@@ -112,6 +112,9 @@ const POSTED: SalesInvoice = {
   sgstTotal: '86.00',
   igstTotal: '0.00',
   grandTotal: '1127.50',
+  paidAmount: '127.50',
+  balance: '1000.00',
+  paymentStatus: 'PARTLY_PAID',
   lines: [
     {
       id: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
@@ -206,6 +209,10 @@ describe('Sales invoice view page', () => {
     expect(html).toContain('08 Jan 2027');
     expect(html).toContain('7.000 KG');
     expect(html).toContain('1,127.50');
+    // Paid / balance from receipts.
+    expect(html).toContain('Partly paid');
+    expect(html).toContain('127.50');
+    expect(html).toContain('1,000.00');
     expect(html).toContain('Cancel');
     expect(html).not.toContain('>Post<');
   });

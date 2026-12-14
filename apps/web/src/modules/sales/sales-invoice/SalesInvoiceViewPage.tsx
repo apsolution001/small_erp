@@ -14,6 +14,7 @@ import { formatAmount, formatDate, formatQuantity } from '@/components/document/
 import { POSTABLE_STATUS_KINDS } from '@/components/document/document-status';
 import { DocumentActions } from '@/components/document/DocumentActions';
 import { DocumentStatusBadge } from '@/components/document/DocumentStatusBadge';
+import { PaymentStatusBadge } from '@/components/document/PaymentStatusBadge';
 import { DocumentTotals } from '@/components/document/DocumentTotals';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { formatDateTime } from '@/core/page/format';
@@ -85,6 +86,15 @@ export function SalesInvoiceViewPage() {
             <DetailItem label="Date">{formatDate(invoice.documentDate)}</DetailItem>
             <DetailItem label="Due date">{formatDate(invoice.dueDate)}</DetailItem>
             <DetailItem label="Payment term">{invoice.paymentTerm?.name}</DetailItem>
+            {invoice.status === 'POSTED' && (
+              <>
+                <DetailItem label="Payment">
+                  <PaymentStatusBadge status={invoice.paymentStatus} />
+                </DetailItem>
+                <DetailItem label="Paid">{formatAmount(invoice.paidAmount)}</DetailItem>
+                <DetailItem label="Balance">{formatAmount(invoice.balance)}</DetailItem>
+              </>
+            )}
             <DetailItem label="Sales order">
               {invoice.salesOrder !== null && (
                 <Can permission="sales.order.view" fallback={invoice.salesOrder.number}>
