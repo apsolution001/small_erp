@@ -33,6 +33,7 @@ import { warehouseRoutes } from '@/modules/masters/warehouse/warehouse.routes';
 import { companySettingsRoutes } from '@/modules/settings/company/company.routes';
 import { roleRoutes } from '@/modules/settings/roles/roles.routes';
 import { userRoutes } from '@/modules/settings/users/users.routes';
+import { accountRoutes } from './account/account.routes';
 import { AuthLayout } from './auth/AuthLayout';
 import { ChangePasswordPage } from './auth/ChangePasswordPage';
 import { SessionLoading } from './auth/components/SessionLoading';
@@ -53,8 +54,8 @@ import { RouteErrorPage } from './pages/RouteErrorPage';
  *
  * Guards wrap the layouts, so nothing of a page renders before the session is known:
  * - `GuestOnly` (login, sign-up): a logged-in user goes on to the app.
- * - `RequireSession passwordChangeRoute` (change password): logged in, even while the password
- *   must be changed.
+ * - `RequireSession passwordChangeRoute` (forced change password): logged in, even while the
+ *   password must be changed. Otherwise `/change-password` redirects to `/account/security`.
  * - `RequireSession` (the app): logged in, and the password does not have to be changed.
  * - `RequirePermission` (inside a feature): the user's role allows the screen or action, else 403.
  */
@@ -92,6 +93,7 @@ export const routes: RouteObject[] = [
             element: <AppLayout />,
             children: [
               { index: true, element: <HomePage /> },
+              accountRoutes,
               {
                 path: 'masters',
                 handle: { breadcrumb: 'Masters', breadcrumbLink: false } satisfies RouteHandle,
