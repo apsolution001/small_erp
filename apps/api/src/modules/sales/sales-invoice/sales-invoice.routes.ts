@@ -12,6 +12,7 @@
  *   DELETE /api/sales/invoices/:id                delete a DRAFT (204)                sales.invoice.edit
  *   POST   /api/sales/invoices/:id/post           post: INV number (no stock moves)   sales.invoice.post
  *   POST   /api/sales/invoices/:id/cancel         cancel a posted invoice             sales.invoice.cancel
+ *   GET    /api/sales/invoices/:id/pdf            the tax invoice as an A4 PDF        sales.invoice.print
  *
  * Deleting a draft uses `edit`: the permission registry has no `delete` action for documents. The
  * two form helpers need only `view`: every invoice screen already requires it, and they show
@@ -29,7 +30,10 @@ import {
 import type { FastifyPluginCallback } from 'fastify';
 import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
+import { sendPdf } from '../../../core/pdf/pdf.plugin.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
+import { printFilesOf } from '../../settings/company/company-print.js';
+import { printSalesInvoice } from './sales-invoice-print.js';
 import {
   salesInvoiceBillableSchema,
   salesInvoiceChallanOptionsQuerySchema,
@@ -189,6 +193,23 @@ export const salesInvoiceRoutes: FastifyPluginCallback = (app, _options, done) =
       schema: { params: idParamsSchema, response: { 200: salesInvoiceSchema } },
     },
     (request) => cancelInvoice(serviceContext(request), request.params.id),
+  );
+
+  routes.get(
+    `${BASE}/:id/pdf`,
+    {
+      config: { access: { permission: 'sales.invoice.print' } },
+      schema: { params: idParamsSchema },
+    },
+    async (request, reply) => {
+      const pdf = await printSalesInvoice(
+        serviceContext(request),
+        printFilesOf(request),
+        app.pdf,
+        request.params.id,
+      );
+      return sendPdf(reply, pdf.fileName, pdf.bytes);
+    },
   );
 
   done();
