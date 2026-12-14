@@ -349,8 +349,8 @@ describe.skipIf(testDatabaseUrl() === null)('Warehouse master (needs the test da
       expect(response.headers['content-type']).toMatch(/text\/csv/);
       expect(response.headers['content-disposition']).toMatch(/attachment; filename="warehouses-/);
       const lines = csvLines(response.body);
-      expect(lines[0]).toBe('Code,Name,Address,Status');
-      expect(lines[1]).toBe('W001,Store 1,,Active');
+      expect(lines[0]).toBe('Code,Name,Address,Uses bins,Status');
+      expect(lines[1]).toBe('W001,Store 1,,No,Active');
       expect(lines).toHaveLength(1 + OPTIONS_LIMIT + 5);
       const [audit] = await tdb.db
         .select()

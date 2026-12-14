@@ -119,7 +119,7 @@ describe.skipIf(testDatabaseUrl() === null)(
       expect(csv.statusCode).toBe(200);
       const lines = csv.body.trim().split('\r\n');
       expect(lines[0]).toBe(
-        'Item code,Item name,Item type,Warehouse,Quantity,Unit,Reorder level,Below reorder level',
+        'Item code,Item name,Item type,Warehouse,Bin,Quantity,Unit,Reorder level,Below reorder level',
       );
       expect(lines).toHaveLength(3);
       expect(lines[1]).toContain('Raw material');
