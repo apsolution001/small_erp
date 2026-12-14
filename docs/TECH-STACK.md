@@ -78,7 +78,7 @@ Versions: the latest stable version at build time, pinned in `package.json`.
 | Production | Daily Production Entry (FG + RM + Scrap, Copy to New) | React, Fastify API, PostgreSQL transactions |
 | Warehouse | Multiple Locations, Bins, Stock Transfer (stock only) | React, Fastify API, PostgreSQL |
 | Projects | Projects (basic) | React, Fastify API, PostgreSQL |
-| Notifications | WhatsApp / Email / SMS | BullMQ jobs. Email: **ZeptoMail** (Zoho) REST API via `fetch`. WhatsApp / SMS providers not fixed yet |
+| Notifications | Email only | BullMQ jobs. **ZeptoMail** (Zoho) through its official SDK `zeptomail`. No WhatsApp / SMS (owner, 2026-12-14) |
 | Document printing | PDF templates with logo | Playwright, server disk |
 | Import / Export | Excel upload | exceljs, BullMQ |
 
@@ -133,7 +133,7 @@ Versions: the latest stable version at build time, pinned in `package.json`.
 ## Open questions
 
 1. ~~Email provider~~ Decided 2026-12-14: ZeptoMail (see change log).
-2. WhatsApp and SMS providers for notifications (Phase 3): decide later.
+2. ~~WhatsApp and SMS providers~~ Decided 2026-12-14: notifications are email only.
 3. How organizations pay for the app (subscription and per-user cost): decide later.
 
 ## Change log
@@ -149,3 +149,4 @@ Versions: the latest stable version at build time, pinned in `package.json`.
 | 2026-12-11 | **Playwright** (exact version) added to the API for document PDFs. Interactive prints (one document, user waiting) render **inline** in the API with a concurrency cap and timeout, not as a BullMQ job; bulk / emailed PDFs will be BullMQ jobs calling the same renderer. |
 | 2026-12-11 | **exceljs** (4.4.0, already approved) added with the Excel import of masters and opening stock. Imports run **inline** in the API request, capped at 5 MB and 5,000 rows per file (validated and written in seconds in one transaction); BullMQ stays the plan for larger imports once a worker process exists. |
 | 2026-12-14 | **Email provider: ZeptoMail (Zoho)**, approved by the owner. Sent through its REST API with plain `fetch` (no SDK, no SMTP library such as nodemailer). Code: `apps/api/src/core/email/` (`app.email`). Settings: `ZEPTOMAIL_TOKEN`, `ZEPTOMAIL_API_URL` (India endpoint by default), `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`; without a token nothing is sent (logged as skipped). Needs a sender domain verified in ZeptoMail (SPF + DKIM). |
+| 2026-12-14 | **Notifications are email only** (owner: no WhatsApp / SMS). Email now goes through ZeptoMail's **official SDK `zeptomail` (8.1.0, exact)**, as the owner asked, replacing the plain-`fetch` client. It brings `axios` as its only dependency; its postinstall (an advert) is denied in `pnpm-workspace.yaml`. Its .d.ts files don't resolve under `NodeNext`, so `core/email/zeptomail-sdk.ts` types the parts we use. `ZEPTOMAIL_API_URL` is replaced by `ZEPTOMAIL_URL` (a host such as `cpaas.zoho.com/`; required with a token). |
