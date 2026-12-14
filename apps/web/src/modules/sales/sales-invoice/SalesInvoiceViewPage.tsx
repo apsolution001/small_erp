@@ -13,6 +13,7 @@ import {
 import { formatAmount, formatDate, formatQuantity } from '@/components/document/document-format';
 import { POSTABLE_STATUS_KINDS } from '@/components/document/document-status';
 import { DocumentActions } from '@/components/document/DocumentActions';
+import { DocumentPdfButton } from '@/components/document/DocumentPdfButton';
 import { DocumentStatusBadge } from '@/components/document/DocumentStatusBadge';
 import { DocumentTotals } from '@/components/document/DocumentTotals';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
@@ -23,7 +24,7 @@ import { useRecordId } from '@/core/page/record-id';
 import { Can } from '@/core/permissions/Can';
 import { deliveryChallanPaths } from '../delivery-challan/delivery-challan.api';
 import { salesOrderPaths } from '../sales-order/sales-order.api';
-import { salesInvoiceApi, salesInvoicePaths } from './sales-invoice.api';
+import { salesInvoiceApi, salesInvoicePaths, salesInvoicePdfPath } from './sales-invoice.api';
 
 const LINK_CLASS = 'underline underline-offset-4';
 
@@ -62,19 +63,26 @@ export function SalesInvoiceViewPage() {
           />
         }
         actions={
-          <DocumentActions
-            screen="sales.invoice"
-            kind={POSTABLE_STATUS_KINDS[invoice.status]}
-            entity="sales invoice"
-            number={invoice.number}
-            editTo={salesInvoicePaths.edit(invoice.id)}
-            listTo={salesInvoicePaths.list}
-            onDelete={() => remove.mutateAsync()}
-            onPost={() => post.mutateAsync()}
-            onCancel={() => cancel.mutateAsync()}
-            postEffect="It moves no stock (the goods left on their delivery challans)."
-            cancelEffect="Its challan quantities can then be invoiced again."
-          />
+          <>
+            <DocumentPdfButton
+              path={salesInvoicePdfPath(invoice.id)}
+              fileName={`${invoice.number ?? 'sales-invoice-draft'}.pdf`}
+              permission="sales.invoice.print"
+            />
+            <DocumentActions
+              screen="sales.invoice"
+              kind={POSTABLE_STATUS_KINDS[invoice.status]}
+              entity="sales invoice"
+              number={invoice.number}
+              editTo={salesInvoicePaths.edit(invoice.id)}
+              listTo={salesInvoicePaths.list}
+              onDelete={() => remove.mutateAsync()}
+              onPost={() => post.mutateAsync()}
+              onCancel={() => cancel.mutateAsync()}
+              postEffect="It moves no stock (the goods left on their delivery challans)."
+              cancelEffect="Its challan quantities can then be invoiced again."
+            />
+          </>
         }
       />
       <Card>

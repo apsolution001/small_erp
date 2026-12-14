@@ -10,6 +10,7 @@
  *   POST   /sales/invoices/:id/post   (number; no stock moves)                    → usePost
  *   POST   /sales/invoices/:id/cancel                                             → useCancel
  *   GET    /sales/invoices/export?<list filters>                                  → useExport
+ *   GET    /sales/invoices/:id/pdf    (A4 tax invoice)                            → salesInvoicePdfPath
  *
  * The form's challan picker and line prefill: `sales-invoice-billable.ts`. Their cache entries sit
  * under `['sales', 'invoice']`, so a post or cancel (which changes what is left to invoice)
@@ -58,3 +59,8 @@ export const salesInvoicePaths = {
   view: (id: string) => `/sales/invoices/${id}`,
   edit: (id: string) => `/sales/invoices/${id}/edit`,
 };
+
+/** `GET /sales/invoices/:id/pdf`: the tax invoice as an A4 PDF (`DocumentPdfButton`). */
+export function salesInvoicePdfPath(id: string): string {
+  return `/sales/invoices/${id}/pdf`;
+}

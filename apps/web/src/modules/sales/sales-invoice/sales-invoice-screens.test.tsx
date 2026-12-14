@@ -224,6 +224,25 @@ describe('Sales invoice view page', () => {
     expect(html).toContain('Post');
     expect(html).toContain('Edit');
   });
+
+  it('offers Print / Download PDF only with sales.invoice.print, on a draft too', () => {
+    for (const record of [POSTED, DRAFT]) {
+      const allowed = renderPage(
+        `/sales/invoices/${record.id}`,
+        testSession(['sales.invoice.view', 'sales.invoice.print']),
+        routes,
+        withRecord(record),
+      );
+      expect(allowed).toContain('Print / Download PDF');
+    }
+    const denied = renderPage(
+      `/sales/invoices/${POSTED.id}`,
+      testSession(['sales.invoice.view', 'sales.invoice.edit', 'sales.invoice.cancel']),
+      routes,
+      withRecord(POSTED),
+    );
+    expect(denied).not.toContain('Print / Download PDF');
+  });
 });
 
 describe('Sales invoice form page', () => {

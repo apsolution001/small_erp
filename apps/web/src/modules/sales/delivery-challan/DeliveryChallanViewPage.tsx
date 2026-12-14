@@ -14,6 +14,7 @@ import {
 import { formatDate, formatQuantity } from '@/components/document/document-format';
 import { POSTABLE_STATUS_KINDS } from '@/components/document/document-status';
 import { DocumentActions } from '@/components/document/DocumentActions';
+import { DocumentPdfButton } from '@/components/document/DocumentPdfButton';
 import { DocumentStatusBadge } from '@/components/document/DocumentStatusBadge';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { formatDateTime } from '@/core/page/format';
@@ -25,6 +26,7 @@ import { salesOrderPaths } from '../sales-order/sales-order.api';
 import {
   deliveryChallanApi,
   deliveryChallanPaths,
+  deliveryChallanPdfPath,
   newInvoicePath,
   newReturnPath,
 } from './delivery-challan.api';
@@ -65,6 +67,11 @@ export function DeliveryChallanViewPage() {
         }
         actions={
           <>
+            <DocumentPdfButton
+              path={deliveryChallanPdfPath(challan.id)}
+              fileName={`${challan.number ?? 'delivery-challan-draft'}.pdf`}
+              permission="sales.deliveryChallan.print"
+            />
             {challan.status === 'POSTED' && <NextStepLinks challanId={challan.id} />}
             <DocumentActions
               screen="sales.deliveryChallan"
