@@ -1,7 +1,7 @@
 /**
  * Outstanding report (read only; contract `outstandingQuerySchema` / `outstandingResponseSchema`):
- * - Payable tab = suppliers (the receivable tab comes with Sales through `party-sources.ts`);
- * - one row per open item: each posted bill with a balance, and the opening balance while part of
+ * - Payable tab = suppliers, Receivable tab = customers (`party-sources.ts`);
+ * - one row per open item: each posted bill / invoice with a balance, and the opening balance while part of
  *   it is unpaid; ageing by due date (a bill without one is due on its date) as of `asOf`
  *   (default: today in India);
  * - an optional party filter must name a party of the company (field error on `partyId`);

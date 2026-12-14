@@ -7,6 +7,8 @@
  * - the payment term, when NEWLY selected, must be an active term of the same company
  *   (`assertActiveReferences`; keeping the saved one is always allowed);
  * - a duplicate code (any case) is a field error on `code`;
+ * - the opening balance may not drop below what posted receipts already settled of it, nor be
+ *   dated after the first of them (`assertCustomerOpeningBalanceCovered`, under the row lock);
  * - every change is audited in the same transaction; another company's id is "not found" (404).
  */
 import {
@@ -23,6 +25,7 @@ import { assertActiveReferences } from '../../../core/masters/active-reference.j
 import type { RequestScope, ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { isUniqueViolation } from '../../../db/pg-errors.js';
+import { assertCustomerOpeningBalanceCovered } from '../../accounts/receipt/receipt-guards.js';
 import { openingBalanceValues } from '../opening-balance.js';
 import { findPaymentTermReference } from '../payment-term/payment-term.repo.js';
 import {
@@ -262,6 +265,7 @@ export function updateCustomerRecord(
       await assertPaymentTerm(t, values.paymentTermId, before.paymentTermId);
       const changes = changedFields(before, values);
       if (!changes) return toCustomer(before);
+      await assertCustomerOpeningBalanceCovered(t, id, values);
       await updateCustomer(t, id, values, ctx.scope.userId);
       await writeAudit(t.tx, ctx.scope, {
         action: 'masters.customer.update',

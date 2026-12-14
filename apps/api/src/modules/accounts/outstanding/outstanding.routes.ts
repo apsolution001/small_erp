@@ -121,7 +121,8 @@ export const outstandingRoutes: FastifyPluginCallback = (app, _options, done) =>
     },
     async (request, reply) => {
       const report = await exportOutstanding(serviceContext(request), request.query);
-      const fileName = csvFileName(`outstanding-payable-as-of-${report.asOf}`);
+      const side = request.query.partyType === 'CUSTOMER' ? 'receivable' : 'payable';
+      const fileName = csvFileName(`outstanding-${side}-as-of-${report.asOf}`);
       return sendCsv(reply, fileName, toCsv(CSV_COLUMNS, csvRows(report)));
     },
   );

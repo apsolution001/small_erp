@@ -3,11 +3,10 @@
  * QUERIES over posted documents, no stored ledger). The Party Ledger and Outstanding reports are
  * written against `PartySource`; each party type supplies the SQL of its own documents:
  *
- *   SUPPLIER (now)   opening balance + posted purchase bills (credits) − posted payments incl. TDS
- *                    (debits); balances are PAYABLE (credit − debit)
- *   CUSTOMER (Sales) opening balance + posted sales invoices (debits) − posted receipts (credits);
- *                    RECEIVABLE (debit − credit) — added here, plus `'CUSTOMER'` in the shared
- *                    `REPORT_PARTY_TYPES`, when Sales and Receipts are merged
+ *   SUPPLIER   opening balance + posted purchase bills (credits) − posted payments incl. TDS
+ *              (debits); balances are PAYABLE (credit − debit)
+ *   CUSTOMER   opening balance + posted sales invoices (debits) − posted receipts incl. TDS
+ *              (credits); balances are RECEIVABLE (debit − credit)
  *
  * Every fragment filters by `t.companyId` (RLS is the second net) and joins only same-company rows.
  * Column contract of each fragment is documented on its function; dates are `date`, money `numeric`.
@@ -15,7 +14,16 @@
 import type { ReportPartyType } from '@erp/shared';
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import type { TenantTx } from '../../core/tenant/with-tenant.js';
-import { paymentAllocations, payments, purchaseBills, suppliers } from '../../db/schema/index.js';
+import {
+  customers,
+  paymentAllocations,
+  payments,
+  purchaseBills,
+  receiptAllocations,
+  receipts,
+  salesInvoices,
+  suppliers,
+} from '../../db/schema/index.js';
 
 export interface ReportParty {
   id: string;
@@ -49,8 +57,10 @@ export interface PartySource {
 // ---------------------------------------------------------------------------------------------
 // Supplier (payable)
 
-const supplierFilter = (column: SQL | typeof suppliers.id, partyId: string | undefined) =>
-  partyId === undefined ? sql`true` : sql`${column} = ${partyId}`;
+const partyFilter = (
+  column: SQL | typeof suppliers.id | typeof customers.id,
+  partyId: string | undefined,
+) => (partyId === undefined ? sql`true` : sql`${column} = ${partyId}`);
 
 /** What posted payments settled of each supplier's opening balance. */
 function openingSettledBySupplier(t: TenantTx): SQL {
@@ -123,7 +133,7 @@ const supplierSource: PartySource = {
       where ${purchaseBills.companyId} = ${t.companyId}
         and ${purchaseBills.status} = 'POSTED'
         and ${purchaseBills.paidAmount} < ${purchaseBills.grandTotal}
-        and ${supplierFilter(sql`${purchaseBills.supplierId}`, partyId)}
+        and ${partyFilter(sql`${purchaseBills.supplierId}`, partyId)}
       union all
       select ${suppliers.id}, ${suppliers.code}, ${suppliers.name}, 'OPENING',
              null::uuid, null::text, null::text,
@@ -133,7 +143,7 @@ const supplierSource: PartySource = {
       left join (${openingSettledBySupplier(t)}) settled on settled.supplier_id = ${suppliers.id}
       where ${suppliers.companyId} = ${t.companyId}
         and ${suppliers.openingBalance} > coalesce(settled.amount, 0)
-        and ${supplierFilter(suppliers.id, partyId)}`;
+        and ${partyFilter(suppliers.id, partyId)}`;
   },
 
   onAccount(t, partyId) {
@@ -147,13 +157,117 @@ const supplierSource: PartySource = {
       where ${payments.companyId} = ${t.companyId}
         and ${payments.status} = 'POSTED'
         and ${payments.onAccountAmount} > 0
-        and ${supplierFilter(sql`${payments.supplierId}`, partyId)}
+        and ${partyFilter(sql`${payments.supplierId}`, partyId)}
       group by ${suppliers.id}, ${suppliers.code}, ${suppliers.name}`;
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+// Customer (receivable)
+
+/** What posted receipts settled of each customer's opening balance. */
+function openingSettledByCustomer(t: TenantTx): SQL {
+  return sql`
+    select ${receipts.customerId} as customer_id, sum(${receiptAllocations.amount}) as amount
+    from ${receiptAllocations}
+    join ${receipts}
+      on ${receipts.id} = ${receiptAllocations.receiptId}
+     and ${receipts.companyId} = ${receiptAllocations.companyId}
+    where ${receiptAllocations.companyId} = ${t.companyId}
+      and ${receiptAllocations.targetType} = 'OPENING'
+      and ${receipts.status} = 'POSTED'
+    group by ${receipts.customerId}`;
+}
+
+const customerSource: PartySource = {
+  nature: 'RECEIVABLE',
+  label: 'Customer',
+
+  async findParty(t, id) {
+    const [row] = await t.tx
+      .select({ id: customers.id, code: customers.code, name: customers.name })
+      .from(customers)
+      .where(and(eq(customers.companyId, t.companyId), eq(customers.id, id)));
+    return row ?? null;
+  },
+
+  ledgerEntries(t, partyId) {
+    return sql`
+      select ${customers.openingBalanceDate} as entry_date, 'OPENING' as entry_type, 0 as kind_order,
+             null::uuid as document_id, null::text as number, null::text as reference,
+             ${customers.openingBalance} as debit, 0::numeric as credit, 0::numeric as tds,
+             ${customers.id} as row_key
+      from ${customers}
+      where ${customers.companyId} = ${t.companyId} and ${customers.id} = ${partyId}
+        and ${customers.openingBalance} > 0
+      union all
+      select ${salesInvoices.documentDate}, 'SALES_INVOICE', 1,
+             ${salesInvoices.id}, ${salesInvoices.number}, null::text,
+             ${salesInvoices.grandTotal}, 0::numeric, 0::numeric, ${salesInvoices.id}
+      from ${salesInvoices}
+      where ${salesInvoices.companyId} = ${t.companyId}
+        and ${salesInvoices.customerId} = ${partyId}
+        and ${salesInvoices.status} = 'POSTED'
+      union all
+      select ${receipts.documentDate}, 'RECEIPT', 2,
+             ${receipts.id}, ${receipts.number}, ${receipts.referenceNo},
+             0::numeric, ${receipts.amount} + ${receipts.tdsAmount}, ${receipts.tdsAmount},
+             ${receipts.id}
+      from ${receipts}
+      where ${receipts.companyId} = ${t.companyId}
+        and ${receipts.customerId} = ${partyId}
+        and ${receipts.status} = 'POSTED'`;
+  },
+
+  openItems(t, partyId) {
+    return sql`
+      select ${customers.id} as party_id, ${customers.code} as party_code,
+             ${customers.name} as party_name, 'SALES_INVOICE' as entry_type,
+             ${salesInvoices.id} as document_id, ${salesInvoices.number} as number,
+             null::text as reference,
+             ${salesInvoices.documentDate} as document_date,
+             coalesce(${salesInvoices.dueDate}, ${salesInvoices.documentDate}) as due_date,
+             ${salesInvoices.grandTotal} as total, ${salesInvoices.paidAmount} as paid,
+             ${salesInvoices.id} as row_key
+      from ${salesInvoices}
+      join ${customers}
+        on ${customers.id} = ${salesInvoices.customerId}
+       and ${customers.companyId} = ${salesInvoices.companyId}
+      where ${salesInvoices.companyId} = ${t.companyId}
+        and ${salesInvoices.status} = 'POSTED'
+        and ${salesInvoices.paidAmount} < ${salesInvoices.grandTotal}
+        and ${partyFilter(sql`${salesInvoices.customerId}`, partyId)}
+      union all
+      select ${customers.id}, ${customers.code}, ${customers.name}, 'OPENING',
+             null::uuid, null::text, null::text,
+             ${customers.openingBalanceDate}, ${customers.openingBalanceDate},
+             ${customers.openingBalance}, coalesce(settled.amount, 0), ${customers.id}
+      from ${customers}
+      left join (${openingSettledByCustomer(t)}) settled on settled.customer_id = ${customers.id}
+      where ${customers.companyId} = ${t.companyId}
+        and ${customers.openingBalance} > coalesce(settled.amount, 0)
+        and ${partyFilter(customers.id, partyId)}`;
+  },
+
+  onAccount(t, partyId) {
+    return sql`
+      select ${customers.id} as party_id, ${customers.code} as party_code,
+             ${customers.name} as party_name, sum(${receipts.onAccountAmount}) as amount
+      from ${receipts}
+      join ${customers}
+        on ${customers.id} = ${receipts.customerId}
+       and ${customers.companyId} = ${receipts.companyId}
+      where ${receipts.companyId} = ${t.companyId}
+        and ${receipts.status} = 'POSTED'
+        and ${receipts.onAccountAmount} > 0
+        and ${partyFilter(sql`${receipts.customerId}`, partyId)}
+      group by ${customers.id}, ${customers.code}, ${customers.name}`;
   },
 };
 
 const SOURCES: Readonly<Record<ReportPartyType, PartySource>> = {
   SUPPLIER: supplierSource,
+  CUSTOMER: customerSource,
 };
 
 export function partySource(type: ReportPartyType): PartySource {

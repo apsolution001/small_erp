@@ -6,7 +6,7 @@
  * bucket, on-account advances, net) covers every party of the filter. Values are cast to text in
  * SQL, so no driver parsing applies.
  */
-import type { AgeingBucket } from '@erp/shared';
+import type { AgeingBucket, OutstandingEntryType } from '@erp/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import type { PartySource } from '../party-sources.js';
@@ -23,7 +23,7 @@ export interface OutstandingItem {
   partyId: string;
   partyCode: string;
   partyName: string;
-  entryType: 'OPENING' | 'PURCHASE_BILL';
+  entryType: OutstandingEntryType;
   documentId: string | null;
   number: string | null;
   reference: string | null;

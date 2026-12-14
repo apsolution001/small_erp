@@ -10,6 +10,7 @@
  *
  * Values are cast to text in SQL (`YYYY-MM-DD`, `numeric(15,2)`), so no driver parsing applies.
  */
+import type { LedgerEntryType } from '@erp/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import type { PartySource } from '../party-sources.js';
@@ -20,7 +21,7 @@ export interface LedgerRange {
 }
 
 export interface LedgerRow {
-  entryType: 'OPENING' | 'PURCHASE_BILL' | 'PAYMENT';
+  entryType: LedgerEntryType;
   documentId: string | null;
   rowKey: string;
   date: string;
