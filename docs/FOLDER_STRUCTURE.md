@@ -142,9 +142,15 @@ small_erp/
 │     ├─ api/                      error codes, health
 │     └─ <module>/<feature>.ts
 ├─ infra/docker-compose.dev.yml    local Postgres (5433) + Redis (6380)
+├─ apps/api/Dockerfile             API image (Node 24 + Chromium headless shell), built from the repo root
+├─ apps/web/Dockerfile             web image (Vite build on Nginx); apps/web/nginx/nginx.conf (SPA, gzip, /api proxy)
+├─ docker-compose.prod.yml         VPS stack: web, api, one-shot migrate, Postgres, Redis (GHCR images)
+├─ .env.prod.example               production settings template (copied to .env.prod on the VPS)
+├─ .dockerignore                   keeps node_modules, dist, .git and env files out of image builds
+├─ .github/workflows/deploy-images.yml  push to main: `pnpm check`, then build + push images to GHCR
 ├─ scripts/dev.mjs                 `pnpm dev`: env file, Docker, API + web together
 ├─ .githooks/pre-push              runs `pnpm check` before every push
-├─ docs/                           TECH-STACK, FOLDER_STRUCTURE, DEVELOPMENT
+├─ docs/                           TECH-STACK, FOLDER_STRUCTURE, DEVELOPMENT, DEPLOY
 ├─ .claude/                        project agents (erp-*) and skills
 ├─ CLAUDE.md
 └─ README.md

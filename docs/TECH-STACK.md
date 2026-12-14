@@ -60,6 +60,7 @@
 | Icons, dates | lucide-react (shadcn default), date-fns |
 | shadcn base | Radix (`radix-ui`), style `radix-nova`, base colour neutral, Geist font |
 | Pre-push gate | `.githooks/pre-push` runs `pnpm check` (lint, format, typecheck, tests, build) |
+| CI and images | **GitHub Actions** runs `pnpm check` on push to `main`, then builds the API and web Docker images and pushes them to **GHCR** (GitHub Container Registry). The owner pulls them on the VPS (`docs/DEPLOY.md`) |
 
 TanStack Form (1.x, reads the shared Zod schemas directly) was added with the login pages. TanStack Table is added with the first list screen (it is now v9; check the shadcn Data Table pattern against it then).
 
@@ -150,3 +151,4 @@ Versions: the latest stable version at build time, pinned in `package.json`.
 | 2026-12-11 | **exceljs** (4.4.0, already approved) added with the Excel import of masters and opening stock. Imports run **inline** in the API request, capped at 5 MB and 5,000 rows per file (validated and written in seconds in one transaction); BullMQ stays the plan for larger imports once a worker process exists. |
 | 2026-12-14 | **Email provider: ZeptoMail (Zoho)**, approved by the owner. Sent through its REST API with plain `fetch` (no SDK, no SMTP library such as nodemailer). Code: `apps/api/src/core/email/` (`app.email`). Settings: `ZEPTOMAIL_TOKEN`, `ZEPTOMAIL_API_URL` (India endpoint by default), `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`; without a token nothing is sent (logged as skipped). Needs a sender domain verified in ZeptoMail (SPF + DKIM). |
 | 2026-12-14 | **Notifications are email only** (owner: no WhatsApp / SMS). Email now goes through ZeptoMail's **official SDK `zeptomail` (8.1.0, exact)**, as the owner asked, replacing the plain-`fetch` client. It brings `axios` as its only dependency; its postinstall (an advert) is denied in `pnpm-workspace.yaml`. Its .d.ts files don't resolve under `NodeNext`, so `core/email/zeptomail-sdk.ts` types the parts we use. `ZEPTOMAIL_API_URL` is replaced by `ZEPTOMAIL_URL` (a host such as `cpaas.zoho.com/`; required with a token). |
+| 2026-12-14 | **Deploy files** (owner: "only make the Docker files"; images on GHCR, owner deploys on own VPS). **GitHub Actions** (gate + image build) and **GHCR** (image registry, images only: no data leaves the VPS) added. Images: API on `node:24-bookworm-slim` + Playwright's Chromium headless shell + Noto fonts; web on `nginx:alpine` (SPA, gzip, proxies `/api`). Both non-root. `docker-compose.prod.yml` runs web, api, a one-shot `migrate`, PostgreSQL 17 and Redis 7. |
