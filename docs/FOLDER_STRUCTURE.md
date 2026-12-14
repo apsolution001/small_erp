@@ -215,14 +215,17 @@ words and the Chromium engine are shared (`core/pdf/`); a document adds only:
 
 1. **Permission:** add `'print'` to the screen's actions in `packages/shared/src/core/permissions.ts`
    (`actions: [...DOCUMENT_ACTIONS, 'print']`) and a custom migration that grants
-   `<screen>.print` to every default Manager role (see `0014_purchase_order_print_permission.sql`).
+   `<screen>.print` to every default Manager role (see `0026_purchase_order_print_permission.sql`).
 2. **`<feature>-print.ts`** (the "template file"): `load<Doc>Print(ctx, files, id)` reads the
    document, its lines, the party block, the HSN codes and `findPrintCompanyRow(t)` in ONE
    `withTenant`, then `toPrintCompany(row, files)`; a pure `toPrintable<Doc>(data)` maps it to a
    `PrintableDocument` (title, number, watermark for DRAFT / CANCELLED, parties, details, body
    `priced` with GST totals or `quantity` for a challan); `print<Doc>()` renders it with
    `renderDocumentHtml` + `renderer.render(…, { footerText })`. Extra reads go in
-   `<feature>-print.repo.ts` (every query filtered by `t.companyId`).
+   `<feature>-print.repo.ts` (every query filtered by `t.companyId`). Shared reads: item HSN codes
+   in `modules/documents/document-print.repo.ts`, customer Bill to / Ship to blocks in
+   `modules/sales/sales-common/customer-print.repo.ts`. Also built: sales invoice
+   (`sales-invoice-print.ts`) and delivery challan (`delivery-challan-print.ts`).
 3. **Route** in `<feature>.routes.ts`: `GET …/:id/pdf`, `config.access: { permission: '<screen>.print' }`,
    `sendPdf(reply, pdf.fileName, pdf.bytes)` with `printFilesOf(request)` and `app.pdf`.
 4. **Web:** `<DocumentPdfButton path=… fileName=… permission="<screen>.print" />` in the View
