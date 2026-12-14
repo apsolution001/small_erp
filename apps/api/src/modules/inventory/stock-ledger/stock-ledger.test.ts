@@ -167,8 +167,8 @@ describe.skipIf(testDatabaseUrl() === null)('stock ledger report (needs the test
     const csv = await admin.browser.get(`${BASE}/export?itemId=${rod}&dateFrom=2026-11-15`);
     expect(csv.statusCode).toBe(200);
     const lines = csv.body.trim().split('\r\n');
-    expect(lines[0]).toBe('Date,Document,Number,Warehouse,In,Out,Balance');
-    expect(lines[1]).toBe('2026-11-15,Opening balance,,,,,7.000');
+    expect(lines[0]).toBe('Date,Document,Number,Warehouse,Bin,In,Out,Balance');
+    expect(lines[1]).toBe('2026-11-15,Opening balance,,,,,,7.000');
     expect(lines).toHaveLength(5);
     expect(lines[2]).toContain(`Stock Adjustment,${yardNumber}`);
     const [audit] = await tdb.db

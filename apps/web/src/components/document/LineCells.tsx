@@ -98,6 +98,35 @@ export function LineItemCell({
   );
 }
 
+/** Bin picker of one warehouse (server-searched); the value is the bin id, `''` when none. */
+export function LineBinCell({
+  form,
+  name,
+  label,
+  source,
+}: CellProps & { readonly source: OptionsSource }) {
+  const props = useLineField<string | null>(form, name);
+  const value = props.value === null || props.value === '' ? null : props.value;
+  return (
+    <div className="flex flex-col gap-1">
+      <OptionsCombobox
+        id={props.id}
+        source={source}
+        value={value}
+        placeholder="Choose a bin"
+        invalid={props.invalid}
+        describedBy={props.errorId}
+        onBlur={props.onBlur}
+        onChange={(id) => {
+          props.onChange(id ?? '');
+        }}
+      />
+      <span className="sr-only">{label}</span>
+      <CellError props={props} />
+    </div>
+  );
+}
+
 /** A decimal typed as text (quantity, rate, discount %), with an optional unit after it. */
 export function LineNumberCell({
   form,

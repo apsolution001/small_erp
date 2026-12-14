@@ -118,6 +118,7 @@ export function PurchaseReturnViewPage() {
 }
 
 function PurchaseReturnLines({ purchaseReturn }: { purchaseReturn: PurchaseReturn }) {
+  const showBin = purchaseReturn.lines.some((line) => line.bin !== null);
   return (
     <div className="overflow-x-auto rounded-lg border">
       <Table>
@@ -125,6 +126,7 @@ function PurchaseReturnLines({ purchaseReturn }: { purchaseReturn: PurchaseRetur
           <TableRow>
             <TableHead>#</TableHead>
             <TableHead>Item</TableHead>
+            {showBin && <TableHead>Bin</TableHead>}
             <TableHead className="text-right">Returned</TableHead>
           </TableRow>
         </TableHeader>
@@ -133,6 +135,7 @@ function PurchaseReturnLines({ purchaseReturn }: { purchaseReturn: PurchaseRetur
             <TableRow key={line.id}>
               <TableCell>{line.lineNo}</TableCell>
               <TableCell>{`${line.item.code} — ${line.item.name}`}</TableCell>
+              {showBin && <TableCell>{line.bin?.code ?? ''}</TableCell>}
               <TableCell className="text-right">
                 {`${formatQuantity(line.qty, line.item.uomDecimals)} ${line.item.uomCode}`}
               </TableCell>

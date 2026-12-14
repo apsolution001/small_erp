@@ -2,7 +2,7 @@
  * Stock Ledger report queries (read only). Every query runs in a `TenantTx` and ALSO filters by
  * `t.companyId`; RLS is the second net.
  *
- * Rows come straight from `stock_ledger` for ONE item (+ optional warehouse and date range):
+ * Rows come straight from `stock_ledger` for ONE item (+ optional warehouse, bin and date range):
  * - order: posting date, then the time the row was written, then id (unique, so pages never
  *   repeat or skip a row). A cancelled document's reversal rows carry the ORIGINAL posting date
  *   (append-only engine), so they sit on that date after the rows written before them;
@@ -18,6 +18,7 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { allRows, listPage, type ListPage } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import {
+  bins,
   goodsReceipts,
   items,
   openingStocks,
@@ -33,6 +34,7 @@ import {
 export interface StockLedgerFilter {
   itemId: string;
   warehouseId?: string | undefined;
+  binId?: string | undefined;
   dateFrom?: string | undefined;
   dateTo?: string | undefined;
 }
@@ -56,6 +58,9 @@ export interface StockLedgerRow {
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  binId: string | null;
+  binCode: string | null;
+  binName: string | null;
   qtyIn: string;
   qtyOut: string;
   balance: string;
@@ -93,6 +98,9 @@ function scopeWhere(t: TenantTx, filter: StockLedgerFilter): SQL[] {
   ];
   if (filter.warehouseId !== undefined) {
     conditions.push(eq(stockLedger.warehouseId, filter.warehouseId));
+  }
+  if (filter.binId !== undefined) {
+    conditions.push(eq(stockLedger.binId, filter.binId));
   }
   return conditions;
 }
@@ -143,6 +151,9 @@ function selectRows(t: TenantTx, openingBalance: string) {
       warehouseId: stockLedger.warehouseId,
       warehouseCode: warehouses.code,
       warehouseName: warehouses.name,
+      binId: stockLedger.binId,
+      binCode: bins.code,
+      binName: bins.name,
       qtyIn: stockLedger.qtyIn,
       qtyOut: stockLedger.qtyOut,
       balance: sql<string>`(${openingBalance}::numeric + sum(${stockLedger.qtyIn} - ${stockLedger.qtyOut}) over (order by ${chronological} rows between unbounded preceding and current row))::numeric(15,3)::text`,
@@ -155,6 +166,7 @@ function selectRows(t: TenantTx, openingBalance: string) {
         eq(warehouses.companyId, stockLedger.companyId),
       ),
     )
+    .leftJoin(bins, and(eq(bins.id, stockLedger.binId), eq(bins.companyId, stockLedger.companyId)))
     .leftJoin(openingStocks, documentJoin('openingStock', openingStocks))
     .leftJoin(stockAdjustments, documentJoin('stockAdjustment', stockAdjustments))
     .leftJoin(goodsReceipts, documentJoin('goodsReceipt', goodsReceipts))

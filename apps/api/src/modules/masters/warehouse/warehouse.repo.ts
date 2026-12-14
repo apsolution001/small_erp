@@ -6,7 +6,7 @@
  */
 import type { OptionsResponse } from '@erp/shared';
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { warehouses } from '../../../db/schema/index.js';
+import { stockBalances, warehouses } from '../../../db/schema/index.js';
 import {
   allRows,
   listOrderBy,
@@ -30,6 +30,7 @@ const columns = {
   code: warehouses.code,
   name: warehouses.name,
   address: warehouses.address,
+  usesBins: warehouses.usesBins,
   isActive: warehouses.isActive,
   createdAt: warehouses.createdAt,
   updatedAt: warehouses.updatedAt,
@@ -40,6 +41,7 @@ export interface WarehouseRow {
   code: string;
   name: string;
   address: string | null;
+  usesBins: boolean;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -49,6 +51,7 @@ export interface WarehouseValues {
   code: string;
   name: string;
   address: string | null;
+  usesBins: boolean;
 }
 
 export type WarehouseSort = 'code' | 'name';
@@ -157,6 +160,25 @@ export async function findWarehouseReference(
     .from(warehouses)
     .where(and(inCompany(t), eq(warehouses.id, id)));
   return row ?? null;
+}
+
+/**
+ * Whether the warehouse holds any stock at all, and any stock in a bin (for the "Uses bins"
+ * switch). Read under the warehouse's `FOR UPDATE` lock: postings share-lock the warehouse, so no
+ * stock can arrive between this check and the switch.
+ */
+export async function warehouseStockState(
+  t: TenantTx,
+  id: string,
+): Promise<{ hasStock: boolean; hasBinStock: boolean }> {
+  const [row] = await t.tx
+    .select({
+      hasStock: sql<boolean>`coalesce(bool_or(${stockBalances.qty} <> 0), false)`,
+      hasBinStock: sql<boolean>`coalesce(bool_or(${stockBalances.qty} <> 0 and ${stockBalances.binId} is not null), false)`,
+    })
+    .from(stockBalances)
+    .where(and(eq(stockBalances.companyId, t.companyId), eq(stockBalances.warehouseId, id)));
+  return { hasStock: row?.hasStock ?? false, hasBinStock: row?.hasBinStock ?? false };
 }
 
 /** Suggested next code: `WH-0001`, `WH-0002` … (editable; the unique index is the real guard). */

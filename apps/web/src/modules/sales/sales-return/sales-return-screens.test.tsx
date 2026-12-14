@@ -73,8 +73,8 @@ const CHALLAN_ROW: Omit<DeliveryChallan, 'lines'> = {
 const RETURNABLE: DeliveryChallanReturnable = {
   deliveryChallan: CHALLAN_ROW,
   lines: [
-    { deliveryChallanLineId: ROD_LINE, item: ROD, returnableQty: '3.000' },
-    { deliveryChallanLineId: BOLT_LINE, item: BOLT, returnableQty: '10.000' },
+    { deliveryChallanLineId: ROD_LINE, item: ROD, bin: null, returnableQty: '3.000' },
+    { deliveryChallanLineId: BOLT_LINE, item: BOLT, bin: null, returnableQty: '10.000' },
   ],
 };
 
@@ -97,6 +97,7 @@ const POSTED: SalesReturn = {
       id: 'f1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b5c',
       lineNo: 1,
       item: ROD,
+      bin: null,
       qty: '1.000',
       deliveryChallanLineId: ROD_LINE,
     },
@@ -303,8 +304,8 @@ describe('sales return form values', () => {
       ...emptySalesReturnValues('2026-12-09', RETURNABLE),
       reason: 'Damaged',
       lines: [
-        { itemId: ROD.id, qty: '0', deliveryChallanLineId: ROD_LINE },
-        { itemId: BOLT.id, qty: '4', deliveryChallanLineId: BOLT_LINE },
+        { itemId: ROD.id, qty: '0', deliveryChallanLineId: ROD_LINE, binId: '' },
+        { itemId: BOLT.id, qty: '4', deliveryChallanLineId: BOLT_LINE, binId: '' },
       ],
     };
     const { input, formIndexOf } = toSalesReturnSubmission(values);
@@ -313,7 +314,7 @@ describe('sales return form values', () => {
       documentDate: '2026-12-09',
       reason: 'Damaged',
       notes: '',
-      lines: [{ deliveryChallanLineId: BOLT_LINE, qty: '4' }],
+      lines: [{ deliveryChallanLineId: BOLT_LINE, qty: '4', binId: null }],
     });
     expect(formIndexOf).toEqual([1]);
     expect(

@@ -16,6 +16,7 @@ import { ITEM_TYPES, PRODUCTION_SECTIONS, type ProductionSection } from '@erp/sh
 import { and, eq, inArray } from 'drizzle-orm';
 import { fieldErrors, type FieldIssue } from '../../../core/http/app-error.js';
 import { assertActiveReferences } from '../../../core/masters/active-reference.js';
+import { assertStockBins, lineBinChecks } from '../../../core/stock/bin-rules.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import { items, uoms } from '../../../db/schema/index.js';
 import { decimalsMessage, usedDecimals } from '../../masters/item/item.service.js';
@@ -38,6 +39,8 @@ export function sectionOf(kind: ProductionLineKind): ProductionSection {
 /** A line as typed in one section: the item and the quantity text (`"12.5"`). */
 export interface SectionLine {
   itemId: string;
+  /** A bin of the section's warehouse (RM → RM warehouse, FG / scrap → FG warehouse). */
+  binId: string | null;
   qty: string;
 }
 
@@ -51,7 +54,12 @@ export interface ProductionWarehouses {
 /** Every line of the three sections, in screen order, tagged with its kind. */
 export function flattenLines(input: ProductionLinesInput): ProductionLineValues[] {
   return SECTION_ORDER.flatMap((section) =>
-    input[section].map((line) => ({ kind: kindOf(section), itemId: line.itemId, qty: line.qty })),
+    input[section].map((line) => ({
+      kind: kindOf(section),
+      itemId: line.itemId,
+      binId: line.binId,
+      qty: line.qty,
+    })),
   );
 }
 
@@ -103,6 +111,30 @@ export async function assertProductionWarehouses(
       load: (id) => findWarehouseReference(t, id),
     },
   ]);
+}
+
+/**
+ * The bin rule per line (Bins): RM lines use bins of the RM warehouse, FG and scrap lines bins of
+ * the FG warehouse; required when that warehouse uses bins, empty otherwise. Bins already saved on
+ * the draft (`savedBinIds`) stay allowed even if inactive.
+ */
+export async function assertProductionBins(
+  t: TenantTx,
+  input: ProductionLinesInput & ProductionWarehouses,
+  savedBinIds: Iterable<string | null> = [],
+): Promise<void> {
+  const saved = [...savedBinIds];
+  await assertStockBins(
+    t,
+    SECTION_ORDER.flatMap((section) =>
+      lineBinChecks(
+        kindOf(section) === 'RM' ? input.rmWarehouseId : input.fgWarehouseId,
+        input[section],
+        saved,
+        section,
+      ),
+    ),
+  );
 }
 
 function typeLabel(itemType: string): string {

@@ -4,6 +4,7 @@
  */
 import { and, asc, count, eq, gte, lte, sql, type SQL } from 'drizzle-orm';
 import {
+  bins,
   customers,
   deliveryChallans,
   items,
@@ -54,6 +55,7 @@ export interface SalesReturnHeaderValues {
 export interface SalesReturnLineValues {
   deliveryChallanLineId: string;
   itemId: string;
+  binId: string | null;
   /** `numeric(15,3)` text. */
   qty: string;
 }
@@ -81,6 +83,8 @@ export interface SalesReturnLineRow extends SalesReturnLineValues {
   itemName: string;
   uomCode: string;
   uomDecimals: number;
+  binCode: string | null;
+  binName: string | null;
 }
 
 const columns = {
@@ -214,11 +218,15 @@ export function findSalesReturnLines(t: TenantTx, returnId: string): Promise<Sal
       itemName: items.name,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
+      binId: salesReturnLines.binId,
+      binCode: bins.code,
+      binName: bins.name,
       qty: salesReturnLines.qty,
     })
     .from(salesReturnLines)
     .innerJoin(items, and(eq(items.id, salesReturnLines.itemId), eq(items.companyId, t.companyId)))
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .leftJoin(bins, and(eq(bins.id, salesReturnLines.binId), eq(bins.companyId, t.companyId)))
     .where(
       and(eq(salesReturnLines.companyId, t.companyId), eq(salesReturnLines.documentId, returnId)),
     )

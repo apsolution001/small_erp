@@ -15,9 +15,12 @@
  *
  * - Save: `postStock`. Edit: `replaceStock` (old effect reversed + new lines posted, checked as ONE
  *   net change). Cancel / delete: `reverseStock`.
- * - Negative stock is blocked (owner, 2026-12-09). Each item + warehouse is locked (`FOR UPDATE`
- *   on its `stock_balances` row, sorted order) before the check, so two saves at the same time
- *   cannot both pass it. Lines of the same item + warehouse are netted for the check.
+ * - Bins (REMAINING-WORK item 9): stock is kept per item + warehouse + bin. A new line in a
+ *   warehouse that uses bins must name an active bin of that warehouse; elsewhere the bin is empty
+ *   (`bin-rules.ts`). Reversals put stock back exactly where it came from.
+ * - Negative stock is blocked (owner, 2026-12-09), per item + warehouse + bin. Each key is locked
+ *   (`FOR UPDATE` on its `stock_balances` row, sorted order) before the check, so two saves at the
+ *   same time cannot both pass it. Lines of the same key are netted for the check.
  *   `stock_balances_not_negative_ck` is the database's second safety net.
  * - The ledger is append-only: a reversal writes opposite rows (same line, same posting date), so
  *   the history of a document stays traceable and the balance always equals the ledger sum.
@@ -28,16 +31,18 @@ import { fieldErrors, type FieldIssue } from '../http/app-error.js';
 import { parseIsoDate } from '../numbering/document-number.js';
 import type { TenantTx } from '../tenant/with-tenant.js';
 import { isValidQuantity, milliToNumeric, numericToMilli, quantityToMilli } from './quantity.js';
+import { assertBinsWith, loadBinCheckRefs, type BinCheck } from './bin-rules.js';
 import {
   applyBalanceDeltas,
   documentNetRows,
   insertLedgerRows,
   loadItemRefs,
-  loadWarehouseRefs,
   lockBalances,
   lockDocumentStock,
+  lockItemWarehouses,
   stockKeyOf,
   sumBalance,
+  type BinRef,
   type DocumentNetRow,
   type ItemRef,
   type NewLedgerRow,
@@ -63,11 +68,14 @@ interface Movement extends StockKey {
   postingDate: string;
   /** Request path of the new line; null for the reversal of a saved row. */
   path: string | null;
+  /** Request path of the new line's bin field; null for a reversal. */
+  binPath: string | null;
 }
 
 interface Refs {
-  items: Map<string, ItemRef>;
-  warehouses: Map<string, WarehouseRef>;
+  items: ReadonlyMap<string, ItemRef>;
+  warehouses: ReadonlyMap<string, WarehouseRef>;
+  bins: ReadonlyMap<string, BinRef>;
 }
 
 interface DocumentRef {
@@ -121,10 +129,12 @@ function movementsOf(posting: StockPosting): Movement[] {
     return {
       itemId: uuidOf(line.itemId, `item id at ${path}`),
       warehouseId: uuidOf(line.warehouseId, `warehouse id at ${path}`),
+      binId: line.binId == null ? null : uuidOf(line.binId, `bin id at ${path}`),
       milli: line.direction === 'IN' ? milli : -milli,
       lineId: line.lineId == null ? null : uuidOf(line.lineId, `line id at ${path}`),
       postingDate: posting.postingDate,
       path,
+      binPath: line.binPath ?? `${path}.binId`,
     };
   });
   if (issues.length > 0) throw fieldErrors(issues);
@@ -136,33 +146,68 @@ function reversalOf(rows: readonly DocumentNetRow[]): Movement[] {
   return rows.map((row) => ({
     itemId: row.itemId,
     warehouseId: row.warehouseId,
+    binId: row.binId,
     milli: -numericToMilli(row.net),
     lineId: row.documentLineId,
     postingDate: row.postingDate,
     path: null,
+    binPath: null,
   }));
 }
 
 // ---------------------------------------------------------------------------------------------
 // References
 
-async function loadRefs(t: TenantTx, movements: readonly Movement[]): Promise<Refs> {
-  const itemIds = [...new Set(movements.map((m) => m.itemId))];
-  const warehouseIds = [...new Set(movements.map((m) => m.warehouseId))];
-  // A transaction is one connection: run the lookups one after the other.
-  const items = await loadItemRefs(t, itemIds);
-  const warehouses = await loadWarehouseRefs(t, warehouseIds);
-  return { items, warehouses };
+function binChecksOf(movements: readonly Movement[]): BinCheck[] {
+  return movements.map((m) => ({
+    path: m.binPath ?? 'lines',
+    warehouseId: m.warehouseId,
+    binId: m.binId,
+  }));
 }
 
 /**
- * New lines must use items and warehouses of the company that are active. On an edit, the ones
- * already on the document stay allowed even if deactivated since (active-reference rule).
+ * Items, warehouses and bins of the movements. With `share` (new stock work) the warehouses and
+ * bins are locked `FOR SHARE`, so "Uses bins" can't be switched and a bin can't be deactivated
+ * while this posting is checking and writing them.
+ */
+async function loadRefs(
+  t: TenantTx,
+  movements: readonly Movement[],
+  options: { share?: boolean } = {},
+): Promise<Refs> {
+  const itemIds = [...new Set(movements.map((m) => m.itemId))];
+  // A transaction is one connection: run the lookups one after the other.
+  const items = await loadItemRefs(t, itemIds);
+  const { warehouses, bins } = await loadBinCheckRefs(t, binChecksOf(movements), options);
+  return { items, warehouses, bins };
+}
+
+/**
+ * New lines must use items and warehouses of the company that are active, and follow the bin rule
+ * (`bin-rules.ts`). On an edit, the items, warehouses and bins already on the document stay allowed
+ * even if deactivated since (active-reference rule).
  */
 async function assertNewLineReferences(
   movements: readonly Movement[],
   refs: Refs,
   saved: readonly DocumentNetRow[] = [],
+): Promise<void> {
+  await assertItemWarehouseReferences(movements, refs, saved);
+  const savedBins = new Set(saved.flatMap((row) => (row.binId === null ? [] : [row.binId])));
+  await assertBinsWith(
+    refs,
+    binChecksOf(movements).map((check) => ({
+      ...check,
+      savedBinId: check.binId != null && savedBins.has(check.binId) ? check.binId : undefined,
+    })),
+  );
+}
+
+async function assertItemWarehouseReferences(
+  movements: readonly Movement[],
+  refs: Refs,
+  saved: readonly DocumentNetRow[],
 ): Promise<void> {
   const savedItems = new Set(saved.map((row) => row.itemId));
   const savedWarehouses = new Set(saved.map((row) => row.warehouseId));
@@ -205,10 +250,11 @@ interface NetChange extends StockKey {
 function netChanges(movements: readonly Movement[]): NetChange[] {
   const byKey = new Map<string, NetChange>();
   for (const m of movements) {
-    const key = stockKeyOf(m.itemId, m.warehouseId);
+    const key = stockKeyOf(m.itemId, m.warehouseId, m.binId);
     const change = byKey.get(key) ?? {
       itemId: m.itemId,
       warehouseId: m.warehouseId,
+      binId: m.binId,
       milli: 0n,
       paths: new Set<string>(),
     };
@@ -216,7 +262,7 @@ function netChanges(movements: readonly Movement[]): NetChange[] {
     if (m.path !== null) change.paths.add(m.path);
     byKey.set(key, change);
   }
-  // Stable lock order: by item id, then warehouse id (same order as Postgres uuid comparison).
+  // Stable order: by item id, then warehouse id, then bin (no bin first), like the lock query.
   return [...byKey.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([, change]) => change);
@@ -225,6 +271,7 @@ function netChanges(movements: readonly Movement[]): NetChange[] {
 function shortageOf(change: NetChange, available: bigint, refs: Refs): StockShortage {
   const item = refs.items.get(change.itemId);
   const warehouse = refs.warehouses.get(change.warehouseId);
+  const bin = change.binId === null ? undefined : refs.bins.get(change.binId);
   return {
     itemId: change.itemId,
     itemCode: item?.code ?? change.itemId,
@@ -233,6 +280,8 @@ function shortageOf(change: NetChange, available: bigint, refs: Refs): StockShor
     warehouseId: change.warehouseId,
     warehouseCode: warehouse?.code ?? change.warehouseId,
     warehouseName: warehouse?.name ?? change.warehouseId,
+    binId: change.binId,
+    binCode: change.binId === null ? null : (bin?.code ?? change.binId),
     available: milliToNumeric(available),
     requested: milliToNumeric(-change.milli),
     paths: [...change.paths],
@@ -244,6 +293,7 @@ function ledgerRowOf(m: Movement): NewLedgerRow {
   return {
     itemId: m.itemId,
     warehouseId: m.warehouseId,
+    binId: m.binId,
     qtyIn: m.milli > 0n ? qty : '0',
     qtyOut: m.milli < 0n ? qty : '0',
     documentLineId: m.lineId,
@@ -262,11 +312,12 @@ async function applyMovements(
   refs: Refs,
 ): Promise<StockPostingResult> {
   const changes = netChanges(movements);
+  await lockItemWarehouses(t, changes);
   const locked = await lockBalances(t, changes);
 
   const shortages: StockShortage[] = [];
   for (const change of changes) {
-    const current = locked.get(stockKeyOf(change.itemId, change.warehouseId));
+    const current = locked.get(stockKeyOf(change.itemId, change.warehouseId, change.binId));
     if (current === undefined) throw new Error('Stock service: balance row was not locked');
     const available = numericToMilli(current);
     if (available + change.milli < 0n) shortages.push(shortageOf(change, available, refs));
@@ -280,6 +331,7 @@ async function applyMovements(
     .map((change) => ({
       itemId: change.itemId,
       warehouseId: change.warehouseId,
+      binId: change.binId,
       delta: milliToNumeric(change.milli),
     }));
   let updated: Map<string, string>;
@@ -290,10 +342,11 @@ async function applyMovements(
   }
 
   const balances: StockBalance[] = changes.map((change) => {
-    const key = stockKeyOf(change.itemId, change.warehouseId);
+    const key = stockKeyOf(change.itemId, change.warehouseId, change.binId);
     return {
       itemId: change.itemId,
       warehouseId: change.warehouseId,
+      binId: change.binId,
       qty: updated.get(key) ?? locked.get(key) ?? '0.000',
     };
   });
@@ -322,7 +375,7 @@ export async function postStock(t: TenantTx, posting: StockPosting): Promise<Sto
     );
   }
   if (movements.length === 0) return { ledgerRows: 0, balances: [] };
-  const refs = await loadRefs(t, movements);
+  const refs = await loadRefs(t, movements, { share: true });
   await assertNewLineReferences(movements, refs);
   return applyMovements(t, document, movements, refs);
 }
@@ -343,7 +396,7 @@ export async function replaceStock(
   const existing = await documentNetRows(t, document.documentType, document.documentId);
   const movements = [...reversalOf(existing), ...newMovements];
   if (movements.length === 0) return { ledgerRows: 0, balances: [] };
-  const refs = await loadRefs(t, movements);
+  const refs = await loadRefs(t, movements, { share: newMovements.length > 0 });
   await assertNewLineReferences(newMovements, refs, existing);
   return applyMovements(t, document, movements, refs);
 }
@@ -369,15 +422,20 @@ export async function reverseStock(
 }
 
 /**
- * Stock on hand (`numeric` text, 3 decimals) of an item in one warehouse, or across all the
- * company's warehouses when `warehouseId` is left out. Not locked: for display and reports.
+ * Stock on hand (`numeric` text, 3 decimals) of an item in one warehouse (all its bins), in one
+ * bin (`binId`; null = the "no bin" stock), or across all the company's warehouses when
+ * `warehouseId` is left out. Not locked: for display and reports.
  */
 export async function stockOnHand(
   t: TenantTx,
-  filter: { itemId: string; warehouseId?: string },
+  filter: { itemId: string; warehouseId?: string; binId?: string | null },
 ): Promise<string> {
   const itemId = uuidOf(filter.itemId, 'item id');
   const warehouseId =
     filter.warehouseId === undefined ? undefined : uuidOf(filter.warehouseId, 'warehouse id');
-  return await sumBalance(t, { itemId, warehouseId });
+  const binId =
+    filter.binId === undefined || filter.binId === null
+      ? filter.binId
+      : uuidOf(filter.binId, 'bin id');
+  return await sumBalance(t, { itemId, warehouseId, binId });
 }

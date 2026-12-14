@@ -17,6 +17,7 @@ import { changedFields, createdFields, writeAudit } from '../../../core/audit/au
 import { AppError } from '../../../core/http/app-error.js';
 import type { ListPage } from '../../../core/list/list-page.js';
 import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js';
+import { toBinRef } from '../../../core/stock/bin-rules.js';
 import { postStock, reverseStock } from '../../../core/stock/stock.service.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
@@ -99,6 +100,7 @@ function toSalesReturn(row: SalesReturnRow, lines: readonly SalesReturnLineRow[]
         uomCode: line.uomCode,
         uomDecimals: line.uomDecimals,
       },
+      bin: toBinRef(line),
       qty: line.qty,
       deliveryChallanLineId: line.deliveryChallanLineId,
     })),
@@ -146,6 +148,7 @@ function lineValuesOf(line: SalesReturnLineValues): SalesReturnLineValues {
   return {
     deliveryChallanLineId: line.deliveryChallanLineId,
     itemId: line.itemId,
+    binId: line.binId,
     qty: line.qty,
   };
 }
@@ -226,7 +229,11 @@ export function updateSalesReturnDraft(
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await locked(t, id);
     requireDraftToChange(before.row.status, LABEL, 'edit');
-    const prepared = await prepareSalesReturn(t, input);
+    const prepared = await prepareSalesReturn(
+      t,
+      input,
+      before.lines.map((line) => line.binId),
+    );
     const changes: Record<string, unknown> = {
       ...(changedFields(headerOf(before.row), prepared.header) ?? {}),
     };
@@ -282,6 +289,7 @@ export function postSalesReturn(ctx: ServiceContext, id: string): Promise<SalesR
       lines: lines.map((line) => ({
         itemId: line.itemId,
         warehouseId: row.warehouseId,
+        binId: line.binId,
         qty: line.qty,
         direction: 'IN' as const,
         lineId: line.id,

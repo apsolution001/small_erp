@@ -33,10 +33,21 @@ import {
 } from './document-items';
 import type { DocumentLineMode, DocumentLineValues } from './document-lines';
 import { toGstLineInput } from './document-math';
-import { LineItemCell, LineNumberCell, LineSelectCell } from './LineCells';
+import { LineBinCell, LineItemCell, LineNumberCell, LineSelectCell } from './LineCells';
+import { binOptionsSource } from '@/modules/inventory/bin/bin.api';
 
 const GST_OPTIONS = listOptions(GST_RATES, (rate) => `${String(rate)}%`);
 const DIRECTION_OPTIONS = recordOptions(STOCK_DIRECTIONS);
+
+/**
+ * A bin column (Bins): the bin of the line in `warehouseId` (field `binId`, or `fromBinId` /
+ * `toBinId` on a transfer). The screen passes it only while that warehouse uses bins.
+ */
+export interface DocumentLineBinColumn {
+  readonly field: 'binId' | 'fromBinId' | 'toBinId';
+  readonly header: string;
+  readonly warehouseId: string;
+}
 
 /** A read-only column a screen adds after the item (e.g. "Pending" on a GRN made from a PO). */
 export interface DocumentLineExtraColumn<TLine> {
@@ -57,6 +68,8 @@ export interface DocumentLinesEditorProps<TLine extends DocumentLineValues> {
   /** A line whose item can't be changed (it is linked to a PO / GRN line). */
   readonly isItemLocked?: (line: TLine) => boolean;
   readonly extraColumns?: readonly DocumentLineExtraColumn<TLine>[];
+  /** Bin cells after the item (only for warehouses that use bins). */
+  readonly binColumns?: readonly DocumentLineBinColumn[];
   /**
    * Priced mode: also fill an EMPTY rate from this price of the item when an item is chosen
    * (`purchasePrice` on purchase documents, `salePrice` on sales documents). Unset: no rate prefill.
@@ -103,7 +116,7 @@ function focusLater(id: string): void {
 export function DocumentLinesEditor<TLine extends DocumentLineValues>(
   props: DocumentLinesEditorProps<TLine>,
 ) {
-  const { mode, newLine, extraColumns = [], fixedLines = false } = props;
+  const { mode, newLine, extraColumns = [], binColumns = [], fixedLines = false } = props;
   const lines = useFieldContext<TLine[]>();
   const form = lines.form as AnyFormApi;
   const arrayName = lines.name;
@@ -136,6 +149,11 @@ export function DocumentLinesEditor<TLine extends DocumentLineValues>(
             <TableRow>
               <TableHead>#</TableHead>
               <TableHead className="min-w-64">Item</TableHead>
+              {binColumns.map((column) => (
+                <TableHead key={column.field} className="min-w-40">
+                  {column.header}
+                </TableHead>
+              ))}
               {extraColumns.map((column) => (
                 <TableHead
                   key={column.header}
@@ -213,6 +231,7 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
   knownItems,
   isItemLocked,
   extraColumns = [],
+  binColumns = [],
   prefillRate,
   fixedLines = false,
   itemSource,
@@ -280,6 +299,16 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
           }}
         />
       </TableCell>
+      {binColumns.map((column) => (
+        <TableCell key={column.field}>
+          <LineBinCell
+            form={form}
+            name={`${base}.${column.field}`}
+            label={`${column.header}, line ${String(lineNo)}`}
+            source={binOptionsSource(column.warehouseId)}
+          />
+        </TableCell>
+      ))}
       {extraColumns.map((column) => (
         <TableCell key={column.header} className={cn(column.align === 'end' && 'text-right')}>
           {column.cell(line, index)}

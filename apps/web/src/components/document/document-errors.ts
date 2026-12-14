@@ -77,6 +77,8 @@ export const stockShortageSchema = z.object({
   itemName: z.string(),
   uom: z.string(),
   warehouseName: z.string(),
+  /** The bin, in a warehouse that uses bins (older answers have none). */
+  binCode: z.string().nullable().optional(),
   /** Stock on hand before the action. */
   available: z.string(),
   /** Quantity the action needed. */

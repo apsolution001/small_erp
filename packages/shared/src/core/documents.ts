@@ -52,11 +52,21 @@ export const pricedLineInputSchema = z.object({
 });
 export type PricedLineInput = z.input<typeof pricedLineInputSchema>;
 
+/**
+ * The bin of a stock line (Bins, REMAINING-WORK item 9): required when the line's warehouse uses
+ * bins and refused otherwise. Both rules need the database, so the API checks them (field error on
+ * the line's `binId`); here it is just "a bin id or nothing".
+ */
+export const binIdInputSchema = z.uuid('Choose a bin.').nullable().prefault(null);
+
 /** A quantity-only line (GRN, opening stock…). */
 export const qtyLineInputSchema = z.object({
   itemId: z.uuid('Choose an item.'),
   qty: quantitySchema.refine((value) => Number(value) > 0, 'Enter a quantity above 0.'),
 });
+
+/** A quantity-only stock line with its bin (opening stock, adjustment, production). */
+export const binQtyLineInputSchema = qtyLineInputSchema.extend({ binId: binIdInputSchema });
 
 export function linesSchema<T extends z.ZodType>(line: T) {
   return z
@@ -75,6 +85,8 @@ export const documentItemRefSchema = z.object({
   uomDecimals: z.int(),
 });
 export const codeNameRefSchema = z.object({ id: z.uuid(), code: z.string(), name: z.string() });
+/** The bin of a saved stock line; null in a warehouse without bins. */
+export const binRefSchema = codeNameRefSchema.nullable();
 export const nameRefSchema = z.object({ id: z.uuid(), name: z.string() });
 
 /** Header fields every document answer carries. */

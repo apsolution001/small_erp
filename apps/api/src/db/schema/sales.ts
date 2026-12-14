@@ -25,6 +25,7 @@ import {
 import { companies } from './companies.js';
 import { opportunities } from './crm.js';
 import {
+  binColumn,
   documentColumns,
   lineBase,
   pricedLineColumns,
@@ -156,6 +157,7 @@ export const deliveryChallanLines = pgTable(
   'delivery_challan_lines',
   {
     ...lineBase(() => deliveryChallans.id),
+    binId: binColumn(),
     salesOrderLineId: uuid('sales_order_line_id').references(() => salesOrderLines.id),
     /** Sum of posted sales returns against this line. */
     returnedQty: qtyColumn('returned_qty'),
@@ -273,6 +275,7 @@ export const salesReturnLines = pgTable(
   'sales_return_lines',
   {
     ...lineBase(() => salesReturns.id),
+    binId: binColumn(),
     deliveryChallanLineId: uuid('delivery_challan_line_id')
       .notNull()
       .references(() => deliveryChallanLines.id),

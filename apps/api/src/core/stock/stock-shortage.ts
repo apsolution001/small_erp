@@ -15,7 +15,11 @@ const MAX_NAMED = 3;
 
 export function shortageMessage(shortage: StockShortage): string {
   const available = milliToDisplay(numericToMilli(shortage.available));
-  return `Only ${available} ${shortage.uom} of ${shortage.itemName} in ${shortage.warehouseName}.`;
+  const place =
+    shortage.binCode === null
+      ? shortage.warehouseName
+      : `${shortage.warehouseName}, bin ${shortage.binCode}`;
+  return `Only ${available} ${shortage.uom} of ${shortage.itemName} in ${place}.`;
 }
 
 export function insufficientStockError(shortages: readonly StockShortage[]): AppError {

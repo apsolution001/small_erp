@@ -158,6 +158,7 @@ function NextStepLinks({ challanId }: { challanId: string }) {
 }
 
 function DeliveryChallanLines({ challan }: { challan: DeliveryChallan }) {
+  const showBin = challan.lines.some((line) => line.bin !== null);
   return (
     <div className="overflow-x-auto rounded-lg border">
       <Table>
@@ -165,6 +166,7 @@ function DeliveryChallanLines({ challan }: { challan: DeliveryChallan }) {
           <TableRow>
             <TableHead>#</TableHead>
             <TableHead>Item</TableHead>
+            {showBin && <TableHead>Bin</TableHead>}
             <TableHead className="text-right">Delivered</TableHead>
             <TableHead className="text-right">Returned</TableHead>
           </TableRow>
@@ -177,6 +179,7 @@ function DeliveryChallanLines({ challan }: { challan: DeliveryChallan }) {
               <TableRow key={line.id}>
                 <TableCell>{line.lineNo}</TableCell>
                 <TableCell>{`${line.item.code} — ${line.item.name}`}</TableCell>
+                {showBin && <TableCell>{line.bin?.code ?? ''}</TableCell>}
                 <TableCell className="text-right">{qty(line.qty)}</TableCell>
                 <TableCell className="text-right">{qty(line.returnedQty)}</TableCell>
               </TableRow>

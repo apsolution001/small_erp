@@ -16,6 +16,7 @@ import { purchaseOrderRoutes } from './purchase/order/order.routes.js';
 import { goodsReceiptRoutes } from './purchase/receipt/receipt.routes.js';
 import { purchaseBillRoutes } from './purchase/bill/bill.routes.js';
 import { purchaseReturnRoutes } from './purchase/return/return.routes.js';
+import { binRoutes } from './inventory/bin/bin.routes.js';
 import { openingStockRoutes } from './inventory/opening-stock/opening-stock.routes.js';
 import { stockAdjustmentRoutes } from './inventory/adjustment/adjustment.routes.js';
 import { stockTransferRoutes } from './inventory/stock-transfer/stock-transfer.routes.js';
@@ -72,6 +73,7 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   await app.register(purchaseBillRoutes);
   await app.register(purchaseReturnRoutes);
   // Inventory
+  await app.register(binRoutes);
   await app.register(openingStockRoutes);
   await app.register(stockAdjustmentRoutes);
   await app.register(stockTransferRoutes);

@@ -8,12 +8,15 @@
 import type { GoodsReceipt, GoodsReceiptInput, purchaseOrderPendingSchema } from '@erp/shared';
 import type { z } from 'zod';
 import { LINE_FIELDS, type QtyLineValues } from '@/components/document/document-lines';
+import { binIdOrNull } from '@/modules/inventory/bin/bin.api';
 
 export type PurchaseOrderPending = z.infer<typeof purchaseOrderPendingSchema>;
 
 export interface GoodsReceiptLineValues extends QtyLineValues {
   /** The PO line this line receives against; `null` for a line not on the PO. */
   purchaseOrderLineId: string | null;
+  /** The bin the goods go into (`''` = none; only when the warehouse uses bins). */
+  binId: string;
 }
 
 export interface GoodsReceiptFormValues {
@@ -36,10 +39,10 @@ export const GOODS_RECEIPT_HEADER_FIELDS = [
   'notes',
 ] as const;
 
-export const GOODS_RECEIPT_LINE_FIELDS = LINE_FIELDS.qty;
+export const GOODS_RECEIPT_LINE_FIELDS = [...LINE_FIELDS.qty, 'binId'];
 
 export function emptyGoodsReceiptLine(): GoodsReceiptLineValues {
-  return { itemId: '', qty: '', purchaseOrderLineId: null };
+  return { itemId: '', qty: '', purchaseOrderLineId: null, binId: '' };
 }
 
 /** One line per PO line still to receive, with its whole pending quantity (the user can lower it). */
@@ -48,6 +51,7 @@ export function linesFromPending(pending: PurchaseOrderPending): GoodsReceiptLin
     itemId: line.item.id,
     qty: line.pendingQty,
     purchaseOrderLineId: line.purchaseOrderLineId,
+    binId: '',
   }));
 }
 
@@ -81,6 +85,7 @@ export function toGoodsReceiptFormValues(receipt: GoodsReceipt): GoodsReceiptFor
       itemId: line.item.id,
       qty: line.qty,
       purchaseOrderLineId: line.purchaseOrderLineId,
+      binId: line.bin?.id ?? '',
     })),
   };
 }
@@ -103,6 +108,7 @@ export function toGoodsReceiptInput(values: GoodsReceiptFormValues): GoodsReceip
       itemId: line.itemId,
       qty: line.qty,
       purchaseOrderLineId: line.purchaseOrderLineId,
+      binId: binIdOrNull(line.binId),
     })),
   };
 }

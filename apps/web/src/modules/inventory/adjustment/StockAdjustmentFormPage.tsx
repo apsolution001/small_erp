@@ -1,4 +1,5 @@
 import { ADJUSTMENT_REASONS, type StockAdjustment } from '@erp/shared';
+import { useSelector } from '@tanstack/react-form';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -6,7 +7,6 @@ import { FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
 import { todayIso } from '@/components/document/document-format';
 import type { DocumentItemRef } from '@/components/document/document-items';
-import { emptyDirectionLine, type DirectionLineValues } from '@/components/document/document-lines';
 import { DocumentFormLoading } from '@/components/document/DocumentFormLoading';
 import { DocumentLinesEditor } from '@/components/document/DocumentLinesEditor';
 import { DocumentNotEditable } from '@/components/document/DocumentNotEditable';
@@ -19,9 +19,12 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
+import { useBinColumn } from '../bin/bin.api';
 import { stockAdjustmentApi, stockAdjustmentPaths } from './adjustment.api';
 import {
+  emptyAdjustmentLine,
   emptyStockAdjustmentValues,
+  type AdjustmentLineValues,
   STOCK_ADJUSTMENT_HEADER_FIELDS,
   STOCK_ADJUSTMENT_LINE_FIELDS,
   toStockAdjustmentFormValues,
@@ -101,6 +104,9 @@ function StockAdjustmentForm({
     },
   });
 
+  const warehouseId = useSelector(form.store, (state) => state.values.warehouseId);
+  const binColumns = useBinColumn(warehouseId);
+
   const knownItems = useMemo<DocumentItemRef[]>(
     () => adjustment?.lines.map((line) => line.item) ?? [],
     [adjustment],
@@ -151,10 +157,11 @@ function StockAdjustmentForm({
               <CardContent>
                 <form.AppField name="lines" mode="array">
                   {() => (
-                    <DocumentLinesEditor<DirectionLineValues>
+                    <DocumentLinesEditor<AdjustmentLineValues>
                       mode="qty-direction"
-                      newLine={emptyDirectionLine}
+                      newLine={emptyAdjustmentLine}
                       knownItems={knownItems}
+                      binColumns={binColumns}
                     />
                   )}
                 </form.AppField>

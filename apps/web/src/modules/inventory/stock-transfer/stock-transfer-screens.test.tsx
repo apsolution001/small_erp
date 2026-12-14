@@ -50,8 +50,22 @@ const POSTED: StockTransfer = {
   fromWarehouse: MAIN,
   toWarehouse: YARD,
   lines: [
-    { id: '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d', lineNo: 1, item: ROD, qty: '2.500' },
-    { id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f', lineNo: 2, item: BOLT, qty: '10.000' },
+    {
+      id: '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d',
+      lineNo: 1,
+      item: ROD,
+      fromBin: null,
+      toBin: null,
+      qty: '2.500',
+    },
+    {
+      id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f',
+      lineNo: 2,
+      item: BOLT,
+      fromBin: null,
+      toBin: null,
+      qty: '10.000',
+    },
   ],
 };
 const DRAFT: StockTransfer = {

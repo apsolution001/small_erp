@@ -15,6 +15,7 @@ import { changedFields, createdFields, writeAudit } from '../../../core/audit/au
 import { AppError } from '../../../core/http/app-error.js';
 import type { ListPage } from '../../../core/list/list-page.js';
 import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js';
+import { toBinRef } from '../../../core/stock/bin-rules.js';
 import { postStock, reverseStock } from '../../../core/stock/stock.service.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
@@ -89,6 +90,7 @@ function toReturn(row: ReturnRow, lines: readonly ReturnLineRow[]): PurchaseRetu
         uomCode: line.uomCode,
         uomDecimals: line.uomDecimals,
       },
+      bin: toBinRef(line),
       qty: line.qty,
       goodsReceiptLineId: line.goodsReceiptLineId,
     })),
@@ -144,7 +146,12 @@ function headerOf(row: ReturnRow): ReturnHeaderValues {
 }
 
 function lineValuesOf(line: ReturnLineValues): ReturnLineValues {
-  return { goodsReceiptLineId: line.goodsReceiptLineId, itemId: line.itemId, qty: line.qty };
+  return {
+    goodsReceiptLineId: line.goodsReceiptLineId,
+    itemId: line.itemId,
+    binId: line.binId,
+    qty: line.qty,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -216,7 +223,11 @@ export function updateReturnDraft(
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await locked(t, id);
     assertDraft(before.row);
-    const prepared = await prepareReturn(t, input);
+    const prepared = await prepareReturn(
+      t,
+      input,
+      before.lines.map((line) => line.binId),
+    );
     const changes: Record<string, unknown> = {
       ...(changedFields(headerOf(before.row), prepared.header) ?? {}),
     };
@@ -274,6 +285,7 @@ export function postReturn(ctx: ServiceContext, id: string): Promise<PurchaseRet
       lines: lines.map((line) => ({
         itemId: line.itemId,
         warehouseId: row.warehouseId,
+        binId: line.binId,
         qty: line.qty,
         direction: 'OUT' as const,
         lineId: line.id,

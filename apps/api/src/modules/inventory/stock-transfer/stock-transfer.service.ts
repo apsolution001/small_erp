@@ -1,8 +1,9 @@
 /**
  * Stock Transfer business rules (stock-movement skill; life cycle in `core/documents.ts`):
  * - DRAFT: created, edited (full input) and deleted freely; no number, no stock;
- * - the FROM and TO warehouses must differ (field error on `toWarehouseId`; the
- *   `stock_transfers_warehouses_differ_ck` constraint is the database's net) and be ACTIVE
+ * - the FROM and TO warehouses must differ (field error on `toWarehouseId`), except for a
+ *   bin-to-bin move inside one warehouse that uses bins (each line's two bins must differ,
+ *   `stock_transfer_lines_bins_differ_ck` is the database's net); both must be ACTIVE
  *   warehouses of the session's company when newly selected (a value already saved on a draft may
  *   stay while it is edited);
  * - lines follow the inventory line rules (`stock-document-rules.ts`): active items of the
@@ -18,20 +19,22 @@
  */
 import type { StockTransfer } from '@erp/shared';
 import { changedFields, createdFields, writeAudit } from '../../../core/audit/audit.js';
-import { AppError, fieldErrors } from '../../../core/http/app-error.js';
+import { AppError, fieldErrors, type FieldIssue } from '../../../core/http/app-error.js';
 import type { ListPage } from '../../../core/list/list-page.js';
 import { assertActiveReferences } from '../../../core/masters/active-reference.js';
 import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js';
+import { assertStockBins, lineBinChecks, toBinRef } from '../../../core/stock/bin-rules.js';
 import { postStock, reverseStock } from '../../../core/stock/stock.service.js';
 import type { StockLine } from '../../../core/stock/stock.types.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
-import { findWarehouseReference } from '../../masters/warehouse/warehouse.repo.js';
+import { findWarehouse, findWarehouseReference } from '../../masters/warehouse/warehouse.repo.js';
 import {
   assertCancellable,
   assertDateRange,
   assertDraft,
   assertLines,
+  binKeyOf,
   storedQty,
 } from '../stock-document-rules.js';
 import {
@@ -97,6 +100,12 @@ function toTransfer(row: TransferHeaderRow, lines: TransferLineRow[]): StockTran
         uomCode: line.uomCode,
         uomDecimals: line.uomDecimals,
       },
+      fromBin: toBinRef({
+        binId: line.fromBinId,
+        binCode: line.fromBinCode,
+        binName: line.fromBinName,
+      }),
+      toBin: toBinRef({ binId: line.toBinId, binCode: line.toBinCode, binName: line.toBinName }),
       qty: line.qty,
     })),
   };
@@ -111,17 +120,29 @@ function headerOf(input: TransferHeaderValues): TransferHeaderValues {
   };
 }
 
-/** What the audit trail records of a draft: header fields and `<item id> <qty>` per line. */
+/**
+ * What the audit trail records of a draft: header fields and `<item id> <qty>` per line, plus
+ * ` @<from bin>><to bin>` when the line has a bin.
+ */
 function snapshot(header: TransferHeaderValues, lines: readonly TransferLineValues[]) {
   return {
     ...headerOf(header),
-    lines: lines.map((line) => `${line.itemId} ${storedQty(line.qty)}`),
+    lines: lines.map((line) => {
+      const text = `${line.itemId} ${storedQty(line.qty)}`;
+      const bins = binKeyOf(line.fromBinId, line.toBinId);
+      return bins === null ? text : `${text} @${bins}`;
+    }),
   };
 }
 
+function withTransferBinKeys<L extends TransferLineValues>(lines: readonly L[]) {
+  return lines.map((line) => ({ ...line, binKey: binKeyOf(line.fromBinId, line.toBinId) }));
+}
+
 /**
- * The two warehouses differ, and each is an active warehouse of the company unless it is the one
- * already saved in that field (`saved`, on an edit).
+ * The two warehouses differ, or are the same warehouse that uses bins (a bin-to-bin move); each is
+ * an active warehouse of the company unless it is the one already saved in that field (`saved`, on
+ * an edit).
  */
 async function assertWarehouses(
   t: TenantTx,
@@ -129,13 +150,17 @@ async function assertWarehouses(
   saved?: Pick<TransferHeaderValues, 'fromWarehouseId' | 'toWarehouseId'>,
 ): Promise<void> {
   if (header.fromWarehouseId === header.toWarehouseId) {
-    throw fieldErrors([
-      {
-        path: 'toWarehouseId',
-        code: 'same_warehouse',
-        message: 'Choose a different warehouse to move the stock to.',
-      },
-    ]);
+    const warehouse = await findWarehouse(t, header.fromWarehouseId);
+    if (warehouse && !warehouse.usesBins) {
+      throw fieldErrors([
+        {
+          path: 'toWarehouseId',
+          code: 'same_warehouse',
+          message:
+            'Choose a different warehouse to move the stock to. Moving inside one warehouse is only for warehouses that use bins.',
+        },
+      ]);
+    }
   }
   await assertActiveReferences([
     {
@@ -155,6 +180,44 @@ async function assertWarehouses(
   ]);
 }
 
+/**
+ * The bin rule on both sides of every line (`fromBinId` in the FROM warehouse, `toBinId` in the TO
+ * warehouse), and, for a bin-to-bin move inside one warehouse, two different bins per line. Bins
+ * already saved on the draft (`saved`) stay allowed even if inactive.
+ */
+async function assertTransferBins(
+  t: TenantTx,
+  header: Pick<TransferHeaderValues, 'fromWarehouseId' | 'toWarehouseId'>,
+  lines: readonly TransferLineValues[],
+  saved: readonly TransferLineValues[] = [],
+): Promise<void> {
+  if (header.fromWarehouseId === header.toWarehouseId) {
+    const issues: FieldIssue[] = [];
+    lines.forEach((line, index) => {
+      if (line.fromBinId !== null && line.fromBinId === line.toBinId) {
+        issues.push({
+          path: `lines.${String(index)}.toBinId`,
+          code: 'same_bin',
+          message: 'Choose a different bin to move the stock to.',
+        });
+      }
+    });
+    if (issues.length > 0) throw fieldErrors(issues);
+  }
+  const savedBins = saved.flatMap((line) => [line.fromBinId, line.toBinId]);
+  const from = lineBinChecks(
+    header.fromWarehouseId,
+    lines.map((line) => ({ binId: line.fromBinId })),
+    savedBins,
+  ).map((check) => ({ ...check, path: check.path.replace(/binId$/, 'fromBinId') }));
+  const to = lineBinChecks(
+    header.toWarehouseId,
+    lines.map((line) => ({ binId: line.toBinId })),
+    savedBins,
+  ).map((check) => ({ ...check, path: check.path.replace(/binId$/, 'toBinId') }));
+  await assertStockBins(t, [...from, ...to]);
+}
+
 /** Every line moves OUT of FROM and IN to TO; both rows carry the line id and the line's path. */
 function stockLinesOf(document: TransferHeaderRow, lines: readonly TransferLineRow[]): StockLine[] {
   return lines.flatMap((line, index): StockLine[] => {
@@ -163,6 +226,8 @@ function stockLinesOf(document: TransferHeaderRow, lines: readonly TransferLineR
       {
         itemId: line.itemId,
         warehouseId: document.fromWarehouseId,
+        binId: line.fromBinId,
+        binPath: `${path}.fromBinId`,
         qty: line.qty,
         direction: 'OUT',
         lineId: line.id,
@@ -171,6 +236,8 @@ function stockLinesOf(document: TransferHeaderRow, lines: readonly TransferLineR
       {
         itemId: line.itemId,
         warehouseId: document.toWarehouseId,
+        binId: line.toBinId,
+        binPath: `${path}.toBinId`,
         qty: line.qty,
         direction: 'IN',
         lineId: line.id,
@@ -208,7 +275,8 @@ export function getTransfer(ctx: ServiceContext, id: string): Promise<StockTrans
 export function createTransfer(ctx: ServiceContext, input: TransferBody): Promise<StockTransfer> {
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     await assertWarehouses(t, input);
-    await assertLines(t, input.lines);
+    await assertLines(t, withTransferBinKeys(input.lines));
+    await assertTransferBins(t, input, input.lines);
     const id = await insertTransfer(t, headerOf(input), ctx.scope.userId);
     await replaceTransferLines(t, id, input.lines);
     await writeAudit(t.tx, ctx.scope, {
@@ -232,7 +300,12 @@ export function updateTransferDraft(
     assertDraft(before.status, 'edit', LABEL);
     const beforeLines = await transferLinesOf(t, id);
     await assertWarehouses(t, input, before);
-    await assertLines(t, input.lines, new Set(beforeLines.map((line) => line.itemId)));
+    await assertLines(
+      t,
+      withTransferBinKeys(input.lines),
+      new Set(beforeLines.map((line) => line.itemId)),
+    );
+    await assertTransferBins(t, input, input.lines, beforeLines);
 
     const changes = changedFields(snapshot(before, beforeLines), snapshot(input, input.lines));
     if (!changes) return toTransfer(before, beforeLines);
@@ -272,7 +345,8 @@ export function postTransfer(ctx: ServiceContext, id: string): Promise<StockTran
     // Posting is new stock work: both warehouses and every item must be active now, and the line
     // rules are checked again on what is actually posted.
     await assertWarehouses(t, document);
-    await assertLines(t, lines);
+    await assertLines(t, withTransferBinKeys(lines));
+    await assertTransferBins(t, document, lines);
 
     await postStock(t, {
       documentType: 'stockTransfer',

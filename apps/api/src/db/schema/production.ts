@@ -23,7 +23,7 @@ import {
 import { idColumn } from './columns.js';
 import { companies } from './companies.js';
 import { items, warehouses } from './masters.js';
-import { documentColumns } from './documents.js';
+import { binColumn, documentColumns } from './documents.js';
 
 export const productionEntries = pgTable(
   'production_entries',
@@ -63,6 +63,8 @@ export const productionEntryLines = pgTable(
     itemId: uuid('item_id')
       .notNull()
       .references(() => items.id),
+    /** Bin in the section's warehouse (RM → RM warehouse, FG / SCRAP → FG warehouse). */
+    binId: binColumn(),
     qty: numeric('qty', { precision: 15, scale: 3 }).notNull(),
   },
   (t) => [

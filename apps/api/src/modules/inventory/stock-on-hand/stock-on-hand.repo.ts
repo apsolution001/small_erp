@@ -1,5 +1,5 @@
 /**
- * Stock on Hand report queries (read only): item × warehouse quantities from `stock_balances`
+ * Stock on Hand report queries (read only): item × warehouse (× bin) quantities from `stock_balances`
  * (kept equal to the ledger sum by the core stock service, in the same transaction). Every query
  * runs in a `TenantTx` and ALSO filters by `t.companyId`; masters are joined on id AND company.
  *
@@ -11,10 +11,10 @@
 import { and, asc, count, desc, eq, gt, ne, sql, type SQL } from 'drizzle-orm';
 import { allRows, listPage, searchCondition, type ListPage } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
-import { items, stockBalances, uoms, warehouses } from '../../../db/schema/index.js';
+import { bins, items, stockBalances, uoms, warehouses } from '../../../db/schema/index.js';
 
 export type ItemType = 'RM' | 'FG' | 'SCRAP';
-export type StockOnHandSort = 'item' | 'warehouse' | 'qty';
+export type StockOnHandSort = 'item' | 'warehouse' | 'bin' | 'qty';
 
 /** Parsed `stockOnHandQuerySchema`. */
 export interface StockOnHandQuery {
@@ -25,6 +25,7 @@ export interface StockOnHandQuery {
   dir: 'asc' | 'desc';
   itemType?: ItemType | undefined;
   warehouseId?: string | undefined;
+  binId?: string | undefined;
   belowReorder?: boolean | undefined;
 }
 
@@ -40,6 +41,9 @@ export interface StockOnHandRow {
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  binId: string | null;
+  binCode: string | null;
+  binName: string | null;
   qty: string;
   reorderLevel: string;
   belowReorder: boolean;
@@ -75,6 +79,9 @@ function reportRows(t: TenantTx, query: StockOnHandExportQuery) {
       warehouseId: warehouses.id,
       warehouseCode: warehouses.code,
       warehouseName: warehouses.name,
+      binId: stockBalances.binId,
+      binCode: bins.code,
+      binName: bins.name,
       qty: stockBalances.qty,
       reorderLevel: items.reorderLevel,
       belowReorder: belowReorder.as('below_reorder'),
@@ -92,6 +99,10 @@ function reportRows(t: TenantTx, query: StockOnHandExportQuery) {
         eq(warehouses.companyId, stockBalances.companyId),
       ),
     )
+    .leftJoin(
+      bins,
+      and(eq(bins.id, stockBalances.binId), eq(bins.companyId, stockBalances.companyId)),
+    )
     .innerJoin(totals, eq(totals.itemId, stockBalances.itemId))
     .where(filterWhere(t, query, belowReorder))
     .$dynamic();
@@ -107,6 +118,7 @@ function filterWhere(
     ne(stockBalances.qty, '0'),
     query.itemType === undefined ? undefined : eq(items.itemType, query.itemType),
     query.warehouseId === undefined ? undefined : eq(stockBalances.warehouseId, query.warehouseId),
+    query.binId === undefined ? undefined : eq(stockBalances.binId, query.binId),
     query.belowReorder === true ? and(gt(items.reorderLevel, '0'), belowReorder) : undefined,
     searchCondition([items.code, items.name], query.q),
   );
@@ -117,6 +129,7 @@ function orderOf(query: Pick<StockOnHandQuery, 'sort' | 'dir'>): SQL[] {
   const first = {
     item: items.code,
     warehouse: warehouses.code,
+    bin: bins.code,
     qty: stockBalances.qty,
   }[query.sort ?? 'item'];
   return [
@@ -125,6 +138,7 @@ function orderOf(query: Pick<StockOnHandQuery, 'sort' | 'dir'>): SQL[] {
     asc(warehouses.code),
     asc(stockBalances.itemId),
     asc(stockBalances.warehouseId),
+    sql`${stockBalances.binId} asc nulls first`,
   ];
 }
 

@@ -10,11 +10,17 @@ import {
 
 // ---------- warehouse ----------
 
-/** Stock location. When a company has only one active warehouse, screens pick it automatically. */
+/**
+ * Stock location. When a company has only one active warehouse, screens pick it automatically.
+ * `usesBins` (off by default): stock is kept per bin and every stock line must name a bin. It can be
+ * turned on only while the warehouse holds no stock, and off only while none of its bins holds
+ * stock (checked by the API).
+ */
 export const warehouseInputSchema = z.object({
   code: masterCodeSchema,
   name: masterNameSchema,
   address: optionalText(250),
+  usesBins: z.boolean().prefault(false),
 });
 export type WarehouseInput = z.input<typeof warehouseInputSchema>;
 
@@ -23,6 +29,7 @@ export const warehouseSchema = z.object({
   code: z.string(),
   name: z.string(),
   address: z.string().nullable(),
+  usesBins: z.boolean(),
   ...recordMetaSchema.shape,
 });
 export type Warehouse = z.infer<typeof warehouseSchema>;

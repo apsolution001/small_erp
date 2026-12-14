@@ -131,6 +131,12 @@ export const SCREENS = {
     label: 'Stock transfers',
     actions: DOCUMENT_ACTIONS,
   },
+  // Bins inside warehouses (a master of the Inventory module); no bulk import yet.
+  'inventory.bin': {
+    group: 'inventory',
+    label: 'Bins',
+    actions: ['view', 'create', 'edit', 'deactivate', 'export'],
+  },
   'inventory.stockLedger': { group: 'inventory', label: 'Stock ledger', actions: REPORT_ACTIONS },
   'inventory.stockOnHand': { group: 'inventory', label: 'Stock on hand', actions: REPORT_ACTIONS },
   'inventory.lowStock': { group: 'inventory', label: 'Low stock', actions: REPORT_ACTIONS },

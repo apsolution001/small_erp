@@ -225,6 +225,20 @@
       "when": 1797269632544,
       "tag": "0031_accounts_receivable_permissions_for_managers",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797274368552,
+      "tag": "0032_warehouse_bins_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797274382883,
+      "tag": "0033_warehouse_bins_security_and_permissions",
+      "breakpoints": true
     }
   ]
 }

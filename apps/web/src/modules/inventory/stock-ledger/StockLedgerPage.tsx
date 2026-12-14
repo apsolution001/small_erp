@@ -20,6 +20,7 @@ import { Can } from '@/core/permissions/Can';
 import { hasPermission } from '@/core/permissions/permissions';
 import { itemApi } from '@/modules/masters/item/item.api';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
+import { BinFilter } from '../bin/BinFilter';
 import { formatMovementQty, formatStockQty } from '../report-format';
 import { documentTypeLabel, ledgerDocumentPage } from './ledger-documents';
 import { STOCK_LEDGER_LIST, STOCK_LEDGER_URL_FILTERS, stockLedgerApi } from './stock-ledger.api';
@@ -60,6 +61,7 @@ function ledgerColumns(item: Pick<DocumentItemRef, 'uomCode' | 'uomDecimals'>) {
       cell: (info) => <LedgerDocumentCell row={info.row.original} />,
     }),
     column.accessor((row) => row.warehouse.name, { id: 'warehouse', header: 'Warehouse' }),
+    column.accessor((row) => row.bin?.code ?? '', { id: 'bin', header: 'Bin' }),
     column.accessor('qtyIn', {
       header: 'In',
       cell: (info) => formatMovementQty(info.getValue(), item),
@@ -78,7 +80,7 @@ function ledgerColumns(item: Pick<DocumentItemRef, 'uomCode' | 'uomDecimals'>) {
   ]);
 }
 
-/** Item (required), warehouse and dates; shown above the table, or alone until an item is chosen. */
+/** Item (required), warehouse, bin and dates; shown above the table, or alone until an item is chosen. */
 function LedgerFilters({ urlFilters }: { urlFilters: UrlFilters<LedgerFilterName> }) {
   return (
     <>
@@ -94,6 +96,7 @@ function LedgerFilters({ urlFilters }: { urlFilters: UrlFilters<LedgerFilterName
         source={warehouseApi.options}
         placeholder="All warehouses"
       />
+      <BinFilter urlFilters={urlFilters} />
       <DateRangeFilter urlFilters={urlFilters} />
     </>
   );

@@ -10,6 +10,8 @@
  */
 import { z } from 'zod';
 import {
+  binQtyLineInputSchema,
+  binRefSchema,
   codeNameRefSchema,
   documentItemRefSchema,
   documentListQuerySchema,
@@ -17,7 +19,6 @@ import {
   documentNotesSchema,
   documentStatusSchema,
   linesSchema,
-  qtyLineInputSchema,
   requiredDateSchema,
 } from '../core/documents.js';
 import { pageQuerySchema, listResponseSchema } from '../core/list.js';
@@ -29,15 +30,16 @@ export const openingStockInputSchema = z.object({
   documentDate: requiredDateSchema,
   warehouseId: z.uuid('Choose a warehouse.'),
   notes: documentNotesSchema,
-  lines: linesSchema(qtyLineInputSchema),
+  lines: linesSchema(binQtyLineInputSchema),
 });
 export type OpeningStockInput = z.input<typeof openingStockInputSchema>;
 
-/** A saved quantity-only line (opening stock, stock transfer; adjustments add a direction). */
+/** A saved quantity-only line (opening stock, adjustment; adjustments add a direction). */
 export const qtyLineSchema = z.object({
   id: z.uuid(),
   lineNo: z.int(),
   item: documentItemRefSchema,
+  bin: binRefSchema,
   qty: z.string(),
 });
 
@@ -77,7 +79,7 @@ export const stockAdjustmentInputSchema = z.object({
   warehouseId: z.uuid('Choose a warehouse.'),
   reason: adjustmentReasonSchema,
   notes: documentNotesSchema,
-  lines: linesSchema(qtyLineInputSchema.extend({ direction: stockDirectionSchema })),
+  lines: linesSchema(binQtyLineInputSchema.extend({ direction: stockDirectionSchema })),
 });
 export type StockAdjustmentInput = z.input<typeof stockAdjustmentInputSchema>;
 
@@ -102,10 +104,14 @@ export const stockAdjustmentListResponseSchema = listResponseSchema(stockAdjustm
 
 // ---------- reports ----------
 
-/** Stock Ledger: one item (required), optional warehouse and date range; oldest first. */
+/**
+ * Stock Ledger: one item (required), optional warehouse, bin and date range; oldest first. A bin
+ * filter needs its warehouse (the API checks the bin belongs to it).
+ */
 export const stockLedgerQuerySchema = pageQuerySchema(['postingDate']).extend({
   itemId: z.uuid('Choose an item.'),
   warehouseId: z.uuid().optional(),
+  binId: z.uuid().optional(),
   dateFrom: z.iso.date().optional(),
   dateTo: z.iso.date().optional(),
 });
@@ -117,9 +123,10 @@ export const stockLedgerRowSchema = z.object({
   documentId: z.uuid(),
   documentNumber: z.string().nullable(),
   warehouse: codeNameRefSchema,
+  bin: binRefSchema,
   qtyIn: z.string(),
   qtyOut: z.string(),
-  /** Running balance for the item (+ warehouse when filtered) after this row. */
+  /** Running balance for the item (+ warehouse / bin when filtered) after this row. */
   balance: z.string(),
 });
 
@@ -129,16 +136,18 @@ export const stockLedgerResponseSchema = listResponseSchema(stockLedgerRowSchema
   openingBalance: z.string(),
 });
 
-/** Stock on Hand: item × warehouse quantities. */
-export const stockOnHandQuerySchema = pageQuerySchema(['item', 'warehouse', 'qty']).extend({
+/** Stock on Hand: item × warehouse (× bin in a warehouse that uses bins) quantities. */
+export const stockOnHandQuerySchema = pageQuerySchema(['item', 'warehouse', 'bin', 'qty']).extend({
   itemType: itemTypeSchema.optional(),
   warehouseId: z.uuid().optional(),
+  binId: z.uuid().optional(),
   belowReorder: z.stringbool().optional(),
 });
 
 export const stockOnHandRowSchema = z.object({
   item: documentItemRefSchema,
   warehouse: codeNameRefSchema,
+  bin: binRefSchema,
   qty: z.string(),
   reorderLevel: z.string(),
   /** Total of the item across all warehouses is below its reorder level. */

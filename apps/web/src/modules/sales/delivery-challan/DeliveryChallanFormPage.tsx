@@ -20,6 +20,7 @@ import { useAppForm } from '@/core/forms/app-form';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { serverFormErrors } from '@/core/forms/server-errors';
 import { PageHeader } from '@/core/page/PageHeader';
+import { useBinColumn } from '@/modules/inventory/bin/bin.api';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
 import { customerApi } from '@/modules/masters/customer/customer.api';
@@ -172,6 +173,8 @@ function DeliveryChallanForm({
 
   const customerId = useSelector(form.store, (state) => state.values.customerId);
   const orderId = useSelector(form.store, (state) => state.values.salesOrderId);
+  const warehouseId = useSelector(form.store, (state) => state.values.warehouseId);
+  const binColumns = useBinColumn(warehouseId);
   const orderSource = useMemo(
     () => openSalesOrderOptions(customerId, knownOrder),
     [customerId, knownOrder],
@@ -260,6 +263,7 @@ function DeliveryChallanForm({
                       knownItems={knownItems}
                       isItemLocked={(line) => line.salesOrderLineId !== null}
                       extraColumns={extraColumns}
+                      binColumns={binColumns}
                     />
                   )}
                 </form.AppField>

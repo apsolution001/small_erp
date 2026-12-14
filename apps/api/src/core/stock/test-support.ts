@@ -8,7 +8,7 @@
  */
 import { sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
-import { items, uoms, warehouses } from '../../db/schema/index.js';
+import { bins, items, uoms, warehouses } from '../../db/schema/index.js';
 import { withTenant } from '../tenant/with-tenant.js';
 
 export interface SeedActor {
@@ -62,7 +62,7 @@ export async function seedItem(
 export async function seedWarehouse(
   db: Db,
   actor: SeedActor,
-  input: { code: string; name: string; isActive?: boolean },
+  input: { code: string; name: string; isActive?: boolean; usesBins?: boolean },
 ): Promise<string> {
   return withTenant(db, actor.companyId, async (t) => {
     const [row] = await t.tx
@@ -72,6 +72,7 @@ export async function seedWarehouse(
         code: input.code,
         name: input.name,
         isActive: input.isActive ?? true,
+        usesBins: input.usesBins ?? false,
         createdBy: actor.userId,
         updatedBy: actor.userId,
       })
@@ -81,8 +82,31 @@ export async function seedWarehouse(
   });
 }
 
+export async function seedBin(
+  db: Db,
+  actor: SeedActor,
+  input: { warehouseId: string; code: string; isActive?: boolean },
+): Promise<string> {
+  return withTenant(db, actor.companyId, async (t) => {
+    const [row] = await t.tx
+      .insert(bins)
+      .values({
+        companyId: t.companyId,
+        warehouseId: input.warehouseId,
+        code: input.code,
+        name: `Bin ${input.code}`,
+        isActive: input.isActive ?? true,
+        createdBy: actor.userId,
+        updatedBy: actor.userId,
+      })
+      .returning({ id: bins.id });
+    if (!row) throw new Error('Bin not created');
+    return row.id;
+  });
+}
+
 /**
- * Item + warehouse pairs of the company whose balance differs from its ledger sum (must always be
+ * Item + warehouse (+ bin) keys of the company whose balance differs from its ledger sum (must always be
  * empty: the balance table may never drift from the ledger).
  */
 export async function balanceDrift(
@@ -95,11 +119,13 @@ export async function balanceDrift(
              coalesce(b.warehouse_id, l.warehouse_id) as warehouse_id,
              coalesce(b.qty, 0)::text as balance,
              coalesce(l.qty, 0)::text as ledger
-        from (select item_id, warehouse_id, qty from stock_balances where company_id = ${companyId}) b
-        full join (select item_id, warehouse_id, sum(qty_in - qty_out) as qty
+        from (select item_id, warehouse_id, bin_id, qty
+                from stock_balances where company_id = ${companyId}) b
+        full join (select item_id, warehouse_id, bin_id, sum(qty_in - qty_out) as qty
                      from stock_ledger where company_id = ${companyId}
-                    group by item_id, warehouse_id) l
+                    group by item_id, warehouse_id, bin_id) l
           on l.item_id = b.item_id and l.warehouse_id = b.warehouse_id
+         and l.bin_id is not distinct from b.bin_id
        where coalesce(b.qty, 0) <> coalesce(l.qty, 0)`),
   );
 }

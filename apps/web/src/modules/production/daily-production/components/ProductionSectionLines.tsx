@@ -29,6 +29,7 @@ export function ProductionSectionLines({
   /** Message per line index (position in `lines`). */
   lineErrors?: Readonly<Record<number, string>>;
 }) {
+  const showBin = lines.some((line) => line.bin !== null);
   return (
     <Card>
       <CardHeader>
@@ -45,6 +46,7 @@ export function ProductionSectionLines({
                 <TableRow>
                   <TableHead>#</TableHead>
                   <TableHead>Item</TableHead>
+                  {showBin && <TableHead>Bin</TableHead>}
                   <TableHead className="text-right">Quantity</TableHead>
                 </TableRow>
               </TableHeader>
@@ -58,6 +60,7 @@ export function ProductionSectionLines({
                         {`${line.item.code} — ${line.item.name}`}
                         {message !== undefined && <FieldError errors={[{ message }]} />}
                       </TableCell>
+                      {showBin && <TableCell>{line.bin?.code ?? ''}</TableCell>}
                       <TableCell className="text-right">
                         {`${formatQuantity(line.qty, line.item.uomDecimals)} ${line.item.uomCode}`}
                       </TableCell>

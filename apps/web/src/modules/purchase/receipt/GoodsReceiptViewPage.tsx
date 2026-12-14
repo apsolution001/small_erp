@@ -130,6 +130,7 @@ export function GoodsReceiptViewPage() {
 }
 
 function GoodsReceiptLines({ receipt }: { receipt: GoodsReceipt }) {
+  const showBin = receipt.lines.some((line) => line.bin !== null);
   return (
     <div className="overflow-x-auto rounded-lg border">
       <Table>
@@ -137,6 +138,7 @@ function GoodsReceiptLines({ receipt }: { receipt: GoodsReceipt }) {
           <TableRow>
             <TableHead>#</TableHead>
             <TableHead>Item</TableHead>
+            {showBin && <TableHead>Bin</TableHead>}
             <TableHead className="text-right">Received</TableHead>
             <TableHead className="text-right">Returned</TableHead>
           </TableRow>
@@ -149,6 +151,7 @@ function GoodsReceiptLines({ receipt }: { receipt: GoodsReceipt }) {
               <TableRow key={line.id}>
                 <TableCell>{line.lineNo}</TableCell>
                 <TableCell>{`${line.item.code} — ${line.item.name}`}</TableCell>
+                {showBin && <TableCell>{line.bin?.code ?? ''}</TableCell>}
                 <TableCell className="text-right">{qty(line.qty)}</TableCell>
                 <TableCell className="text-right">{qty(line.returnedQty)}</TableCell>
               </TableRow>

@@ -48,6 +48,7 @@ const CSV_COLUMNS: readonly CsvColumn<WarehouseRow>[] = [
   { header: 'Code', value: (row) => row.code },
   { header: 'Name', value: (row) => row.name },
   { header: 'Address', value: (row) => row.address },
+  { header: 'Uses bins', value: (row) => (row.usesBins ? 'Yes' : 'No') },
   { header: 'Status', value: (row) => (row.isActive ? 'Active' : 'Inactive') },
 ];
 

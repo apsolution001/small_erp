@@ -336,7 +336,8 @@ export const openingStockImporter: Importer<Key, OpeningStockImportRow> = {
           documentDate: head.documentDate,
           warehouseId: head.warehouseId,
           notes: `Imported from Excel: ${fileName}`,
-          lines: document.map((row) => ({ itemId: row.itemId, qty: row.qty })),
+          // No bin column yet: a warehouse that uses bins is refused (bin required) per row.
+          lines: document.map((row) => ({ itemId: row.itemId, binId: null, qty: row.qty })),
         });
         numbers.push(await postOpeningStockIn(t, scope, id));
       } catch (error) {

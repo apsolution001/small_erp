@@ -10,6 +10,7 @@
 import type { z } from 'zod';
 import type { stockOnHandRowSchema } from '@erp/shared';
 import { writeAudit } from '../../../core/audit/audit.js';
+import { toBinRef } from '../../../core/stock/bin-rules.js';
 import type { ListPage } from '../../../core/list/list-page.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
@@ -33,6 +34,7 @@ function toAnswer(row: StockOnHandRow): StockOnHandAnswer {
       uomDecimals: row.uomDecimals,
     },
     warehouse: { id: row.warehouseId, code: row.warehouseCode, name: row.warehouseName },
+    bin: toBinRef(row),
     qty: row.qty,
     reorderLevel: row.reorderLevel,
     belowReorder: row.belowReorder,
@@ -62,6 +64,7 @@ export function exportStockOnHand(
           q: query.q ?? null,
           itemType: query.itemType ?? null,
           warehouseId: query.warehouseId ?? null,
+          binId: query.binId ?? null,
           belowReorder: query.belowReorder ?? null,
           sort: query.sort ?? null,
           dir: query.dir,

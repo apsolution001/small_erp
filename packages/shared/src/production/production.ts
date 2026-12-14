@@ -9,6 +9,8 @@
  * `fgLines` FG items, `rmLines` RM items, `scrapLines` SCRAP items. At least one FG line and one RM
  * line; scrap is optional. "Copy to New" is a screen action: a new draft is created with the same
  * items and warehouses and empty quantities (`POST` below), the original never changes.
+ * Bins: a line's `binId` is a bin of its section's warehouse, required when that warehouse uses
+ * bins (checked by the API).
  *
  * Routes under `/api/production/daily-production`: list, get, POST draft, PATCH draft, DELETE
  * draft, `POST /:id/post`, `POST /:id/cancel`, export.
@@ -22,7 +24,8 @@ import {
   documentNotesSchema,
   documentStatusSchema,
   MAX_DOCUMENT_LINES,
-  qtyLineInputSchema,
+  binQtyLineInputSchema,
+  binRefSchema,
   requiredDateSchema,
 } from '../core/documents.js';
 import { listResponseSchema } from '../core/list.js';
@@ -38,7 +41,7 @@ export type ProductionSection = keyof typeof PRODUCTION_SECTIONS;
 
 function sectionLines(emptyMessage: string | null) {
   const lines = z
-    .array(qtyLineInputSchema)
+    .array(binQtyLineInputSchema)
     .max(MAX_DOCUMENT_LINES, `Use at most ${String(MAX_DOCUMENT_LINES)} lines.`);
   return emptyMessage === null ? lines.prefault([]) : lines.min(1, emptyMessage);
 }
@@ -62,6 +65,8 @@ const productionLineSchema = z.object({
   id: z.uuid(),
   lineNo: z.int(),
   item: documentItemRefSchema,
+  /** In the section's warehouse (RM → RM warehouse, FG / scrap → FG warehouse); null without bins. */
+  bin: binRefSchema,
   /** `numeric(15,3)` text (`"12.500"`). */
   qty: z.string(),
 });

@@ -11,6 +11,14 @@ import {
   emptyDirectionLine,
   type DirectionLineValues,
 } from '@/components/document/document-lines';
+import { binIdOrNull } from '../bin/bin.api';
+
+/** An adjustment line with its bin (`''` = none). */
+export type AdjustmentLineValues = DirectionLineValues & { binId: string };
+
+export function emptyAdjustmentLine(): AdjustmentLineValues {
+  return { ...emptyDirectionLine(), binId: '' };
+}
 
 export interface StockAdjustmentFormValues {
   documentDate: string;
@@ -18,7 +26,7 @@ export interface StockAdjustmentFormValues {
   /** `DAMAGE` … (`ADJUSTMENT_REASONS`), `''` until chosen. */
   reason: string;
   notes: string;
-  lines: DirectionLineValues[];
+  lines: AdjustmentLineValues[];
 }
 
 /** Header fields (server error targets); lines are mapped by `documentFormErrors`. */
@@ -29,7 +37,7 @@ export const STOCK_ADJUSTMENT_HEADER_FIELDS = [
   'notes',
 ] as const;
 
-export const STOCK_ADJUSTMENT_LINE_FIELDS = LINE_FIELDS['qty-direction'];
+export const STOCK_ADJUSTMENT_LINE_FIELDS = [...LINE_FIELDS['qty-direction'], 'binId'];
 
 /**
  * A new adjustment: dated `today`, the only active warehouse if there is one, one empty line. The
@@ -44,7 +52,7 @@ export function emptyStockAdjustmentValues(
     warehouseId: warehouseId ?? '',
     reason: '',
     notes: '',
-    lines: [emptyDirectionLine()],
+    lines: [emptyAdjustmentLine()],
   };
 }
 
@@ -61,6 +69,7 @@ export function toStockAdjustmentFormValues(
       itemId: line.item.id,
       direction: line.direction,
       qty: line.qty,
+      binId: line.bin?.id ?? '',
     })),
   };
 }
@@ -80,6 +89,7 @@ export function toStockAdjustmentInput(values: StockAdjustmentFormValues): Stock
       itemId: line.itemId,
       direction: line.direction as StockAdjustmentInput['lines'][number]['direction'],
       qty: line.qty,
+      binId: binIdOrNull(line.binId),
     })),
   };
 }

@@ -125,7 +125,7 @@ describe.skipIf(testDatabaseUrl() === null)('stock engine (needs the test databa
     const result = await post(grn);
     expect(result).toEqual({
       ledgerRows: 1,
-      balances: [{ itemId: rod, warehouseId: main, qty: '10.000' }],
+      balances: [{ itemId: rod, warehouseId: main, binId: null, qty: '10.000' }],
     });
     expect(await ledgerOf(grn.documentId)).toEqual([
       { qtyIn: '10.000', qtyOut: '0.000', postingDate: '2026-12-09', createdBy: a.userId },
@@ -162,6 +162,8 @@ describe.skipIf(testDatabaseUrl() === null)('stock engine (needs the test databa
         warehouseId: main,
         warehouseCode: 'WH-0001',
         warehouseName: 'Main Store',
+        binId: null,
+        binCode: null,
         available: '4.000',
         requested: '6.000',
         paths: ['lines.0'],

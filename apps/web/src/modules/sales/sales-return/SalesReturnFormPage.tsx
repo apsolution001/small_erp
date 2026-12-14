@@ -20,6 +20,7 @@ import { FormAlert } from '@/core/forms/FormAlert';
 import { serverFormErrors } from '@/core/forms/server-errors';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { PageHeader } from '@/core/page/PageHeader';
+import { useBinColumn } from '@/modules/inventory/bin/bin.api';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
 import { postedChallanOptions, type KnownChallan } from './posted-challan-options';
@@ -48,7 +49,7 @@ const ITEM_LOCKED = () => true;
 
 /** Rows are created from the challan only. */
 function noNewLine(): SalesReturnLineValues {
-  return { itemId: '', qty: '', deliveryChallanLineId: '' };
+  return { itemId: '', qty: '', deliveryChallanLineId: '', binId: '' };
 }
 
 /**
@@ -176,6 +177,7 @@ function SalesReturnForm({
     deliveryChallanId === '' ? null : deliveryChallanId,
   );
   const challan = returnable.data?.deliveryChallan;
+  const binColumns = useBinColumn(challan?.warehouse.id);
   const knownItems = useMemo<DocumentItemRef[]>(
     () => [
       ...(draft?.lines.map((line) => line.item) ?? []),
@@ -256,6 +258,7 @@ function SalesReturnForm({
                         knownItems={knownItems}
                         isItemLocked={ITEM_LOCKED}
                         extraColumns={extraColumns}
+                        binColumns={binColumns}
                         fixedLines
                       />
                     )}

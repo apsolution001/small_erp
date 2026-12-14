@@ -17,6 +17,7 @@ import {
 } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import {
+  bins,
   items,
   openingStockLines,
   openingStocks,
@@ -37,6 +38,7 @@ export interface OpeningStockHeaderValues {
 
 export interface OpeningStockLineValues {
   itemId: string;
+  binId: string | null;
   /** Positive decimal text (`"12.5"`). */
   qty: string;
 }
@@ -61,6 +63,9 @@ export interface OpeningStockLineRow {
   itemName: string;
   uomCode: string;
   uomDecimals: number;
+  binId: string | null;
+  binCode: string | null;
+  binName: string | null;
   /** `numeric(15,3)` text (`"12.500"`). */
   qty: string;
 }
@@ -193,6 +198,9 @@ export function openingStockLinesOf(
       itemName: items.name,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
+      binId: openingStockLines.binId,
+      binCode: bins.code,
+      binName: bins.name,
       qty: openingStockLines.qty,
     })
     .from(openingStockLines)
@@ -201,6 +209,10 @@ export function openingStockLinesOf(
       and(eq(items.id, openingStockLines.itemId), eq(items.companyId, openingStockLines.companyId)),
     )
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, items.companyId)))
+    .leftJoin(
+      bins,
+      and(eq(bins.id, openingStockLines.binId), eq(bins.companyId, openingStockLines.companyId)),
+    )
     .where(
       and(
         eq(openingStockLines.companyId, t.companyId),
@@ -256,6 +268,7 @@ export async function replaceOpeningStockLines(
       documentId,
       lineNo: index + 1,
       itemId: line.itemId,
+      binId: line.binId,
       qty: line.qty,
     })),
   );

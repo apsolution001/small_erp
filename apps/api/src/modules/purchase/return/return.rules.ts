@@ -13,6 +13,7 @@
 import type { purchaseReturnInputSchema } from '@erp/shared';
 import type { z } from 'zod';
 import { fieldErrors, type FieldIssue } from '../../../core/http/app-error.js';
+import { assertStockBins, lineBinChecks } from '../../../core/stock/bin-rules.js';
 import { milliToDisplay, milliToNumeric, numericToMilli } from '../../../core/stock/quantity.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import { decimalsMessage, toScale, usedDecimals } from '../../masters/item/item.service.js';
@@ -114,7 +115,11 @@ function lineIssues(
 }
 
 /** Validates a draft save against the GRN and returns what to store. */
-export async function prepareReturn(t: TenantTx, input: ReturnData): Promise<PreparedReturn> {
+export async function prepareReturn(
+  t: TenantTx,
+  input: ReturnData,
+  savedBinIds: readonly (string | null)[] = [],
+): Promise<PreparedReturn> {
   const grn = await findGoodsReceiptForReturn(t, input.goodsReceiptId);
   const issue = goodsReceiptIssue(grn);
   if (issue) throw fieldErrors([issue]);
@@ -128,6 +133,8 @@ export async function prepareReturn(t: TenantTx, input: ReturnData): Promise<Pre
     grn.number ?? 'the goods receipt',
   );
   if (issues.length > 0) throw fieldErrors(issues);
+  // The goods leave from a bin of the GRN's warehouse (required when it uses bins).
+  await assertStockBins(t, lineBinChecks(grn.warehouseId, input.lines, savedBinIds));
   return {
     header: {
       goodsReceiptId: grn.id,
@@ -143,6 +150,7 @@ export async function prepareReturn(t: TenantTx, input: ReturnData): Promise<Pre
       return {
         goodsReceiptLineId: grnLine.id,
         itemId: grnLine.itemId,
+        binId: line.binId,
         qty: toScale(line.qty, QUANTITY_SCALE),
       };
     }),

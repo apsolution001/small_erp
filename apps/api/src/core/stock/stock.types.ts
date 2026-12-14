@@ -25,6 +25,13 @@ export type StockDirection = 'IN' | 'OUT';
 export interface StockLine {
   itemId: string;
   warehouseId: string;
+  /**
+   * The bin inside the warehouse: required when the warehouse uses bins, null / left out
+   * otherwise. Checked for new lines (bin of that warehouse + company, active).
+   */
+  binId?: string | null;
+  /** Request-body path of the bin field for errors. Default `<path>.binId`. */
+  binPath?: string;
   /** Positive decimal string, up to 3 decimals, in the item's UOM (`"12.5"`). Never a float. */
   qty: string;
   direction: StockDirection;
@@ -54,10 +61,11 @@ export interface StockReversal {
   userId: string;
 }
 
-/** Stock on hand of one item in one warehouse after a posting (`numeric` text, 3 decimals). */
+/** Stock on hand of one item in one warehouse (+ bin) after a posting (`numeric` text, 3 decimals). */
 export interface StockBalance {
   itemId: string;
   warehouseId: string;
+  binId: string | null;
   qty: string;
 }
 
@@ -68,7 +76,10 @@ export interface StockPostingResult {
   balances: StockBalance[];
 }
 
-/** One item + warehouse that would go below zero (`details.shortages` of `insufficient_stock`). */
+/**
+ * One item + warehouse (+ bin) that would go below zero (`details.shortages` of
+ * `insufficient_stock`).
+ */
 export interface StockShortage {
   itemId: string;
   itemCode: string;
@@ -77,6 +88,9 @@ export interface StockShortage {
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  /** Null in a warehouse without bins. */
+  binId: string | null;
+  binCode: string | null;
   /** Stock on hand before this save (`numeric` text, 3 decimals). */
   available: string;
   /** Net quantity this save takes out of the item + warehouse (`numeric` text, 3 decimals). */

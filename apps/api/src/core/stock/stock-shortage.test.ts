@@ -15,6 +15,8 @@ const shortage = (over: Partial<StockShortage> = {}): StockShortage => ({
   warehouseId: 'w',
   warehouseCode: 'WH-0001',
   warehouseName: 'Main Store',
+  binId: null,
+  binCode: null,
   available: '4.000',
   requested: '6.000',
   paths: ['lines.0'],
@@ -28,6 +30,11 @@ describe('insufficient_stock error', () => {
     expect(error.statusCode).toBe(422);
     expect(error.message).toBe('Only 4 KG of Steel Rod in Main Store.');
     expect(error.details).toEqual({ shortages: [shortage()] });
+  });
+
+  it('names the bin when the warehouse uses bins', () => {
+    const error = insufficientStockError([shortage({ binId: 'b', binCode: 'A-01-03' })]);
+    expect(error.message).toBe('Only 4 KG of Steel Rod in Main Store, bin A-01-03.');
   });
 
   it('names at most three shortages, then counts the rest; details list all', () => {

@@ -28,9 +28,13 @@ export function StockShortageList({ shortages }: { shortages: readonly StockShor
         </TableHeader>
         <TableBody>
           {shortages.map((shortage) => (
-            <TableRow key={`${shortage.itemId}|${shortage.warehouseId}`}>
+            <TableRow key={`${shortage.itemId}|${shortage.warehouseId}|${shortage.binCode ?? ''}`}>
               <TableCell>{`${shortage.itemCode} — ${shortage.itemName}`}</TableCell>
-              <TableCell>{shortage.warehouseName}</TableCell>
+              <TableCell>
+                {shortage.binCode == null
+                  ? shortage.warehouseName
+                  : `${shortage.warehouseName}, bin ${shortage.binCode}`}
+              </TableCell>
               <TableCell className="text-right">
                 {`${formatQuantity(shortage.available, 0)} ${shortage.uom}`}
               </TableCell>

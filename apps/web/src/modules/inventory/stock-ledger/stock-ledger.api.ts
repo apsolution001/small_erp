@@ -27,18 +27,20 @@ export const STOCK_LEDGER_LIST: ListConfig<StockLedgerSort> = {
   sortable: stockLedgerQuerySchema.shape.sort.unwrap().options,
 };
 
-/** Filters kept in the URL: the item (required), warehouse and posting date range. */
+/** Filters kept in the URL: the item (required), warehouse, bin and posting date range. */
 export const STOCK_LEDGER_URL_FILTERS = {
   itemId: isUuid,
   warehouseId: isUuid,
+  binId: isUuid,
   ...DATE_RANGE_FILTERS,
 };
 
 export const stockLedgerPaths = {
   /** The ledger of one item, in one warehouse when given (Stock on Hand and Low Stock rows). */
-  forItem: (itemId: string, warehouseId?: string) => {
+  forItem: (itemId: string, warehouseId?: string, binId?: string) => {
     const params = new URLSearchParams({ itemId });
     if (warehouseId !== undefined) params.set('warehouseId', warehouseId);
+    if (warehouseId !== undefined && binId !== undefined) params.set('binId', binId);
     return `/inventory/stock-ledger?${params.toString()}`;
   },
 };

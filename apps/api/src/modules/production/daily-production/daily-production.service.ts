@@ -20,6 +20,7 @@ import { changedFields, createdFields, writeAudit } from '../../../core/audit/au
 import { AppError } from '../../../core/http/app-error.js';
 import type { ListPage } from '../../../core/list/list-page.js';
 import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js';
+import { toBinRef } from '../../../core/stock/bin-rules.js';
 import { postStock, reverseStock } from '../../../core/stock/stock.service.js';
 import type { StockLine } from '../../../core/stock/stock.types.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
@@ -28,7 +29,7 @@ import {
   assertCancellable,
   assertDateRange,
   assertDraft,
-  storedQty,
+  lineSnapshot,
 } from '../../inventory/stock-document-rules.js';
 import {
   allProductionEntries,
@@ -49,6 +50,7 @@ import {
   type ProductionListQuery,
 } from './daily-production.repo.js';
 import {
+  assertProductionBins,
   assertProductionLines,
   assertProductionWarehouses,
   flattenLines,
@@ -84,6 +86,7 @@ function toLine(line: ProductionLineRow): DailyProductionLine {
       uomCode: line.uomCode,
       uomDecimals: line.uomDecimals,
     },
+    bin: toBinRef(line),
     qty: line.qty,
   };
 }
@@ -135,14 +138,16 @@ function headerOf(input: ProductionHeaderValues): ProductionHeaderValues {
 function snapshot(header: ProductionHeaderValues, lines: readonly ProductionLineValues[]) {
   return {
     ...headerOf(header),
-    lines: lines.map((line) => `${line.kind} ${line.itemId} ${storedQty(line.qty)}`),
+    lines: lines.map((line) => `${line.kind} ${lineSnapshot(line)}`),
   };
 }
 
 /** Saved lines as the rules' section input (for re-checking what is actually posted). */
 function sectionsOf(lines: readonly ProductionLineRow[]): ProductionLinesInput {
   const of = (kind: ProductionLineRow['kind']) =>
-    lines.filter((line) => line.kind === kind).map(({ itemId, qty }) => ({ itemId, qty }));
+    lines
+      .filter((line) => line.kind === kind)
+      .map(({ itemId, binId, qty }) => ({ itemId, binId, qty }));
   return { fgLines: of('FG'), rmLines: of('RM'), scrapLines: of('SCRAP') };
 }
 
@@ -157,6 +162,7 @@ export function productionStockLines(
   return lines.map((line) => ({
     itemId: line.itemId,
     warehouseId: line.kind === 'RM' ? header.rmWarehouseId : header.fgWarehouseId,
+    binId: line.binId,
     qty: line.qty,
     direction: line.kind === 'RM' ? 'OUT' : 'IN',
     lineId: line.id,
@@ -217,6 +223,7 @@ export function createProductionEntry(
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     await assertProductionWarehouses(t, input);
     await assertProductionLines(t, input);
+    await assertProductionBins(t, input);
     const lines = flattenLines(input);
     const id = await insertProductionEntry(t, headerOf(input), ctx.scope.userId);
     await replaceProductionLines(t, id, lines);
@@ -242,6 +249,11 @@ export function updateProductionDraft(
     const beforeLines = await productionLinesOf(t, [id]);
     await assertProductionWarehouses(t, input, before);
     await assertProductionLines(t, input, new Set(beforeLines.map((line) => line.itemId)));
+    await assertProductionBins(
+      t,
+      input,
+      beforeLines.map((line) => line.binId),
+    );
 
     const lines = flattenLines(input);
     const changes = changedFields(snapshot(before, beforeLines), snapshot(input, lines));
@@ -283,6 +295,7 @@ export function postProductionEntry(ctx: ServiceContext, id: string): Promise<Da
     // item must still have its section's type (the item master may have changed since the save).
     await assertProductionWarehouses(t, entry);
     await assertProductionLines(t, sectionsOf(lines));
+    await assertProductionBins(t, { ...entry, ...sectionsOf(lines) });
 
     await postStock(t, {
       documentType: 'dailyProduction',

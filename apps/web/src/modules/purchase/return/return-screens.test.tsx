@@ -68,8 +68,8 @@ const GRN_ROW: Omit<GoodsReceipt, 'lines'> = {
 const RETURNABLE: GoodsReceiptReturnable = {
   goodsReceipt: GRN_ROW,
   lines: [
-    { goodsReceiptLineId: ROD_LINE, item: ROD, returnableQty: '3.000' },
-    { goodsReceiptLineId: BOLT_LINE, item: BOLT, returnableQty: '10.000' },
+    { goodsReceiptLineId: ROD_LINE, item: ROD, bin: null, returnableQty: '3.000' },
+    { goodsReceiptLineId: BOLT_LINE, item: BOLT, bin: null, returnableQty: '10.000' },
   ],
 };
 
@@ -92,6 +92,7 @@ const POSTED: PurchaseReturn = {
       id: 'f1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b5c',
       lineNo: 1,
       item: ROD,
+      bin: null,
       qty: '1.000',
       goodsReceiptLineId: ROD_LINE,
     },
@@ -290,8 +291,8 @@ describe('purchase return form values', () => {
       ...emptyPurchaseReturnValues('2026-12-09', RETURNABLE),
       reason: 'Rusted',
       lines: [
-        { itemId: ROD.id, qty: '0', goodsReceiptLineId: ROD_LINE },
-        { itemId: BOLT.id, qty: '4', goodsReceiptLineId: BOLT_LINE },
+        { itemId: ROD.id, qty: '0', goodsReceiptLineId: ROD_LINE, binId: '' },
+        { itemId: BOLT.id, qty: '4', goodsReceiptLineId: BOLT_LINE, binId: '' },
       ],
     };
     const { input, formIndexOf } = toPurchaseReturnSubmission(values);
@@ -300,7 +301,7 @@ describe('purchase return form values', () => {
       documentDate: '2026-12-09',
       reason: 'Rusted',
       notes: '',
-      lines: [{ goodsReceiptLineId: BOLT_LINE, qty: '4' }],
+      lines: [{ goodsReceiptLineId: BOLT_LINE, qty: '4', binId: null }],
     });
     expect(formIndexOf).toEqual([1]);
     expect(

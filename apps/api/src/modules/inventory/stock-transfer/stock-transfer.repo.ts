@@ -15,6 +15,7 @@ import {
 } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import {
+  bins,
   items,
   stockTransferLines,
   stockTransfers,
@@ -32,6 +33,8 @@ export interface TransferHeaderValues {
 
 export interface TransferLineValues {
   itemId: string;
+  fromBinId: string | null;
+  toBinId: string | null;
   /** Positive decimal text (`"12.5"`). */
   qty: string;
 }
@@ -58,6 +61,12 @@ export interface TransferLineRow {
   itemName: string;
   uomCode: string;
   uomDecimals: number;
+  fromBinId: string | null;
+  fromBinCode: string | null;
+  fromBinName: string | null;
+  toBinId: string | null;
+  toBinCode: string | null;
+  toBinName: string | null;
   /** `numeric(15,3)` text (`"12.500"`). */
   qty: string;
 }
@@ -82,6 +91,8 @@ export type TransferExportQuery = Omit<TransferListQuery, 'page' | 'pageSize'>;
 
 const fromWarehouses = alias(warehouses, 'from_warehouses');
 const toWarehouses = alias(warehouses, 'to_warehouses');
+const fromBins = alias(bins, 'from_bins');
+const toBins = alias(bins, 'to_bins');
 
 const headerColumns = {
   id: stockTransfers.id,
@@ -206,6 +217,12 @@ export function transferLinesOf(t: TenantTx, documentId: string): Promise<Transf
       itemName: items.name,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
+      fromBinId: stockTransferLines.fromBinId,
+      fromBinCode: fromBins.code,
+      fromBinName: fromBins.name,
+      toBinId: stockTransferLines.toBinId,
+      toBinCode: toBins.code,
+      toBinName: toBins.name,
       qty: stockTransferLines.qty,
     })
     .from(stockTransferLines)
@@ -217,6 +234,20 @@ export function transferLinesOf(t: TenantTx, documentId: string): Promise<Transf
       ),
     )
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, items.companyId)))
+    .leftJoin(
+      fromBins,
+      and(
+        eq(fromBins.id, stockTransferLines.fromBinId),
+        eq(fromBins.companyId, stockTransferLines.companyId),
+      ),
+    )
+    .leftJoin(
+      toBins,
+      and(
+        eq(toBins.id, stockTransferLines.toBinId),
+        eq(toBins.companyId, stockTransferLines.companyId),
+      ),
+    )
     .where(
       and(
         eq(stockTransferLines.companyId, t.companyId),
@@ -272,6 +303,8 @@ export async function replaceTransferLines(
       documentId,
       lineNo: index + 1,
       itemId: line.itemId,
+      fromBinId: line.fromBinId,
+      toBinId: line.toBinId,
       qty: line.qty,
     })),
   );
