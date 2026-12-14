@@ -52,6 +52,11 @@ export const QUOTATION_STATUS_KINDS: Readonly<Record<QuotationStatus, DocumentSt
   CANCELLED: 'cancelled',
 };
 
+/** Only a SENT quotation can become a sales order (the API refuses drafts and cancelled ones). */
+export function canOrderFrom(status: QuotationStatus): boolean {
+  return status === 'SENT';
+}
+
 export const quotationPaths = {
   list: '/sales/quotations',
   create: '/sales/quotations/new',

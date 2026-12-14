@@ -13,7 +13,7 @@ import { toDocumentListQuery } from '@/components/document/document-list';
 import { customerGstState } from '@/components/document/document-parties';
 import { renderPage, testSession } from '@/components/document/document-screen-test-utils';
 import { emptyQuotationValues, toQuotationFormValues, toQuotationInput } from './quotation-form';
-import { quotationApi } from './quotation.api';
+import { canOrderFrom, quotationApi } from './quotation.api';
 import { QuotationCreatePage, QuotationEditPage } from './QuotationFormPage';
 import { QuotationListPage } from './QuotationListPage';
 import { QuotationViewPage } from './QuotationViewPage';
@@ -207,6 +207,44 @@ describe('Quotation view page', () => {
     expect(html).not.toContain('Posting');
   });
 
+  it('offers "Create sales order" on a sent quotation to a user who can create orders', () => {
+    const html = renderPage(
+      `/sales/quotations/${SENT.id}`,
+      testSession(['sales.quotation.view', 'sales.order.create']),
+      routes,
+      withRecord(SENT),
+    );
+    expect(html).toContain('Create sales order');
+    expect(html).toContain(`href="/sales/orders/new?quotationId=${SENT.id}"`);
+  });
+
+  it('hides "Create sales order" without the sales order create permission', () => {
+    const html = renderPage(
+      `/sales/quotations/${SENT.id}`,
+      testSession([...QUOTATION_PERMISSIONS, 'sales.order.view']),
+      routes,
+      withRecord(SENT),
+    );
+    expect(html).not.toContain('Create sales order');
+  });
+
+  it('hides "Create sales order" on a draft or cancelled quotation', () => {
+    const cancelled: Quotation = {
+      ...SENT,
+      status: 'CANCELLED',
+      cancelledAt: '2026-12-10T10:00:00.000Z',
+    };
+    for (const quotation of [DRAFT, cancelled]) {
+      const html = renderPage(
+        `/sales/quotations/${quotation.id}`,
+        testSession([], true),
+        routes,
+        withRecord(quotation),
+      );
+      expect(html).not.toContain('Create sales order');
+    }
+  });
+
   it('shows "not found" for a malformed id', () => {
     const html = renderPage('/sales/quotations/nope', testSession([], true), routes);
     expect(html).toContain('Not found');
@@ -309,6 +347,16 @@ describe('quotation form values', () => {
       opportunityId: null,
       notes: 'Prices firm for the month',
     });
+  });
+});
+
+describe('canOrderFrom', () => {
+  it.each([
+    ['SENT', true],
+    ['DRAFT', false],
+    ['CANCELLED', false],
+  ] as const)('%s → %s', (status, allowed) => {
+    expect(canOrderFrom(status)).toBe(allowed);
   });
 });
 
