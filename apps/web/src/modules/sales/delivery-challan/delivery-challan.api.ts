@@ -11,6 +11,7 @@
  *   POST   /sales/delivery-challans/:id/post   (number; SO qty; stock OUT)      → usePost
  *   POST   /sales/delivery-challans/:id/cancel (SO qty back; stock IN again)    → useCancel
  *   GET    /sales/delivery-challans/export?<list filters>                       → useExport
+ *   GET    /sales/delivery-challans/:id/pdf    (A4 PDF)                    → deliveryChallanPdfPath
  *
  * Posting or cancelling a challan changes its SO's delivered quantities and the stock, so those
  * caches are refreshed too. The SO's pending lines (`GET /sales/orders/:id/pending`) are read here
@@ -94,6 +95,11 @@ export const deliveryChallanPaths = {
   view: (id: string) => `/sales/delivery-challans/${id}`,
   edit: (id: string) => `/sales/delivery-challans/${id}/edit`,
 };
+
+/** `GET /sales/delivery-challans/:id/pdf`: the challan as an A4 PDF (`DocumentPdfButton`). */
+export function deliveryChallanPdfPath(id: string): string {
+  return `/sales/delivery-challans/${id}/pdf`;
+}
 
 /** The Sales Invoice screen's "new invoice for this challan" page (built by the invoice screen). */
 export function newInvoicePath(deliveryChallanId: string): string {

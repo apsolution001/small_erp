@@ -12,6 +12,7 @@
  *   DELETE /api/sales/delivery-challans/:id             delete a DRAFT                 edit
  *   POST   /api/sales/delivery-challans/:id/post        number + SO qty + stock OUT    post
  *   POST   /api/sales/delivery-challans/:id/cancel      SO qty back + stock IN again   cancel
+ *   GET    /api/sales/delivery-challans/:id/pdf         the challan as an A4 PDF       print
  *
  * Deleting a draft uses `edit`: the permission registry has no `delete` action for documents.
  */
@@ -27,7 +28,10 @@ import {
 import type { FastifyPluginCallback } from 'fastify';
 import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
+import { sendPdf } from '../../../core/pdf/pdf.plugin.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
+import { printFilesOf } from '../../settings/company/company-print.js';
+import { printDeliveryChallan } from './delivery-challan-print.js';
 import type { DeliveryChallanHeaderRow } from './delivery-challan.repo.js';
 import {
   cancelDeliveryChallan,
@@ -154,6 +158,23 @@ export const deliveryChallanRoutes: FastifyPluginCallback = (app, _options, done
       schema: { params: idParamsSchema, response: { 200: deliveryChallanSchema } },
     },
     (request) => cancelDeliveryChallan(serviceContext(request), request.params.id),
+  );
+
+  routes.get(
+    `${BASE}/:id/pdf`,
+    {
+      config: { access: { permission: 'sales.deliveryChallan.print' } },
+      schema: { params: idParamsSchema },
+    },
+    async (request, reply) => {
+      const pdf = await printDeliveryChallan(
+        serviceContext(request),
+        printFilesOf(request),
+        app.pdf,
+        request.params.id,
+      );
+      return sendPdf(reply, pdf.fileName, pdf.bytes);
+    },
   );
 
   done();

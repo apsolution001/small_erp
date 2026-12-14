@@ -262,6 +262,25 @@ describe('Delivery challan view page', () => {
     expect(html).not.toContain('Cancel document');
     expect(html).not.toContain('Create invoice');
   });
+
+  it('offers Print / Download PDF only with sales.deliveryChallan.print, on a draft too', () => {
+    for (const record of [POSTED, DRAFT]) {
+      const allowed = renderPage(
+        `/sales/delivery-challans/${record.id}`,
+        testSession(['sales.deliveryChallan.view', 'sales.deliveryChallan.print']),
+        routes,
+        withRecord(record),
+      );
+      expect(allowed).toContain('Print / Download PDF');
+    }
+    const denied = renderPage(
+      `/sales/delivery-challans/${POSTED.id}`,
+      testSession([...DC_PERMISSIONS]),
+      routes,
+      withRecord(POSTED),
+    );
+    expect(denied).not.toContain('Print / Download PDF');
+  });
 });
 
 describe('Delivery challan form page', () => {

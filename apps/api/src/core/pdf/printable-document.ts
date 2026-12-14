@@ -99,3 +99,9 @@ export interface PrintableDocument {
   /** Under the signature line, e.g. "Authorised signatory". */
   signatureLabel: string;
 }
+
+/** A rendered document, ready for `sendPdf(reply, fileName, bytes)`. */
+export interface PrintedPdf {
+  fileName: string;
+  bytes: Buffer;
+}

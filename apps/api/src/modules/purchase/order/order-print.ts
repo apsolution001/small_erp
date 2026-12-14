@@ -16,17 +16,18 @@ import { taxModeSchema } from '@erp/shared';
 import { AppError } from '../../../core/http/app-error.js';
 import type { PdfRenderer } from '../../../core/pdf/pdf-renderer.js';
 import { formatDate } from '../../../core/pdf/print-format.js';
-import type { PrintableDocument, PrintCompany } from '../../../core/pdf/printable-document.js';
+import type {
+  PrintableDocument,
+  PrintCompany,
+  PrintedPdf,
+} from '../../../core/pdf/printable-document.js';
 import { renderDocumentHtml } from '../../../core/pdf/templates/tax-document.template.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
+import { findItemHsnCodes } from '../../documents/document-print.repo.js';
 import type { LogoFiles } from '../../settings/company/company-logo.service.js';
 import { findPrintCompanyRow, toPrintCompany } from '../../settings/company/company-print.js';
-import {
-  findItemHsnCodes,
-  findSupplierPrintDetails,
-  type SupplierPrintDetails,
-} from './order-print.repo.js';
+import { findSupplierPrintDetails, type SupplierPrintDetails } from './order-print.repo.js';
 import {
   findPurchaseOrder,
   findPurchaseOrderLines,
@@ -123,11 +124,6 @@ export async function loadPurchaseOrderPrint(
   });
   const { companyRow, ...rest } = loaded;
   return { ...rest, company: await toPrintCompany(companyRow, files) };
-}
-
-export interface PrintedPdf {
-  fileName: string;
-  bytes: Buffer;
 }
 
 /** The purchase order as a PDF. */
