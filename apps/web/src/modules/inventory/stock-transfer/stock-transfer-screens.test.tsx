@@ -229,7 +229,7 @@ describe('stock transfer form values', () => {
       fromWarehouseId: '',
       toWarehouseId: '',
       notes: '',
-      lines: [{ itemId: '', qty: '' }],
+      lines: [{ itemId: '', fromBinId: '', toBinId: '', qty: '' }],
     });
   });
 
@@ -240,8 +240,8 @@ describe('stock transfer form values', () => {
       toWarehouseId: YARD.id,
       notes: 'For the night shift',
       lines: [
-        { itemId: ROD.id, qty: '2.500' },
-        { itemId: BOLT.id, qty: '10.000' },
+        { itemId: ROD.id, fromBinId: null, toBinId: null, qty: '2.500' },
+        { itemId: BOLT.id, fromBinId: null, toBinId: null, qty: '10.000' },
       ],
     });
   });

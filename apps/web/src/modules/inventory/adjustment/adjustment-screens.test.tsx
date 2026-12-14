@@ -233,7 +233,7 @@ describe('stock adjustment form values', () => {
       warehouseId: WAREHOUSE.id,
       reason: '',
       notes: '',
-      lines: [{ itemId: '', direction: '', qty: '' }],
+      lines: [{ itemId: '', binId: '', direction: '', qty: '' }],
     });
   });
 
@@ -244,8 +244,8 @@ describe('stock adjustment form values', () => {
       reason: 'COUNT_DIFFERENCE',
       notes: '',
       lines: [
-        { itemId: ROD.id, direction: 'OUT', qty: '2.500' },
-        { itemId: BOLT.id, direction: 'IN', qty: '10.000' },
+        { itemId: ROD.id, binId: null, direction: 'OUT', qty: '2.500' },
+        { itemId: BOLT.id, binId: null, direction: 'IN', qty: '10.000' },
       ],
     });
   });

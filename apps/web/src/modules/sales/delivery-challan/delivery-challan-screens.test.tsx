@@ -375,7 +375,7 @@ describe('delivery challan form values', () => {
       vehicleNo: '',
       transporter: '',
       notes: '',
-      lines: [{ itemId: '', qty: '', salesOrderLineId: null }],
+      lines: [{ itemId: '', binId: '', qty: '', salesOrderLineId: null }],
     });
     expect(emptyDeliveryChallanValues('2026-12-09', WAREHOUSE.id, PENDING)).toMatchObject({
       customerId: CUSTOMER.id,
@@ -396,7 +396,7 @@ describe('delivery challan form values', () => {
       vehicleNo: 'MH12AB1234',
       transporter: 'Speed Logistics',
       notes: '',
-      lines: [{ itemId: ROD.id, qty: '4.000', salesOrderLineId: SO_LINE_ID }],
+      lines: [{ itemId: ROD.id, binId: null, qty: '4.000', salesOrderLineId: SO_LINE_ID }],
     });
     expect(
       toDeliveryChallanInput({ ...values, salesOrderId: '', lines: unlinkLines(values.lines) }),

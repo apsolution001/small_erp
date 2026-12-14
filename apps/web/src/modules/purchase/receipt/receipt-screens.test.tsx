@@ -308,7 +308,7 @@ describe('goods receipt form values', () => {
       warehouseId: '',
       supplierDocNo: '',
       notes: '',
-      lines: [{ itemId: '', qty: '', purchaseOrderLineId: null }],
+      lines: [{ itemId: '', binId: '', qty: '', purchaseOrderLineId: null }],
     });
     expect(emptyGoodsReceiptValues('2026-12-09', WAREHOUSE.id, PENDING)).toMatchObject({
       supplierId: SUPPLIER.id,
@@ -328,7 +328,7 @@ describe('goods receipt form values', () => {
       warehouseId: WAREHOUSE.id,
       supplierDocNo: 'CH-552',
       notes: '',
-      lines: [{ itemId: ROD.id, qty: '4.000', purchaseOrderLineId: PO_LINE_ID }],
+      lines: [{ itemId: ROD.id, binId: null, qty: '4.000', purchaseOrderLineId: PO_LINE_ID }],
     });
     expect(
       toGoodsReceiptInput({ ...values, purchaseOrderId: '', lines: unlinkLines(values.lines) }),

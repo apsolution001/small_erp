@@ -337,8 +337,8 @@ describe('daily production form values', () => {
       rmWarehouseId: MAIN.id,
       fgWarehouseId: MAIN.id,
       notes: '',
-      fgLines: [{ itemId: '', qty: '' }],
-      rmLines: [{ itemId: '', qty: '' }],
+      fgLines: [{ itemId: '', binId: '', qty: '' }],
+      rmLines: [{ itemId: '', binId: '', qty: '' }],
       scrapLines: [],
     });
     expect(emptyDailyProductionValues('2026-12-11', null).rmWarehouseId).toBe('');
@@ -351,9 +351,9 @@ describe('daily production form values', () => {
       rmWarehouseId: FLOOR.id,
       fgWarehouseId: MAIN.id,
       notes: '',
-      fgLines: [{ itemId: BRACKET.id, qty: '' }],
-      rmLines: [{ itemId: STEEL.id, qty: '' }],
-      scrapLines: [{ itemId: OFFCUT.id, qty: '' }],
+      fgLines: [{ itemId: BRACKET.id, binId: '', qty: '' }],
+      rmLines: [{ itemId: STEEL.id, binId: '', qty: '' }],
+      scrapLines: [{ itemId: OFFCUT.id, binId: '', qty: '' }],
     });
     // The source is never changed.
     expect(POSTED.fgLines[0]?.qty).toBe('120.000');
@@ -366,9 +366,9 @@ describe('daily production form values', () => {
       rmWarehouseId: FLOOR.id,
       fgWarehouseId: MAIN.id,
       notes: 'Line 2',
-      fgLines: [{ itemId: BRACKET.id, qty: '120.000' }],
-      rmLines: [{ itemId: STEEL.id, qty: '45.500' }],
-      scrapLines: [{ itemId: OFFCUT.id, qty: '1.250' }],
+      fgLines: [{ itemId: BRACKET.id, binId: null, qty: '120.000' }],
+      rmLines: [{ itemId: STEEL.id, binId: null, qty: '45.500' }],
+      scrapLines: [{ itemId: OFFCUT.id, binId: null, qty: '1.250' }],
     });
   });
 });

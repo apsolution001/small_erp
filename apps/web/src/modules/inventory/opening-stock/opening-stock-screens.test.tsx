@@ -219,7 +219,7 @@ describe('opening stock form values', () => {
       documentDate: '2026-12-09',
       warehouseId: '',
       notes: '',
-      lines: [{ itemId: '', qty: '' }],
+      lines: [{ itemId: '', binId: '', qty: '' }],
     });
     expect(emptyOpeningStockValues('2026-12-09', WAREHOUSE.id).warehouseId).toBe(WAREHOUSE.id);
   });
@@ -229,7 +229,7 @@ describe('opening stock form values', () => {
       documentDate: '2026-12-01',
       warehouseId: WAREHOUSE.id,
       notes: 'Counted on 30 Nov',
-      lines: [{ itemId: ROD.id, qty: '125.500' }],
+      lines: [{ itemId: ROD.id, binId: null, qty: '125.500' }],
     });
     expect(toOpeningStockFormValues({ ...DRAFT, notes: null }).notes).toBe('');
   });

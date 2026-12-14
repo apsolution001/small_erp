@@ -281,16 +281,16 @@ describe('sales return form values', () => {
 
   it('edits a draft over the challan rows and keeps a draft line no longer returnable', () => {
     expect(toSalesReturnFormValues(DRAFT, RETURNABLE).lines).toEqual([
-      { itemId: ROD.id, qty: '1.000', deliveryChallanLineId: ROD_LINE },
-      { itemId: BOLT.id, qty: '', deliveryChallanLineId: BOLT_LINE },
+      { itemId: ROD.id, qty: '1.000', deliveryChallanLineId: ROD_LINE, binId: '' },
+      { itemId: BOLT.id, qty: '', deliveryChallanLineId: BOLT_LINE, binId: '' },
     ]);
     const onlyBolt = { ...RETURNABLE, lines: RETURNABLE.lines.slice(1) };
     expect(toSalesReturnFormValues(DRAFT, onlyBolt).lines).toEqual([
-      { itemId: BOLT.id, qty: '', deliveryChallanLineId: BOLT_LINE },
-      { itemId: ROD.id, qty: '1.000', deliveryChallanLineId: ROD_LINE },
+      { itemId: BOLT.id, qty: '', deliveryChallanLineId: BOLT_LINE, binId: '' },
+      { itemId: ROD.id, qty: '1.000', deliveryChallanLineId: ROD_LINE, binId: '' },
     ]);
     expect(toSalesReturnFormValues(DRAFT, undefined).lines).toEqual([
-      { itemId: ROD.id, qty: '1.000', deliveryChallanLineId: ROD_LINE },
+      { itemId: ROD.id, qty: '1.000', deliveryChallanLineId: ROD_LINE, binId: '' },
     ]);
   });
 

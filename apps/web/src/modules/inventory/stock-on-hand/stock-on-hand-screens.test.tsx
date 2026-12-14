@@ -87,8 +87,8 @@ describe('Stock on hand page', () => {
 });
 
 describe('stock on hand rows', () => {
-  it('gets one id per item and warehouse', () => {
+  it('gets one id per item, warehouse and bin (none here)', () => {
     const ids = withRowIds(ANSWER).items.map((row) => row.id);
-    expect(ids).toEqual([`${BOLT.id}:${MAIN.id}`, `${BOLT.id}:${YARD.id}`]);
+    expect(ids).toEqual([`${BOLT.id}:${MAIN.id}:`, `${BOLT.id}:${YARD.id}:`]);
   });
 });
