@@ -1,12 +1,14 @@
 /**
  * GST & TDS summary (read only; contract `gstTdsQuerySchema` / `gstTdsSummarySchema`): month-wise
- * input GST from posted purchase bills and TDS deducted on posted payments per supplier per month,
+ * input GST from posted purchase bills, output GST from posted sales invoices, TDS deducted on
+ * posted payments per supplier per month and TDS customers deducted on posted receipts per customer
+ * per month,
  * with the company's GSTIN and TAN in the header. Calculation only — no filing (owner, 2026-12-11).
  *
  * Both dates are required, "from" on or before "to" and at most 36 months apart (field errors on
  * `dateTo`). Totals are exact sums of the month lines (paise). The export is audited.
  */
-import { paiseToMoney, toPaise, type GstTdsSummary } from '@erp/shared';
+import { paiseToMoney, toPaise, type GstTdsSection, type GstTdsSummary } from '@erp/shared';
 import { writeAudit } from '../../../core/audit/audit.js';
 import { fieldErrors } from '../../../core/http/app-error.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
@@ -15,8 +17,11 @@ import { assertDateRange, monthsSpanned } from '../accounts-dates.js';
 import {
   companyHeader,
   gstByMonth,
+  outputGstByMonth,
+  tdsByMonthAndCustomer,
   tdsByMonthAndSupplier,
   type DateRange,
+  type GstMonthRow,
 } from './gst-tds.repo.js';
 
 /** Longest range one summary covers. */
@@ -39,11 +44,9 @@ function assertRange(range: DateRange): void {
   }
 }
 
-async function summary(t: TenantTx, range: DateRange): Promise<GstTdsSummary> {
-  const company = await companyHeader(t);
-  const gst = await gstByMonth(t, range);
-  const tds = await tdsByMonthAndSupplier(t, range);
-  const months = gst.map((row) => ({
+/** Month lines with their total tax, and exact totals. */
+function gstSection(rows: readonly GstMonthRow[]): GstTdsSummary['gst'] {
+  const months = rows.map((row) => ({
     month: row.month,
     billCount: row.billCount,
     taxable: row.taxable,
@@ -53,18 +56,42 @@ async function summary(t: TenantTx, range: DateRange): Promise<GstTdsSummary> {
     totalTax: sum([row.cgst, row.sgst, row.igst]),
   }));
   return {
+    months,
+    totals: {
+      billCount: months.reduce((total, row) => total + row.billCount, 0),
+      taxable: sum(months.map((row) => row.taxable)),
+      cgst: sum(months.map((row) => row.cgst)),
+      sgst: sum(months.map((row) => row.sgst)),
+      igst: sum(months.map((row) => row.igst)),
+      totalTax: sum(months.map((row) => row.totalTax)),
+    },
+  };
+}
+
+async function summary(t: TenantTx, range: DateRange): Promise<GstTdsSummary> {
+  const company = await companyHeader(t);
+  const gst = await gstByMonth(t, range);
+  const tds = await tdsByMonthAndSupplier(t, range);
+  const outputGst = await outputGstByMonth(t, range);
+  const customerTds = await tdsByMonthAndCustomer(t, range);
+  return {
     company,
     dateFrom: range.dateFrom,
     dateTo: range.dateTo,
-    gst: {
-      months,
+    gst: gstSection(gst),
+    outputGst: gstSection(outputGst),
+    customerTds: {
+      rows: customerTds.map((row) => ({
+        id: `${row.month}:${row.customerId}`,
+        month: row.month,
+        customer: { id: row.customerId, code: row.customerCode, name: row.customerName },
+        receiptCount: row.receiptCount,
+        received: row.received,
+        tds: row.tds,
+      })),
       totals: {
-        billCount: months.reduce((total, row) => total + row.billCount, 0),
-        taxable: sum(months.map((row) => row.taxable)),
-        cgst: sum(months.map((row) => row.cgst)),
-        sgst: sum(months.map((row) => row.sgst)),
-        igst: sum(months.map((row) => row.igst)),
-        totalTax: sum(months.map((row) => row.totalTax)),
+        received: sum(customerTds.map((row) => row.received)),
+        tds: sum(customerTds.map((row) => row.tds)),
       },
     },
     tds: {
@@ -86,10 +113,24 @@ export function gstTdsSummary(ctx: ServiceContext, range: DateRange): Promise<Gs
   return withTenant(ctx.db, ctx.scope.companyId, (t) => summary(t, range));
 }
 
+/** How many lines one export section has. */
+function sectionRows(result: GstTdsSummary, section: GstTdsSection): number {
+  switch (section) {
+    case 'gst':
+      return result.gst.months.length;
+    case 'outputGst':
+      return result.outputGst.months.length;
+    case 'tds':
+      return result.tds.rows.length;
+    case 'customerTds':
+      return result.customerTds.rows.length;
+  }
+}
+
 /** The summary for one export section, audited. */
 export function exportGstTds(
   ctx: ServiceContext,
-  query: DateRange & { section: 'gst' | 'tds' },
+  query: DateRange & { section: GstTdsSection },
 ): Promise<GstTdsSummary> {
   assertRange(query);
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
@@ -99,7 +140,7 @@ export function exportGstTds(
       entityType: 'gstTdsSummary',
       changes: {
         filters: { dateFrom: query.dateFrom, dateTo: query.dateTo, section: query.section },
-        rows: query.section === 'gst' ? result.gst.months.length : result.tds.rows.length,
+        rows: sectionRows(result, query.section),
       },
     });
     return result;

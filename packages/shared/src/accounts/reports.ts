@@ -178,13 +178,20 @@ export const gstTdsQuerySchema = z.object({
   dateFrom: z.iso.date('Choose the start date.'),
   dateTo: z.iso.date('Choose the end date.'),
 });
+/**
+ * CSV sections: `gst` input GST (purchase bills), `outputGst` output GST (sales invoices), `tds`
+ * TDS we deducted on payments, `customerTds` TDS customers deducted on receipts.
+ */
+export const GST_TDS_SECTIONS = ['gst', 'outputGst', 'tds', 'customerTds'] as const;
+export type GstTdsSection = (typeof GST_TDS_SECTIONS)[number];
 export const gstTdsExportQuerySchema = gstTdsQuerySchema.extend({
-  section: z.enum(['gst', 'tds']).default('gst'),
+  section: z.enum(GST_TDS_SECTIONS).default('gst'),
 });
 
 export const gstMonthSchema = z.object({
   /** `YYYY-MM`. */
   month: z.string(),
+  /** Documents of the month: purchase bills (input GST) or sales invoices (output GST). */
   billCount: z.int().nonnegative(),
   taxable: z.string(),
   cgst: z.string(),
@@ -201,6 +208,17 @@ export const tdsMonthSupplierSchema = z.object({
   paymentCount: z.int().nonnegative(),
   /** Net paid (excluding TDS). */
   paid: z.string(),
+  tds: z.string(),
+});
+
+export const tdsMonthCustomerSchema = z.object({
+  /** `<month>:<customer id>`. */
+  id: z.string(),
+  month: z.string(),
+  customer: codeNameRefSchema,
+  receiptCount: z.int().nonnegative(),
+  /** Net received (excluding TDS). */
+  received: z.string(),
   tds: z.string(),
 });
 
@@ -221,6 +239,19 @@ export const gstTdsSummarySchema = z.object({
   tds: z.object({
     rows: z.array(tdsMonthSupplierSchema),
     totals: z.object({ paid: z.string(), tds: z.string() }),
+  }),
+  /**
+   * Output GST from posted sales invoices, by invoice date. Sales returns carry no tax amounts
+   * (quantity only), so nothing is netted off.
+   */
+  outputGst: z.object({
+    months: z.array(gstMonthSchema),
+    totals: gstMonthSchema.omit({ month: true }),
+  }),
+  /** TDS customers deducted on posted receipts, by receipt date and customer. */
+  customerTds: z.object({
+    rows: z.array(tdsMonthCustomerSchema),
+    totals: z.object({ received: z.string(), tds: z.string() }),
   }),
 });
 export type GstTdsSummary = z.infer<typeof gstTdsSummarySchema>;
