@@ -14,7 +14,7 @@ import {
   type TestDatabase,
 } from '../../db/testing/test-database.js';
 import { signUpAdmin } from '../../modules/settings/users/test-support.js';
-import { AppError, isAppError } from '../http/app-error.js';
+import { isAppError, type AppError } from '../http/app-error.js';
 import { withTenant } from '../tenant/with-tenant.js';
 import { buildTestApp } from '../testing.js';
 import { postStock, reverseStock, stockOnHand } from './stock.service.js';

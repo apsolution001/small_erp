@@ -64,7 +64,7 @@ export async function assertBinsWith(refs: BinRefs, checks: readonly BinCheck[])
       });
     } else if (binId !== null) {
       const found = refs.bins.get(binId);
-      const bin = found && found.warehouseId === check.warehouseId ? found : null;
+      const bin = found?.warehouseId === check.warehouseId ? found : null;
       references.push({
         path: check.path,
         label: 'Bin',
