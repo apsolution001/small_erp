@@ -2,6 +2,8 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import type { Redis } from 'ioredis';
 import authPlugin from './core/auth/auth.plugin.js';
 import { authRoutes } from './core/auth/auth.routes.js';
+import type { EmailSender } from './core/email/email.js';
+import emailPlugin from './core/email/email.plugin.js';
 import type { AppConfig } from './core/config/env.js';
 import { healthRoutes } from './core/health/health.routes.js';
 import errorsPlugin from './core/http/errors.js';
@@ -48,6 +50,8 @@ export interface AppDependencies {
   logStream?: LogStream;
   /** Document PDF renderer; defaults to headless Chromium (launched on the first print). */
   pdf?: PdfRenderer;
+  /** Email sender; defaults to ZeptoMail (or a logging no-op without ZEPTOMAIL_TOKEN). */
+  email?: EmailSender;
 }
 
 /** Builds the Fastify app without starting it, so tests can use `app.inject()`. */
@@ -93,6 +97,8 @@ export async function buildApp(
     await app.register(fileStoragePlugin, { root: config.FILE_STORAGE_DIR });
     // Document PDFs (`app.pdf`); the print routes render through it.
     await app.register(pdfPlugin, { renderer: deps.pdf, maxConcurrent: config.PDF_CONCURRENCY });
+    // Email (`app.email`): ZeptoMail when configured.
+    await app.register(emailPlugin, { sender: deps.email, config });
     await app.register(moduleRoutes);
   } catch (error) {
     // Release whatever was opened (Redis, database pool) before reporting the failure.

@@ -53,6 +53,7 @@ small_erp/
 │  │  │  │  │  ├─ html.ts                auto-escaping html`` builder; print-format.ts; amount-in-words.ts; render-slots.ts
 │  │  │  │  │  └─ *.test.ts
 │  │  │  │  ├─ excel/              xlsx-guard.ts + worksheet-scan.ts (magic bytes, ZIP-bomb and parser-bomb caps), sheet-reader.ts (rows as text by header), template.ts (template + dropdowns), cell-text.ts, sheet-columns.ts
+│  │  │  │  ├─ email/              outgoing email: ZeptoMail REST sender (zeptomail.ts), `app.email` plugin, provider-neutral types (email.ts)
 │  │  │  │  ├─ import/             Excel import pipeline: importer.ts (what a target provides), import.service.ts (preview / all-or-nothing import + audit), import.routes.ts (template / preview / import per target), master-rows.ts, company-lookups.ts, row-checks.ts, batches.ts
 │  │  │  │  ├─ redis.ts            shared Redis connection
 │  │  │  │  ├─ testing.ts          buildTestApp() and other test helpers
