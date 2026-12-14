@@ -13,6 +13,7 @@ import { toListQuery, defaultListState } from '@/components/data-table/list-stat
 import { SessionContext } from '@/core/auth/session-context';
 import { AppLayout } from '@/core/layout/AppLayout';
 import { HomePage } from '@/core/pages/HomePage';
+import { ThemeContext, type ThemeState } from '@/core/theme/theme-context';
 import { OptionsCombobox } from '@/core/options/OptionsCombobox';
 import { optionsQuery } from '@/core/options/options';
 import { uomApi } from './uom.api';
@@ -60,6 +61,13 @@ function session(permissions: PermissionKey[], isAdmin = false): SessionResponse
   };
 }
 
+// The real ThemeProvider reads window.matchMedia, which the server render has not got.
+const LIGHT_THEME: ThemeState = {
+  theme: 'system',
+  resolvedTheme: 'light',
+  setTheme: () => undefined,
+};
+
 function render(
   url: string,
   user: SessionResponse,
@@ -73,7 +81,9 @@ function render(
   const html = renderToString(
     <QueryClientProvider client={queryClient}>
       <SessionContext value={user}>
-        <RouterProvider router={router} />
+        <ThemeContext value={LIGHT_THEME}>
+          <RouterProvider router={router} />
+        </ThemeContext>
       </SessionContext>
     </QueryClientProvider>,
   );

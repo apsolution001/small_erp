@@ -118,6 +118,7 @@ describe('the menu config', () => {
         '/purchase/receipts',
         '/purchase/bills',
         '/purchase/returns',
+        '/inventory/bins',
         '/inventory/opening-stock',
         '/inventory/adjustments',
         '/inventory/stock-transfers',
@@ -133,7 +134,7 @@ describe('the menu config', () => {
         '/projects',
       ]),
     );
-    expect(paths).toHaveLength(35);
+    expect(paths).toHaveLength(36);
   });
 
   it('shows the sales documents in sales order, filtered by view permission', () => {
