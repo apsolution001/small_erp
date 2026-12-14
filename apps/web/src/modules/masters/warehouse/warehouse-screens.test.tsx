@@ -20,6 +20,7 @@ const MAIN: Warehouse = {
   code: 'WH-001',
   name: 'Main store',
   address: 'Plot 12, GIDC',
+  usesBins: false,
   isActive: true,
   createdAt: '2026-12-09T10:00:00.000Z',
   updatedAt: '2026-12-09T10:00:00.000Z',

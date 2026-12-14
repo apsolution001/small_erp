@@ -43,7 +43,9 @@ const POSTED: OpeningStock = {
   cancelledAt: null,
   status: 'POSTED',
   warehouse: WAREHOUSE,
-  lines: [{ id: '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d', lineNo: 1, item: ROD, qty: '125.500' }],
+  lines: [
+    { id: '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d', lineNo: 1, item: ROD, bin: null, qty: '125.500' },
+  ],
 };
 const DRAFT: OpeningStock = {
   ...POSTED,

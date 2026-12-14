@@ -63,6 +63,7 @@ const POSTED: GoodsReceipt = {
       id: '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d',
       lineNo: 1,
       item: ROD,
+      bin: null,
       qty: '4.000',
       returnedQty: '1.000',
       purchaseOrderLineId: PO_LINE_ID,

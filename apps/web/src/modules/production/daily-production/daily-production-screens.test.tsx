@@ -67,11 +67,31 @@ const POSTED: DailyProduction = {
   rmWarehouse: FLOOR,
   fgWarehouse: MAIN,
   fgLines: [
-    { id: '8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e', lineNo: 1, item: BRACKET, qty: '120.000' },
+    {
+      id: '8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e',
+      lineNo: 1,
+      item: BRACKET,
+      bin: null,
+      qty: '120.000',
+    },
   ],
-  rmLines: [{ id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f', lineNo: 1, item: STEEL, qty: '45.500' }],
+  rmLines: [
+    {
+      id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f',
+      lineNo: 1,
+      item: STEEL,
+      bin: null,
+      qty: '45.500',
+    },
+  ],
   scrapLines: [
-    { id: '0d1e2f3a-4b5c-4d6e-9f7a-8b9c0d1e2f3a', lineNo: 1, item: OFFCUT, qty: '1.250' },
+    {
+      id: '0d1e2f3a-4b5c-4d6e-9f7a-8b9c0d1e2f3a',
+      lineNo: 1,
+      item: OFFCUT,
+      bin: null,
+      qty: '1.250',
+    },
   ],
 };
 const DRAFT: DailyProduction = {

@@ -21,8 +21,22 @@ const BOLT = {
 
 const ANSWER: z.infer<typeof stockOnHandResponseSchema> = {
   items: [
-    { item: BOLT, warehouse: MAIN, qty: '40.000', reorderLevel: '100.000', belowReorder: true },
-    { item: BOLT, warehouse: YARD, qty: '15.000', reorderLevel: '100.000', belowReorder: true },
+    {
+      item: BOLT,
+      warehouse: MAIN,
+      bin: null,
+      qty: '40.000',
+      reorderLevel: '100.000',
+      belowReorder: true,
+    },
+    {
+      item: BOLT,
+      warehouse: YARD,
+      bin: null,
+      qty: '15.000',
+      reorderLevel: '100.000',
+      belowReorder: true,
+    },
   ],
   total: 2,
   page: 1,
