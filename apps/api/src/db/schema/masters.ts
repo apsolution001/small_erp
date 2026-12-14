@@ -19,6 +19,7 @@ import {
   pgTable,
   smallint,
   text,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -109,7 +110,10 @@ export const paymentTerms = pgTable(
   ],
 );
 
-/** Stock locations. Auto code `WH-0001`, editable. */
+/**
+ * Stock locations. Auto code `WH-0001`, editable. `uses_bins` (off by default): stock of the
+ * warehouse is kept per bin, and every stock line in it must name one of its bins.
+ */
 export const warehouses = pgTable(
   'warehouses',
   {
@@ -117,12 +121,43 @@ export const warehouses = pgTable(
     code: text('code').notNull(),
     name: text('name').notNull(),
     address: text('address'),
+    usesBins: boolean('uses_bins').notNull().default(false),
   },
   (t) => [
     index('warehouses_company_id_idx').on(t.companyId),
     uniqueIndex('warehouses_company_code_uq').on(t.companyId, sql`lower(${t.code})`),
     index('warehouses_code_trgm_idx').using('gin', t.code.op('gin_trgm_ops')),
     index('warehouses_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
+  ],
+);
+
+/**
+ * Bins (storage locations inside a warehouse that uses bins; ERP standard, one level). The code
+ * carries the place (`A-01-03` = aisle A, rack 01, shelf 03) and is unique within its warehouse
+ * in any case. `(id, warehouse_id)` is unique so stock rows can point at a bin AND its warehouse
+ * with one foreign key (a bin of another warehouse is impossible there).
+ */
+export const bins = pgTable(
+  'bins',
+  {
+    ...masterColumns(),
+    warehouseId: uuid('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+  },
+  (t) => [
+    index('bins_company_id_idx').on(t.companyId),
+    index('bins_warehouse_id_idx').on(t.warehouseId),
+    uniqueIndex('bins_company_warehouse_code_uq').on(
+      t.companyId,
+      t.warehouseId,
+      sql`lower(${t.code})`,
+    ),
+    unique('bins_id_warehouse_uq').on(t.id, t.warehouseId),
+    index('bins_code_trgm_idx').using('gin', t.code.op('gin_trgm_ops')),
+    index('bins_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
   ],
 );
 

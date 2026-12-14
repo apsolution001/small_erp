@@ -22,6 +22,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { companies } from './companies.js';
 import {
+  binColumn,
   documentColumns,
   lineBase,
   pricedLineColumns,
@@ -105,6 +106,7 @@ export const goodsReceiptLines = pgTable(
   'goods_receipt_lines',
   {
     ...lineBase(() => goodsReceipts.id),
+    binId: binColumn(),
     purchaseOrderLineId: uuid('purchase_order_line_id').references(() => purchaseOrderLines.id),
     returnedQty: numeric('returned_qty', { precision: 15, scale: 3 }).notNull().default('0'),
   },
@@ -210,6 +212,7 @@ export const purchaseReturnLines = pgTable(
   'purchase_return_lines',
   {
     ...lineBase(() => purchaseReturns.id),
+    binId: binColumn(),
     goodsReceiptLineId: uuid('goods_receipt_line_id')
       .notNull()
       .references(() => goodsReceiptLines.id),

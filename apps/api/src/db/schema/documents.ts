@@ -21,7 +21,7 @@ import {
 import { user } from './auth.js';
 import { auditTimestamps, idColumn } from './columns.js';
 import { companies } from './companies.js';
-import { items } from './masters.js';
+import { bins, items } from './masters.js';
 
 /** Columns every document header has. */
 export function documentColumns() {
@@ -90,6 +90,14 @@ export function lineBase(documentId: () => AnyPgColumn) {
       .references(() => items.id),
     qty: numeric('qty', { precision: 15, scale: 3 }).notNull(),
   };
+}
+
+/**
+ * The bin of a stock line: required when the line's warehouse uses bins, null otherwise (checked
+ * by the API, `core/stock/bin-rules.ts`; the warehouse sits on the header).
+ */
+export function binColumn(name = 'bin_id') {
+  return uuid(name).references(() => bins.id);
 }
 
 /** `<table>_status_ck`: the status is one of the document's fixed values. */
