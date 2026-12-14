@@ -45,7 +45,7 @@ The Sales screens (Sales Order, Delivery Challan, Sales Invoice, Sales Return) a
 - **Done when:** there are no open high or medium findings.
 
 ### 3. Accounts part 2 — receivables (~6%) — can start now
-The supplier side (payments, TDS, ledger, outstanding, GST/TDS report) is done. The customer side mirrors it. Defaults are approved in Accounts + Projects (SecondBrain `projects/SmallERP/decisions/2026-12-11-accounts-projects.md`).
+**Built on branch `feat/accounts-receivables` (2026-12-15), tests written but not yet run (to run after merge).** The supplier side (payments, TDS, ledger, outstanding, GST/TDS report) is done. The customer side mirrors it. Defaults are approved in Accounts + Projects (SecondBrain `projects/SmallERP/decisions/2026-12-11-accounts-projects.md`).
 - **Receipt (RCP):** money received from a customer against one or many sales invoices, with part payments, advances kept on account and over-allocation blocked. A posted receipt is never edited (cancel and re-enter). Number `RCP-MMYY-NNNN`.
 - **Customer TDS** deducted by the customer on a receipt.
 - **Receivables ledger + outstanding** with ageing, the same as the payables screens.

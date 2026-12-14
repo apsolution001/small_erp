@@ -158,7 +158,7 @@ Use kebab-case folder names. They match the README scope:
 | `sales` | `quotation`, `sales-order`, `delivery-challan`, `sales-invoice`, `sales-return` |
 | `purchase` | `purchase-order`, `grn`, `purchase-bill`, `purchase-return` |
 | `inventory` | `opening-stock`, `stock-ledger`, `stock-adjustment`, `reorder-alert`, `stock-transfer`, `bin` |
-| `accounts` | `ledger`, `receipt`, `payment`, `outstanding`, `gst-tds` (shared by the reports: `party-sources.ts`, `accounts-dates.ts`) |
+| `accounts` | `ledger`, `receipt`, `payment`, `outstanding`, `gst-tds` (shared by the reports: `party-sources.ts`, `accounts-dates.ts`; tests: `test-support.ts` payable, `receivables-test-support.ts` receivable; web: `party-sides.ts` supplier / customer side of the reports) |
 | `production` | `daily-production` |
 | `projects` | `project` |
 | `imports` | none: `imports.routes.ts` lists the importers; each importer lives in its feature folder |
