@@ -27,6 +27,7 @@ interface CsvRow {
   document: string;
   number: string | null;
   warehouse: string;
+  bin: string;
   qtyIn: string;
   qtyOut: string;
   balance: string;
@@ -37,6 +38,7 @@ const CSV_COLUMNS: readonly CsvColumn<CsvRow>[] = [
   { header: 'Document', value: (row) => row.document },
   { header: 'Number', value: (row) => row.number },
   { header: 'Warehouse', value: (row) => row.warehouse },
+  { header: 'Bin', value: (row) => row.bin },
   { header: 'In', value: (row) => row.qtyIn },
   { header: 'Out', value: (row) => row.qtyOut },
   { header: 'Balance', value: (row) => row.balance },
@@ -48,6 +50,7 @@ function csvRows(report: StockLedgerExport): CsvRow[] {
     document: 'Opening balance',
     number: null,
     warehouse: '',
+    bin: '',
     qtyIn: '',
     qtyOut: '',
     balance: report.openingBalance,
@@ -59,6 +62,7 @@ function csvRows(report: StockLedgerExport): CsvRow[] {
       document: documentTypeLabel(row.documentType),
       number: row.documentNumber,
       warehouse: `${row.warehouseCode} ${row.warehouseName}`,
+      bin: row.binCode ?? '',
       qtyIn: row.qtyIn,
       qtyOut: row.qtyOut,
       balance: row.balance,

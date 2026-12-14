@@ -18,6 +18,7 @@ import { changedFields, createdFields, writeAudit } from '../../../core/audit/au
 import { AppError } from '../../../core/http/app-error.js';
 import type { ListPage } from '../../../core/list/list-page.js';
 import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js';
+import { assertStockBins, lineBinChecks, toBinRef } from '../../../core/stock/bin-rules.js';
 import { postStock, reverseStock } from '../../../core/stock/stock.service.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
@@ -27,7 +28,8 @@ import {
   assertDraft,
   assertLines,
   assertWarehouse,
-  storedQty,
+  lineSnapshot,
+  withBinKeys,
 } from '../stock-document-rules.js';
 import {
   adjustmentLinesOf,
@@ -88,6 +90,7 @@ function toAdjustment(row: AdjustmentHeaderRow, lines: AdjustmentLineRow[]): Sto
         uomCode: line.uomCode,
         uomDecimals: line.uomDecimals,
       },
+      bin: toBinRef(line),
       qty: line.qty,
       direction: line.direction,
     })),
@@ -107,7 +110,7 @@ function headerOf(input: AdjustmentHeaderValues): AdjustmentHeaderValues {
 function snapshot(header: AdjustmentHeaderValues, lines: readonly AdjustmentLineValues[]) {
   return {
     ...headerOf(header),
-    lines: lines.map((line) => `${line.direction} ${line.itemId} ${storedQty(line.qty)}`),
+    lines: lines.map((line) => `${line.direction} ${lineSnapshot(line)}`),
   };
 }
 
@@ -142,7 +145,8 @@ export function createAdjustment(
 ): Promise<StockAdjustment> {
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     await assertWarehouse(t, input.warehouseId);
-    await assertLines(t, input.lines);
+    await assertLines(t, withBinKeys(input.lines));
+    await assertStockBins(t, lineBinChecks(input.warehouseId, input.lines));
     const id = await insertAdjustment(t, headerOf(input), ctx.scope.userId);
     await replaceAdjustmentLines(t, id, input.lines);
     await writeAudit(t.tx, ctx.scope, {
@@ -166,7 +170,15 @@ export function updateAdjustmentDraft(
     assertDraft(before.status, 'edit', LABEL);
     const beforeLines = await adjustmentLinesOf(t, id);
     await assertWarehouse(t, input.warehouseId, before.warehouseId);
-    await assertLines(t, input.lines, new Set(beforeLines.map((line) => line.itemId)));
+    await assertLines(t, withBinKeys(input.lines), new Set(beforeLines.map((line) => line.itemId)));
+    await assertStockBins(
+      t,
+      lineBinChecks(
+        input.warehouseId,
+        input.lines,
+        beforeLines.map((line) => line.binId),
+      ),
+    );
 
     const changes = changedFields(snapshot(before, beforeLines), snapshot(input, input.lines));
     if (!changes) return toAdjustment(before, beforeLines);
@@ -206,7 +218,7 @@ export function postAdjustment(ctx: ServiceContext, id: string): Promise<StockAd
     // Posting is new stock work: the warehouse and every item must be active now, and the
     // one-line-per-item rule is checked again on what is actually posted.
     await assertWarehouse(t, document.warehouseId);
-    await assertLines(t, lines);
+    await assertLines(t, withBinKeys(lines));
 
     await postStock(t, {
       documentType: 'stockAdjustment',
@@ -216,6 +228,7 @@ export function postAdjustment(ctx: ServiceContext, id: string): Promise<StockAd
       lines: lines.map((line, index) => ({
         itemId: line.itemId,
         warehouseId: document.warehouseId,
+        binId: line.binId,
         qty: line.qty,
         direction: line.direction,
         lineId: line.id,

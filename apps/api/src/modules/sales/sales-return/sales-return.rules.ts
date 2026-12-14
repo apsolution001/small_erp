@@ -17,6 +17,7 @@
 import type { salesReturnInputSchema } from '@erp/shared';
 import type { z } from 'zod';
 import { fieldErrors, type FieldIssue } from '../../../core/http/app-error.js';
+import { assertStockBins, lineBinChecks } from '../../../core/stock/bin-rules.js';
 import { milliToDisplay, milliToNumeric, numericToMilli } from '../../../core/stock/quantity.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import { decimalsMessage, toScale, usedDecimals } from '../../masters/item/item.service.js';
@@ -136,6 +137,7 @@ const uniqueLineIds = (lines: readonly { deliveryChallanLineId: string }[]) => [
 export async function prepareSalesReturn(
   t: TenantTx,
   input: SalesReturnData,
+  savedBinIds: readonly (string | null)[] = [],
 ): Promise<PreparedSalesReturn> {
   const challan = await postedChallan(t, input.deliveryChallanId);
   const challanLines = await deliveryChallanLinesForReturn(
@@ -149,6 +151,8 @@ export async function prepareSalesReturn(
     challan.number ?? 'the delivery challan',
   );
   if (issues.length > 0) throw fieldErrors(issues);
+  // The goods go back into a bin of the challan's warehouse (required when it uses bins).
+  await assertStockBins(t, lineBinChecks(challan.warehouseId, input.lines, savedBinIds));
   return {
     header: {
       deliveryChallanId: challan.id,
@@ -164,6 +168,7 @@ export async function prepareSalesReturn(
       return {
         deliveryChallanLineId: challanLine.id,
         itemId: challanLine.itemId,
+        binId: line.binId,
         qty: toScale(line.qty, QUANTITY_SCALE),
       };
     }),

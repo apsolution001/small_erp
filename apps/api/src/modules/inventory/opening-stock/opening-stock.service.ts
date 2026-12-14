@@ -19,6 +19,7 @@ import { changedFields, createdFields, writeAudit } from '../../../core/audit/au
 import { AppError, fieldErrors, type FieldIssue } from '../../../core/http/app-error.js';
 import type { ListPage } from '../../../core/list/list-page.js';
 import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js';
+import { assertStockBins, lineBinChecks, toBinRef } from '../../../core/stock/bin-rules.js';
 import { postStock, reverseStock } from '../../../core/stock/stock.service.js';
 import type { RequestScope, ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
@@ -46,7 +47,8 @@ import {
   assertDraft,
   assertLines,
   assertWarehouse,
-  storedQty,
+  lineSnapshot,
+  withBinKeys,
 } from '../stock-document-rules.js';
 
 const ENTITY = 'openingStock';
@@ -58,7 +60,7 @@ export interface OpeningStockBody {
   documentDate: string;
   warehouseId: string;
   notes: string | null;
-  lines: { itemId: string; qty: string }[];
+  lines: { itemId: string; binId: string | null; qty: string }[];
 }
 
 export type OpeningStockRow = Omit<OpeningStock, 'lines'>;
@@ -91,21 +93,22 @@ function toOpeningStock(row: OpeningStockHeaderRow, lines: OpeningStockLineRow[]
         uomCode: line.uomCode,
         uomDecimals: line.uomDecimals,
       },
+      bin: toBinRef(line),
       qty: line.qty,
     })),
   };
 }
 
-/** What the audit trail records of a draft: header fields and `<item id> <qty>` per line. */
+/** What the audit trail records of a draft: header fields and one text per line. */
 function snapshot(
   header: { documentDate: string; warehouseId: string; notes: string | null },
-  lines: readonly { itemId: string; qty: string }[],
+  lines: readonly { itemId: string; binId: string | null; qty: string }[],
 ) {
   return {
     documentDate: header.documentDate,
     warehouseId: header.warehouseId,
     notes: header.notes,
-    lines: lines.map((line) => `${line.itemId} ${storedQty(line.qty)}`),
+    lines: lines.map(lineSnapshot),
   };
 }
 
@@ -145,7 +148,8 @@ export async function createOpeningStockIn(
   input: OpeningStockBody,
 ): Promise<string> {
   await assertWarehouse(t, input.warehouseId);
-  await assertLines(t, input.lines);
+  await assertLines(t, withBinKeys(input.lines));
+  await assertStockBins(t, lineBinChecks(input.warehouseId, input.lines));
   const header = {
     documentDate: input.documentDate,
     warehouseId: input.warehouseId,
@@ -182,7 +186,15 @@ export function updateOpeningStockDraft(
     assertDraft(before.status, 'edit', LABEL);
     const beforeLines = await openingStockLinesOf(t, id);
     await assertWarehouse(t, input.warehouseId, before.warehouseId);
-    await assertLines(t, input.lines, new Set(beforeLines.map((line) => line.itemId)));
+    await assertLines(t, withBinKeys(input.lines), new Set(beforeLines.map((line) => line.itemId)));
+    await assertStockBins(
+      t,
+      lineBinChecks(
+        input.warehouseId,
+        input.lines,
+        beforeLines.map((line) => line.binId),
+      ),
+    );
 
     const header = {
       documentDate: input.documentDate,
@@ -266,7 +278,7 @@ export async function postOpeningStockIn(
   const lines = await openingStockLinesOf(t, id);
   // Posting is new stock work: the warehouse and every item must be active now.
   await assertWarehouse(t, document.warehouseId);
-  await assertLines(t, lines);
+  await assertLines(t, withBinKeys(lines));
 
   await postStock(t, {
     documentType: 'openingStock',
@@ -276,6 +288,7 @@ export async function postOpeningStockIn(
     lines: lines.map((line, index) => ({
       itemId: line.itemId,
       warehouseId: document.warehouseId,
+      binId: line.binId,
       qty: line.qty,
       direction: 'IN',
       lineId: line.id,

@@ -14,6 +14,7 @@ import {
 } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import {
+  bins,
   items,
   stockAdjustmentLines,
   stockAdjustments,
@@ -34,6 +35,7 @@ export interface AdjustmentHeaderValues {
 
 export interface AdjustmentLineValues {
   itemId: string;
+  binId: string | null;
   /** Positive decimal text (`"12.5"`). */
   qty: string;
   direction: AdjustmentDirection;
@@ -59,6 +61,9 @@ export interface AdjustmentLineRow {
   itemName: string;
   uomCode: string;
   uomDecimals: number;
+  binId: string | null;
+  binCode: string | null;
+  binName: string | null;
   /** `numeric(15,3)` text (`"12.500"`). */
   qty: string;
   direction: AdjustmentDirection;
@@ -194,6 +199,9 @@ export function adjustmentLinesOf(t: TenantTx, documentId: string): Promise<Adju
       itemName: items.name,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
+      binId: stockAdjustmentLines.binId,
+      binCode: bins.code,
+      binName: bins.name,
       qty: stockAdjustmentLines.qty,
       // `stock_adjustment_lines_direction_ck` keeps it IN or OUT.
       direction: sql<AdjustmentDirection>`${stockAdjustmentLines.direction}`,
@@ -207,6 +215,13 @@ export function adjustmentLinesOf(t: TenantTx, documentId: string): Promise<Adju
       ),
     )
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, items.companyId)))
+    .leftJoin(
+      bins,
+      and(
+        eq(bins.id, stockAdjustmentLines.binId),
+        eq(bins.companyId, stockAdjustmentLines.companyId),
+      ),
+    )
     .where(
       and(
         eq(stockAdjustmentLines.companyId, t.companyId),
@@ -262,6 +277,7 @@ export async function replaceAdjustmentLines(
       documentId,
       lineNo: index + 1,
       itemId: line.itemId,
+      binId: line.binId,
       qty: line.qty,
       direction: line.direction,
     })),

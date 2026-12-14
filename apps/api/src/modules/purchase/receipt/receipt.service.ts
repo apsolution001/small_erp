@@ -39,6 +39,7 @@ import {
   numericToMilli,
   quantityToMilli,
 } from '../../../core/stock/quantity.js';
+import { assertStockBins, lineBinChecks, toBinRef } from '../../../core/stock/bin-rules.js';
 import { postStock, reverseStock } from '../../../core/stock/stock.service.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
@@ -101,6 +102,7 @@ export interface GoodsReceiptReturnable {
   lines: {
     goodsReceiptLineId: string;
     item: GoodsReceipt['lines'][number]['item'];
+    bin: GoodsReceipt['lines'][number]['bin'];
     returnableQty: string;
   }[];
 }
@@ -159,6 +161,7 @@ export function toGoodsReceipt(
       id: line.id,
       lineNo: line.lineNo,
       item: itemRefOf(line),
+      bin: toBinRef(line),
       qty: line.qty,
       returnedQty: line.returnedQty,
       purchaseOrderLineId: line.purchaseOrderLineId,
@@ -182,7 +185,8 @@ async function reload(t: TenantTx, id: string): Promise<GoodsReceipt> {
 
 function lineAudit(line: GoodsReceiptLineValues): string {
   const order = line.purchaseOrderLineId === null ? '' : ` (PO line ${line.purchaseOrderLineId})`;
-  return `${line.itemId} ${line.qty}${order}`;
+  const bin = line.binId === null ? '' : ` @${line.binId}`;
+  return `${line.itemId} ${line.qty}${bin}${order}`;
 }
 
 function auditSnapshot(header: GoodsReceiptHeaderValues, lines: readonly GoodsReceiptLineValues[]) {
@@ -318,12 +322,14 @@ interface SavedDraft {
   supplierId: string;
   warehouseId: string;
   itemIds: ReadonlySet<string>;
+  binIds: readonly (string | null)[];
 }
 
 /** Validates a draft save; ONE `validation_failed` lists every bad field. */
 async function prepare(t: TenantTx, input: GoodsReceiptValues, saved: SavedDraft | null) {
   const lines: GoodsReceiptLineValues[] = input.lines.map((line) => ({
     itemId: line.itemId,
+    binId: line.binId,
     qty: toScale(line.qty, QTY_SCALE),
     purchaseOrderLineId: line.purchaseOrderLineId,
   }));
@@ -345,6 +351,7 @@ async function prepare(t: TenantTx, input: GoodsReceiptValues, saved: SavedDraft
     issues.push(...(await purchaseOrderIssues(t, input, lines)));
   }
   throwIssues(issues);
+  await assertStockBins(t, lineBinChecks(input.warehouseId, lines, saved?.binIds));
   const header: GoodsReceiptHeaderValues = {
     supplierId: input.supplierId,
     purchaseOrderId: input.purchaseOrderId,
@@ -445,6 +452,7 @@ export function getGoodsReceiptReturnable(
               {
                 goodsReceiptLineId: line.id,
                 item: itemRefOf(line),
+                bin: toBinRef(line),
                 returnableQty: milliToNumeric(returnable),
               },
             ]
@@ -486,6 +494,7 @@ export function updateGoodsReceipt(
       supplierId: before.supplierId,
       warehouseId: before.warehouseId,
       itemIds: new Set(beforeLines.map((line) => line.itemId)),
+      binIds: beforeLines.map((line) => line.binId),
     });
     const changes = changedFields(
       savedSnapshot(before, beforeLines),
@@ -542,6 +551,7 @@ export function postGoodsReceipt(ctx: ServiceContext, id: string): Promise<Goods
       lines: lines.map((line, index) => ({
         itemId: line.itemId,
         warehouseId: before.warehouseId,
+        binId: line.binId,
         qty: line.qty,
         direction: 'IN',
         lineId: line.id,

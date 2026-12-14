@@ -2,7 +2,8 @@
  * Stock Ledger report (read only; contract `stockLedgerQuerySchema` / `stockLedgerResponseSchema`):
  * - one item is required; it must be an item of the session's company (any status: history of an
  *   inactive item stays readable). Unknown or another company's item → field error on `itemId`;
- * - optional warehouse (same rule, field error on `warehouseId`) and date range (`dateFrom` after
+ * - optional warehouse (same rule, field error on `warehouseId`), bin (a bin of that warehouse,
+ *   field error on `binId`) and date range (`dateFrom` after
  *   `dateTo` → field error on `dateTo`);
  * - `openingBalance` = balance of the item (+ warehouse) before `dateFrom` (0 without one); each
  *   row's `balance` is the running balance after it (see `stock-ledger.repo.ts`);
@@ -13,7 +14,9 @@ import { writeAudit } from '../../../core/audit/audit.js';
 import { fieldErrors, type FieldIssue } from '../../../core/http/app-error.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
+import { toBinRef } from '../../../core/stock/bin-rules.js';
 import { findWarehouseReference } from '../../masters/warehouse/warehouse.repo.js';
+import { findBin } from '../bin/bin.repo.js';
 import { assertDateRange } from '../stock-document-rules.js';
 import {
   allLedgerRows,
@@ -34,6 +37,7 @@ export interface StockLedgerRowAnswer {
   documentId: string;
   documentNumber: string | null;
   warehouse: { id: string; code: string; name: string };
+  bin: { id: string; code: string; name: string } | null;
   qtyIn: string;
   qtyOut: string;
   balance: string;
@@ -70,13 +74,23 @@ function toRowAnswer(row: StockLedgerRow): StockLedgerRowAnswer {
     documentId: row.documentId,
     documentNumber: row.documentNumber,
     warehouse: { id: row.warehouseId, code: row.warehouseCode, name: row.warehouseName },
+    bin: toBinRef(row),
     qtyIn: row.qtyIn,
     qtyOut: row.qtyOut,
     balance: row.balance,
   };
 }
 
-/** The item (and warehouse, when given) must belong to the company; checked in one pass. */
+/** A bin filter needs its warehouse: the bin must be one of that warehouse (in the company). */
+async function binOfWarehouse(t: TenantTx, filter: StockLedgerFilter): Promise<boolean> {
+  if (filter.binId === undefined || filter.warehouseId === undefined) return false;
+  const bin = await findBin(t, filter.binId);
+  return bin?.warehouseId === filter.warehouseId;
+}
+
+/**
+ * The item (and warehouse / bin, when given) must belong to the company; checked in one pass.
+ */
 async function checkedItem(t: TenantTx, filter: StockLedgerFilter): Promise<LedgerItem> {
   const item = await findLedgerItem(t, filter.itemId);
   const warehouse =
@@ -96,6 +110,13 @@ async function checkedItem(t: TenantTx, filter: StockLedgerFilter): Promise<Ledg
       message: 'Warehouse not found. Choose one from the list.',
     });
   }
+  if (filter.binId !== undefined && !(await binOfWarehouse(t, filter))) {
+    issues.push({
+      path: 'binId',
+      code: 'reference_not_found',
+      message: 'Bin not found in this warehouse. Choose one from the list.',
+    });
+  }
   if (!item || issues.length > 0) throw fieldErrors(issues);
   return item;
 }
@@ -104,6 +125,7 @@ function filterOf(query: StockLedgerExportQuery): StockLedgerFilter {
   return {
     itemId: query.itemId,
     warehouseId: query.warehouseId,
+    binId: query.binId,
     dateFrom: query.dateFrom,
     dateTo: query.dateTo,
   };
@@ -140,6 +162,7 @@ export function exportStockLedger(
         filters: {
           itemId: query.itemId,
           warehouseId: query.warehouseId ?? null,
+          binId: query.binId ?? null,
           dateFrom: query.dateFrom ?? null,
           dateTo: query.dateTo ?? null,
           dir: query.dir,

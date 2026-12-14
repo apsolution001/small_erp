@@ -6,6 +6,7 @@
  */
 import { and, asc, count, eq, gte, lte, ne, sql, type SQL } from 'drizzle-orm';
 import {
+  bins,
   customers,
   deliveryChallanLines,
   deliveryChallans,
@@ -60,6 +61,9 @@ export interface DeliveryChallanLineRow {
   itemName: string;
   uomCode: string;
   uomDecimals: number;
+  binId: string | null;
+  binCode: string | null;
+  binName: string | null;
   qty: string;
   returnedQty: string;
   salesOrderLineId: string | null;
@@ -77,6 +81,7 @@ export interface DeliveryChallanHeaderValues {
 
 export interface DeliveryChallanLineValues {
   itemId: string;
+  binId: string | null;
   qty: string;
   salesOrderLineId: string | null;
 }
@@ -223,6 +228,9 @@ export function findDeliveryChallanLines(
       itemName: items.name,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
+      binId: deliveryChallanLines.binId,
+      binCode: bins.code,
+      binName: bins.name,
       qty: deliveryChallanLines.qty,
       returnedQty: deliveryChallanLines.returnedQty,
       salesOrderLineId: deliveryChallanLines.salesOrderLineId,
@@ -233,6 +241,7 @@ export function findDeliveryChallanLines(
       and(eq(items.id, deliveryChallanLines.itemId), eq(items.companyId, t.companyId)),
     )
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .leftJoin(bins, and(eq(bins.id, deliveryChallanLines.binId), eq(bins.companyId, t.companyId)))
     .where(
       and(
         eq(deliveryChallanLines.companyId, t.companyId),
@@ -292,6 +301,7 @@ export async function replaceDeliveryChallanLines(
       documentId,
       lineNo: index + 1,
       itemId: line.itemId,
+      binId: line.binId,
       qty: line.qty,
       salesOrderLineId: line.salesOrderLineId,
     })),

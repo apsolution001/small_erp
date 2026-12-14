@@ -16,6 +16,7 @@ import {
 } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import {
+  bins,
   items,
   productionEntries,
   productionEntryLines,
@@ -38,6 +39,7 @@ export interface ProductionHeaderValues {
 export interface ProductionLineValues {
   kind: ProductionLineKind;
   itemId: string;
+  binId: string | null;
   /** Positive decimal text (`"12.5"`). */
   qty: string;
 }
@@ -66,6 +68,9 @@ export interface ProductionLineRow {
   itemName: string;
   uomCode: string;
   uomDecimals: number;
+  binId: string | null;
+  binCode: string | null;
+  binName: string | null;
   /** `numeric(15,3)` text (`"12.500"`). */
   qty: string;
 }
@@ -236,6 +241,9 @@ export function productionLinesOf(
       itemName: items.name,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
+      binId: productionEntryLines.binId,
+      binCode: bins.code,
+      binName: bins.name,
       qty: productionEntryLines.qty,
     })
     .from(productionEntryLines)
@@ -247,6 +255,13 @@ export function productionLinesOf(
       ),
     )
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, items.companyId)))
+    .leftJoin(
+      bins,
+      and(
+        eq(bins.id, productionEntryLines.binId),
+        eq(bins.companyId, productionEntryLines.companyId),
+      ),
+    )
     .where(
       and(
         eq(productionEntryLines.companyId, t.companyId),
@@ -315,6 +330,7 @@ export async function replaceProductionLines(
         kind: line.kind,
         lineNo: next[line.kind],
         itemId: line.itemId,
+        binId: line.binId,
         qty: line.qty,
       };
     }),

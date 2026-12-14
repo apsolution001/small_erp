@@ -4,6 +4,7 @@
  */
 import { and, asc, count, eq, gte, lte, sql, type SQL } from 'drizzle-orm';
 import {
+  bins,
   goodsReceipts,
   items,
   purchaseReturnLines,
@@ -53,6 +54,7 @@ export interface ReturnHeaderValues {
 export interface ReturnLineValues {
   goodsReceiptLineId: string;
   itemId: string;
+  binId: string | null;
   /** `numeric(15,3)` text. */
   qty: string;
 }
@@ -80,6 +82,8 @@ export interface ReturnLineRow extends ReturnLineValues {
   itemName: string;
   uomCode: string;
   uomDecimals: number;
+  binCode: string | null;
+  binName: string | null;
 }
 
 const columns = {
@@ -204,6 +208,9 @@ export function returnLines(t: TenantTx, returnId: string): Promise<ReturnLineRo
       itemName: items.name,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
+      binId: purchaseReturnLines.binId,
+      binCode: bins.code,
+      binName: bins.name,
       qty: purchaseReturnLines.qty,
     })
     .from(purchaseReturnLines)
@@ -212,6 +219,7 @@ export function returnLines(t: TenantTx, returnId: string): Promise<ReturnLineRo
       and(eq(items.id, purchaseReturnLines.itemId), eq(items.companyId, t.companyId)),
     )
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .leftJoin(bins, and(eq(bins.id, purchaseReturnLines.binId), eq(bins.companyId, t.companyId)))
     .where(
       and(
         eq(purchaseReturnLines.companyId, t.companyId),

@@ -7,7 +7,8 @@
  *   refuses an inactive item or warehouse as well);
  * - a quantity may not use more decimals than the item's unit allows (`NOS` → none);
  * - one line per item (owner, 2026-12-09): opening stock is one start balance per item, and an
- *   adjustment may not net a remove against an add of the same item;
+ *   adjustment may not net a remove against an add of the same item. With bins, one line per item
+ *   AND bin (an item may sit in several bins);
  * - the life-cycle guards and their messages.
  *
  * Used by `opening-stock/`, `adjustment/` and `stock-ledger/` (the nearest common parent).
@@ -30,6 +31,16 @@ export const QUANTITY_SCALE = 3;
 export interface QtyLine {
   itemId: string;
   qty: string;
+  /**
+   * The line's place inside the warehouse (its bin, or both bins of a transfer line). One line per
+   * item AND place: in a warehouse with bins the same item may sit on one line per bin.
+   */
+  binKey?: string | null;
+}
+
+/** The bins of a line as the `binKey` of `assertLines`. */
+export function binKeyOf(...binIds: (string | null | undefined)[]): string | null {
+  return binIds.some((id) => id != null) ? binIds.map((id) => id ?? '-').join('>') : null;
 }
 
 interface LineItem {
@@ -102,14 +113,19 @@ export async function assertLines(
     const item = found.get(line.itemId);
     if (!item) throw new Error(`Line item ${line.itemId} vanished after its reference check`);
     const path = `lines.${String(index)}`;
-    const first = firstLine.get(line.itemId);
+    const binKey = line.binKey ?? null;
+    const key = binKey === null ? line.itemId : `${line.itemId}@${binKey}`;
+    const first = firstLine.get(key);
     if (first === undefined) {
-      firstLine.set(line.itemId, index);
+      firstLine.set(key, index);
     } else {
       issues.push({
         path: `${path}.itemId`,
         code: 'duplicate_item',
-        message: `${item.code} is already on line ${String(first + 1)}. Use one line per item.`,
+        message:
+          binKey === null
+            ? `${item.code} is already on line ${String(first + 1)}. Use one line per item.`
+            : `${item.code} is already on line ${String(first + 1)} with the same bin. Use one line per item and bin.`,
       });
     }
     if (usedDecimals(line.qty) > item.uomDecimals) {
@@ -121,6 +137,19 @@ export async function assertLines(
     }
   });
   if (issues.length > 0) throw fieldErrors(issues);
+}
+
+/** Lines with their one-bin `binKey` (opening stock, adjustment, production). */
+export function withBinKeys<L extends { binId: string | null }>(
+  lines: readonly L[],
+): (L & { binKey: string | null })[] {
+  return lines.map((line) => ({ ...line, binKey: binKeyOf(line.binId) }));
+}
+
+/** A line in the audit trail: `<item id> <qty>`, plus ` @<bin id>` when it has a bin. */
+export function lineSnapshot(line: { itemId: string; binId: string | null; qty: string }): string {
+  const text = `${line.itemId} ${storedQty(line.qty)}`;
+  return line.binId === null ? text : `${text} @${line.binId}`;
 }
 
 /** A quantity in the stored form (`"5"` → `"5.000"`), so saved and typed values compare equal. */

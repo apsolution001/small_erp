@@ -6,6 +6,7 @@
  */
 import { and, asc, count, eq, gte, lte, ne, sql, type SQL } from 'drizzle-orm';
 import {
+  bins,
   goodsReceiptLines,
   goodsReceipts,
   items,
@@ -58,6 +59,9 @@ export interface GoodsReceiptLineRow {
   itemName: string;
   uomCode: string;
   uomDecimals: number;
+  binId: string | null;
+  binCode: string | null;
+  binName: string | null;
   qty: string;
   returnedQty: string;
   purchaseOrderLineId: string | null;
@@ -74,6 +78,7 @@ export interface GoodsReceiptHeaderValues {
 
 export interface GoodsReceiptLineValues {
   itemId: string;
+  binId: string | null;
   qty: string;
   purchaseOrderLineId: string | null;
 }
@@ -222,6 +227,9 @@ export function findGoodsReceiptLines(
       itemName: items.name,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
+      binId: goodsReceiptLines.binId,
+      binCode: bins.code,
+      binName: bins.name,
       qty: goodsReceiptLines.qty,
       returnedQty: goodsReceiptLines.returnedQty,
       purchaseOrderLineId: goodsReceiptLines.purchaseOrderLineId,
@@ -229,6 +237,7 @@ export function findGoodsReceiptLines(
     .from(goodsReceiptLines)
     .innerJoin(items, and(eq(items.id, goodsReceiptLines.itemId), eq(items.companyId, t.companyId)))
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .leftJoin(bins, and(eq(bins.id, goodsReceiptLines.binId), eq(bins.companyId, t.companyId)))
     .where(
       and(
         eq(goodsReceiptLines.companyId, t.companyId),
@@ -288,6 +297,7 @@ export async function replaceGoodsReceiptLines(
       documentId,
       lineNo: index + 1,
       itemId: line.itemId,
+      binId: line.binId,
       qty: line.qty,
       purchaseOrderLineId: line.purchaseOrderLineId,
     })),

@@ -5,7 +5,9 @@
  *   on `code`;
  * - an inactive warehouse is "do not use for new work": never deleted, refused when newly selected
  *   (`findWarehouseReference` + `assertActiveReferences`), still shown by name on old records;
- * - another company's id is simply "not found" (404).
+ * - another company's id is simply "not found" (404);
+ * - "Uses bins" turns on only while the warehouse is empty, and off only while its bins are
+ *   empty (`assertBinSwitch`).
  */
 import type { OptionsResponse, Warehouse } from '@erp/shared';
 import { changedFields, createdFields, writeAudit } from '../../../core/audit/audit.js';
@@ -23,6 +25,7 @@ import {
   updateWarehouse,
   WAREHOUSE_CODE_UNIQUE,
   warehouseOptions,
+  warehouseStockState,
   type WarehouseRow,
   type WarehouseSort,
   type WarehouseValues,
@@ -37,6 +40,7 @@ export function toWarehouse(row: WarehouseRow): Warehouse {
     code: row.code,
     name: row.name,
     address: row.address,
+    usesBins: row.usesBins,
     isActive: row.isActive,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -60,6 +64,34 @@ async function savingCode<T>(code: string, work: () => Promise<T>): Promise<T> {
   } catch (error) {
     if (isUniqueViolation(error, WAREHOUSE_CODE_UNIQUE)) throw duplicateCode(code);
     throw error;
+  }
+}
+
+/**
+ * "Uses bins" (ERP standard): on only while the warehouse holds no stock (its stock has no bin to
+ * sit in), off only while none of its bins holds stock. Called with the warehouse row locked.
+ */
+async function assertBinSwitch(t: TenantTx, id: string, usesBins: boolean): Promise<void> {
+  const state = await warehouseStockState(t, id);
+  if (usesBins && state.hasStock) {
+    throw fieldErrors([
+      {
+        path: 'usesBins',
+        code: 'warehouse_has_stock',
+        message:
+          'This warehouse holds stock. Bins can be turned on only while it is empty: move the stock out first.',
+      },
+    ]);
+  }
+  if (!usesBins && state.hasBinStock) {
+    throw fieldErrors([
+      {
+        path: 'usesBins',
+        code: 'bins_have_stock',
+        message:
+          'Bins of this warehouse hold stock. Bins can be turned off only while they are empty.',
+      },
+    ]);
   }
 }
 
@@ -104,7 +136,12 @@ export function createWarehouse(ctx: ServiceContext, input: WarehouseValues): Pr
         action: 'masters.warehouse.create',
         entityType: ENTITY,
         entityId: row.id,
-        changes: createdFields({ code: row.code, name: row.name, address: row.address }),
+        changes: createdFields({
+          code: row.code,
+          name: row.name,
+          address: row.address,
+          usesBins: row.usesBins,
+        }),
       });
       return toWarehouse(row);
     }),
@@ -121,6 +158,7 @@ export function updateWarehouseRecord(
       const before = await existing(t, id);
       const changes = changedFields(before, input);
       if (!changes) return toWarehouse(before);
+      if (before.usesBins !== input.usesBins) await assertBinSwitch(t, id, input.usesBins);
       const row = await updateWarehouse(t, id, input, ctx.scope.userId);
       await writeAudit(t.tx, ctx.scope, {
         action: 'masters.warehouse.update',

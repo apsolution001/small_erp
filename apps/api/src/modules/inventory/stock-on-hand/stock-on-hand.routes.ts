@@ -25,6 +25,7 @@ const CSV_COLUMNS: readonly CsvColumn<StockOnHandRow>[] = [
   { header: 'Item name', value: (row) => row.itemName },
   { header: 'Item type', value: (row) => ITEM_TYPES[row.itemType] },
   { header: 'Warehouse', value: (row) => `${row.warehouseCode} ${row.warehouseName}` },
+  { header: 'Bin', value: (row) => row.binCode },
   { header: 'Quantity', value: (row) => row.qty },
   { header: 'Unit', value: (row) => row.uomCode },
   { header: 'Reorder level', value: (row) => row.reorderLevel },
