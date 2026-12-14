@@ -28,5 +28,6 @@ export * from './sales/sales-invoice.js';
 export * from './sales/sales-return.js';
 export * from './production/production.js';
 export * from './accounts/payment.js';
+export * from './accounts/receipt.js';
 export * from './accounts/reports.js';
 export * from './imports/excel-import.js';

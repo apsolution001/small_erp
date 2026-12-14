@@ -12,6 +12,7 @@ import {
   UrlFilterCombobox,
 } from '@/components/document/DocumentListFilters';
 import { DocumentStatusBadge } from '@/components/document/DocumentStatusBadge';
+import { PaymentStatusBadge } from '@/components/document/PaymentStatusBadge';
 import { useDocumentList } from '@/components/document/use-document-list';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { serverFormErrors } from '@/core/forms/server-errors';
@@ -60,6 +61,18 @@ const COLUMNS = column.columns([
     header: 'Grand total',
     cell: (info) => formatAmount(info.getValue()),
     meta: { align: 'end' },
+  }),
+  column.accessor('balance', {
+    header: 'Balance',
+    cell: (info) => (info.row.original.status === 'POSTED' ? formatAmount(info.getValue()) : ''),
+    meta: { align: 'end' },
+  }),
+  column.accessor('paymentStatus', {
+    header: 'Payment',
+    cell: (info) =>
+      info.row.original.status === 'POSTED' ? (
+        <PaymentStatusBadge status={info.getValue()} />
+      ) : null,
   }),
 ]);
 

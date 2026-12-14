@@ -6,11 +6,12 @@
  *                                                   → useReport (party required: nothing without)
  *   GET /accounts/ledger/export?<same filters>      → useExport
  *
- * Suppliers only for now (`REPORT_PARTY_TYPES`); the customer tab joins with Sales.
+ * Suppliers or customers (`partyType`, kept in the URL; suppliers when absent).
  */
 import { partyLedgerQuerySchema, partyLedgerResponseSchema } from '@erp/shared';
 import type { ListConfig } from '@/components/data-table/list-state';
 import { DATE_RANGE_FILTERS, isUuid } from '@/components/document/document-list';
+import { isReportPartyType } from '../party-sides';
 import { createAccountsReportApi } from '../report-api';
 
 export const partyLedgerApi = createAccountsReportApi({
@@ -27,12 +28,16 @@ export const PARTY_LEDGER_LIST: ListConfig<LedgerSort> = {
   sortable: partyLedgerQuerySchema.shape.sort.unwrap().options,
 };
 
-/** Filters kept in the URL: the party (required) and the date range. */
-export const PARTY_LEDGER_URL_FILTERS = { partyId: isUuid, ...DATE_RANGE_FILTERS };
+/** Filters kept in the URL: the party type, the party (required) and the date range. */
+export const PARTY_LEDGER_URL_FILTERS = {
+  partyType: isReportPartyType,
+  partyId: isUuid,
+  ...DATE_RANGE_FILTERS,
+};
 
 export const partyLedgerPaths = {
   page: '/accounts/ledger',
-  /** The ledger of one supplier (supplier View page, outstanding rows). */
-  forSupplier: (supplierId: string) =>
-    `/accounts/ledger?${new URLSearchParams({ partyId: supplierId }).toString()}`,
+  /** The ledger of one party (outstanding rows). */
+  forParty: (partyType: 'SUPPLIER' | 'CUSTOMER', partyId: string) =>
+    `/accounts/ledger?${new URLSearchParams({ partyType, partyId }).toString()}`,
 };

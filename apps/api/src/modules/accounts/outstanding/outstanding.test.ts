@@ -160,6 +160,24 @@ describe.skipIf(testDatabaseUrl() === null)('outstanding payable (needs the test
     expect(fieldsOf(unknown).map((f) => f.path)).toEqual(['partyId']);
   });
 
+  it('as of a past date: later bills are left out, later payments and advances not counted', async () => {
+    const answer = await outstanding('asOf=2026-11-30');
+    // Bill a (dated 2026-12-01) did not exist yet; the payments of 2026-12-01 / 12-02 / 12-10
+    // were not made yet, so the opening balance, c and e are fully open and nothing is on account.
+    expect(answer.items.map((row) => [row.entryType, row.number, row.paid, row.balance])).toEqual([
+      ['OPENING', null, '0.00', '5000.00'],
+      ['PURCHASE_BILL', numbers.e, '0.00', '1180.00'],
+      ['PURCHASE_BILL', numbers.d, '0.00', '1180.00'],
+      ['PURCHASE_BILL', numbers.b, '0.00', '1180.00'],
+      ['PURCHASE_BILL', numbers.c, '0.00', '1180.00'],
+    ]);
+    expect(answer.items.some((row) => row.number === numbers.a)).toBe(false);
+    expect(answer.parties).toEqual([
+      expect.objectContaining({ balance: '9720.00', onAccount: '0.00', net: '9720.00' }),
+    ]);
+    expect(answer.totals).toMatchObject({ balance: '9720.00', onAccount: '0.00' });
+  });
+
   it('defaults the ageing date to today in India', async () => {
     const response = await admin.browser.get(OUTSTANDING);
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());

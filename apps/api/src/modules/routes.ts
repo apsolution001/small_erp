@@ -24,6 +24,7 @@ import { stockOnHandRoutes } from './inventory/stock-on-hand/stock-on-hand.route
 import { lowStockRoutes } from './inventory/low-stock/low-stock.routes.js';
 import { dailyProductionRoutes } from './production/daily-production/daily-production.routes.js';
 import { paymentRoutes } from './accounts/payment/payment.routes.js';
+import { receiptRoutes } from './accounts/receipt/receipt.routes.js';
 import { partyLedgerRoutes } from './accounts/ledger/ledger.routes.js';
 import { outstandingRoutes } from './accounts/outstanding/outstanding.routes.js';
 import { gstTdsRoutes } from './accounts/gst-tds/gst-tds.routes.js';
@@ -83,6 +84,7 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   await app.register(projectRoutes);
   // Accounts
   await app.register(paymentRoutes);
+  await app.register(receiptRoutes);
   await app.register(partyLedgerRoutes);
   await app.register(outstandingRoutes);
   await app.register(gstTdsRoutes);

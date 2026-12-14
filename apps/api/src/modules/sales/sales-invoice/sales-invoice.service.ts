@@ -1,18 +1,27 @@
 /**
  * Sales invoice service: draft CRUD, post (INV number) and cancel. An invoice moves NO stock (the
- * goods left on their delivery challans) and posts nothing to accounts yet (customer outstanding
- * comes with the Accounts module). Rules: `sales-invoice.rules.ts`. Life cycle (`core/documents.ts`):
+ * goods left on their delivery challans). Posted invoices are what the customer owes: receipts
+ * (accounts/receipt) settle them through `paid_amount`, and the party ledger / outstanding read
+ * them. Rules: `sales-invoice.rules.ts`. Life cycle (`core/documents.ts`):
  *
  *   DRAFT     — create, edit (full input), delete; no number
  *   POSTED    — number `INV-MMYY-NNNN` from the document date; never edited
- *   CANCELLED — from POSTED only (a draft is deleted instead); its challan quantities can then be
- *               invoiced again
+ *   CANCELLED — from POSTED only (a draft is deleted instead), and not while a receipt that is not
+ *               cancelled settles it (`assertInvoiceHasNoReceipts`); its challan quantities can
+ *               then be invoiced again
  *
  * Every action runs in ONE tenant transaction with its audit row; the invoice row is locked
  * (`FOR UPDATE`) first, so an edit, a post and a cancel of the same invoice queue instead of
  * racing. Another company's id is "not found" (404).
  */
-import { documentStatusSchema, taxModeSchema, type SalesInvoice } from '@erp/shared';
+import {
+  billPaymentStatus,
+  documentStatusSchema,
+  paiseToMoney,
+  taxModeSchema,
+  toPaise,
+  type SalesInvoice,
+} from '@erp/shared';
 import {
   changedFields,
   createdFields,
@@ -24,6 +33,7 @@ import { EXPORT_BATCH_SIZE, type ListPage } from '../../../core/list/list-page.j
 import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
+import { assertInvoiceHasNoReceipts } from '../../accounts/receipt/receipt-guards.js';
 import { pricedLineAudit } from '../../documents/document-lines.js';
 import {
   isoOrNull,
@@ -98,6 +108,9 @@ function toInvoiceRow(row: InvoiceHeaderRow, challans: readonly ChallanLink[]): 
     sgstTotal: row.sgstTotal,
     igstTotal: row.igstTotal,
     grandTotal: row.grandTotal,
+    paidAmount: row.paidAmount,
+    balance: paiseToMoney(toPaise(row.grandTotal) - toPaise(row.paidAmount)),
+    paymentStatus: billPaymentStatus(row.grandTotal, row.paidAmount),
   };
 }
 
@@ -351,6 +364,7 @@ export function cancelInvoice(ctx: ServiceContext, id: string): Promise<SalesInv
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const { row } = await locked(t, id);
     requirePostedToCancel(row.status, LABEL);
+    await assertInvoiceHasNoReceipts(t, id);
     await markInvoiceCancelled(t, id, ctx.scope.userId);
     await audit(t, ctx, {
       action: 'sales.invoice.cancel',

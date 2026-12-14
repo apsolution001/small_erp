@@ -65,6 +65,8 @@ export interface InvoiceHeaderRow extends InvoiceHeaderValues {
   customerStateCode: string;
   salesOrderNumber: string | null;
   paymentTermName: string | null;
+  /** Settled by posted receipts (accounts/receipt); never written by an invoice save. */
+  paidAmount: string;
 }
 
 export interface InvoiceLineRow {
@@ -135,6 +137,7 @@ const headerColumns = {
   sgstTotal: salesInvoices.sgstTotal,
   igstTotal: salesInvoices.igstTotal,
   grandTotal: salesInvoices.grandTotal,
+  paidAmount: salesInvoices.paidAmount,
 };
 
 const inCompany = (t: TenantTx) => eq(salesInvoices.companyId, t.companyId);

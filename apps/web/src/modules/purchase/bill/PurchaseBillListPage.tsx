@@ -25,7 +25,7 @@ import {
   purchaseBillPaths,
   type PurchaseBillRow,
 } from './bill.api';
-import { BillPaymentBadge } from './BillPaymentBadge';
+import { PaymentStatusBadge } from '@/components/document/PaymentStatusBadge';
 
 const column = dataTableColumnHelper<PurchaseBillRow>();
 // Column ids are the server's sort names (number, documentDate, dueDate, grandTotal).
@@ -67,7 +67,9 @@ const COLUMNS = column.columns([
   column.accessor('paymentStatus', {
     header: 'Payment',
     cell: (info) =>
-      info.row.original.status === 'POSTED' ? <BillPaymentBadge status={info.getValue()} /> : null,
+      info.row.original.status === 'POSTED' ? (
+        <PaymentStatusBadge status={info.getValue()} />
+      ) : null,
   }),
 ]);
 

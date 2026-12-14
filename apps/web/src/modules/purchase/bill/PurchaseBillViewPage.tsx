@@ -24,7 +24,7 @@ import { Can } from '@/core/permissions/Can';
 import { purchaseOrderPaths } from '../order/order.api';
 import { goodsReceiptPaths } from '../receipt/receipt.api';
 import { purchaseBillApi, purchaseBillPaths } from './bill.api';
-import { BillPaymentBadge } from './BillPaymentBadge';
+import { PaymentStatusBadge } from '@/components/document/PaymentStatusBadge';
 
 const LINK_CLASS = 'underline underline-offset-4';
 
@@ -91,7 +91,7 @@ export function PurchaseBillViewPage() {
             {bill.status === 'POSTED' && (
               <>
                 <DetailItem label="Payment">
-                  <BillPaymentBadge status={bill.paymentStatus} />
+                  <PaymentStatusBadge status={bill.paymentStatus} />
                 </DetailItem>
                 <DetailItem label="Paid">{formatAmount(bill.paidAmount)}</DetailItem>
                 <DetailItem label="Balance">{formatAmount(bill.balance)}</DetailItem>

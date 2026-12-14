@@ -20,6 +20,7 @@ import { stockOnHandRoutes } from '@/modules/inventory/stock-on-hand/stock-on-ha
 import { lowStockRoutes } from '@/modules/inventory/low-stock/low-stock.routes';
 import { dailyProductionRoutes } from '@/modules/production/daily-production/daily-production.routes';
 import { paymentRoutes } from '@/modules/accounts/payment/payment.routes';
+import { receiptRoutes } from '@/modules/accounts/receipt/receipt.routes';
 import { partyLedgerRoutes } from '@/modules/accounts/ledger/ledger.routes';
 import { outstandingRoutes } from '@/modules/accounts/outstanding/outstanding.routes';
 import { gstTdsRoutes } from '@/modules/accounts/gst-tds/gst-tds.routes';
@@ -173,6 +174,7 @@ export const routes: RouteObject[] = [
                 // `/accounts` alone is not a page.
                 children: [
                   { index: true, element: <NotFoundPage /> },
+                  receiptRoutes,
                   paymentRoutes,
                   partyLedgerRoutes,
                   outstandingRoutes,

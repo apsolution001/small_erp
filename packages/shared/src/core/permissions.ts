@@ -134,6 +134,7 @@ export const SCREENS = {
   'inventory.stockLedger': { group: 'inventory', label: 'Stock ledger', actions: REPORT_ACTIONS },
   'inventory.stockOnHand': { group: 'inventory', label: 'Stock on hand', actions: REPORT_ACTIONS },
   'inventory.lowStock': { group: 'inventory', label: 'Low stock', actions: REPORT_ACTIONS },
+  'accounts.receipt': { group: 'accounts', label: 'Receipts', actions: DOCUMENT_ACTIONS },
   'accounts.payment': { group: 'accounts', label: 'Payments', actions: DOCUMENT_ACTIONS },
   'accounts.ledger': { group: 'accounts', label: 'Party ledger', actions: REPORT_ACTIONS },
   'accounts.outstanding': { group: 'accounts', label: 'Outstanding', actions: REPORT_ACTIONS },

@@ -16,25 +16,21 @@ import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { PageHeader } from '@/core/page/PageHeader';
 import { Can } from '@/core/permissions/Can';
 import { hasPermission } from '@/core/permissions/permissions';
-import { supplierApi } from '@/modules/masters/supplier/supplier.api';
-import { purchaseBillPaths } from '@/modules/purchase/bill/bill.api';
-import { formatMoneyCell, formatPayable, ledgerEntryLabel } from '../accounts-format';
-import { paymentPaths } from '../payment/payment.api';
+import { formatBalance, formatMoneyCell, ledgerEntryLabel } from '../accounts-format';
+import { documentPage, PARTY_SIDES, sideOf } from '../party-sides';
+import { PartyTypeSelect } from '../PartyTypeSelect';
 import { PARTY_LEDGER_LIST, PARTY_LEDGER_URL_FILTERS, partyLedgerApi } from './ledger.api';
 
 type LedgerRow = PartyLedger['items'][number];
 type LedgerFilterName = keyof typeof PARTY_LEDGER_URL_FILTERS;
+type Nature = PartyLedger['nature'];
 
 /** The row's document as a link to its View page when the user may open it. */
 function LedgerEntryCell({ row }: { row: LedgerRow }) {
   const session = useAuthenticatedSession();
   const label = ledgerEntryLabel(row.entryType, row.number);
-  if (row.documentId === null) return label;
-  const page =
-    row.entryType === 'PURCHASE_BILL'
-      ? { to: purchaseBillPaths.view(row.documentId), permission: 'purchase.bill.view' as const }
-      : { to: paymentPaths.view(row.documentId), permission: 'accounts.payment.view' as const };
-  if (!hasPermission(session, page.permission)) return label;
+  const page = row.documentId === null ? null : documentPage(row.entryType, row.documentId);
+  if (page === null || !hasPermission(session, page.permission)) return label;
   return (
     <Link className="underline underline-offset-4" to={page.to}>
       {label}
@@ -43,45 +39,58 @@ function LedgerEntryCell({ row }: { row: LedgerRow }) {
 }
 
 const column = dataTableColumnHelper<LedgerRow>();
-// The `date` id is the server's sort name.
-const COLUMNS = column.columns([
-  column.accessor('date', { header: 'Date', cell: (info) => formatDate(info.getValue()) }),
-  column.display({
-    id: 'entry',
-    header: 'Entry',
-    cell: (info) => <LedgerEntryCell row={info.row.original} />,
-  }),
-  column.accessor('reference', { header: 'Reference' }),
-  column.accessor('debit', {
-    header: 'Debit',
-    cell: (info) => formatMoneyCell(info.getValue()),
-    meta: { align: 'end' },
-  }),
-  column.accessor('credit', {
-    header: 'Credit',
-    cell: (info) => formatMoneyCell(info.getValue()),
-    meta: { align: 'end' },
-  }),
-  column.accessor('tds', {
-    header: 'of which TDS',
-    cell: (info) => formatMoneyCell(info.getValue()),
-    meta: { align: 'end' },
-  }),
-  column.accessor('balance', {
-    header: 'Balance',
-    cell: (info) => formatPayable(info.getValue()),
-    meta: { align: 'end' },
-  }),
-]);
+
+/** The ledger's columns; the balance is shown on the party's natural side. */
+function ledgerColumns(nature: Nature) {
+  // The `date` id is the server's sort name.
+  return column.columns([
+    column.accessor('date', { header: 'Date', cell: (info) => formatDate(info.getValue()) }),
+    column.display({
+      id: 'entry',
+      header: 'Entry',
+      cell: (info) => <LedgerEntryCell row={info.row.original} />,
+    }),
+    column.accessor('reference', { header: 'Reference' }),
+    column.accessor('debit', {
+      header: 'Debit',
+      cell: (info) => formatMoneyCell(info.getValue()),
+      meta: { align: 'end' },
+    }),
+    column.accessor('credit', {
+      header: 'Credit',
+      cell: (info) => formatMoneyCell(info.getValue()),
+      meta: { align: 'end' },
+    }),
+    column.accessor('tds', {
+      header: 'of which TDS',
+      cell: (info) => formatMoneyCell(info.getValue()),
+      meta: { align: 'end' },
+    }),
+    column.accessor('balance', {
+      header: 'Balance',
+      cell: (info) => formatBalance(info.getValue(), nature),
+      meta: { align: 'end' },
+    }),
+  ]);
+}
+
+const COLUMNS: Readonly<Record<Nature, ReturnType<typeof ledgerColumns>>> = {
+  PAYABLE: ledgerColumns('PAYABLE'),
+  RECEIVABLE: ledgerColumns('RECEIVABLE'),
+};
 
 function LedgerFilters({ urlFilters }: { urlFilters: UrlFilters<LedgerFilterName> }) {
+  const side = PARTY_SIDES[sideOf(urlFilters.values.partyType)];
   return (
     <>
+      <PartyTypeSelect urlFilters={urlFilters} />
       <UrlFilterCombobox
+        // A new source per side: the combobox must not keep the other side's choice.
+        key={side.label}
         urlFilters={urlFilters}
         name="partyId"
-        source={supplierApi.options}
-        placeholder="Choose a supplier"
+        source={side.options}
+        placeholder={`Choose a ${side.label.toLowerCase()}`}
       />
       <DateRangeFilter urlFilters={urlFilters} />
     </>
@@ -96,23 +105,30 @@ function LedgerSummary({
   answer: PartyLedger;
   dateFrom: string | undefined;
 }) {
+  const payable = answer.nature === 'PAYABLE';
   return (
     <Card>
       <CardContent>
         <DetailList>
-          <DetailItem label="Supplier">{`${answer.party.code} — ${answer.party.name}`}</DetailItem>
+          <DetailItem label={PARTY_SIDES[answer.party.type].label}>
+            {`${answer.party.code} — ${answer.party.name}`}
+          </DetailItem>
           <DetailItem
             label={
               dateFrom === undefined ? 'Opening balance' : `Balance before ${formatDate(dateFrom)}`
             }
           >
-            {formatPayable(answer.openingBalance)}
+            {formatBalance(answer.openingBalance, answer.nature)}
           </DetailItem>
-          <DetailItem label="Total debit (paid)">{formatMoneyCell(answer.totalDebit)}</DetailItem>
-          <DetailItem label="Total credit (billed)">
+          <DetailItem label={payable ? 'Total debit (paid)' : 'Total debit (invoiced)'}>
+            {formatMoneyCell(answer.totalDebit)}
+          </DetailItem>
+          <DetailItem label={payable ? 'Total credit (billed)' : 'Total credit (received)'}>
             {formatMoneyCell(answer.totalCredit)}
           </DetailItem>
-          <DetailItem label="Closing balance">{formatPayable(answer.closingBalance)}</DetailItem>
+          <DetailItem label="Closing balance">
+            {formatBalance(answer.closingBalance, answer.nature)}
+          </DetailItem>
         </DetailList>
       </CardContent>
     </Card>
@@ -120,9 +136,10 @@ function LedgerSummary({
 }
 
 /**
- * `/accounts/ledger?partyId=&dateFrom=&dateTo=`: a supplier's posted bills (credit) and payments
- * incl. TDS (debit), oldest first, with the running balance (Cr = we owe). Nothing is requested
- * until a supplier is chosen.
+ * `/accounts/ledger?partyType=&partyId=&dateFrom=&dateTo=`: a supplier's posted bills (credit) and
+ * payments incl. TDS (debit) — Cr = we owe — or a customer's posted invoices (debit) and receipts
+ * incl. TDS (credit) — Dr = owed to us — oldest first, with the running balance. Nothing is
+ * requested until a party is chosen.
  */
 export function PartyLedgerPage() {
   const { list, urlFilters, query, exportQuery } = useDocumentList(
@@ -130,9 +147,11 @@ export function PartyLedgerPage() {
     PARTY_LEDGER_URL_FILTERS,
   );
   const { partyId, dateFrom } = urlFilters.values;
+  const partyType = sideOf(urlFilters.values.partyType);
   const report = partyLedgerApi.useReport(partyId === undefined ? null : query);
   const exportCsv = partyLedgerApi.useExport();
   const answer = report.data;
+  const nature: Nature = partyType === 'CUSTOMER' ? 'RECEIVABLE' : 'PAYABLE';
 
   let body: ReactNode;
   if (partyId === undefined) {
@@ -143,7 +162,9 @@ export function PartyLedgerPage() {
         </div>
         <Card>
           <CardContent className="text-muted-foreground">
-            Choose a supplier to see its bills, payments and running balance.
+            {partyType === 'CUSTOMER'
+              ? 'Choose a customer to see its invoices, receipts and running balance.'
+              : 'Choose a supplier to see its bills, payments and running balance.'}
           </CardContent>
         </Card>
       </>
@@ -153,13 +174,13 @@ export function PartyLedgerPage() {
       <>
         {answer !== undefined && <LedgerSummary answer={answer} dateFrom={dateFrom} />}
         <DataTable
-          columns={COLUMNS}
+          columns={COLUMNS[nature]}
           list={list}
           query={report}
           hideSearch
           filters={<LedgerFilters urlFilters={urlFilters} />}
           hideStatusFilter
-          emptyMessage="No bills or payments for these filters."
+          emptyMessage="Nothing posted for these filters."
         />
       </>
     );
@@ -169,7 +190,7 @@ export function PartyLedgerPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Party ledger"
-        description="A supplier's bills and payments, with the balance after each one."
+        description="A supplier's bills and payments, or a customer's invoices and receipts, with the balance after each one."
         actions={
           <Can permission="accounts.ledger.export">
             <Button

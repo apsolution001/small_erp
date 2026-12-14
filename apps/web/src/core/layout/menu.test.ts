@@ -124,6 +124,7 @@ describe('the menu config', () => {
         '/inventory/stock-ledger',
         '/inventory/stock-on-hand',
         '/inventory/low-stock',
+        '/accounts/receipts',
         '/accounts/payments',
         '/accounts/ledger',
         '/accounts/outstanding',
@@ -132,7 +133,7 @@ describe('the menu config', () => {
         '/projects',
       ]),
     );
-    expect(paths).toHaveLength(34);
+    expect(paths).toHaveLength(35);
   });
 
   it('shows the sales documents in sales order, filtered by view permission', () => {

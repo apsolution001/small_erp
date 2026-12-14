@@ -3,7 +3,7 @@
  * `gstTdsQuerySchema` / `gstTdsSummarySchema`). Calculation only — no filing.
  *
  *   GET /accounts/gst-tds?dateFrom&dateTo                   → useReport
- *   GET /accounts/gst-tds/export?dateFrom&dateTo&section    → useExport (section gst | tds)
+ *   GET /accounts/gst-tds/export?dateFrom&dateTo&section    → useExport (section gst | outputGst | tds | customerTds)
  */
 import { gstTdsSummarySchema } from '@erp/shared';
 import { isIsoDate } from '@/components/document/document-list';

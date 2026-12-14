@@ -2,7 +2,7 @@
  * GST & TDS summary routes (contract `accounts/reports.ts`, permissions `accounts.gstTds.*`).
  *
  *   GET /api/accounts/gst-tds?dateFrom&dateTo                  the summary        .view
- *   GET /api/accounts/gst-tds/export?dateFrom&dateTo&section   CSV (gst | tds)    .export
+ *   GET /api/accounts/gst-tds/export?dateFrom&dateTo&section   CSV (gst | outputGst | tds | customerTds) .export
  *
  * Each CSV starts with the company name, GSTIN / TAN and the period, then the month (or month ×
  * supplier) lines and a Total line.
@@ -12,6 +12,7 @@ import {
   gstTdsExportQuerySchema,
   gstTdsQuerySchema,
   gstTdsSummarySchema,
+  type GstTdsSection,
   type GstTdsSummary,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
@@ -41,18 +42,38 @@ function headerLines(report: GstTdsSummary, first: string): Cells[] {
 const GST_HEADERS = ['Month', 'Bills', 'Taxable', 'CGST', 'SGST', 'IGST', 'Total GST'] as const;
 const TDS_HEADERS = ['Month', 'Supplier code', 'Supplier', 'Payments', 'Paid', 'TDS'] as const;
 
-function gstCsv(report: GstTdsSummary): string {
-  const { months, totals } = report.gst;
+const OUTPUT_GST_HEADERS = [
+  'Month',
+  'Invoices',
+  'Taxable',
+  'CGST',
+  'SGST',
+  'IGST',
+  'Total GST',
+] as const;
+const CUSTOMER_TDS_HEADERS = [
+  'Month',
+  'Customer code',
+  'Customer',
+  'Receipts',
+  'Received',
+  'TDS',
+] as const;
+
+/** Input GST (`gst`, "Bills") or output GST (`outputGst`, "Invoices"). */
+function gstCsv(report: GstTdsSummary, section: 'gst' | 'outputGst'): string {
+  const { months, totals } = report[section];
+  const count = section === 'gst' ? 'Bills' : 'Invoices';
   const line = (month: string, row: typeof totals): Cells => ({
     Month: month,
-    Bills: String(row.billCount),
+    [count]: String(row.billCount),
     Taxable: row.taxable,
     CGST: row.cgst,
     SGST: row.sgst,
     IGST: row.igst,
     'Total GST': row.totalTax,
   });
-  return toCsv(columns(GST_HEADERS), [
+  return toCsv(columns(section === 'gst' ? GST_HEADERS : OUTPUT_GST_HEADERS), [
     ...headerLines(report, 'Month'),
     ...months.map((row) => line(row.month, row)),
     line('Total', totals),
@@ -75,6 +96,42 @@ function tdsCsv(report: GstTdsSummary): string {
   ]);
 }
 
+function customerTdsCsv(report: GstTdsSummary): string {
+  const { rows, totals } = report.customerTds;
+  return toCsv(columns(CUSTOMER_TDS_HEADERS), [
+    ...headerLines(report, 'Month'),
+    ...rows.map((row): Cells => ({
+      Month: row.month,
+      'Customer code': row.customer.code,
+      Customer: row.customer.name,
+      Receipts: String(row.receiptCount),
+      Received: row.received,
+      TDS: row.tds,
+    })),
+    { Month: 'Total', Received: totals.received, TDS: totals.tds },
+  ]);
+}
+
+function sectionCsv(report: GstTdsSummary, section: GstTdsSection): string {
+  switch (section) {
+    case 'gst':
+    case 'outputGst':
+      return gstCsv(report, section);
+    case 'tds':
+      return tdsCsv(report);
+    case 'customerTds':
+      return customerTdsCsv(report);
+  }
+}
+
+/** File name per section (`gst-summary`, `output-gst-summary`, …). */
+const SECTION_FILES: Readonly<Record<GstTdsSection, string>> = {
+  gst: 'gst-summary',
+  outputGst: 'output-gst-summary',
+  tds: 'tds-summary',
+  customerTds: 'customer-tds-summary',
+};
+
 export const gstTdsRoutes: FastifyPluginCallback = (app, _options, done) => {
   const routes = app.withTypeProvider<ZodTypeProvider>();
 
@@ -96,8 +153,7 @@ export const gstTdsRoutes: FastifyPluginCallback = (app, _options, done) => {
     async (request, reply) => {
       const { section } = request.query;
       const report = await exportGstTds(serviceContext(request), request.query);
-      const csv = section === 'gst' ? gstCsv(report) : tdsCsv(report);
-      return sendCsv(reply, csvFileName(`${section}-summary`), csv);
+      return sendCsv(reply, csvFileName(SECTION_FILES[section]), sectionCsv(report, section));
     },
   );
 

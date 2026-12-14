@@ -182,6 +182,12 @@ export const salesInvoices = pgTable(
     dueDate: date('due_date'),
     paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id),
     ...taxTotals(),
+    /**
+     * Settled by posted receipts (incl. TDS the customer deducted); raised on receipt post, lowered
+     * on receipt cancel (accounts/receipt). The check is the last line of defence against
+     * over-allocation.
+     */
+    paidAmount: numeric('paid_amount', { precision: 15, scale: 2 }).notNull().default('0'),
   },
   (t) => [
     uniqueIndex('sales_invoices_company_number_uq').on(t.companyId, t.number),
@@ -191,6 +197,10 @@ export const salesInvoices = pgTable(
     index('sales_invoices_number_trgm_idx').using('gin', t.number.op('gin_trgm_ops')),
     statusCheck('sales_invoices', t.status, ['DRAFT', 'POSTED', 'CANCELLED']),
     taxModeCheck('sales_invoices', t.taxMode),
+    check(
+      'sales_invoices_paid_amount_ck',
+      sql`${t.paidAmount} >= 0 and ${t.paidAmount} <= ${t.grandTotal}`,
+    ),
   ],
 );
 
