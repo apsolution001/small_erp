@@ -27,6 +27,11 @@ interface SupplierFormValues {
   gstin: string;
   address: { address: string; city: string; stateCode: string; pincode: string };
   paymentTermId: string;
+  /** TDS % as typed (`''` → 0). */
+  tdsPct: string;
+  /** As typed; `''` → no opening balance. */
+  openingBalance: string;
+  openingBalanceDate: string;
 }
 
 const ERRORS: ServerFormErrorOptions = {
@@ -42,6 +47,9 @@ const ERRORS: ServerFormErrorOptions = {
     'address.stateCode',
     'address.pincode',
     'paymentTermId',
+    'tdsPct',
+    'openingBalance',
+    'openingBalanceDate',
   ],
 };
 
@@ -58,6 +66,9 @@ function emptyValues(code: string): SupplierFormValues {
     gstin: '',
     address: { address: '', city: '', stateCode: '', pincode: '' },
     paymentTermId: '',
+    tdsPct: '',
+    openingBalance: '',
+    openingBalanceDate: '',
   };
 }
 
@@ -76,12 +87,22 @@ function toFormValues(supplier: Supplier): SupplierFormValues {
       pincode: supplier.address.pincode ?? '',
     },
     paymentTermId: supplier.paymentTerm?.id ?? '',
+    tdsPct: supplier.tdsPct,
+    openingBalance: supplier.openingBalance,
+    openingBalanceDate: supplier.openingBalanceDate ?? '',
   };
 }
 
-/** The body of a save. The payment term is optional: none chosen is sent as `null`. */
+/**
+ * The body of a save. The payment term is optional: none chosen is sent as `null`. An empty TDS %
+ * is sent as 0; an empty opening balance and date as `''` (the API reads them as none).
+ */
 function toRequest(values: SupplierFormValues): SupplierRequest {
-  return { ...values, paymentTermId: values.paymentTermId === '' ? null : values.paymentTermId };
+  return {
+    ...values,
+    paymentTermId: values.paymentTermId === '' ? null : values.paymentTermId,
+    tdsPct: values.tdsPct.trim() === '' ? '0' : values.tdsPct,
+  };
 }
 
 /**
@@ -225,6 +246,39 @@ function SupplierForm({
                         source={paymentTermApi.options}
                         placeholder="Choose a payment term"
                         clearable
+                      />
+                    )}
+                  </form.AppField>
+                </FieldGroup>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Accounts</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <FieldGroup>
+                  <form.AppField name="tdsPct">
+                    {(field) => (
+                      <field.NumberField
+                        label="TDS %"
+                        description="Deducted when paying this supplier, on the bills' taxable value. 0 = no TDS."
+                      />
+                    )}
+                  </form.AppField>
+                  <form.AppField name="openingBalance">
+                    {(field) => (
+                      <field.NumberField
+                        label="Opening balance"
+                        description="What you owed this supplier when you started using the app. Leave empty for none."
+                      />
+                    )}
+                  </form.AppField>
+                  <form.AppField name="openingBalanceDate">
+                    {(field) => (
+                      <field.DateField
+                        label="Opening balance date"
+                        description="Needed when there is an opening balance."
                       />
                     )}
                   </form.AppField>

@@ -8,7 +8,8 @@
  * schema. The database is created on first use (the dev user owns the local server).
  *
  * URL resolution: `TEST_DATABASE_URL`, else `DATABASE_URL` (env or `apps/api/.env`) with the
- * database name replaced by `small_erp_test`. When neither exists (a machine without a database)
+ * database name replaced by `small_erp_test` (or `TEST_DATABASE_NAME`, which must also end in
+ * `_test`: lets parallel worktrees test on separate databases instead of queueing on one lock). When neither exists (a machine without a database)
  * `testDatabaseUrl()` returns null and DB test suites are skipped with a visible reason.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -20,6 +21,12 @@ import type { DatabaseHandle } from '../plugin.js';
 import { runMigrations } from '../migrate.js';
 
 const TEST_DB_NAME = 'small_erp_test';
+
+/** The test database name: `TEST_DATABASE_NAME` when set, else `small_erp_test`. */
+function testDatabaseName(): string {
+  const name = process.env.TEST_DATABASE_NAME;
+  return name === undefined || name === '' ? TEST_DB_NAME : name;
+}
 /** Arbitrary constant shared by every test file (advisory lock key). */
 const LOCK_KEY = 5_150_017;
 /** Waiting for another file's lock can take a while. */
@@ -55,8 +62,10 @@ export function testDatabaseUrl(): string | null {
     return null;
   }
   const url = new URL(base);
-  url.pathname = `/${TEST_DB_NAME}`;
-  return url.toString();
+  url.pathname = `/${testDatabaseName()}`;
+  const result = url.toString();
+  assertTestDatabase(result);
+  return result;
 }
 
 /** Creates the test database when it is missing (connects to the `postgres` maintenance DB). */
@@ -71,8 +80,12 @@ async function ensureDatabaseExists(url: string): Promise<void> {
       try {
         await sql.unsafe(`create database "${name.replaceAll('"', '""')}"`);
       } catch (error) {
-        // Another worker created it at the same moment.
-        if (!(error instanceof postgres.PostgresError && error.code === '42P04')) {
+        // Another worker created it at the same moment: 42P04 (already exists), or 23505 when
+        // both inserts race on pg_database's unique name index.
+        const raced =
+          error instanceof postgres.PostgresError &&
+          (error.code === '42P04' || error.code === '23505');
+        if (!raced) {
           throw error;
         }
       }

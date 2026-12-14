@@ -16,11 +16,15 @@
  */
 import {
   API_BASE_PATH,
+  BILL_PAYMENT_STATUSES,
+  billPaymentStatus,
   idParamsSchema,
+  paiseToMoney,
   purchaseBillInputSchema,
   purchaseBillListQuerySchema,
   purchaseBillListResponseSchema,
   purchaseBillSchema,
+  toPaise,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
 import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
@@ -60,6 +64,15 @@ const CSV_COLUMNS: readonly CsvColumn<BillExportRow>[] = [
   { header: 'SGST', value: (row) => row.sgstTotal },
   { header: 'IGST', value: (row) => row.igstTotal },
   { header: 'Total', value: (row) => row.grandTotal },
+  { header: 'Paid', value: (row) => row.paidAmount },
+  {
+    header: 'Balance',
+    value: (row) => paiseToMoney(toPaise(row.grandTotal) - toPaise(row.paidAmount)),
+  },
+  {
+    header: 'Payment',
+    value: (row) => BILL_PAYMENT_STATUSES[billPaymentStatus(row.grandTotal, row.paidAmount)],
+  },
 ];
 
 export const purchaseBillRoutes: FastifyPluginCallback = (app, _options, done) => {

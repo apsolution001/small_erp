@@ -21,6 +21,7 @@ const companyColumns = {
   name: companies.name,
   gstin: companies.gstin,
   pan: companies.pan,
+  tan: companies.tan,
   address: companies.address,
   city: companies.city,
   stateCode: companies.stateCode,
@@ -36,6 +37,7 @@ export interface CompanyDetails {
   name: string;
   gstin: string | null;
   pan: string | null;
+  tan: string | null;
   address: string | null;
   city: string | null;
   stateCode: string | null;

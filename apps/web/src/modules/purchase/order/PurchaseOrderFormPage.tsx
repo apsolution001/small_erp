@@ -180,7 +180,7 @@ function PurchaseOrderForm({ order }: { order: PurchaseOrder | null }) {
                         newLine={emptyPricedLine}
                         taxMode={taxMode}
                         knownItems={knownItems}
-                        prefillRate
+                        prefillRate="purchasePrice"
                       />
                     )}
                   </form.AppField>

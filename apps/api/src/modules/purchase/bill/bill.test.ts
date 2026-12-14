@@ -464,7 +464,7 @@ describe.skipIf(testDatabaseUrl() === null)('purchase bills (needs the test data
       expect(response.body.charCodeAt(0)).toBe(0xfeff);
       const lines = response.body.slice(1).trim().split(CRLF);
       expect(lines[0]).toBe(
-        'Number,Date,Status,Supplier code,Supplier,Supplier bill no,Supplier bill date,Due date,Payment term,Purchase order,Goods receipts,Tax,Taxable,CGST,SGST,IGST,Total',
+        'Number,Date,Status,Supplier code,Supplier,Supplier bill no,Supplier bill date,Due date,Payment term,Purchase order,Goods receipts,Tax,Taxable,CGST,SGST,IGST,Total,Paid,Balance,Payment',
       );
       expect(lines).toHaveLength(2);
       expect(lines[1]).toContain('ZETA-77');

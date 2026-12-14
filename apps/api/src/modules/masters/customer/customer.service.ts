@@ -23,6 +23,7 @@ import { assertActiveReferences } from '../../../core/masters/active-reference.j
 import type { RequestScope, ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { isUniqueViolation } from '../../../db/pg-errors.js';
+import { openingBalanceValues } from '../opening-balance.js';
 import { findPaymentTermReference } from '../payment-term/payment-term.repo.js';
 import {
   allCustomers,
@@ -82,6 +83,8 @@ export function toCustomer(row: CustomerRow): Customer {
     },
     shippingSameAsBilling: row.shippingSameAsBilling,
     shipping,
+    openingBalance: row.openingBalance,
+    openingBalanceDate: row.openingBalanceDate,
     isActive: row.isActive,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -131,6 +134,7 @@ export function toValues(input: CustomerData): CustomerValues {
     shippingStateCode: shipping?.stateCode ?? null,
     shippingPincode: shipping?.pincode ?? null,
     paymentTermId: input.paymentTermId,
+    ...openingBalanceValues(input),
   };
 }
 

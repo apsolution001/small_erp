@@ -15,13 +15,13 @@ import {
   documentListQuerySchema,
   documentMetaSchema,
   documentNotesSchema,
+  documentStatusSchema,
   linesSchema,
   qtyLineInputSchema,
   requiredDateSchema,
 } from '../core/documents.js';
 import { pageQuerySchema, listResponseSchema } from '../core/list.js';
 import { itemTypeSchema } from '../masters/item.js';
-import { documentStatusSchema } from '../purchase/purchase.js';
 
 // ---------- opening stock ----------
 
@@ -33,7 +33,8 @@ export const openingStockInputSchema = z.object({
 });
 export type OpeningStockInput = z.input<typeof openingStockInputSchema>;
 
-const qtyLineSchema = z.object({
+/** A saved quantity-only line (opening stock, stock transfer; adjustments add a direction). */
+export const qtyLineSchema = z.object({
   id: z.uuid(),
   lineNo: z.int(),
   item: documentItemRefSchema,

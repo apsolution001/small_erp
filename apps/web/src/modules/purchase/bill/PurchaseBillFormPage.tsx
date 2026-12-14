@@ -347,7 +347,7 @@ function PurchaseBillForm({ bill }: { bill: PurchaseBill | null }) {
                         knownItems={knownItems}
                         isItemLocked={(line) => line.goodsReceiptLineId !== null}
                         extraColumns={extraColumns}
-                        prefillRate
+                        prefillRate="purchasePrice"
                       />
                     )}
                   </form.AppField>

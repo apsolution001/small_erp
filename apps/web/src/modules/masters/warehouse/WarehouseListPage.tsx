@@ -10,6 +10,7 @@ import { ActiveBadge } from '@/core/active-status/ActiveBadge';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { serverFormErrors } from '@/core/forms/server-errors';
 import { PageHeader } from '@/core/page/PageHeader';
+import { ImportExcelButton } from '@/core/excel-import/ImportExcelButton';
 import { Can } from '@/core/permissions/Can';
 import { WAREHOUSE_LIST, warehouseApi, warehousePaths } from './warehouse.api';
 
@@ -52,6 +53,7 @@ export function WarehouseListPage() {
                 {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
               </Button>
             </Can>
+            <ImportExcelButton target="warehouse" invalidate={warehouseApi.keys.all} />
             <Can permission="masters.warehouse.create">
               <Button asChild>
                 <Link to={warehousePaths.create}>

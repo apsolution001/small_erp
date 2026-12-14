@@ -78,6 +78,7 @@ describe('visibleMenu', () => {
       'inventory',
       'accounts',
       'production',
+      'projects',
       'settings',
     ]);
   });
@@ -91,7 +92,7 @@ describe('the menu config', () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
-  it('shows every built screen to an Admin: masters, CRM and settings', () => {
+  it('shows every built screen to an Admin: masters, CRM, projects and settings', () => {
     const paths = visibleMenu(user([], true)).flatMap((group) => group.items.map((i) => i.path));
     expect(paths).toEqual(
       expect.arrayContaining([
@@ -108,18 +109,26 @@ describe('the menu config', () => {
         '/crm/contacts',
         '/crm/follow-ups',
         '/crm/opportunities',
+        '/sales/quotations',
         '/purchase/orders',
         '/purchase/receipts',
         '/purchase/bills',
         '/purchase/returns',
         '/inventory/opening-stock',
         '/inventory/adjustments',
+        '/inventory/stock-transfers',
         '/inventory/stock-ledger',
         '/inventory/stock-on-hand',
         '/inventory/low-stock',
+        '/accounts/payments',
+        '/accounts/ledger',
+        '/accounts/outstanding',
+        '/accounts/gst-tds',
+        '/production/daily-production',
+        '/projects',
       ]),
     );
-    expect(paths).toHaveLength(22);
+    expect(paths).toHaveLength(30);
   });
 });
 

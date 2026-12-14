@@ -90,8 +90,11 @@ describe('permissions', () => {
     expect(permissionKeySchema.safeParse('masters.item.fly').success).toBe(false);
   });
 
-  it('gives Staff only view and create on masters', () => {
-    expect(DEFAULT_ROLES.staff.permissions.every((key) => key.startsWith('masters.'))).toBe(true);
+  it('gives Staff only view and create on masters, and view on projects', () => {
+    const outsideMasters = DEFAULT_ROLES.staff.permissions.filter(
+      (key) => !key.startsWith('masters.'),
+    );
+    expect(outsideMasters).toEqual(['projects.project.view']);
     expect(DEFAULT_ROLES.staff.permissions).not.toContain('masters.item.edit');
   });
 });

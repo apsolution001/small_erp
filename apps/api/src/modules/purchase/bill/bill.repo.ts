@@ -90,6 +90,8 @@ export interface BillRow extends BillHeaderValues {
   supplierStateCode: string;
   purchaseOrderNumber: string | null;
   paymentTermName: string | null;
+  /** Settled by posted payments (accounts/payment keeps it). */
+  paidAmount: string;
   createdAt: Date;
   updatedAt: Date;
   postedAt: Date | null;
@@ -134,6 +136,7 @@ const columns = {
   sgstTotal: purchaseBills.sgstTotal,
   igstTotal: purchaseBills.igstTotal,
   grandTotal: purchaseBills.grandTotal,
+  paidAmount: purchaseBills.paidAmount,
   createdAt: purchaseBills.createdAt,
   updatedAt: purchaseBills.updatedAt,
   postedAt: purchaseBills.postedAt,

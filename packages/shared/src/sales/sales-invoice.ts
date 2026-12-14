@@ -1,0 +1,85 @@
+/**
+ * Sales invoice contract (owner-approved 2026-12-11). Never moves stock (stock left on the challan).
+ *
+ * - Always made from one or more POSTED delivery challans of the same customer (1 to 50); no
+ *   invoice without a challan. Optional sales order reference.
+ * - Priced lines, each billing a challan line: qty ≤ delivered − already invoiced on posted
+ *   invoices (returned qty does NOT reduce what can be billed, same as Purchase).
+ * - Due date: empty → invoice date + the payment term's days (set by the API).
+ * - Life cycle: DRAFT → POSTED (number `INV-MMYY-NNNN`) → CANCELLED.
+ *
+ * Routes under `/api/sales/invoices`: the document routes (see quotation.ts).
+ */
+import { z } from 'zod';
+import {
+  documentItemRefSchema,
+  documentListQuerySchema,
+  documentMetaSchema,
+  documentNotesSchema,
+  documentStatusSchema,
+  documentTotalsSchema,
+  linesSchema,
+  nameRefSchema,
+  optionalDateSchema,
+  pricedLineAmountsSchema,
+  pricedLineInputSchema,
+  requiredDateSchema,
+} from '../core/documents.js';
+import { listResponseSchema } from '../core/list.js';
+import { salesCustomerRefSchema, postedDocumentRefSchema } from './sales-common.js';
+
+/** Most challans one invoice may cover. */
+export const MAX_INVOICE_CHALLANS = 50;
+
+export const salesInvoiceLineInputSchema = pricedLineInputSchema.extend({
+  deliveryChallanLineId: z.uuid('Choose the challan line.'),
+});
+
+export const salesInvoiceInputSchema = z.object({
+  customerId: z.uuid('Choose a customer.'),
+  /** Challans this invoice covers (same customer, posted). */
+  deliveryChallanIds: z
+    .array(z.uuid())
+    .min(1, 'Choose at least one delivery challan.')
+    .max(MAX_INVOICE_CHALLANS, `Choose at most ${String(MAX_INVOICE_CHALLANS)} challans.`),
+  salesOrderId: z.uuid().nullable().prefault(null),
+  documentDate: requiredDateSchema,
+  /** Empty → the API sets it from the payment term (invoice date + days). */
+  dueDate: optionalDateSchema,
+  paymentTermId: z.uuid().nullable().prefault(null),
+  notes: documentNotesSchema,
+  lines: linesSchema(salesInvoiceLineInputSchema),
+});
+export type SalesInvoiceInput = z.input<typeof salesInvoiceInputSchema>;
+
+export const salesInvoiceLineSchema = pricedLineAmountsSchema.extend({
+  id: z.uuid(),
+  lineNo: z.int(),
+  item: documentItemRefSchema,
+  qty: z.string(),
+  deliveryChallanLineId: z.uuid(),
+});
+
+export const salesInvoiceSchema = documentMetaSchema.extend({
+  status: documentStatusSchema,
+  customer: salesCustomerRefSchema,
+  salesOrder: postedDocumentRefSchema.nullable(),
+  deliveryChallans: z.array(postedDocumentRefSchema),
+  dueDate: z.iso.date().nullable(),
+  paymentTerm: nameRefSchema.nullable(),
+  ...documentTotalsSchema.shape,
+  lines: z.array(salesInvoiceLineSchema),
+});
+export type SalesInvoice = z.infer<typeof salesInvoiceSchema>;
+
+export const salesInvoiceRowSchema = salesInvoiceSchema.omit({ lines: true });
+export const salesInvoiceListQuerySchema = documentListQuerySchema([
+  'number',
+  'documentDate',
+  'dueDate',
+  'grandTotal',
+]).extend({
+  status: documentStatusSchema.optional(),
+  customerId: z.uuid().optional(),
+});
+export const salesInvoiceListResponseSchema = listResponseSchema(salesInvoiceRowSchema);

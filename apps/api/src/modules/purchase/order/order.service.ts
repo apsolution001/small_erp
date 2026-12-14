@@ -42,18 +42,18 @@ import {
   referenceIssues,
   throwIssues,
   type PricedLineValues,
-} from '../purchase-common/document-lines.js';
+} from '../../documents/document-lines.js';
 import {
   companyStateCode,
   findSupplierParty,
   supplierCheck,
-} from '../purchase-common/document-parties.js';
+} from '../../documents/document-parties.js';
 import {
   isoOrNull,
   requireDraftToChange,
   requireDraftToPost,
   requirePostedToCancel,
-} from '../purchase-common/document-state.js';
+} from '../../documents/document-state.js';
 import { RECEIVABLE_STATUSES } from './order-receiving.js';
 import {
   allPurchaseOrders,

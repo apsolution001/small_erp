@@ -25,7 +25,7 @@ import {
   type ListPage,
 } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
-import type { PricedLine } from '../purchase-common/document-lines.js';
+import type { PricedLine } from '../../documents/document-lines.js';
 
 // ---------- rows ----------
 

@@ -1,10 +1,10 @@
 /**
- * Line rules every purchase document shares:
+ * Line rules every business document shares (purchase, sales):
  * - each line's item is an item of the company, ACTIVE when newly chosen (an item already on the
  *   saved draft stays allowed: active-reference rule);
  * - a quantity uses no more decimals than the item's unit allows (same wording as the Item API:
  *   "NOS allows no decimals.");
- * - priced lines (PO, bill) get their amounts and the document totals from `core/gst.ts` on the
+ * - priced lines (PO, bill, quotation, sales order, invoice) get their amounts and the document totals from `core/gst.ts` on the
  *   SERVER; the browser's amounts are never read.
  *
  * Checks return `FieldIssue`s instead of throwing, so a service can report every bad field of a
@@ -12,14 +12,14 @@
  */
 import { computeGstDocument, type GstLineAmounts, type GstTotals, type TaxMode } from '@erp/shared';
 import { and, eq, inArray } from 'drizzle-orm';
-import { items, uoms } from '../../../db/schema/index.js';
-import { fieldErrors, isAppError, type FieldIssue } from '../../../core/http/app-error.js';
+import { items, uoms } from '../../db/schema/index.js';
+import { fieldErrors, isAppError, type FieldIssue } from '../../core/http/app-error.js';
 import {
   assertActiveReferences,
   type ReferenceCheck,
-} from '../../../core/masters/active-reference.js';
-import type { TenantTx } from '../../../core/tenant/with-tenant.js';
-import { decimalsMessage, toScale, usedDecimals } from '../../masters/item/item.service.js';
+} from '../../core/masters/active-reference.js';
+import type { TenantTx } from '../../core/tenant/with-tenant.js';
+import { decimalsMessage, toScale, usedDecimals } from '../masters/item/item.service.js';
 
 /** Database scales: quantities `numeric(15,3)`, money and percents `(…,2)`. */
 export const QTY_SCALE = 3;
@@ -125,7 +125,7 @@ export async function lineItemIssues(
   return { items: found, issues };
 }
 
-// ---------- priced lines (PO, bill) ----------
+// ---------- priced lines (PO, bill, quotation, sales order, invoice) ----------
 
 /** A priced line as stored: decimals in canonical text, GST rate as a number. */
 export interface PricedLineValues {

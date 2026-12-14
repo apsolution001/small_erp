@@ -213,6 +213,25 @@ describe('Purchase order view page', () => {
     expect(html).not.toContain('Receive goods');
   });
 
+  it('offers Print / Download PDF only with purchase.order.print, on a draft too', () => {
+    for (const record of [SENT, DRAFT]) {
+      const allowed = renderPage(
+        `/purchase/orders/${record.id}`,
+        testSession(['purchase.order.view', 'purchase.order.print']),
+        routes,
+        withRecord(record),
+      );
+      expect(allowed).toContain('Print / Download PDF');
+    }
+    const denied = renderPage(
+      `/purchase/orders/${SENT.id}`,
+      testSession([...PO_PERMISSIONS]),
+      routes,
+      withRecord(SENT),
+    );
+    expect(denied).not.toContain('Print / Download PDF');
+  });
+
   it('shows no actions to a view-only user', () => {
     const html = renderPage(
       `/purchase/orders/${DRAFT.id}`,

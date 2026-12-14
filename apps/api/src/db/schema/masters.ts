@@ -13,6 +13,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   index,
   numeric,
   pgTable,
@@ -71,6 +72,27 @@ function masterColumns() {
   };
 }
 
+/**
+ * Opening balance of a party (Accounts, 2026-12-11): what was outstanding when the company started
+ * using the app (customer owes us / we owe the supplier). Never negative; dated when above 0.
+ */
+function openingBalanceColumns() {
+  return {
+    openingBalance: numeric('opening_balance', { precision: 15, scale: 2 }).notNull().default('0'),
+    openingBalanceDate: date('opening_balance_date'),
+  };
+}
+
+function openingBalanceCheck(
+  table: string,
+  t: { openingBalance: unknown; openingBalanceDate: unknown },
+) {
+  return check(
+    `${table}_opening_balance_ck`,
+    sql`${t.openingBalance} >= 0 and (${t.openingBalance} = 0 or ${t.openingBalanceDate} is not null)`,
+  );
+}
+
 /** Payment terms ("Net 30" = 30 days). No code; the name is unique per company. */
 export const paymentTerms = pgTable(
   'payment_terms',
@@ -125,6 +147,7 @@ export const customers = pgTable(
     shippingStateCode: text('shipping_state_code'),
     shippingPincode: text('shipping_pincode'),
     paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id),
+    ...openingBalanceColumns(),
   },
   (t) => [
     index('customers_company_id_idx').on(t.companyId),
@@ -137,6 +160,7 @@ export const customers = pgTable(
       'customers_shipping_ck',
       sql`${t.shippingSameAsBilling} or ${t.shippingStateCode} is not null`,
     ),
+    openingBalanceCheck('customers', t),
   ],
 );
 
@@ -156,6 +180,9 @@ export const suppliers = pgTable(
     stateCode: text('state_code').notNull(),
     pincode: text('pincode'),
     paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id),
+    /** TDS % deducted on payments to this supplier (on the bills' taxable value); 0 = none. */
+    tdsPct: numeric('tds_pct', { precision: 5, scale: 2 }).notNull().default('0'),
+    ...openingBalanceColumns(),
   },
   (t) => [
     index('suppliers_company_id_idx').on(t.companyId),
@@ -164,6 +191,8 @@ export const suppliers = pgTable(
     index('suppliers_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
     index('suppliers_city_trgm_idx').using('gin', t.city.op('gin_trgm_ops')),
     index('suppliers_payment_term_id_idx').on(t.paymentTermId),
+    check('suppliers_tds_pct_ck', sql`${t.tdsPct} between 0 and 100`),
+    openingBalanceCheck('suppliers', t),
   ],
 );
 

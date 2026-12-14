@@ -1,13 +1,13 @@
 /**
- * Life-cycle guards every purchase document shares (`core/documents.ts`): DRAFT is editable and
- * deletable and has no number; POST assigns the number; CANCEL reverses; a posted document is never
- * edited. Each guard throws `not_allowed` (409) with a message that names the way out.
+ * Life-cycle guards every business document shares (purchase, sales; `core/documents.ts`): DRAFT
+ * is editable and deletable and has no number; POST assigns the number; CANCEL reverses; a posted
+ * document is never edited. Each guard throws `not_allowed` (409) with a message that names the way out.
  *
- * `label` is the document's name in a sentence, lower case: `purchase order`, `goods receipt`.
+ * `label` is the document's name in a sentence, lower case: `purchase order`, `quotation`.
  */
-import { AppError } from '../../../core/http/app-error.js';
+import { AppError } from '../../core/http/app-error.js';
 
-/** The statuses that mean "cancelled" / "draft" in every purchase document table. */
+/** The statuses that mean "cancelled" / "draft" in every document table. */
 export const DRAFT = 'DRAFT';
 export const CANCELLED = 'CANCELLED';
 

@@ -44,6 +44,9 @@ export interface CustomerValues {
   shippingStateCode: string | null;
   shippingPincode: string | null;
   paymentTermId: string | null;
+  /** Opening balance (customer owes us) and its date (null when the balance is 0). */
+  openingBalance: string;
+  openingBalanceDate: string | null;
 }
 
 export interface CustomerRow extends CustomerValues {
@@ -74,6 +77,8 @@ const columns = {
   shippingPincode: customers.shippingPincode,
   paymentTermId: customers.paymentTermId,
   paymentTermName: paymentTerms.name,
+  openingBalance: customers.openingBalance,
+  openingBalanceDate: customers.openingBalanceDate,
   isActive: customers.isActive,
   createdAt: customers.createdAt,
   updatedAt: customers.updatedAt,

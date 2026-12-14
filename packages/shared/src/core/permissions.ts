@@ -19,6 +19,8 @@ export const PERMISSION_ACTIONS = [
   // Documents: post (assign the number, move stock) and cancel (reverse).
   'post',
   'cancel',
+  // Documents: download / print the document's PDF (Phase 3 "Document printing").
+  'print',
 ] as const;
 export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
 
@@ -46,7 +48,16 @@ const REPORT_ACTIONS = ['view', 'export'] as const satisfies readonly Permission
 
 export interface ScreenDefinition {
   /** Menu group the screen belongs to. */
-  readonly group: 'masters' | 'crm' | 'purchase' | 'inventory' | 'settings';
+  readonly group:
+    | 'masters'
+    | 'crm'
+    | 'sales'
+    | 'purchase'
+    | 'inventory'
+    | 'accounts'
+    | 'production'
+    | 'projects'
+    | 'settings';
   readonly label: string;
   readonly actions: readonly PermissionAction[];
 }
@@ -79,7 +90,20 @@ export const SCREENS = {
     label: 'Opportunities',
     actions: ['view', 'create', 'edit', 'export'],
   },
-  'purchase.order': { group: 'purchase', label: 'Purchase orders', actions: DOCUMENT_ACTIONS },
+  'sales.quotation': { group: 'sales', label: 'Quotations', actions: DOCUMENT_ACTIONS },
+  'sales.order': { group: 'sales', label: 'Sales orders', actions: DOCUMENT_ACTIONS },
+  'sales.deliveryChallan': {
+    group: 'sales',
+    label: 'Delivery challans',
+    actions: DOCUMENT_ACTIONS,
+  },
+  'sales.invoice': { group: 'sales', label: 'Sales invoices', actions: DOCUMENT_ACTIONS },
+  'sales.return': { group: 'sales', label: 'Sales returns', actions: DOCUMENT_ACTIONS },
+  'purchase.order': {
+    group: 'purchase',
+    label: 'Purchase orders',
+    actions: [...DOCUMENT_ACTIONS, 'print'],
+  },
   'purchase.receipt': {
     group: 'purchase',
     label: 'Goods receipts (GRN)',
@@ -90,16 +114,37 @@ export const SCREENS = {
   'inventory.openingStock': {
     group: 'inventory',
     label: 'Opening stock',
-    actions: DOCUMENT_ACTIONS,
+    // + import: the Excel upload of opening stock (README Phase 3).
+    actions: [...DOCUMENT_ACTIONS, 'import'],
   },
   'inventory.adjustment': {
     group: 'inventory',
     label: 'Stock adjustments',
     actions: DOCUMENT_ACTIONS,
   },
+  'inventory.stockTransfer': {
+    group: 'inventory',
+    label: 'Stock transfers',
+    actions: DOCUMENT_ACTIONS,
+  },
   'inventory.stockLedger': { group: 'inventory', label: 'Stock ledger', actions: REPORT_ACTIONS },
   'inventory.stockOnHand': { group: 'inventory', label: 'Stock on hand', actions: REPORT_ACTIONS },
   'inventory.lowStock': { group: 'inventory', label: 'Low stock', actions: REPORT_ACTIONS },
+  'accounts.payment': { group: 'accounts', label: 'Payments', actions: DOCUMENT_ACTIONS },
+  'accounts.ledger': { group: 'accounts', label: 'Party ledger', actions: REPORT_ACTIONS },
+  'accounts.outstanding': { group: 'accounts', label: 'Outstanding', actions: REPORT_ACTIONS },
+  'accounts.gstTds': { group: 'accounts', label: 'GST & TDS summary', actions: REPORT_ACTIONS },
+  'production.dailyProduction': {
+    group: 'production',
+    label: 'Daily production',
+    actions: DOCUMENT_ACTIONS,
+  },
+  // A master with its own menu group; no bulk import (owner-approved field list 2026-12-11).
+  'projects.project': {
+    group: 'projects',
+    label: 'Projects',
+    actions: ['view', 'create', 'edit', 'deactivate', 'export'],
+  },
   'settings.users': {
     group: 'settings',
     label: 'Users',
@@ -146,8 +191,11 @@ export const DEFAULT_ROLES = {
   },
   staff: {
     name: 'Staff',
+    // View and create on masters; Projects view only (owner decision 2026-12-11).
     permissions: ALL_PERMISSIONS.filter(
-      (key) => key.startsWith('masters.') && (key.endsWith('.view') || key.endsWith('.create')),
+      (key) =>
+        (key.startsWith('masters.') && (key.endsWith('.view') || key.endsWith('.create'))) ||
+        key === 'projects.project.view',
     ),
   },
 } as const;

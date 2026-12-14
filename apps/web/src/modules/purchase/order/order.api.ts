@@ -11,6 +11,7 @@
  *   POST   /purchase/orders/:id/cancel                                              → useCancel
  *   GET    /purchase/orders/export?<list filters>                                   → useExport
  *   GET    /purchase/orders/:id/pending (lines still to receive, for a new GRN)     → usePending
+ *   GET    /purchase/orders/:id/pdf     (A4 PDF)                    → purchaseOrderPdfPath
  */
 import {
   purchaseOrderListQuerySchema,
@@ -56,6 +57,11 @@ export function purchaseOrderPendingQuery(id: string) {
       api.get(`${PATH}/${id}/pending`, purchaseOrderPendingSchema, { signal }),
     staleTime: 0,
   };
+}
+
+/** `GET /purchase/orders/:id/pdf`: the PO as an A4 PDF (`DocumentPdfButton`). */
+export function purchaseOrderPdfPath(id: string): string {
+  return `${PATH}/${id}/pdf`;
 }
 
 export const purchaseOrderApi = {

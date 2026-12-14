@@ -4,7 +4,13 @@
  * type, set here; defaults below; no two types may share a prefix.
  */
 import { z } from 'zod';
-import { gstinSchema, panSchema, pincodeSchema, stateCodeSchema } from '../core/india.js';
+import {
+  gstinSchema,
+  panSchema,
+  pincodeSchema,
+  stateCodeSchema,
+  tanSchema,
+} from '../core/india.js';
 import { optionalEmailSchema, optionalMobileSchema, optionalText } from './common.js';
 
 export const DOCUMENT_TYPES = {
@@ -64,6 +70,8 @@ export const companySettingsInputSchema = z.object({
   name: z.string().trim().min(1, 'Enter the company name.').max(150, 'Name is too long.'),
   gstin: gstinSchema.prefault(''),
   pan: panSchema.prefault(''),
+  /** TDS deduction account number (shown on the GST & TDS summary). */
+  tan: tanSchema.prefault(''),
   address: optionalText(250),
   city: optionalText(80),
   stateCode: stateCodeSchema.nullable().prefault(null),
@@ -79,6 +87,7 @@ export const companySettingsSchema = z.object({
   name: z.string(),
   gstin: z.string().nullable(),
   pan: z.string().nullable(),
+  tan: z.string().nullable().default(null),
   address: z.string().nullable(),
   city: z.string().nullable(),
   stateCode: z.string().nullable(),

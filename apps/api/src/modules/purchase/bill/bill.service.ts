@@ -1,23 +1,26 @@
 /**
  * Purchase bill service: draft CRUD, post (PBL number) and cancel. A bill moves NO stock (stock
- * arrives on the GRN) and posts nothing to accounts yet (supplier outstanding comes with the
- * Accounts module). Rules: `bill.rules.ts`. Life cycle (`core/documents.ts`):
+ * arrives on the GRN). Posted bills are what the supplier is owed: payments (accounts/payment)
+ * settle them through `paid_amount`, and the party ledger / outstanding read them. Rules:
+ * `bill.rules.ts`. Life cycle (`core/documents.ts`):
  *
  *   DRAFT  — create, edit (full input), delete; no number
  *   POSTED — number `PBL-MMYY-NNNN` from the document date; never edited
- *   CANCELLED — from POSTED only (a draft is deleted instead)
+ *   CANCELLED — from POSTED only (a draft is deleted instead), and not while a payment that is
+ *               not cancelled settles it (`assertBillHasNoPayments`)
  *
  * Every action runs in ONE tenant transaction with its audit row; the bill row is locked
  * (`FOR UPDATE`) first, so an edit, a post and a cancel of the same bill queue instead of racing.
  * Another company's id is "not found" (404).
  */
-import type { PurchaseBill } from '@erp/shared';
+import { billPaymentStatus, paiseToMoney, toPaise, type PurchaseBill } from '@erp/shared';
 import { changedFields, createdFields, writeAudit } from '../../../core/audit/audit.js';
 import { AppError } from '../../../core/http/app-error.js';
 import { EXPORT_BATCH_SIZE, type ListPage } from '../../../core/list/list-page.js';
 import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
+import { assertBillHasNoPayments } from '../../accounts/payment/payment-guards.js';
 import {
   allBills,
   billGoodsReceipts,
@@ -90,6 +93,9 @@ function toBillRow(row: BillRow, goodsReceipts: readonly GoodsReceiptLink[]): Pu
     sgstTotal: row.sgstTotal,
     igstTotal: row.igstTotal,
     grandTotal: row.grandTotal,
+    paidAmount: row.paidAmount,
+    balance: paiseToMoney(toPaise(row.grandTotal) - toPaise(row.paidAmount)),
+    paymentStatus: billPaymentStatus(row.grandTotal, row.paidAmount),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     postedAt: row.postedAt?.toISOString() ?? null,
@@ -409,6 +415,7 @@ export function cancelBill(ctx: ServiceContext, id: string): Promise<PurchaseBil
     if (row.status === 'CANCELLED') {
       throw new AppError('not_allowed', 'This bill is already cancelled.');
     }
+    await assertBillHasNoPayments(t, id);
     await markBillCancelled(t, id, ctx.scope.userId);
     await writeAudit(t.tx, ctx.scope, {
       action: 'purchase.bill.cancel',

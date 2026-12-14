@@ -98,6 +98,8 @@ const envSchema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32, 'must be at least 32 characters'),
   APP_URL: originSchema,
   FILE_STORAGE_DIR: z.string().min(1),
+  /** Document PDFs rendered at the same time by this process (headless Chromium pages). */
+  PDF_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
   WEB_ORIGIN: originListSchema,
   TRUST_PROXY: trustProxySchema,
   /** Requests one client (IP) may make per window, across all routes without their own limit. */

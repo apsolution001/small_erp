@@ -11,6 +11,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
 import { Can } from '@/core/permissions/Can';
+import { openingBalanceText } from '../opening-balance';
 import { customerApi, customerPaths } from './customer.api';
 
 /** `27 — Maharashtra`, or the bare code if the list no longer has it. */
@@ -90,6 +91,9 @@ export function CustomerViewPage() {
             <DetailItem label="Mobile">{customer.mobile}</DetailItem>
             <DetailItem label="Email">{customer.email}</DetailItem>
             <DetailItem label="GSTIN">{customer.gstin}</DetailItem>
+            <DetailItem label="Opening balance">
+              {openingBalanceText(customer.openingBalance, customer.openingBalanceDate)}
+            </DetailItem>
             <DetailItem label="Status">
               <ActiveBadge isActive={customer.isActive} />
             </DetailItem>

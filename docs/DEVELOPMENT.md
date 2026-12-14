@@ -48,6 +48,17 @@ API tests that need PostgreSQL use their own database, **`small_erp_test`**, on 
 - **Where the URL comes from:** `TEST_DATABASE_URL` if set, else `DATABASE_URL` (from the environment or `apps/api/.env`) with the database name changed to `small_erp_test`. A name that does not end in `_test` is refused.
 - **No database configured** (no `apps/api/.env` and no `DATABASE_URL`): those tests are skipped. With `apps/api/.env` present, Postgres must be running (`corepack pnpm dev` starts it), or the tests fail.
 - **Redis:** the login-lockout test uses logical database 15 of the dev Redis (`127.0.0.1:6380/15`, or `TEST_REDIS_URL`) and is skipped when Redis is not running.
+- **Chromium (PDF printing):** the PDF engine test (`core/pdf/pdf-renderer.test.ts`) needs Playwright's Chromium headless shell and is skipped with a warning without it. The print route tests use a fake renderer and always run.
+
+## PDF printing (Chromium)
+
+Document PDFs (PO now; invoice and challan later) are rendered by headless Chromium through Playwright, inside the API process (`apps/api/src/core/pdf/`). Install the browser once per machine (it goes to the user's Playwright cache, not the repo):
+
+```bash
+corepack pnpm --filter @erp/api exec playwright install chromium --only-shell
+```
+
+The browser starts on the first print, not with the API. `PDF_CONCURRENCY` (default 2) caps the pages rendering at once; more prints wait briefly, then get 503. The production API image needs the same browser and its Linux libraries (`playwright install --with-deps chromium --only-shell`) plus a font with Indian scripts (e.g. `fonts-noto`).
 
 Helpers: `apps/api/src/db/testing/test-database.ts` (`acquireTestDatabase()` in `beforeAll`, `release()` in `afterAll`), `apps/api/src/core/auth/test-support.ts` (signed-in test browsers) and `apps/api/src/modules/settings/users/test-support.ts` (`signUpAdmin()`, `signInWithRole(app, admin, 'Staff')`).
 

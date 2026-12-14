@@ -19,10 +19,10 @@ import {
   idParamsSchema,
   itemInputSchema,
   itemListQuerySchema,
+  itemOptionsQuerySchema,
   itemListResponseSchema,
   itemSchema,
   nextCodeResponseSchema,
-  optionsQuerySchema,
   optionsResponseSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
@@ -77,7 +77,7 @@ export const itemRoutes: FastifyPluginCallback = (app, _options, done) => {
       // the screens they are allowed to use without needing the Item screen itself. It returns
       // only id, code, name and active flag of the company's own records.
       config: { access: 'authenticated' },
-      schema: { querystring: optionsQuerySchema, response: { 200: optionsResponseSchema } },
+      schema: { querystring: itemOptionsQuerySchema, response: { 200: optionsResponseSchema } },
     },
     (request) => listItemOptions(serviceContext(request), request.query),
   );

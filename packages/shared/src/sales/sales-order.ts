@@ -1,0 +1,110 @@
+/**
+ * Sales order contract (owner-approved 2026-12-11). Optional step; never moves stock.
+ *
+ * - Customer, optional quotation (a SENT quotation of the same customer) and per line an optional
+ *   quotation line; customer PO number (≤ 60) and date; expected delivery date; payment term.
+ * - Priced lines + `deliveredQty` (≤ qty), raised by posted delivery challans.
+ * - Life cycle: DRAFT → CONFIRMED (on post: `SOR-MMYY-NNNN`) → PARTLY_DELIVERED / DELIVERED (set
+ *   by challans) → CANCELLED (refused once anything was delivered).
+ *
+ * Routes under `/api/sales/orders`: the document routes (see quotation.ts) plus
+ * `GET /:id/pending` (lines still to deliver, for a new challan).
+ */
+import { z } from 'zod';
+import {
+  documentItemRefSchema,
+  documentListQuerySchema,
+  documentMetaSchema,
+  documentNotesSchema,
+  documentTotalsSchema,
+  linesSchema,
+  nameRefSchema,
+  optionalDateSchema,
+  pricedLineAmountsSchema,
+  pricedLineInputSchema,
+  requiredDateSchema,
+} from '../core/documents.js';
+import { listResponseSchema } from '../core/list.js';
+import { optionalText } from '../masters/common.js';
+import { salesCustomerRefSchema, postedDocumentRefSchema } from './sales-common.js';
+
+export const SALES_ORDER_STATUSES = {
+  DRAFT: 'Draft',
+  CONFIRMED: 'Confirmed',
+  PARTLY_DELIVERED: 'Partly delivered',
+  DELIVERED: 'Delivered',
+  CANCELLED: 'Cancelled',
+} as const;
+export const salesOrderStatusSchema = z.enum([
+  'DRAFT',
+  'CONFIRMED',
+  'PARTLY_DELIVERED',
+  'DELIVERED',
+  'CANCELLED',
+]);
+
+export const salesOrderLineInputSchema = pricedLineInputSchema.extend({
+  /** Set when the line comes from a quotation line. */
+  quotationLineId: z.uuid().nullable().prefault(null),
+});
+
+export const salesOrderInputSchema = z.object({
+  customerId: z.uuid('Choose a customer.'),
+  quotationId: z.uuid().nullable().prefault(null),
+  documentDate: requiredDateSchema,
+  customerPoNo: optionalText(60),
+  customerPoDate: optionalDateSchema,
+  expectedDeliveryDate: optionalDateSchema,
+  /** Prefilled from the customer; changeable. */
+  paymentTermId: z.uuid().nullable().prefault(null),
+  notes: documentNotesSchema,
+  lines: linesSchema(salesOrderLineInputSchema),
+});
+export type SalesOrderInput = z.input<typeof salesOrderInputSchema>;
+
+export const salesOrderLineSchema = pricedLineAmountsSchema.extend({
+  id: z.uuid(),
+  lineNo: z.int(),
+  item: documentItemRefSchema,
+  qty: z.string(),
+  deliveredQty: z.string(),
+  pendingQty: z.string(),
+  quotationLineId: z.uuid().nullable(),
+});
+
+export const salesOrderSchema = documentMetaSchema.extend({
+  status: salesOrderStatusSchema,
+  customer: salesCustomerRefSchema,
+  quotation: postedDocumentRefSchema.nullable(),
+  customerPoNo: z.string().nullable(),
+  customerPoDate: z.iso.date().nullable(),
+  expectedDeliveryDate: z.iso.date().nullable(),
+  paymentTerm: nameRefSchema.nullable(),
+  ...documentTotalsSchema.shape,
+  lines: z.array(salesOrderLineSchema),
+});
+export type SalesOrder = z.infer<typeof salesOrderSchema>;
+
+export const salesOrderRowSchema = salesOrderSchema.omit({ lines: true });
+export const salesOrderListQuerySchema = documentListQuerySchema([
+  'number',
+  'documentDate',
+  'grandTotal',
+]).extend({
+  status: salesOrderStatusSchema.optional(),
+  customerId: z.uuid().optional(),
+  quotationId: z.uuid().optional(),
+});
+export const salesOrderListResponseSchema = listResponseSchema(salesOrderRowSchema);
+
+/** `GET /api/sales/orders/:id/pending`: SO lines with qty still to deliver (new challan). */
+export const salesOrderPendingSchema = z.object({
+  salesOrder: salesOrderRowSchema,
+  lines: z.array(
+    z.object({
+      salesOrderLineId: z.uuid(),
+      item: documentItemRefSchema,
+      pendingQty: z.string(),
+    }),
+  ),
+});

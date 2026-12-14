@@ -7,24 +7,37 @@ import { leadRoutes } from './crm/lead/lead.routes.js';
 import { contactRoutes } from './crm/contact/contact.routes.js';
 import { followUpRoutes } from './crm/follow-up/follow-up.routes.js';
 import { opportunityRoutes } from './crm/opportunity/opportunity.routes.js';
+import { quotationRoutes } from './sales/quotation/quotation.routes.js';
+import { salesOrderRoutes } from './sales/sales-order/sales-order.routes.js';
+import { deliveryChallanRoutes } from './sales/delivery-challan/delivery-challan.routes.js';
+import { salesInvoiceRoutes } from './sales/sales-invoice/sales-invoice.routes.js';
+import { salesReturnRoutes } from './sales/sales-return/sales-return.routes.js';
 import { purchaseOrderRoutes } from './purchase/order/order.routes.js';
 import { goodsReceiptRoutes } from './purchase/receipt/receipt.routes.js';
 import { purchaseBillRoutes } from './purchase/bill/bill.routes.js';
 import { purchaseReturnRoutes } from './purchase/return/return.routes.js';
 import { openingStockRoutes } from './inventory/opening-stock/opening-stock.routes.js';
 import { stockAdjustmentRoutes } from './inventory/adjustment/adjustment.routes.js';
+import { stockTransferRoutes } from './inventory/stock-transfer/stock-transfer.routes.js';
 import { stockLedgerRoutes } from './inventory/stock-ledger/stock-ledger.routes.js';
 import { stockOnHandRoutes } from './inventory/stock-on-hand/stock-on-hand.routes.js';
 import { lowStockRoutes } from './inventory/low-stock/low-stock.routes.js';
+import { dailyProductionRoutes } from './production/daily-production/daily-production.routes.js';
+import { paymentRoutes } from './accounts/payment/payment.routes.js';
+import { partyLedgerRoutes } from './accounts/ledger/ledger.routes.js';
+import { outstandingRoutes } from './accounts/outstanding/outstanding.routes.js';
+import { gstTdsRoutes } from './accounts/gst-tds/gst-tds.routes.js';
 import { customerRoutes } from './masters/customer/customer.routes.js';
 import { itemRoutes } from './masters/item/item.routes.js';
 import { paymentTermRoutes } from './masters/payment-term/payment-term.routes.js';
+import { projectRoutes } from './masters/project/project.routes.js';
 import { supplierRoutes } from './masters/supplier/supplier.routes.js';
 import { uomRoutes } from './masters/uom/uom.routes.js';
 import { warehouseRoutes } from './masters/warehouse/warehouse.routes.js';
 import { companySettingsRoutes } from './settings/company/company.routes.js';
 import { roleRoutes } from './settings/roles/roles.routes.js';
 import { userRoutes } from './settings/users/users.routes.js';
+import { excelImportRoutes } from './imports/imports.routes.js';
 
 export const moduleRoutes: FastifyPluginAsync = async (app) => {
   // Settings
@@ -43,6 +56,12 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   await app.register(contactRoutes);
   await app.register(followUpRoutes);
   await app.register(opportunityRoutes);
+  // Sales
+  await app.register(quotationRoutes);
+  await app.register(salesOrderRoutes);
+  await app.register(deliveryChallanRoutes);
+  await app.register(salesInvoiceRoutes);
+  await app.register(salesReturnRoutes);
   // Purchase
   await app.register(purchaseOrderRoutes);
   await app.register(goodsReceiptRoutes);
@@ -51,7 +70,19 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   // Inventory
   await app.register(openingStockRoutes);
   await app.register(stockAdjustmentRoutes);
+  await app.register(stockTransferRoutes);
   await app.register(stockLedgerRoutes);
   await app.register(stockOnHandRoutes);
   await app.register(lowStockRoutes);
+  // Production
+  await app.register(dailyProductionRoutes);
+  // Projects
+  await app.register(projectRoutes);
+  // Accounts
+  await app.register(paymentRoutes);
+  await app.register(partyLedgerRoutes);
+  await app.register(outstandingRoutes);
+  await app.register(gstTdsRoutes);
+  // Excel import (masters + opening stock)
+  await app.register(excelImportRoutes);
 };

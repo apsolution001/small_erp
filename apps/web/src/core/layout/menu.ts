@@ -4,22 +4,35 @@
  *
  * Owner rule: the menu shows only screens that are built AND that the user can view
  * (`<screen>.view`; Admin has all). A group with no visible entry is hidden. Groups follow the ERP
- * order: Masters → CRM → Sales → Purchase → Inventory → Accounts → Production → Settings. An entry's
- * group and label come from the shared SCREENS registry, so they are never written twice.
+ * order: Masters → CRM → Sales → Purchase → Inventory → Accounts → Production → Projects →
+ * Settings. An entry's group and label come from the shared SCREENS registry, so they are never
+ * written twice.
  */
 import { SCREENS, type ScreenKey } from '@erp/shared';
 import {
+  ArrowLeftRight,
+  Banknote,
   BookOpenText,
   Boxes,
   Building2,
   CalendarClock,
+  ClipboardList,
   Contact,
+  Factory,
+  FileText,
+  FolderKanban,
+  Hourglass,
   Kanban,
   LayoutDashboard,
+  NotebookText,
   Package,
   PackageCheck,
+  PackageMinus,
   PackagePlus,
+  Percent,
+  Receipt,
   ReceiptText,
+  RotateCcw,
   Ruler,
   ShieldCheck,
   ShoppingCart,
@@ -37,7 +50,15 @@ import { useLowStockCount } from '@/modules/inventory/low-stock/use-low-stock-co
 import { canViewScreen, type PermissionSubject } from '../permissions/permissions';
 
 export type MenuGroupId =
-  'masters' | 'crm' | 'sales' | 'purchase' | 'inventory' | 'accounts' | 'production' | 'settings';
+  | 'masters'
+  | 'crm'
+  | 'sales'
+  | 'purchase'
+  | 'inventory'
+  | 'accounts'
+  | 'production'
+  | 'projects'
+  | 'settings';
 
 export interface MenuGroup {
   readonly id: MenuGroupId;
@@ -53,6 +74,7 @@ export const MENU_GROUPS: readonly MenuGroup[] = [
   { id: 'inventory', label: 'Inventory' },
   { id: 'accounts', label: 'Accounts' },
   { id: 'production', label: 'Production' },
+  { id: 'projects', label: 'Projects' },
   { id: 'settings', label: 'Settings' },
 ];
 
@@ -83,6 +105,16 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
   { screen: 'crm.contact', path: '/crm/contacts', icon: Contact, built: true },
   { screen: 'crm.followUp', path: '/crm/follow-ups', icon: CalendarClock, built: true },
   { screen: 'crm.opportunity', path: '/crm/opportunities', icon: Kanban, built: true },
+  { screen: 'sales.quotation', path: '/sales/quotations', icon: FileText, built: true },
+  { screen: 'sales.order', path: '/sales/orders', icon: ClipboardList, built: false },
+  {
+    screen: 'sales.deliveryChallan',
+    path: '/sales/delivery-challans',
+    icon: PackageMinus,
+    built: false,
+  },
+  { screen: 'sales.invoice', path: '/sales/invoices', icon: Receipt, built: false },
+  { screen: 'sales.return', path: '/sales/returns', icon: RotateCcw, built: false },
   { screen: 'purchase.order', path: '/purchase/orders', icon: ShoppingCart, built: true },
   { screen: 'purchase.receipt', path: '/purchase/receipts', icon: PackageCheck, built: true },
   { screen: 'purchase.bill', path: '/purchase/bills', icon: ReceiptText, built: true },
@@ -100,6 +132,12 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
     built: true,
   },
   {
+    screen: 'inventory.stockTransfer',
+    path: '/inventory/stock-transfers',
+    icon: ArrowLeftRight,
+    built: true,
+  },
+  {
     screen: 'inventory.stockLedger',
     path: '/inventory/stock-ledger',
     icon: BookOpenText,
@@ -113,6 +151,17 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
     built: true,
     useBadge: useLowStockCount,
   },
+  { screen: 'accounts.payment', path: '/accounts/payments', icon: Banknote, built: true },
+  { screen: 'accounts.ledger', path: '/accounts/ledger', icon: NotebookText, built: true },
+  { screen: 'accounts.outstanding', path: '/accounts/outstanding', icon: Hourglass, built: true },
+  { screen: 'accounts.gstTds', path: '/accounts/gst-tds', icon: Percent, built: true },
+  {
+    screen: 'production.dailyProduction',
+    path: '/production/daily-production',
+    icon: Factory,
+    built: true,
+  },
+  { screen: 'projects.project', path: '/projects', icon: FolderKanban, built: true },
   { screen: 'masters.company', path: '/settings/company', icon: Building2, built: true },
   { screen: 'settings.users', path: '/settings/users', icon: Users, built: true },
   { screen: 'settings.roles', path: '/settings/roles', icon: ShieldCheck, built: true },

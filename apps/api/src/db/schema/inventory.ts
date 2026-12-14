@@ -1,7 +1,8 @@
 /**
- * Inventory documents (owner-approved 2026-12-09): Opening Stock (stock IN) and Stock Adjustment
- * (IN or OUT, OUT blocked when stock would go negative). Same DRAFT → POSTED → CANCELLED life as
- * purchase documents (see `documentColumns` in purchase.ts). Stock Ledger, Stock on Hand and the
+ * Inventory documents (owner-approved 2026-12-09): Opening Stock (stock IN), Stock Adjustment
+ * (IN or OUT, OUT blocked when stock would go negative) and Stock Transfer (OUT of one warehouse,
+ * IN to another). Same DRAFT → POSTED → CANCELLED life as
+ * purchase documents (see `documentColumns` in documents.ts). Stock Ledger, Stock on Hand and the
  * Low-stock list are reports over `stock_ledger` / `stock_balances` (no tables of their own).
  */
 import { sql } from 'drizzle-orm';
@@ -18,7 +19,7 @@ import {
 import { idColumn } from './columns.js';
 import { companies } from './companies.js';
 import { items, warehouses } from './masters.js';
-import { documentColumns } from './purchase.js';
+import { documentColumns } from './documents.js';
 
 export const openingStocks = pgTable(
   'opening_stocks',
@@ -99,5 +100,52 @@ export const stockAdjustmentLines = pgTable(
     uniqueIndex('stock_adjustment_lines_doc_line_uq').on(t.documentId, t.lineNo),
     check('stock_adjustment_lines_qty_ck', sql`${t.qty} > 0`),
     check('stock_adjustment_lines_direction_ck', sql`${t.direction} in ('IN', 'OUT')`),
+  ],
+);
+
+/**
+ * Stock Transfer (stock-movement skill): each line moves its quantity OUT of `from_warehouse_id`
+ * and IN to `to_warehouse_id` when posted (two ledger rows per line, one transaction). The two
+ * warehouses must differ (`stock_transfers_warehouses_differ_ck`; the service answers a field
+ * error first). Quantity only; bins are not specified yet.
+ */
+export const stockTransfers = pgTable(
+  'stock_transfers',
+  {
+    ...documentColumns(),
+    fromWarehouseId: uuid('from_warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    toWarehouseId: uuid('to_warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+  },
+  (t) => [
+    uniqueIndex('stock_transfers_company_number_uq').on(t.companyId, t.number),
+    index('stock_transfers_company_date_idx').on(t.companyId, t.documentDate),
+    check('stock_transfers_status_ck', sql`${t.status} in ('DRAFT', 'POSTED', 'CANCELLED')`),
+    check('stock_transfers_warehouses_differ_ck', sql`${t.fromWarehouseId} <> ${t.toWarehouseId}`),
+  ],
+);
+
+export const stockTransferLines = pgTable(
+  'stock_transfer_lines',
+  {
+    id: idColumn(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id),
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => stockTransfers.id, { onDelete: 'cascade' }),
+    lineNo: integer('line_no').notNull(),
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => items.id),
+    qty: numeric('qty', { precision: 15, scale: 3 }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('stock_transfer_lines_doc_line_uq').on(t.documentId, t.lineNo),
+    check('stock_transfer_lines_qty_ck', sql`${t.qty} > 0`),
   ],
 );

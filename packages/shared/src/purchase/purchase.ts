@@ -15,6 +15,7 @@ import {
   documentListQuerySchema,
   documentMetaSchema,
   documentNotesSchema,
+  documentStatusSchema,
   documentTotalsSchema,
   linesSchema,
   nameRefSchema,
@@ -24,6 +25,7 @@ import {
   requiredDateSchema,
 } from '../core/documents.js';
 import { listResponseSchema } from '../core/list.js';
+import { toPaise } from '../core/money.js';
 import { optionalText, quantitySchema } from '../masters/common.js';
 
 const supplierRefSchema = codeNameRefSchema.extend({ stateCode: z.string() });
@@ -89,13 +91,6 @@ export const purchaseOrderListResponseSchema = listResponseSchema(purchaseOrderR
 
 // ---------- goods receipt (GRN) ----------
 
-export const DOCUMENT_STATUSES = {
-  DRAFT: 'Draft',
-  POSTED: 'Posted',
-  CANCELLED: 'Cancelled',
-} as const;
-export const documentStatusSchema = z.enum(['DRAFT', 'POSTED', 'CANCELLED']);
-
 export const goodsReceiptLineInputSchema = z.object({
   itemId: z.uuid('Choose an item.'),
   qty: quantitySchema.refine((value) => Number(value) > 0, 'Enter a quantity above 0.'),
@@ -158,6 +153,25 @@ export const purchaseOrderPendingSchema = z.object({
 
 // ---------- purchase bill ----------
 
+/**
+ * How much of a bill is paid (Accounts, 2026-12-11): derived from `paidAmount`, which posted
+ * payments raise and cancelled payments lower. Balance = grand total − paid.
+ */
+export const BILL_PAYMENT_STATUSES = {
+  UNPAID: 'Unpaid',
+  PARTLY_PAID: 'Partly paid',
+  PAID: 'Paid',
+} as const;
+export const billPaymentStatusSchema = z.enum(['UNPAID', 'PARTLY_PAID', 'PAID']);
+export type BillPaymentStatus = z.infer<typeof billPaymentStatusSchema>;
+
+/** Unpaid (nothing paid), Paid (nothing left), else Partly paid. */
+export function billPaymentStatus(grandTotal: string, paidAmount: string): BillPaymentStatus {
+  const paid = toPaise(paidAmount);
+  if (paid <= 0n) return 'UNPAID';
+  return paid >= toPaise(grandTotal) ? 'PAID' : 'PARTLY_PAID';
+}
+
 export const purchaseBillLineInputSchema = pricedLineInputSchema.extend({
   goodsReceiptLineId: z.uuid().nullable().prefault(null),
 });
@@ -196,6 +210,11 @@ export const purchaseBillSchema = documentMetaSchema.extend({
   dueDate: z.iso.date().nullable(),
   paymentTerm: nameRefSchema.nullable(),
   ...documentTotalsSchema.shape,
+  /** Paid by posted payments (incl. TDS deducted). */
+  paidAmount: z.string(),
+  /** grandTotal − paidAmount. */
+  balance: z.string(),
+  paymentStatus: billPaymentStatusSchema,
   lines: z.array(purchaseBillLineSchema),
 });
 export type PurchaseBill = z.infer<typeof purchaseBillSchema>;

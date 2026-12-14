@@ -45,6 +45,15 @@ small_erp/
 │  │  │  │  ├─ list/               list-page.ts (search / status / sort / paging / all rows), options.ts (dropdowns)
 │  │  │  │  ├─ masters/            next-code.ts (CUST-0001 …), active-reference.ts (inactive / other-company refs)
 │  │  │  │  ├─ export/             csv.ts (CSV export, formula-injection safe)
+│  │  │  │  ├─ pdf/                document printing (headless Chromium via Playwright)
+│  │  │  │  │  ├─ pdf-renderer.ts        HTML → PDF: one shared browser, a context per print, JS + network off, slots + timeout
+│  │  │  │  │  ├─ pdf.plugin.ts          `app.pdf` (injectable like db / redis) + sendPdf()
+│  │  │  │  │  ├─ printable-document.ts  THE shape every printed document is mapped into
+│  │  │  │  │  ├─ templates/             tax-document.template.ts (the shared A4 layout) + document.css.ts
+│  │  │  │  │  ├─ html.ts                auto-escaping html`` builder; print-format.ts; amount-in-words.ts; render-slots.ts
+│  │  │  │  │  └─ *.test.ts
+│  │  │  │  ├─ excel/              xlsx-guard.ts + worksheet-scan.ts (magic bytes, ZIP-bomb and parser-bomb caps), sheet-reader.ts (rows as text by header), template.ts (template + dropdowns), cell-text.ts, sheet-columns.ts
+│  │  │  │  ├─ import/             Excel import pipeline: importer.ts (what a target provides), import.service.ts (preview / all-or-nothing import + audit), import.routes.ts (template / preview / import per target), master-rows.ts, company-lookups.ts, row-checks.ts, batches.ts
 │  │  │  │  ├─ redis.ts            shared Redis connection
 │  │  │  │  ├─ testing.ts          buildTestApp() and other test helpers
 │  │  │  │  └─ (later) stock/, numbering/
@@ -56,6 +65,7 @@ small_erp/
 │  │  │  │  ├─ schema/audit.ts       audit_log (write-only)
 │  │  │  │  ├─ schema/masters.ts     uoms (and later the other masters)
 │  │  │  │  ├─ schema/columns.ts     shared id + timestamp column helpers
+│  │  │  │  ├─ schema/documents.ts   document header / line / tax-total / status-check column helpers
 │  │  │  │  ├─ schema/index.ts      re-exports every module file
 │  │  │  │  ├─ testing/test-database.ts  acquireTestDatabase(): the small_erp_test database
 │  │  │  │  ├─ pg-errors.ts          PostgreSQL error inspection (unique violation → field error)
@@ -67,6 +77,15 @@ small_erp/
 │  │  │  │  ├─ <feature>.repo.ts     Drizzle queries on a TenantTx (always also filtered by company_id)
 │  │  │  │  └─ <feature>.test.ts     Vitest integration tests
 │  │  │  ├─ modules/settings/users/test-support.ts  signUpAdmin(), signInWithRole() for every module test
+│  │  │  ├─ modules/documents/     building blocks of purchase AND sales documents: document-lines (items,
+│  │  │  │                         unit decimals, server GST pricing), document-state (DRAFT/post/cancel
+│  │  │  │                         guards), document-parties (supplier / customer billing state + company
+│  │  │  │                         state), test-support (error readers)
+│  │  │  ├─ modules/<module>/<module>-common/  what two features of ONE module share (purchase-common:
+│  │  │  │                         GRN reference lock, test company; sales-common: SO delivery, challan
+│  │  │  │                         reference lock, test company)
+│  │  │  ├─ modules/<module>/<feature>/<feature>.import.ts  the feature's Excel importer (columns + rows → its own rules)
+│  │  │  ├─ modules/imports/imports.routes.ts  lists every importer for the shared pipeline (one line per target)
 │  │  │  ├─ scripts/               server scripts run by hand (reset-password.ts → `admin:reset-password`)
 │  │  │  └─ jobs/                   (later) BullMQ workers: pdf, excel-import, notifications
 │  │  └─ package.json
@@ -86,6 +105,7 @@ small_erp/
 │  │  │  │  ├─ options/            server-searched dropdown: options.ts (pure, include / inactive rules), OptionsCombobox
 │  │  │  │  ├─ active-status/      Active / Inactive: badge, filter options, deactivate / activate confirm button
 │  │  │  │  ├─ permissions/        hasPermission, usePermission, <Can>, <RequirePermission> route guard (403)
+│  │  │  │  ├─ excel-import/       "Import from Excel" button + dialog (template, preview errors in the DataTable, import), use-import-flow.ts, excel-import.api.ts
 │  │  │  │  ├─ page/               PageHeader, PageQueryState (loading / not found / error), DetailList, record id, formats
 │  │  │  │  ├─ hooks/              use-mobile (shadcn), use-debounced-value
 │  │  │  │  ├─ health/             system status hook + card
@@ -137,9 +157,10 @@ Use kebab-case folder names. They match the README scope:
 | `sales` | `quotation`, `sales-order`, `delivery-challan`, `sales-invoice`, `sales-return` |
 | `purchase` | `purchase-order`, `grn`, `purchase-bill`, `purchase-return` |
 | `inventory` | `opening-stock`, `stock-ledger`, `stock-adjustment`, `reorder-alert`, `stock-transfer`, `bin` |
-| `accounts` | `ledger`, `receipt`, `payment`, `outstanding` |
+| `accounts` | `ledger`, `receipt`, `payment`, `outstanding`, `gst-tds` (shared by the reports: `party-sources.ts`, `accounts-dates.ts`) |
 | `production` | `daily-production` |
 | `projects` | `project` |
+| `imports` | none: `imports.routes.ts` lists the importers; each importer lives in its feature folder |
 
 A new module or feature needs a row here **in the same commit**.
 
@@ -185,6 +206,28 @@ payment term), copy its four files and change only what differs:
    `DetailList` of the fields.
 5. **`<feature>.routes.tsx`** + one line in `core/router.tsx` (under its module) + set `built: true` in
    `core/layout/menu.ts`.
+
+## Printing a document (PDF)
+
+`modules/purchase/order/order-print.ts` is the reference. The layout, escaping, formats, amount in
+words and the Chromium engine are shared (`core/pdf/`); a document adds only:
+
+1. **Permission:** add `'print'` to the screen's actions in `packages/shared/src/core/permissions.ts`
+   (`actions: [...DOCUMENT_ACTIONS, 'print']`) and a custom migration that grants
+   `<screen>.print` to every default Manager role (see `0014_purchase_order_print_permission.sql`).
+2. **`<feature>-print.ts`** (the "template file"): `load<Doc>Print(ctx, files, id)` reads the
+   document, its lines, the party block, the HSN codes and `findPrintCompanyRow(t)` in ONE
+   `withTenant`, then `toPrintCompany(row, files)`; a pure `toPrintable<Doc>(data)` maps it to a
+   `PrintableDocument` (title, number, watermark for DRAFT / CANCELLED, parties, details, body
+   `priced` with GST totals or `quantity` for a challan); `print<Doc>()` renders it with
+   `renderDocumentHtml` + `renderer.render(…, { footerText })`. Extra reads go in
+   `<feature>-print.repo.ts` (every query filtered by `t.companyId`).
+3. **Route** in `<feature>.routes.ts`: `GET …/:id/pdf`, `config.access: { permission: '<screen>.print' }`,
+   `sendPdf(reply, pdf.fileName, pdf.bytes)` with `printFilesOf(request)` and `app.pdf`.
+4. **Web:** `<DocumentPdfButton path=… fileName=… permission="<screen>.print" />` in the View
+   page's header actions (`components/document/DocumentPdfButton.tsx`).
+5. **Tests:** `<feature>-print.test.ts` with the recording renderer (`deps: { pdf }`): content,
+   permission (Staff 403), another company's document 404 and never rendered.
 
 ## Where things never go
 

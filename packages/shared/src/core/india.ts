@@ -87,6 +87,22 @@ export const panSchema = z
       .nullable(),
   );
 
+/**
+ * TAN (Tax deduction Account Number, for TDS): 10 characters `AAAA99999A`, upper-cased; optional
+ * (empty → null).
+ */
+export const tanSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .transform(blankToNull)
+  .pipe(
+    z
+      .string()
+      .regex(/^[A-Z]{4}\d{5}[A-Z]$/, 'Enter a valid 10-character TAN (like ABCD12345E).')
+      .nullable(),
+  );
+
 /** Pincode: 6 digits, not starting with 0; optional (empty → null). */
 export const pincodeSchema = z
   .string()

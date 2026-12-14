@@ -16,6 +16,7 @@ import { useDocumentList } from '@/components/document/use-document-list';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { serverFormErrors } from '@/core/forms/server-errors';
 import { PageHeader } from '@/core/page/PageHeader';
+import { ImportExcelButton } from '@/core/excel-import/ImportExcelButton';
 import { Can } from '@/core/permissions/Can';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
 import {
@@ -78,6 +79,7 @@ export function OpeningStockListPage() {
                 {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
               </Button>
             </Can>
+            <ImportExcelButton target="openingStock" invalidate={['inventory']} />
             <Can permission="inventory.openingStock.create">
               <Button asChild>
                 <Link to={openingStockPaths.create}>

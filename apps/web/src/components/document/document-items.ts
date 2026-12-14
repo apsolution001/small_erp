@@ -1,6 +1,6 @@
 /**
  * Item details a document line needs: its unit (shown next to the quantity, decimals for the
- * keypad) and, for priced lines, the GST rate and purchase price to prefill.
+ * keypad) and, for priced lines, the GST rate and the purchase or sale price to prefill.
  *
  * Where they come from, in order:
  * 1. `knownItems`: items the screen already has (the saved document's lines, a PO's pending lines),
