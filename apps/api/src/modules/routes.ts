@@ -38,8 +38,11 @@ import { companySettingsRoutes } from './settings/company/company.routes.js';
 import { roleRoutes } from './settings/roles/roles.routes.js';
 import { userRoutes } from './settings/users/users.routes.js';
 import { excelImportRoutes } from './imports/imports.routes.js';
+import { myProfileRoutes } from './me/profile/profile.routes.js';
 
 export const moduleRoutes: FastifyPluginAsync = async (app) => {
+  // The signed-in user's own profile
+  await app.register(myProfileRoutes);
   // Settings
   await app.register(roleRoutes);
   await app.register(userRoutes);

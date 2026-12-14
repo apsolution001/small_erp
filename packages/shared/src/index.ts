@@ -1,6 +1,7 @@
 export * from './api/errors.js';
 export * from './api/health.js';
 export * from './auth/auth.js';
+export * from './auth/profile.js';
 export * from './core/india.js';
 export * from './core/money.js';
 export * from './core/list.js';
