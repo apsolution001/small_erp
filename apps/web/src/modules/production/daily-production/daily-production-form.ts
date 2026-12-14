@@ -13,9 +13,10 @@ import {
   type DailyProductionInput,
   type ProductionSection,
 } from '@erp/shared';
-import { emptyQtyLine, type QtyLineValues } from '@/components/document/document-lines';
+import { emptyBinQtyLine, type BinQtyLineValues } from '@/components/document/document-lines';
 import { ApiError, isApiError } from '@/core/api/api-error';
 import { serverFormErrors, toFieldName, type ServerFormErrors } from '@/core/forms/server-errors';
+import { binIdOrNull } from '@/modules/inventory/bin/bin.api';
 
 export interface DailyProductionFormValues {
   documentDate: string;
@@ -24,9 +25,9 @@ export interface DailyProductionFormValues {
   fgWarehouseId: string;
   /** Shown as "Remarks". */
   notes: string;
-  fgLines: QtyLineValues[];
-  rmLines: QtyLineValues[];
-  scrapLines: QtyLineValues[];
+  fgLines: BinQtyLineValues[];
+  rmLines: BinQtyLineValues[];
+  scrapLines: BinQtyLineValues[];
 }
 
 /** The sections in screen order. */
@@ -41,8 +42,8 @@ export const DAILY_PRODUCTION_HEADER_FIELDS = [
   'notes',
 ] as const;
 
-/** Line fields that have a cell (item, quantity); any other line message goes under the item. */
-const LINE_FIELDS = ['itemId', 'qty'];
+/** Line fields that have a cell (item, bin, quantity); any other line message goes under the item. */
+const LINE_FIELDS = ['itemId', 'binId', 'qty'];
 
 /**
  * A new entry: dated `today`, both warehouses set to the only active warehouse when there is just
@@ -59,8 +60,8 @@ export function emptyDailyProductionValues(
     rmWarehouseId: warehouseId ?? '',
     fgWarehouseId: warehouseId ?? '',
     notes: '',
-    fgLines: [emptyQtyLine()],
-    rmLines: [emptyQtyLine()],
+    fgLines: [emptyBinQtyLine()],
+    rmLines: [emptyBinQtyLine()],
     scrapLines: [],
   };
 }
@@ -68,7 +69,11 @@ export function emptyDailyProductionValues(
 /** A saved draft as form values (edit). */
 export function toDailyProductionFormValues(entry: DailyProduction): DailyProductionFormValues {
   const lines = (section: ProductionSection) =>
-    entry[section].map((line) => ({ itemId: line.item.id, qty: line.qty }));
+    entry[section].map((line) => ({
+      itemId: line.item.id,
+      qty: line.qty,
+      binId: line.bin?.id ?? '',
+    }));
   return {
     documentDate: entry.documentDate,
     shift: entry.shift ?? '',
@@ -82,13 +87,13 @@ export function toDailyProductionFormValues(entry: DailyProduction): DailyProduc
 }
 
 /**
- * Copy to New (skill): the same finished goods, raw material and scrap items and both warehouses,
+ * Copy to New (skill): the same finished goods, raw material and scrap items (with their bins) and both warehouses,
  * every quantity EMPTY, dated `today`. Shift and remarks are not copied. Saving it creates a new
  * entry; the original never changes.
  */
 export function copyToNewValues(entry: DailyProduction, today: string): DailyProductionFormValues {
   const lines = (section: ProductionSection) =>
-    entry[section].map((line) => ({ itemId: line.item.id, qty: '' }));
+    entry[section].map((line) => ({ itemId: line.item.id, qty: '', binId: line.bin?.id ?? '' }));
   return {
     documentDate: today,
     shift: '',
@@ -103,8 +108,8 @@ export function copyToNewValues(entry: DailyProduction, today: string): DailyPro
 
 /** The body of `POST` / `PATCH /production/daily-production` (PATCH sends the full input). */
 export function toDailyProductionInput(values: DailyProductionFormValues): DailyProductionInput {
-  const lines = (rows: readonly QtyLineValues[]) =>
-    rows.map((line) => ({ itemId: line.itemId, qty: line.qty }));
+  const lines = (rows: readonly BinQtyLineValues[]) =>
+    rows.map((line) => ({ itemId: line.itemId, qty: line.qty, binId: binIdOrNull(line.binId) }));
   return {
     documentDate: values.documentDate,
     shift: values.shift,

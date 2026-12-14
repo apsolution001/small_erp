@@ -1,4 +1,5 @@
 import type { StockTransfer } from '@erp/shared';
+import { useSelector } from '@tanstack/react-form';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -6,7 +7,6 @@ import { FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
 import { todayIso } from '@/components/document/document-format';
 import type { DocumentItemRef } from '@/components/document/document-items';
-import { emptyQtyLine, type QtyLineValues } from '@/components/document/document-lines';
 import { DocumentLinesEditor } from '@/components/document/DocumentLinesEditor';
 import { DocumentNotEditable } from '@/components/document/DocumentNotEditable';
 import { applyServerFieldErrors } from '@/core/forms/field-errors';
@@ -16,9 +16,12 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
+import { useBinColumn } from '../bin/bin.api';
 import { stockTransferApi, stockTransferPaths } from './stock-transfer.api';
 import {
   emptyStockTransferValues,
+  emptyTransferLine,
+  type TransferLineValues,
   STOCK_TRANSFER_HEADER_FIELDS,
   STOCK_TRANSFER_LINE_FIELDS,
   toStockTransferFormValues,
@@ -90,6 +93,13 @@ function StockTransferForm({
     },
   });
 
+  const fromWarehouseId = useSelector(form.store, (state) => state.values.fromWarehouseId);
+  const toWarehouseId = useSelector(form.store, (state) => state.values.toWarehouseId);
+  const binColumns = [
+    ...useBinColumn(fromWarehouseId, 'fromBinId', 'From bin'),
+    ...useBinColumn(toWarehouseId, 'toBinId', 'To bin'),
+  ];
+
   const knownItems = useMemo<DocumentItemRef[]>(
     () => transfer?.lines.map((line) => line.item) ?? [],
     [transfer],
@@ -139,10 +149,11 @@ function StockTransferForm({
               <CardContent>
                 <form.AppField name="lines" mode="array">
                   {() => (
-                    <DocumentLinesEditor<QtyLineValues>
+                    <DocumentLinesEditor<TransferLineValues>
                       mode="qty"
-                      newLine={emptyQtyLine}
+                      newLine={emptyTransferLine}
                       knownItems={knownItems}
+                      binColumns={binColumns}
                     />
                   )}
                 </form.AppField>

@@ -20,6 +20,7 @@ import { FormAlert } from '@/core/forms/FormAlert';
 import { serverFormErrors } from '@/core/forms/server-errors';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { PageHeader } from '@/core/page/PageHeader';
+import { useBinColumn } from '@/modules/inventory/bin/bin.api';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
 import { postedReceiptOptions, type KnownReceipt } from './posted-receipt-options';
@@ -48,7 +49,7 @@ const ITEM_LOCKED = () => true;
 
 /** Rows are created from the GRN only. */
 function noNewLine(): PurchaseReturnLineValues {
-  return { itemId: '', qty: '', goodsReceiptLineId: '' };
+  return { itemId: '', qty: '', goodsReceiptLineId: '', binId: '' };
 }
 
 /**
@@ -174,6 +175,7 @@ function PurchaseReturnForm({
   );
   const returnable = purchaseReturnApi.useReturnable(goodsReceiptId === '' ? null : goodsReceiptId);
   const receipt = returnable.data?.goodsReceipt;
+  const binColumns = useBinColumn(receipt?.warehouse.id);
   const knownItems = useMemo<DocumentItemRef[]>(
     () => [
       ...(draft?.lines.map((line) => line.item) ?? []),
@@ -254,6 +256,7 @@ function PurchaseReturnForm({
                         knownItems={knownItems}
                         isItemLocked={ITEM_LOCKED}
                         extraColumns={extraColumns}
+                        binColumns={binColumns}
                         fixedLines
                       />
                     )}

@@ -11,8 +11,14 @@ import {
 import { formatQuantity } from '@/components/document/document-format';
 
 /** A saved line of an opening stock (no direction) or a stock adjustment (with one). */
-type StockDocumentLine = Omit<StockAdjustment['lines'][number], 'direction'> & {
+type BinRef = StockAdjustment['lines'][number]['bin'];
+
+/** A saved line of an inventory document: one bin (opening stock, adjustment) or two (transfer). */
+type StockDocumentLine = Omit<StockAdjustment['lines'][number], 'direction' | 'bin'> & {
   readonly direction?: StockAdjustment['lines'][number]['direction'];
+  readonly bin?: BinRef;
+  readonly fromBin?: BinRef;
+  readonly toBin?: BinRef;
 };
 
 /**
@@ -30,6 +36,9 @@ export function StockDocumentLines({
   /** Message per line index (position in `lines`). */
   lineErrors?: Readonly<Record<number, string>>;
 }) {
+  const showBin = lines.some((line) => line.bin != null);
+  const showFromBin = lines.some((line) => line.fromBin != null);
+  const showToBin = lines.some((line) => line.toBin != null);
   return (
     <div className="overflow-x-auto rounded-lg border">
       <Table>
@@ -37,6 +46,9 @@ export function StockDocumentLines({
           <TableRow>
             <TableHead>#</TableHead>
             <TableHead>Item</TableHead>
+            {showBin && <TableHead>Bin</TableHead>}
+            {showFromBin && <TableHead>From bin</TableHead>}
+            {showToBin && <TableHead>To bin</TableHead>}
             {showDirection && <TableHead>Add or remove</TableHead>}
             <TableHead className="text-right">Quantity</TableHead>
           </TableRow>
@@ -51,6 +63,9 @@ export function StockDocumentLines({
                   {`${line.item.code} — ${line.item.name}`}
                   {message !== undefined && <FieldError errors={[{ message }]} />}
                 </TableCell>
+                {showBin && <TableCell>{line.bin?.code ?? ''}</TableCell>}
+                {showFromBin && <TableCell>{line.fromBin?.code ?? ''}</TableCell>}
+                {showToBin && <TableCell>{line.toBin?.code ?? ''}</TableCell>}
                 {showDirection && (
                   <TableCell>
                     {line.direction === undefined ? '' : STOCK_DIRECTIONS[line.direction]}

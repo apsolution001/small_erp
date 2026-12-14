@@ -16,15 +16,21 @@ interface WarehouseFormValues {
   code: string;
   name: string;
   address: string;
+  usesBins: boolean;
 }
 
-const ERRORS: ServerFormErrorOptions = { fields: ['code', 'name', 'address'] };
+const ERRORS: ServerFormErrorOptions = { fields: ['code', 'name', 'address', 'usesBins'] };
 
 const CODE_HINT = 'Suggested automatically; you can change it.';
 const CODE_HINT_UNAVAILABLE = 'No code could be suggested right now; type one.';
 
 function toFormValues(warehouse: Warehouse): WarehouseFormValues {
-  return { code: warehouse.code, name: warehouse.name, address: warehouse.address ?? '' };
+  return {
+    code: warehouse.code,
+    name: warehouse.name,
+    address: warehouse.address ?? '',
+    usesBins: warehouse.usesBins,
+  };
 }
 
 /**
@@ -44,7 +50,7 @@ export function WarehouseCreatePage() {
   return (
     <WarehouseForm
       warehouse={null}
-      initial={{ code: suggested, name: '', address: '' }}
+      initial={{ code: suggested, name: '', address: '', usesBins: false }}
       codeHint={nextCode.isError ? CODE_HINT_UNAVAILABLE : CODE_HINT}
     />
   );
@@ -121,6 +127,14 @@ function WarehouseForm({
                 </form.AppField>
                 <form.AppField name="address">
                   {(field) => <field.TextareaField label="Address" />}
+                </form.AppField>
+                <form.AppField name="usesBins">
+                  {(field) => (
+                    <field.SwitchField
+                      label="Uses bins"
+                      description="Keep stock per bin (rack / shelf). Turn on only while the warehouse is empty."
+                    />
+                  )}
                 </form.AppField>
                 <form.FormActions
                   cancelTo={

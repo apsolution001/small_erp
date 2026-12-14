@@ -1,4 +1,5 @@
 import type { OpeningStock } from '@erp/shared';
+import { useSelector } from '@tanstack/react-form';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -6,7 +7,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
 import { todayIso } from '@/components/document/document-format';
 import type { DocumentItemRef } from '@/components/document/document-items';
-import { emptyQtyLine, type QtyLineValues } from '@/components/document/document-lines';
+import { emptyBinQtyLine, type BinQtyLineValues } from '@/components/document/document-lines';
 import { DocumentFormLoading } from '@/components/document/DocumentFormLoading';
 import { DocumentLinesEditor } from '@/components/document/DocumentLinesEditor';
 import { DocumentNotEditable } from '@/components/document/DocumentNotEditable';
@@ -18,6 +19,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
+import { useBinColumn } from '../bin/bin.api';
 import { openingStockApi, openingStockPaths } from './opening-stock.api';
 import {
   emptyOpeningStockValues,
@@ -99,6 +101,9 @@ function OpeningStockForm({
     },
   });
 
+  const warehouseId = useSelector(form.store, (state) => state.values.warehouseId);
+  const binColumns = useBinColumn(warehouseId);
+
   const knownItems = useMemo<DocumentItemRef[]>(
     () => record?.lines.map((line) => line.item) ?? [],
     [record],
@@ -139,10 +144,11 @@ function OpeningStockForm({
               <CardContent>
                 <form.AppField name="lines" mode="array">
                   {() => (
-                    <DocumentLinesEditor<QtyLineValues>
+                    <DocumentLinesEditor<BinQtyLineValues>
                       mode="qty"
-                      newLine={emptyQtyLine}
+                      newLine={emptyBinQtyLine}
                       knownItems={knownItems}
+                      binColumns={binColumns}
                     />
                   )}
                 </form.AppField>

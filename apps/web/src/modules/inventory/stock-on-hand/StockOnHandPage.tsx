@@ -23,6 +23,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { Can } from '@/core/permissions/Can';
 import { usePermission } from '@/core/permissions/use-permission';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
+import { BinFilter } from '../bin/BinFilter';
 import { formatStockQty } from '../report-format';
 import { stockLedgerPaths } from '../stock-ledger/stock-ledger.api';
 import {
@@ -35,10 +36,11 @@ import {
 } from './stock-on-hand.api';
 
 const column = dataTableColumnHelper<StockOnHandRow>();
-// Column ids are the server's sort names (item, warehouse, qty).
+// Column ids are the server's sort names (item, warehouse, bin, qty).
 const COLUMNS = column.columns([
   column.accessor((row) => `${row.item.code} — ${row.item.name}`, { id: 'item', header: 'Item' }),
   column.accessor((row) => row.warehouse.name, { id: 'warehouse', header: 'Warehouse' }),
+  column.accessor((row) => row.bin?.code ?? '', { id: 'bin', header: 'Bin' }),
   column.accessor('qty', {
     header: 'Quantity',
     cell: (info) => formatStockQty(info.getValue(), info.row.original.item),
@@ -143,7 +145,7 @@ export function StockOnHandPage() {
         query={rows}
         rowHref={
           canOpenLedger
-            ? (row) => stockLedgerPaths.forItem(row.item.id, row.warehouse.id)
+            ? (row) => stockLedgerPaths.forItem(row.item.id, row.warehouse.id, row.bin?.id)
             : undefined
         }
         searchPlaceholder="Search items…"
@@ -156,6 +158,7 @@ export function StockOnHandPage() {
               source={warehouseApi.options}
               placeholder="All warehouses"
             />
+            <BinFilter urlFilters={urlFilters} />
             <BelowReorderFilter list={list} />
           </>
         }

@@ -24,6 +24,7 @@ import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
 import { supplierApi } from '@/modules/masters/supplier/supplier.api';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
+import { useBinColumn } from '@/modules/inventory/bin/bin.api';
 import { purchaseOrderApi, purchaseOrderPendingQuery } from '../order/order.api';
 import { openOrderOptions, type KnownOrder } from './open-order-options';
 import { goodsReceiptApi, goodsReceiptPaths } from './receipt.api';
@@ -167,6 +168,8 @@ function GoodsReceiptForm({
 
   const supplierId = useSelector(form.store, (state) => state.values.supplierId);
   const orderId = useSelector(form.store, (state) => state.values.purchaseOrderId);
+  const warehouseId = useSelector(form.store, (state) => state.values.warehouseId);
+  const binColumns = useBinColumn(warehouseId);
   const orderSource = useMemo(
     () => openOrderOptions(supplierId, knownOrder),
     [supplierId, knownOrder],
@@ -257,6 +260,7 @@ function GoodsReceiptForm({
                       knownItems={knownItems}
                       isItemLocked={(line) => line.purchaseOrderLineId !== null}
                       extraColumns={extraColumns}
+                      binColumns={binColumns}
                     />
                   )}
                 </form.AppField>

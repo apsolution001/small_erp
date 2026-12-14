@@ -8,11 +8,14 @@
  */
 import type { DeliveryChallan, DeliveryChallanInput } from '@erp/shared';
 import { LINE_FIELDS, type QtyLineValues } from '@/components/document/document-lines';
+import { binIdOrNull } from '@/modules/inventory/bin/bin.api';
 import type { SalesOrderPending } from './delivery-challan.api';
 
 export interface DeliveryChallanLineValues extends QtyLineValues {
   /** The SO line this line delivers against; `null` for a line not on the SO. */
   salesOrderLineId: string | null;
+  /** The bin the goods leave (`''` = none; only when the warehouse uses bins). */
+  binId: string;
 }
 
 export interface DeliveryChallanFormValues {
@@ -37,10 +40,10 @@ export const DELIVERY_CHALLAN_HEADER_FIELDS = [
   'notes',
 ] as const;
 
-export const DELIVERY_CHALLAN_LINE_FIELDS = LINE_FIELDS.qty;
+export const DELIVERY_CHALLAN_LINE_FIELDS = [...LINE_FIELDS.qty, 'binId'];
 
 export function emptyDeliveryChallanLine(): DeliveryChallanLineValues {
-  return { itemId: '', qty: '', salesOrderLineId: null };
+  return { itemId: '', qty: '', salesOrderLineId: null, binId: '' };
 }
 
 /** One line per SO line still to deliver, with its whole pending quantity (the user can lower it). */
@@ -49,6 +52,7 @@ export function linesFromPending(pending: SalesOrderPending): DeliveryChallanLin
     itemId: line.item.id,
     qty: line.pendingQty,
     salesOrderLineId: line.salesOrderLineId,
+    binId: '',
   }));
 }
 
@@ -84,6 +88,7 @@ export function toDeliveryChallanFormValues(challan: DeliveryChallan): DeliveryC
       itemId: line.item.id,
       qty: line.qty,
       salesOrderLineId: line.salesOrderLineId,
+      binId: line.bin?.id ?? '',
     })),
   };
 }
@@ -109,6 +114,7 @@ export function toDeliveryChallanInput(values: DeliveryChallanFormValues): Deliv
       itemId: line.itemId,
       qty: line.qty,
       salesOrderLineId: line.salesOrderLineId,
+      binId: binIdOrNull(line.binId),
     })),
   };
 }

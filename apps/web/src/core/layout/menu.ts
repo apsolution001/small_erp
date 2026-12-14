@@ -21,6 +21,7 @@ import {
   Factory,
   FileText,
   FolderKanban,
+  Grid3x3,
   Hourglass,
   Kanban,
   LayoutDashboard,
@@ -119,6 +120,7 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
   { screen: 'purchase.receipt', path: '/purchase/receipts', icon: PackageCheck, built: true },
   { screen: 'purchase.bill', path: '/purchase/bills', icon: ReceiptText, built: true },
   { screen: 'purchase.return', path: '/purchase/returns', icon: Undo2, built: true },
+  { screen: 'inventory.bin', path: '/inventory/bins', icon: Grid3x3, built: true },
   {
     screen: 'inventory.openingStock',
     path: '/inventory/opening-stock',

@@ -24,13 +24,16 @@ type StockOnHandAnswer = z.infer<typeof stockOnHandResponseSchema>;
 /** A report row with the row id the DataTable needs: one row per item × warehouse. */
 export type StockOnHandRow = StockOnHandAnswer['items'][number] & { readonly id: string };
 
-/** Gives each row its id `<itemId>:<warehouseId>` (unique in the report). */
+/** Gives each row its id `<itemId>:<warehouseId>:<binId>` (unique in the report). */
 export function withRowIds(
   answer: StockOnHandAnswer,
 ): Omit<StockOnHandAnswer, 'items'> & { items: StockOnHandRow[] } {
   return {
     ...answer,
-    items: answer.items.map((row) => ({ ...row, id: `${row.item.id}:${row.warehouse.id}` })),
+    items: answer.items.map((row) => ({
+      ...row,
+      id: `${row.item.id}:${row.warehouse.id}:${row.bin?.id ?? ''}`,
+    })),
   };
 }
 
@@ -48,5 +51,5 @@ export const STOCK_ON_HAND_LIST: ListConfig<StockOnHandSort> = {
   filters: { itemType: itemTypeSchema.options, belowReorder: [BELOW_REORDER_ON] },
 };
 
-/** Filters kept in the URL: the warehouse. */
-export const STOCK_ON_HAND_URL_FILTERS = { warehouseId: isUuid };
+/** Filters kept in the URL: the warehouse and (in a warehouse with bins) the bin. */
+export const STOCK_ON_HAND_URL_FILTERS = { warehouseId: isUuid, binId: isUuid };

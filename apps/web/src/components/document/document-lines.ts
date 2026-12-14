@@ -43,6 +43,15 @@ export function emptyQtyLine(): QtyLineValues {
   return { itemId: '', qty: '' };
 }
 
+/** A quantity line with its bin (`''` = none; only shown when the warehouse uses bins). */
+export interface BinQtyLineValues extends QtyLineValues {
+  binId: string;
+}
+
+export function emptyBinQtyLine(): BinQtyLineValues {
+  return { itemId: '', qty: '', binId: '' };
+}
+
 export function emptyDirectionLine(): DirectionLineValues {
   return { itemId: '', direction: '', qty: '' };
 }

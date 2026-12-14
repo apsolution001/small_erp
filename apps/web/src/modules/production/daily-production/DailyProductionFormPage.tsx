@@ -1,11 +1,12 @@
 import { PRODUCTION_SECTIONS, type DailyProduction, type ProductionSection } from '@erp/shared';
+import { useSelector } from '@tanstack/react-form';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { todayIso } from '@/components/document/document-format';
 import type { DocumentItemRef } from '@/components/document/document-items';
-import { emptyQtyLine, type QtyLineValues } from '@/components/document/document-lines';
+import { emptyBinQtyLine, type BinQtyLineValues } from '@/components/document/document-lines';
 import { DocumentFormLoading } from '@/components/document/DocumentFormLoading';
 import { DocumentLinesEditor } from '@/components/document/DocumentLinesEditor';
 import { DocumentNotEditable } from '@/components/document/DocumentNotEditable';
@@ -18,6 +19,7 @@ import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
 import { itemOptionsByType } from '@/modules/masters/item/item.api';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
+import { useBinColumn } from '@/modules/inventory/bin/bin.api';
 import { COPY_FROM_PARAM, dailyProductionApi, dailyProductionPaths } from './daily-production.api';
 import {
   copyToNewValues,
@@ -146,6 +148,12 @@ function DailyProductionForm({
     return from === null ? [] : SECTIONS.flatMap((section) => from[section].map((l) => l.item));
   }, [entry, copiedFrom]);
 
+  // Bins: RM lines use bins of the RM warehouse, FG and scrap lines bins of the FG warehouse.
+  const rmWarehouseId = useSelector(form.store, (state) => state.values.rmWarehouseId);
+  const fgWarehouseId = useSelector(form.store, (state) => state.values.fgWarehouseId);
+  const rmBins = useBinColumn(rmWarehouseId);
+  const fgBins = useBinColumn(fgWarehouseId);
+
   // Skill: with one warehouse both are set and read-only. Only when both already hold it, so a
   // draft or copy that still names an old (now inactive) warehouse can be corrected.
   const warehousesLocked =
@@ -213,10 +221,11 @@ function DailyProductionForm({
                 <CardContent>
                   <form.AppField name={section} mode="array">
                     {() => (
-                      <DocumentLinesEditor<QtyLineValues>
+                      <DocumentLinesEditor<BinQtyLineValues>
                         mode="qty"
-                        newLine={emptyQtyLine}
+                        newLine={emptyBinQtyLine}
                         knownItems={knownItems}
+                        binColumns={section === 'rmLines' ? rmBins : fgBins}
                         itemSource={itemOptionsByType[PRODUCTION_SECTIONS[section].itemType]}
                       />
                     )}

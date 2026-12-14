@@ -67,6 +67,7 @@ export function WarehouseViewPage() {
                 <span className="whitespace-pre-line">{warehouse.address}</span>
               )}
             </DetailItem>
+            <DetailItem label="Uses bins">{warehouse.usesBins ? 'Yes' : 'No'}</DetailItem>
             <DetailItem label="Status">
               <ActiveBadge isActive={warehouse.isActive} />
             </DetailItem>

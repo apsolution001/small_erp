@@ -12,6 +12,7 @@ import { purchaseOrderRoutes } from '@/modules/purchase/order/order.routes';
 import { goodsReceiptRoutes } from '@/modules/purchase/receipt/receipt.routes';
 import { purchaseBillRoutes } from '@/modules/purchase/bill/bill.routes';
 import { purchaseReturnRoutes } from '@/modules/purchase/return/return.routes';
+import { binRoutes } from '@/modules/inventory/bin/bin.routes';
 import { openingStockRoutes } from '@/modules/inventory/opening-stock/opening-stock.routes';
 import { stockAdjustmentRoutes } from '@/modules/inventory/adjustment/adjustment.routes';
 import { stockTransferRoutes } from '@/modules/inventory/stock-transfer/stock-transfer.routes';
@@ -149,6 +150,7 @@ export const routes: RouteObject[] = [
                 // `/inventory` alone is not a page.
                 children: [
                   { index: true, element: <NotFoundPage /> },
+                  binRoutes,
                   openingStockRoutes,
                   stockAdjustmentRoutes,
                   stockTransferRoutes,

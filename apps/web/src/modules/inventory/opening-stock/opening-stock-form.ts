@@ -7,21 +7,22 @@
 import type { OpeningStock, OpeningStockInput } from '@erp/shared';
 import {
   LINE_FIELDS,
-  emptyQtyLine,
-  type QtyLineValues,
+  emptyBinQtyLine,
+  type BinQtyLineValues,
 } from '@/components/document/document-lines';
+import { binIdOrNull } from '../bin/bin.api';
 
 export interface OpeningStockFormValues {
   documentDate: string;
   warehouseId: string;
   notes: string;
-  lines: QtyLineValues[];
+  lines: BinQtyLineValues[];
 }
 
 /** Header fields (server error targets); lines are mapped by `documentFormErrors`. */
 export const OPENING_STOCK_HEADER_FIELDS = ['documentDate', 'warehouseId', 'notes'] as const;
 
-export const OPENING_STOCK_LINE_FIELDS = LINE_FIELDS.qty;
+export const OPENING_STOCK_LINE_FIELDS = [...LINE_FIELDS.qty, 'binId'];
 
 /** A new opening stock: dated `today`, the only active warehouse if there is one, one empty line. */
 export function emptyOpeningStockValues(
@@ -32,7 +33,7 @@ export function emptyOpeningStockValues(
     documentDate: today,
     warehouseId: warehouseId ?? '',
     notes: '',
-    lines: [emptyQtyLine()],
+    lines: [emptyBinQtyLine()],
   };
 }
 
@@ -42,7 +43,11 @@ export function toOpeningStockFormValues(openingStock: OpeningStock): OpeningSto
     documentDate: openingStock.documentDate,
     warehouseId: openingStock.warehouse.id,
     notes: openingStock.notes ?? '',
-    lines: openingStock.lines.map((line) => ({ itemId: line.item.id, qty: line.qty })),
+    lines: openingStock.lines.map((line) => ({
+      itemId: line.item.id,
+      qty: line.qty,
+      binId: line.bin?.id ?? '',
+    })),
   };
 }
 
@@ -52,6 +57,10 @@ export function toOpeningStockInput(values: OpeningStockFormValues): OpeningStoc
     documentDate: values.documentDate,
     warehouseId: values.warehouseId,
     notes: values.notes,
-    lines: values.lines.map((line) => ({ itemId: line.itemId, qty: line.qty })),
+    lines: values.lines.map((line) => ({
+      itemId: line.itemId,
+      qty: line.qty,
+      binId: binIdOrNull(line.binId),
+    })),
   };
 }
