@@ -95,9 +95,13 @@ export const SCREENS = {
   'sales.deliveryChallan': {
     group: 'sales',
     label: 'Delivery challans',
-    actions: DOCUMENT_ACTIONS,
+    actions: [...DOCUMENT_ACTIONS, 'print'],
   },
-  'sales.invoice': { group: 'sales', label: 'Sales invoices', actions: DOCUMENT_ACTIONS },
+  'sales.invoice': {
+    group: 'sales',
+    label: 'Sales invoices',
+    actions: [...DOCUMENT_ACTIONS, 'print'],
+  },
   'sales.return': { group: 'sales', label: 'Sales returns', actions: DOCUMENT_ACTIONS },
   'purchase.order': {
     group: 'purchase',
