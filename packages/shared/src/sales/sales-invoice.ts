@@ -8,7 +8,8 @@
  * - Due date: empty → invoice date + the payment term's days (set by the API).
  * - Life cycle: DRAFT → POSTED (number `INV-MMYY-NNNN`) → CANCELLED.
  *
- * Routes under `/api/sales/invoices`: the document routes (see quotation.ts).
+ * Routes under `/api/sales/invoices`: the document routes (see quotation.ts), plus the invoice
+ * form's two reads: `challan-options` and `billable/:deliveryChallanId` (schemas below).
  */
 import { z } from 'zod';
 import {
@@ -25,7 +26,7 @@ import {
   pricedLineInputSchema,
   requiredDateSchema,
 } from '../core/documents.js';
-import { listResponseSchema } from '../core/list.js';
+import { listResponseSchema, optionsQuerySchema } from '../core/list.js';
 import { salesCustomerRefSchema, postedDocumentRefSchema } from './sales-common.js';
 
 /** Most challans one invoice may cover. */
@@ -83,3 +84,41 @@ export const salesInvoiceListQuerySchema = documentListQuerySchema([
   customerId: z.uuid().optional(),
 });
 export const salesInvoiceListResponseSchema = listResponseSchema(salesInvoiceRowSchema);
+
+/**
+ * `GET /api/sales/invoices/challan-options?customerId&q`: the customer's posted challans with
+ * something left to invoice (dropdown; answers `optionsResponseSchema`).
+ */
+export const salesInvoiceChallanOptionsQuerySchema = optionsQuerySchema.extend({
+  customerId: z.uuid('Choose a customer.'),
+});
+export type SalesInvoiceChallanOptionsQuery = z.input<typeof salesInvoiceChallanOptionsQuerySchema>;
+
+export const salesInvoiceBillableLineSchema = z.object({
+  deliveryChallanLineId: z.uuid(),
+  item: documentItemRefSchema,
+  /** Delivered on the challan line. */
+  deliveredQty: z.string(),
+  /** On POSTED invoices (drafts and cancelled invoices do not count; returns never do). */
+  invoicedQty: z.string(),
+  /** delivered − invoiced, never below 0. */
+  billableQty: z.string(),
+  /** Suggested price: the sales order line's when the challan line has one, else the item's sale price. */
+  rate: z.string(),
+  discountPct: z.string(),
+  gstRate: z.number(),
+});
+export type SalesInvoiceBillableLine = z.infer<typeof salesInvoiceBillableLineSchema>;
+
+/** `GET /api/sales/invoices/billable/:deliveryChallanId`: one posted challan's lines to invoice. */
+export const salesInvoiceBillableSchema = z.object({
+  deliveryChallan: z.object({
+    id: z.uuid(),
+    number: z.string(),
+    documentDate: z.iso.date(),
+    customer: salesCustomerRefSchema,
+    salesOrder: postedDocumentRefSchema.nullable(),
+  }),
+  lines: z.array(salesInvoiceBillableLineSchema),
+});
+export type SalesInvoiceBillable = z.infer<typeof salesInvoiceBillableSchema>;

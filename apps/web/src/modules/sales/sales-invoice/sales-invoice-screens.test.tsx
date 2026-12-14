@@ -3,7 +3,11 @@
  * value mapping, challan lines → invoice lines, the prefill from `?deliveryChallanId=` and the
  * sales order options of the chosen challans.
  */
-import type { SalesInvoice } from '@erp/shared';
+import {
+  salesInvoiceBillableSchema,
+  type SalesInvoice,
+  type SalesInvoiceBillable,
+} from '@erp/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import type { RouteObject } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -12,12 +16,7 @@ import { todayIso } from '@/components/document/document-format';
 import { toDocumentListQuery } from '@/components/document/document-list';
 import { renderPage, testSession } from '@/components/document/document-screen-test-utils';
 import { salesInvoiceApi, salesInvoicePaths } from './sales-invoice.api';
-import {
-  billableQuery,
-  challanOrderOptions,
-  salesInvoiceBillableSchema,
-  type SalesInvoiceBillable,
-} from './sales-invoice-billable';
+import { billableQuery, challanOrderOptions } from './sales-invoice-billable';
 import {
   addChallanLines,
   commonSalesOrderId,

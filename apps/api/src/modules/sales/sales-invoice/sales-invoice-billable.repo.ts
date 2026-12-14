@@ -1,5 +1,5 @@
 /**
- * Reads behind the invoice form's challan picker and line prefill (`sales-invoice-billable.contract.ts`):
+ * Reads behind the invoice form's challan picker and line prefill (contract `sales/sales-invoice.ts`):
  * the customer's posted challans that still have something to invoice, and one challan's lines
  * with their delivered and invoiced quantities and the price to suggest. Every query filters by
  * `t.companyId` (RLS is the second net); joined rows are limited to the same company.

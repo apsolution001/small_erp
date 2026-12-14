@@ -1,4 +1,7 @@
 import { QUOTATION_STATUSES, type Quotation } from '@erp/shared';
+import { ClipboardList } from 'lucide-react';
+import { Link } from 'react-router';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table,
@@ -17,11 +20,18 @@ import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
-import { QUOTATION_STATUS_KINDS, quotationApi, quotationPaths } from './quotation.api';
+import { Can } from '@/core/permissions/Can';
+import { salesOrderPaths } from '../sales-order/sales-order.api';
+import {
+  canOrderFrom,
+  QUOTATION_STATUS_KINDS,
+  quotationApi,
+  quotationPaths,
+} from './quotation.api';
 
 /**
- * `/sales/quotations/:id`: one quotation with its lines, the server's totals and the life-cycle
- * actions per permission.
+ * `/sales/quotations/:id`: one quotation with its lines, the server's totals, the life-cycle
+ * actions per permission, and "Create sales order" while it is sent.
  */
 export function QuotationViewPage() {
   const id = useRecordId();
@@ -54,18 +64,30 @@ export function QuotationViewPage() {
           />
         }
         actions={
-          <DocumentActions
-            screen="sales.quotation"
-            kind={QUOTATION_STATUS_KINDS[quotation.status]}
-            entity="quotation"
-            number={quotation.number}
-            editTo={quotationPaths.edit(quotation.id)}
-            listTo={quotationPaths.list}
-            onDelete={() => remove.mutateAsync()}
-            onPost={() => post.mutateAsync()}
-            onCancel={() => cancel.mutateAsync()}
-            postEffect="It is then marked as sent to the customer."
-          />
+          <>
+            {canOrderFrom(quotation.status) && (
+              <Can permission="sales.order.create">
+                <Button variant="outline" asChild>
+                  <Link to={salesOrderPaths.createFromQuotation(quotation.id)}>
+                    <ClipboardList />
+                    Create sales order
+                  </Link>
+                </Button>
+              </Can>
+            )}
+            <DocumentActions
+              screen="sales.quotation"
+              kind={QUOTATION_STATUS_KINDS[quotation.status]}
+              entity="quotation"
+              number={quotation.number}
+              editTo={quotationPaths.edit(quotation.id)}
+              listTo={quotationPaths.list}
+              onDelete={() => remove.mutateAsync()}
+              onPost={() => post.mutateAsync()}
+              onCancel={() => cancel.mutateAsync()}
+              postEffect="It is then marked as sent to the customer."
+            />
+          </>
         }
       />
       <Card>

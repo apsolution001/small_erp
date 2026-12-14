@@ -21,6 +21,8 @@ import {
   API_BASE_PATH,
   idParamsSchema,
   optionsResponseSchema,
+  salesInvoiceBillableSchema,
+  salesInvoiceChallanOptionsQuerySchema,
   salesInvoiceInputSchema,
   salesInvoiceListQuerySchema,
   salesInvoiceListResponseSchema,
@@ -30,10 +32,6 @@ import type { FastifyPluginCallback } from 'fastify';
 import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
-import {
-  salesInvoiceBillableSchema,
-  salesInvoiceChallanOptionsQuerySchema,
-} from './sales-invoice-billable.contract.js';
 import {
   getBillableChallan,
   listBillableChallanOptions,
