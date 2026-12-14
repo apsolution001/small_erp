@@ -13,7 +13,7 @@
  *
  * Allocation targets: `BILL` (a purchase bill) or `OPENING` (the supplier's opening balance from
  * the master, at most one OPENING line per payment). The customer side (receipts, RCP) mirrors
- * this with invoices when Sales is built.
+ * this with sales invoices (`receipt.ts`).
  *
  * Routes (under `/api/accounts/payments`): list, `GET /:id`, `POST` (DRAFT), `PATCH /:id`,
  * `DELETE /:id`, `POST /:id/post`, `POST /:id/cancel`, `GET /export`, and

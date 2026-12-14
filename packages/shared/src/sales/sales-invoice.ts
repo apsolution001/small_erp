@@ -6,7 +6,9 @@
  * - Priced lines, each billing a challan line: qty ≤ delivered − already invoiced on posted
  *   invoices (returned qty does NOT reduce what can be billed, same as Purchase).
  * - Due date: empty → invoice date + the payment term's days (set by the API).
- * - Life cycle: DRAFT → POSTED (number `INV-MMYY-NNNN`) → CANCELLED.
+ * - Life cycle: DRAFT → POSTED (number `INV-MMYY-NNNN`) → CANCELLED. A posted invoice can't be
+ *   cancelled while a receipt that is not cancelled (draft or posted) settles it.
+ * - Paid amount: raised by posted receipts (accounts/receipt), lowered when they are cancelled.
  *
  * Routes under `/api/sales/invoices`: the document routes (see quotation.ts).
  */
@@ -26,6 +28,7 @@ import {
   requiredDateSchema,
 } from '../core/documents.js';
 import { listResponseSchema } from '../core/list.js';
+import { billPaymentStatusSchema } from '../purchase/purchase.js';
 import { salesCustomerRefSchema, postedDocumentRefSchema } from './sales-common.js';
 
 /** Most challans one invoice may cover. */
@@ -68,6 +71,12 @@ export const salesInvoiceSchema = documentMetaSchema.extend({
   dueDate: z.iso.date().nullable(),
   paymentTerm: nameRefSchema.nullable(),
   ...documentTotalsSchema.shape,
+  /** Received through posted receipts (incl. TDS the customer deducted). */
+  paidAmount: z.string(),
+  /** grandTotal − paidAmount. */
+  balance: z.string(),
+  /** Unpaid / Partly paid / Paid (`billPaymentStatus`, the same rule as purchase bills). */
+  paymentStatus: billPaymentStatusSchema,
   lines: z.array(salesInvoiceLineSchema),
 });
 export type SalesInvoice = z.infer<typeof salesInvoiceSchema>;

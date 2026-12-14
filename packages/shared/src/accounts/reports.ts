@@ -2,13 +2,13 @@
  * Accounts reports (owner-approved 2026-12-11): party ledger only — no chart of accounts, journals,
  * trial balance or P&L. Ledger and outstanding are QUERIES over posted documents (no stored ledger).
  *
- * Party types: the reports are written for both sides; only the parties whose documents exist are
- * served (`REPORT_PARTY_TYPES`: suppliers now). Customers (sales invoices, receipts) join when Sales
- * is merged by adding `'CUSTOMER'` there and its source queries in the API.
+ * Party types: the reports serve both sides (`REPORT_PARTY_TYPES`): suppliers (purchase bills,
+ * payments) and customers (sales invoices, receipts); each side's source queries live in the API.
  *
  * Sign convention: a balance is shown on the party's natural side — for a supplier, PAYABLE
  * (credits − debits: bills and the opening balance are credits, payments incl. TDS are debits);
- * for a customer, RECEIVABLE (debits − credits). A negative balance means the party is in advance.
+ * for a customer, RECEIVABLE (debits − credits: invoices and the opening balance are debits,
+ * receipts incl. TDS are credits). A negative balance means the party is in advance.
  *
  *   GET /api/accounts/ledger?partyType&partyId&dateFrom&dateTo&page…        accounts.ledger.view
  *   GET /api/accounts/outstanding?partyType&partyId&asOf&page&sort…          accounts.outstanding.view
@@ -22,8 +22,8 @@ import { listResponseSchema, pageQuerySchema } from '../core/list.js';
 export const PARTY_TYPES = { CUSTOMER: 'Customer', SUPPLIER: 'Supplier' } as const;
 export type PartyType = keyof typeof PARTY_TYPES;
 
-/** Party types the accounts reports serve today (customers come with Sales). */
-export const REPORT_PARTY_TYPES = ['SUPPLIER'] as const satisfies readonly PartyType[];
+/** Party types the accounts reports serve. */
+export const REPORT_PARTY_TYPES = ['SUPPLIER', 'CUSTOMER'] as const satisfies readonly PartyType[];
 export const reportPartyTypeSchema = z.enum(REPORT_PARTY_TYPES, { error: 'Choose a party type.' });
 export type ReportPartyType = (typeof REPORT_PARTY_TYPES)[number];
 
@@ -35,9 +35,21 @@ export const LEDGER_ENTRY_TYPES = {
   OPENING: 'Opening balance',
   PURCHASE_BILL: 'Purchase bill',
   PAYMENT: 'Payment',
+  SALES_INVOICE: 'Sales invoice',
+  RECEIPT: 'Receipt',
 } as const;
 export type LedgerEntryType = keyof typeof LEDGER_ENTRY_TYPES;
-export const ledgerEntryTypeSchema = z.enum(['OPENING', 'PURCHASE_BILL', 'PAYMENT']);
+export const ledgerEntryTypeSchema = z.enum([
+  'OPENING',
+  'PURCHASE_BILL',
+  'PAYMENT',
+  'SALES_INVOICE',
+  'RECEIPT',
+]);
+
+/** Open-item kinds of the Outstanding report. */
+export const outstandingEntryTypeSchema = z.enum(['OPENING', 'PURCHASE_BILL', 'SALES_INVOICE']);
+export type OutstandingEntryType = z.infer<typeof outstandingEntryTypeSchema>;
 
 const reportPartySchema = codeNameRefSchema.extend({ type: reportPartyTypeSchema });
 
@@ -63,11 +75,11 @@ export const partyLedgerRowSchema = z.object({
   /** The document (null for the opening balance). */
   documentId: z.uuid().nullable(),
   number: z.string().nullable(),
-  /** Supplier's bill no. / the payment's cheque or UTR reference. */
+  /** Supplier's bill no. / the payment's or receipt's cheque or UTR reference. */
   reference: z.string().nullable(),
   debit: z.string(),
   credit: z.string(),
-  /** TDS included in a payment's debit (else `"0.00"`). */
+  /** TDS included in a payment's debit / a receipt's credit (else `"0.00"`). */
   tds: z.string(),
   /** Running balance after this row, on the party's natural side. */
   balance: z.string(),
@@ -123,12 +135,12 @@ export const outstandingRowSchema = z.object({
   /** `<entryType>:<document id>` (the opening balance: `OPENING:<party id>`). */
   id: z.string(),
   party: codeNameRefSchema,
-  entryType: z.enum(['OPENING', 'PURCHASE_BILL']),
+  entryType: outstandingEntryTypeSchema,
   documentId: z.uuid().nullable(),
   number: z.string().nullable(),
   reference: z.string().nullable(),
   documentDate: z.iso.date(),
-  /** The bill's due date, else its date; the opening balance's date. */
+  /** The bill's / invoice's due date, else its date; the opening balance's date. */
   dueDate: z.iso.date(),
   total: z.string(),
   paid: z.string(),
@@ -143,7 +155,7 @@ export const outstandingPartySchema = z.object({
   party: codeNameRefSchema,
   balance: z.string(),
   buckets: bucketAmountsSchema,
-  /** Advances on account with the party (posted payments not allocated). */
+  /** Advances on account with the party (posted payments / receipts not allocated). */
   onAccount: z.string(),
   /** balance − onAccount. */
   net: z.string(),
