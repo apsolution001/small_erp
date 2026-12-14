@@ -107,11 +107,15 @@ function challanLabel(challan: DeliveryChallanReference | undefined): string {
 // ---------------------------------------------------------------------------------------------
 // Challan links and the billable-qty limit (shared by save and post)
 
-/** Issues of the invoice's challan list; `refs` are the challans found (locked `FOR SHARE`). */
+/**
+ * Issues of the invoice's challan list; `refs` are the challans found (locked `FOR SHARE`). With
+ * the invoice's sales order set, a challan must be of that order or of none.
+ */
 export function challanIssues(
   ids: readonly string[],
   refs: ReadonlyMap<string, DeliveryChallanReference>,
   customerId: string,
+  salesOrderId: string | null,
 ): FieldIssue[] {
   const issues: FieldIssue[] = [];
   ids.forEach((id, index) => {
@@ -140,6 +144,16 @@ export function challanIssues(
         path,
         code: 'not_posted',
         message: 'This delivery challan is still a draft. Post it before invoicing it.',
+      });
+    } else if (
+      salesOrderId !== null &&
+      challan.salesOrderId !== null &&
+      challan.salesOrderId !== salesOrderId
+    ) {
+      issues.push({
+        path,
+        code: 'order_mismatch',
+        message: `Delivery challan ${challanLabel(challan)} is for another sales order. Remove it, or change the invoice's sales order.`,
       });
     }
   });
@@ -315,7 +329,7 @@ export async function prepareInvoice(
 
   const linkIssues = [
     ...(await salesOrderIssues(t, input.salesOrderId, customer.id)),
-    ...challanIssues(input.deliveryChallanIds, challans, customer.id),
+    ...challanIssues(input.deliveryChallanIds, challans, customer.id, input.salesOrderId),
   ];
   throwIssues(linkIssues);
   throwIssues(
@@ -382,7 +396,7 @@ export async function assertInvoicePostable(
         ]
       : [
           ...(await salesOrderIssues(t, invoice.salesOrderId, invoice.customerId)),
-          ...challanIssues(deliveryChallanIds, challans, invoice.customerId),
+          ...challanIssues(deliveryChallanIds, challans, invoice.customerId, invoice.salesOrderId),
         ];
   throwIssues(issues);
   const items = new Map(
