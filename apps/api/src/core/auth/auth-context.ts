@@ -42,7 +42,11 @@ export function toSessionResponse(subject: AccessSubject): SessionResponse {
       mobile: subject.user.mobile,
       mustChangePassword: subject.user.mustChangePassword,
     },
-    company: { id: subject.company.id, name: subject.company.name },
+    company: {
+      id: subject.company.id,
+      name: subject.company.name,
+      logoUpdatedAt: subject.company.logoUpdatedAt,
+    },
     role: { id: subject.role.id, name: subject.role.name, isAdmin: subject.role.isAdmin },
     // Registry order, so the answer is stable.
     permissions: ALL_PERMISSIONS.filter((key) => subject.permissions.has(key)),

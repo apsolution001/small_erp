@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useAuthenticatedSession } from '../auth/session-context';
 import { HOME_MENU_ITEM, isMenuPathActive, visibleMenu } from './menu';
+import { SidebarCompanyMark } from './SidebarCompanyMark';
 
 /**
  * The app's sidebar (shadcn Sidebar): collapses to icons on desktop and opens as a sheet on mobile.
@@ -37,9 +38,7 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild tooltip="Small ERP">
               <Link to="/" onClick={closeOnMobile}>
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary font-heading text-sm font-semibold text-sidebar-primary-foreground">
-                  SE
-                </div>
+                <SidebarCompanyMark company={session.company} />
                 <div className="flex flex-col leading-tight">
                   <span className="font-heading font-semibold">Small ERP</span>
                   <span className="truncate text-xs text-muted-foreground">

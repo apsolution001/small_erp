@@ -70,7 +70,7 @@ function session(permissions: PermissionKey[], isAdmin = false): SessionResponse
       mobile: null,
       mustChangePassword: false,
     },
-    company: { id: COMPANY.id, name: COMPANY.name },
+    company: { id: COMPANY.id, name: COMPANY.name, logoUpdatedAt: null },
     role: {
       id: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
       name: isAdmin ? 'Admin' : 'Staff',

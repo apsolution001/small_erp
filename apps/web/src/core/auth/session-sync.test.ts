@@ -13,7 +13,7 @@ const COMPANY_2 = '7e8f9a0b-1c2d-4e3f-8a5b-6c7d8e9f0a1b';
 function session(userId: string, companyId: string, mustChangePassword = false): SessionResponse {
   return {
     user: { id: userId, name: 'Ravi', email: 'ravi@shop.com', mobile: null, mustChangePassword },
-    company: { id: companyId, name: 'Ravi Steel' },
+    company: { id: companyId, name: 'Ravi Steel', logoUpdatedAt: null },
     role: { id: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f', name: 'Admin', isAdmin: true },
     permissions: [],
   };
