@@ -18,6 +18,10 @@ interface ZipEntry {
   stored?: boolean;
   /** Lie about the inflated size in the headers. */
   declaredSize?: number;
+  /** A different name in the local header (JSZip reads that one). */
+  localName?: string;
+  /** Raw extra field bytes in the central header. */
+  centralExtra?: Buffer;
 }
 
 /** A minimal ZIP archive (no CRC check is made by the guard, so CRC is left 0). */
@@ -27,6 +31,8 @@ function zip(entries: readonly ZipEntry[]): Buffer {
   let offset = 0;
   for (const entry of entries) {
     const name = Buffer.from(entry.name);
+    const localName = Buffer.from(entry.localName ?? entry.name);
+    const extra = entry.centralExtra ?? Buffer.alloc(0);
     const body = entry.stored === true ? entry.data : deflateRawSync(entry.data);
     const size = entry.declaredSize ?? entry.data.length;
     const local = Buffer.alloc(30);
@@ -35,7 +41,7 @@ function zip(entries: readonly ZipEntry[]): Buffer {
     local.writeUInt16LE(entry.stored === true ? 0 : 8, 8);
     local.writeUInt32LE(body.length, 18);
     local.writeUInt32LE(size, 22);
-    local.writeUInt16LE(name.length, 26);
+    local.writeUInt16LE(localName.length, 26);
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
     central.writeUInt16LE(20, 6);
@@ -43,10 +49,11 @@ function zip(entries: readonly ZipEntry[]): Buffer {
     central.writeUInt32LE(body.length, 20);
     central.writeUInt32LE(size, 24);
     central.writeUInt16LE(name.length, 28);
+    central.writeUInt16LE(extra.length, 30);
     central.writeUInt32LE(offset, 42);
-    locals.push(local, name, body);
-    centrals.push(central, name);
-    offset += local.length + name.length + body.length;
+    locals.push(local, localName, body);
+    centrals.push(central, name, extra);
+    offset += local.length + localName.length + body.length;
   }
   const directory = Buffer.concat(centrals);
   const end = Buffer.alloc(22);
@@ -132,6 +139,50 @@ describe('xlsx safety gate', () => {
     expect(reason(lying)).toBe('corrupt');
     const good = zip(WORKBOOK_PARTS);
     expect(reason(good.subarray(0, good.length - 30))).toBe('corrupt');
+  });
+
+  describe('worksheet names exceljs would parse but a strict scan would skip', () => {
+    const huge = Buffer.from(
+      '<worksheet><dataValidations><dataValidation sqref="A1:XFD1048576"/></dataValidations></worksheet>',
+    );
+    const withSheet = (entry: Omit<ZipEntry, 'data'>) =>
+      reason(zip([...WORKBOOK_PARTS, { ...entry, data: huge }]));
+
+    it('scans the canonical worksheet name and any other xl/worksheets part', () => {
+      expect(withSheet({ name: 'xl/worksheets/sheet1.xml' })).toBe('too_large');
+      expect(withSheet({ name: 'xl/worksheets/other.xml' })).toBe('too_large');
+    });
+
+    it.each([
+      '/xl/worksheets/sheet1.xml',
+      '\\xl/worksheets/sheet1.xml',
+      'foo/xl/worksheets/sheet1.xml',
+      'xl/worksheets/sheet1.xml.x',
+      'xl/worksheets/sheet1.xmlx',
+      'xl/./worksheets/sheet1.xml',
+      'xl//worksheets/sheet1.xml',
+      'xl/../xl/worksheets/sheet1.xml',
+      'xl\\worksheets\\sheet1.xml',
+      'xl/worksheets/sheet1\u00e9.xml',
+    ])('refuses %j', (name) => {
+      expect(withSheet({ name })).toBe('corrupt');
+    });
+
+    it('refuses a local header name that differs from the central one', () => {
+      expect(withSheet({ name: 'docProps/x.bin', localName: 'xl/worksheets/sheet1.xml' })).toBe(
+        'corrupt',
+      );
+    });
+
+    it('refuses a unicode-path extra field that would rename the entry', () => {
+      const path = Buffer.from('xl/worksheets/sheet1.xml');
+      const extra = Buffer.alloc(4 + 5 + path.length);
+      extra.writeUInt16LE(0x7075, 0);
+      extra.writeUInt16LE(5 + path.length, 2);
+      extra.writeUInt8(1, 4);
+      path.copy(extra, 9);
+      expect(withSheet({ name: 'docProps/x.bin', centralExtra: extra })).toBe('corrupt');
+    });
   });
 });
 
