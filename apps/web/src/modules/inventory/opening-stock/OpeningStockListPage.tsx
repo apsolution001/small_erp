@@ -79,7 +79,12 @@ export function OpeningStockListPage() {
                 {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
               </Button>
             </Can>
-            <ImportExcelButton target="openingStock" invalidate={['inventory']} />
+            {/* The import creates and posts documents, so it needs both rights too. */}
+            <Can permission="inventory.openingStock.create">
+              <Can permission="inventory.openingStock.post">
+                <ImportExcelButton target="openingStock" invalidate={['inventory']} />
+              </Can>
+            </Can>
             <Can permission="inventory.openingStock.create">
               <Button asChild>
                 <Link to={openingStockPaths.create}>
