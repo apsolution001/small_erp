@@ -92,7 +92,7 @@ describe('the menu config', () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
-  it('shows every built screen to an Admin: masters, CRM, projects and settings', () => {
+  it('shows every built screen to an Admin: masters, CRM, sales, projects and settings', () => {
     const paths = visibleMenu(user([], true)).flatMap((group) => group.items.map((i) => i.path));
     expect(paths).toEqual(
       expect.arrayContaining([
@@ -110,6 +110,10 @@ describe('the menu config', () => {
         '/crm/follow-ups',
         '/crm/opportunities',
         '/sales/quotations',
+        '/sales/orders',
+        '/sales/delivery-challans',
+        '/sales/invoices',
+        '/sales/returns',
         '/purchase/orders',
         '/purchase/receipts',
         '/purchase/bills',
@@ -128,7 +132,23 @@ describe('the menu config', () => {
         '/projects',
       ]),
     );
-    expect(paths).toHaveLength(30);
+    expect(paths).toHaveLength(34);
+  });
+
+  it('shows the sales documents in sales order, filtered by view permission', () => {
+    const [sales] = visibleMenu(
+      user(['sales.order.view', 'sales.invoice.view', 'sales.return.create']),
+    );
+    expect(sales?.id).toBe('sales');
+    expect(sales?.items.map((item) => item.path)).toEqual(['/sales/orders', '/sales/invoices']);
+    const full = visibleMenu(user([], true)).find((group) => group.id === 'sales');
+    expect(full?.items.map((item) => item.path)).toEqual([
+      '/sales/quotations',
+      '/sales/orders',
+      '/sales/delivery-challans',
+      '/sales/invoices',
+      '/sales/returns',
+    ]);
   });
 });
 
