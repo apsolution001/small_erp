@@ -14,7 +14,7 @@ Current state: Status (SecondBrain `projects/SmallERP/Status.md`) · Ideas for l
 | 2 | Code review of the merged code (ERP rules + security) | — | ✅ yes | nothing |
 | 3 | Accounts part 2: customer receipts, receivables ledger + outstanding | ~6% | ✅ yes | nothing (defaults approved) |
 | 4 | Sales Invoice + Delivery Challan PDFs | ~1% | ✅ yes | nothing |
-| 5 | Profile menu (Profile, Security, Theme Light / Dark / System, Log out) + dark mode | ~2% | ✅ yes | owner: which profile fields a user may edit (default below) |
+| 5 | Profile menu (Profile, Security, Theme Light / Dark / System, Log out) + dark mode | ~2% | ✅ built on `feat/profile-menu-dark-mode` (not merged) | owner: visual check in dark |
 | 6 | Notifications (**email only**, ZeptoMail): which emails, templates, background job | ~2% | ✅ yes | owner fills the ZeptoMail token, URL and sender later |
 | 7 | Dashboards: widgets shown by permission, each user arranges their own (drag & drop, auto layout, presets) | ~4% | ⚠️ after library approval | **owner:** approve the layout library (react-grid-layout) |
 | 8 | Cipherverse master admin (whole app: organizations, users, admin tasks) + user-wise subscription payments | ~4% | ❌ | **owner:** answer the billing questions |
@@ -57,19 +57,21 @@ The supplier side (payments, TDS, ledger, outstanding, GST/TDS report) is done. 
 - New permissions `sales.invoice.print` and `sales.challan.print`, and a print button on both view screens.
 - Later, the invoice PDF becomes the email attachment (item 6).
 
-### 5. Profile menu + dark mode (~2%) — can start now
-Asked 2026-12-14, with a screenshot of the menu the owner wants (the avatar menu at the top right, same as in the owner's other Cipherverse app). Today the menu (`apps/web/src/core/layout/UserMenu.tsx`) has only name + email, company + role, Change password and Log out.
+### 5. Profile menu + dark mode (~2%) — built, branch `feat/profile-menu-dark-mode` (2026-12-14, not merged)
+Owner decision 2026-12-14: the profile is **display only** (no self-editing; an admin changes users in Settings → Users).
 
-The menu, top to bottom (shadcn DropdownMenu):
-1. **Header:** name, email, role (not clickable).
-2. **Profile** (person icon) → a **My profile** page: the user's own name and mobile, editable; email and role shown read-only (an admin changes those in Users). *Default — owner to confirm which fields a user may edit.*
-3. **Security** (shield icon) → a **Security** page: change password (the existing change-password screen moves here) and last login time. The app allows one signed-in device per user, so the page also says which device is signed in.
-4. **Theme** label, then **Light** (sun), **Dark** (moon), **System** (monitor), with a check mark on the current choice. Saved per browser, System is the default, and it applies before the page shows (no white flash).
-5. **Log out** (log-out icon).
+Built (avatar menu `apps/web/src/core/layout/UserMenu.tsx`, top to bottom):
+1. **Header:** name, email, role.
+2. **Profile** → `/account/profile`: name, email, mobile, role, company, last login (read-only).
+3. **Security** → `/account/security`: change password (moved here; `/change-password` now only serves the forced change after an admin reset and otherwise redirects here), last login, the signed-in device, and the one-device-per-user note.
+4. **Theme:** Light / Dark / System with a check on the current one. Saved per browser, System by default, follows the OS, applied by an inline script in `index.html` before the first paint. Own small provider (`core/theme/`), no library.
+5. **Notifications:** disabled, "Soon" (email notifications are item 6).
+6. **Settings** → company settings, only with `masters.company.view`.
+7. **Log out.**
 
-Dark mode work behind the Theme switch: the dark colours already exist (`apps/web/src/index.css`, `.dark` block) but nothing turns them on. Check every screen in dark: DataTable, forms, pipeline board, the stock badge, the sidebar logo.
+API: `GET /api/me/profile` (any signed-in user, own data from the session; last login = the current session's start, since one device at a time). No PATCH.
 
-API: `GET/PATCH /api/me/profile` for the user's own name and mobile only. The user id comes from the session, never from the browser, and the change goes to the audit log.
+Dark mode: no hard-coded light colours were found in screens (DataTable, forms, pipeline board, stock badge use theme tokens). **Still to do: a visual check of every screen in dark in a browser**, especially the sidebar company logo (a dark logo on the dark background may be hard to see).
 
 ### 6. Notifications — email only (~2%) — can start now
 - **Owner (2026-12-14): notifications are email only** (no WhatsApp, no SMS), through ZeptoMail.
@@ -119,7 +121,7 @@ Decided to the common ERP standard (as in Odoo / ERPNext / SAP storage bins):
 1. ZeptoMail account, verified sender domain, and token / URL / sender in `.env` (owner does it later; notifications are email only).
 2. Dashboard layout library: approve **react-grid-layout** (or dnd-kit) — item 7.
 3. Master admin + billing questions (item 8).
-4. Profile page: which of their own fields a user may edit (default: name + mobile) — item 5.
+4. ~~Profile page: which fields a user may edit~~ Decided 2026-12-14: none, the profile is display only — item 5.
 5. Move the Projects files from `modules/masters/project` to `modules/projects/project` (folder rule)? yes / no
 6. Small confirmations under "Owner" in Improvements (SecondBrain `projects/SmallERP/Improvements.md`) (all built with a default, so nothing is blocked).
 
