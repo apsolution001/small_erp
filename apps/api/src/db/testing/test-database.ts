@@ -80,8 +80,12 @@ async function ensureDatabaseExists(url: string): Promise<void> {
       try {
         await sql.unsafe(`create database "${name.replaceAll('"', '""')}"`);
       } catch (error) {
-        // Another worker created it at the same moment.
-        if (!(error instanceof postgres.PostgresError && error.code === '42P04')) {
+        // Another worker created it at the same moment: 42P04 (already exists), or 23505 when
+        // both inserts race on pg_database's unique name index.
+        const raced =
+          error instanceof postgres.PostgresError &&
+          (error.code === '42P04' || error.code === '23505');
+        if (!raced) {
           throw error;
         }
       }

@@ -91,13 +91,16 @@ describe('print formats', () => {
 describe('html', () => {
   it('escapes every interpolated value and keeps nested fragments', () => {
     const name = `<img src=x onerror="alert(1)">'&\``;
+    const items = ['a', 'b'].map((x) => html`<li>${x}</li>`);
     const out = toHtmlString(
       html`<p>${name}</p>
         <ul>
-          ${['a', 'b'].map((x) => html`<li>${x}</li>`)}
+          ${items}
         </ul>`,
     );
-    expect(out).toBe(
+    // html`` keeps the template's own whitespace, and Prettier reflows html`` templates, so the
+    // whitespace between tags is not part of the check.
+    expect(out.replaceAll(/>\s+</g, '><')).toBe(
       '<p>&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&#39;&amp;&#96;</p><ul><li>a</li><li>b</li></ul>',
     );
     expect(escapeHtml('a < b')).toBe('a &lt; b');

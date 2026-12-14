@@ -7,6 +7,7 @@
 import {
   apiErrorBodySchema,
   IMPORT_MAX_FILE_BYTES,
+  IMPORT_TARGET_DEFINITIONS,
   importPreviewSchema,
   importRefusedDetailsSchema,
   importResultSchema,
@@ -151,7 +152,8 @@ describe.skipIf(testDatabaseUrl() === null)('Excel import (needs the test databa
         const response = await admin.browser.get(`${BASE}/${path}/template`);
         expect(response.statusCode, path).toBe(200);
         expect(response.headers['content-type']).toContain('spreadsheetml');
-        expect(response.headers['content-disposition']).toContain(`${path}-import.xlsx`);
+        const definition = Object.values(IMPORT_TARGET_DEFINITIONS).find((d) => d.path === path);
+        expect(response.headers['content-disposition']).toContain(definition?.fileName);
         const book = new ExcelJS.Workbook();
         await book.xlsx.load(response.rawPayload as unknown as ExcelJS.Buffer);
         expect(book.worksheets[0]?.name).toBe(sheet);
@@ -366,6 +368,12 @@ describe.skipIf(testDatabaseUrl() === null)('Excel import (needs the test databa
           column: 'Payment term',
           message:
             'Payment term Net 45 was not found. Check the spelling, or add it under Payment terms first.',
+        },
+        // Every problem of a row is reported at once, so the user fixes it in one pass.
+        {
+          row: 4,
+          column: 'GSTIN',
+          message: 'This GSTIN belongs to Maharashtra. Check the GSTIN or the billing state.',
         },
         { row: 4, column: 'Shipping same as billing', message: 'Use Yes or No.' },
         { row: 5, column: 'Shipping state', message: 'Choose a state.' },

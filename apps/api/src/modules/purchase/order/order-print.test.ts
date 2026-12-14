@@ -180,7 +180,7 @@ describe.skipIf(testDatabaseUrl() === null)('purchase order PDF (needs the test 
     expect(response.statusCode).toBe(404);
     expect(errorOf(response).code).toBe('not_found');
     expectStatus(await pdfOf(a.admin, '00000000-0000-4000-8000-000000000000'), 404);
-    expectStatus(await a.admin.browser.get(`${BASE}/not-a-uuid/pdf`), 400);
+    expectStatus(await a.admin.browser.get(`${BASE}/not-a-uuid/pdf`), 404);
     expect(renderer.pages).toHaveLength(0);
   });
 

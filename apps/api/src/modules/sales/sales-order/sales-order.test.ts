@@ -141,20 +141,27 @@ describe.skipIf(testDatabaseUrl() === null)('sales orders (needs the test databa
     }));
   }
 
-  /** What a posted delivery challan does to the order (called by the challan service). */
+  /**
+   * What a posted delivery challan does to the order (called by the challan service). `qtys` is
+   * one entry per order line; '0' means the challan has no line for it, as a real challan line
+   * is always above 0.
+   */
   function challanLines(order: SalesOrder, qtys: readonly string[]): ChallanDeliveryLine[] {
-    return qtys.map((qty, index) => {
+    return qtys.flatMap((qty, index) => {
       const line = order.lines[index];
       if (!line) throw new Error(`Order has no line ${String(index)}`);
-      return {
-        path: `lines.${String(index)}`,
-        salesOrderLineId: line.id,
-        itemId: line.item.id,
-        itemCode: line.item.code,
-        itemName: line.item.name,
-        uomCode: line.item.uomCode,
-        qty,
-      };
+      if (Number(qty) === 0) return [];
+      return [
+        {
+          path: `lines.${String(index)}`,
+          salesOrderLineId: line.id,
+          itemId: line.item.id,
+          itemCode: line.item.code,
+          itemName: line.item.name,
+          uomCode: line.item.uomCode,
+          qty,
+        },
+      ];
     });
   }
 

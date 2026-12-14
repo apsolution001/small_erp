@@ -76,7 +76,10 @@ describe.skipIf(testDatabaseUrl() === null)('outstanding payable (needs the test
   });
 
   async function outstanding(query = '') {
-    const response = await admin.browser.get(`${OUTSTANDING}?asOf=${AS_OF}&${query}`);
+    // A repeated query key is rejected, so the default date is added only when none is given.
+    const params = new URLSearchParams(query);
+    if (!params.has('asOf')) params.set('asOf', AS_OF);
+    const response = await admin.browser.get(`${OUTSTANDING}?${params.toString()}`);
     expect(response.statusCode, response.body).toBe(200);
     return outstandingResponseSchema.parse(response.json());
   }
