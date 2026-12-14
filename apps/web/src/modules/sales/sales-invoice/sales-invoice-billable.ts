@@ -1,5 +1,5 @@
 /**
- * The invoice form's two helper reads (API `sales-invoice-billable.contract.ts`, same shapes):
+ * The invoice form's two helper reads (contract `@erp/shared` `sales/sales-invoice.ts`):
  *
  *   GET /sales/invoices/challan-options?customerId&q   posted challans of the customer with
  *                                                      something left to invoice (dropdown)
@@ -7,47 +7,21 @@
  *                                                      posted invoices, left to invoice, and the
  *                                                      price to suggest (SO line, else item)
  *
- * The schema mirrors the API's until it moves into `@erp/shared` `sales/sales-invoice.ts`
- * (reported with this feature). Both need only `sales.invoice.view`, which every invoice screen
- * already requires. Cached under `['sales', 'invoice', …]`, so posting or cancelling an invoice
- * (which changes what is left to invoice) refreshes them.
+ * Both need only `sales.invoice.view`, which every invoice screen already requires. Cached under
+ * `['sales', 'invoice', …]`, so posting or cancelling an invoice (which changes what is left to
+ * invoice) refreshes them.
  */
 import {
-  documentItemRefSchema,
   optionsResponseSchema,
-  postedDocumentRefSchema,
-  salesCustomerRefSchema,
+  salesInvoiceBillableSchema,
+  type SalesInvoiceBillable,
+  type SalesInvoiceChallanOptionsQuery,
 } from '@erp/shared';
 import type { QueryClient } from '@tanstack/react-query';
-import { z } from 'zod';
 import { api } from '@/core/api/client';
 import type { OptionsQuery, OptionsSource } from '@/core/options/options';
 
 const INVOICES_PATH = '/sales/invoices';
-
-export const salesInvoiceBillableSchema = z.object({
-  deliveryChallan: z.object({
-    id: z.uuid(),
-    number: z.string(),
-    documentDate: z.iso.date(),
-    customer: salesCustomerRefSchema,
-    salesOrder: postedDocumentRefSchema.nullable(),
-  }),
-  lines: z.array(
-    z.object({
-      deliveryChallanLineId: z.uuid(),
-      item: documentItemRefSchema,
-      deliveredQty: z.string(),
-      invoicedQty: z.string(),
-      billableQty: z.string(),
-      rate: z.string(),
-      discountPct: z.string(),
-      gstRate: z.number(),
-    }),
-  ),
-});
-export type SalesInvoiceBillable = z.infer<typeof salesInvoiceBillableSchema>;
-export type SalesInvoiceBillableLine = SalesInvoiceBillable['lines'][number];
 
 /** One challan's billable lines (query options for `useQueries` / `queryClient.query`). */
 export function billableQuery(deliveryChallanId: string) {
@@ -104,10 +78,12 @@ export function challanOrderOptions(orders: readonly KnownOrder[]): OptionsSourc
 export function billableChallanOptions(customerId: string): OptionsSource {
   return {
     key: ['sales', 'invoice', 'challan-options', customerId],
-    fetch: (query: OptionsQuery, signal: AbortSignal) =>
-      api.get(`${INVOICES_PATH}/challan-options`, optionsResponseSchema, {
-        query: { q: query.q, customerId },
+    fetch: (query: OptionsQuery, signal: AbortSignal) => {
+      const params: SalesInvoiceChallanOptionsQuery = { q: query.q, customerId };
+      return api.get(`${INVOICES_PATH}/challan-options`, optionsResponseSchema, {
+        query: params,
         signal,
-      }),
+      });
+    },
   };
 }

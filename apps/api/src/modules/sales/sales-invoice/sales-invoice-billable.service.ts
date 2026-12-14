@@ -11,12 +11,16 @@
  * A challan of another company is "not found" (404); a draft or cancelled challan is refused
  * (409), as it cannot be invoiced.
  */
-import { OPTIONS_LIMIT, type OptionsResponse } from '@erp/shared';
+import {
+  OPTIONS_LIMIT,
+  type OptionsResponse,
+  type SalesInvoiceBillable,
+  type SalesInvoiceBillableLine,
+} from '@erp/shared';
 import { AppError } from '../../../core/http/app-error.js';
 import { milliToNumeric, numericToMilli } from '../../../core/stock/quantity.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
-import type { SalesInvoiceBillable } from './sales-invoice-billable.contract.js';
 import {
   billableChallanOptions,
   findBillableChallan,
@@ -44,7 +48,7 @@ export async function listBillableChallanOptions(
   };
 }
 
-function toBillableLine(line: BillableChallanLine): SalesInvoiceBillable['lines'][number] {
+function toBillableLine(line: BillableChallanLine): SalesInvoiceBillableLine {
   const left = numericToMilli(line.qty) - numericToMilli(line.invoicedQty);
   const fromOrder = line.orderRate !== null;
   return {

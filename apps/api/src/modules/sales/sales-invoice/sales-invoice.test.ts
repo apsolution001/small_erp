@@ -8,6 +8,7 @@
  * Challans and sales orders are seeded straight into the database (`./test-support.ts`).
  */
 import {
+  salesInvoiceBillableSchema,
   salesInvoiceListResponseSchema,
   salesInvoiceSchema,
   optionsResponseSchema,
@@ -34,7 +35,6 @@ import {
   setUpSalesCompany,
   type SalesCompany,
 } from '../sales-common/test-support.js';
-import { salesInvoiceBillableSchema } from './sales-invoice-billable.contract.js';
 import { seedChallan, seedSalesOrder, type SeededDocument } from './test-support.js';
 
 const BASE = '/api/sales/invoices';

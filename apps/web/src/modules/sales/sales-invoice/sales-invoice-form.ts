@@ -8,9 +8,8 @@
  * optional references (`''` from a combobox) are sent as `null`; an empty due date is sent as
  * `''`, which the API fills from the payment term (invoice date + term days).
  */
-import type { SalesInvoice, SalesInvoiceInput } from '@erp/shared';
+import type { SalesInvoice, SalesInvoiceBillable, SalesInvoiceInput } from '@erp/shared';
 import { LINE_FIELDS, type PricedLineValues } from '@/components/document/document-lines';
-import type { SalesInvoiceBillable } from './sales-invoice-billable';
 
 export interface SalesInvoiceLineValues extends PricedLineValues {
   /** The challan line this line bills; `null` only on a line added by hand (the API refuses it). */

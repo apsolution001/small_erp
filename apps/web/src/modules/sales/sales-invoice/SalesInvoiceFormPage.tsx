@@ -1,4 +1,4 @@
-import type { SalesInvoice } from '@erp/shared';
+import type { SalesInvoice, SalesInvoiceBillable } from '@erp/shared';
 import { useSelector } from '@tanstack/react-form';
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
@@ -39,7 +39,6 @@ import {
   challanOrderOptions,
   fetchBillable,
   type KnownOrder,
-  type SalesInvoiceBillable,
 } from './sales-invoice-billable';
 import {
   addChallanLines,
