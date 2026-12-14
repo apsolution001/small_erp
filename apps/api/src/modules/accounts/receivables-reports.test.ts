@@ -187,4 +187,18 @@ describe.skipIf(testDatabaseUrl() === null)('receivable reports (needs the test 
     expect(csv.headers['content-disposition']).toContain('outstanding-receivable-as-of-2026-12-10');
     expect(csv.body.slice(1).trim().split(CRLF)).toHaveLength(1 + 3 + 1);
   });
+
+  it('outstanding receivable as of a past date: later invoices out, later receipts not counted', async () => {
+    const answer = outstandingResponseSchema.parse(
+      (
+        await co.admin.browser.get('/api/accounts/outstanding?partyType=CUSTOMER&asOf=2026-05-15')
+      ).json(),
+    );
+    // inv2 (2026-11-20) did not exist yet; receipt r1 (2026-05-20) and the advance were later.
+    expect(answer.items.map((row) => [row.entryType, row.number, row.paid, row.balance])).toEqual([
+      ['OPENING', null, '0.00', '5000.00'],
+      ['SALES_INVOICE', inv1.number, '0.00', '1180.00'],
+    ]);
+    expect(answer.totals).toMatchObject({ balance: '6180.00', onAccount: '0.00' });
+  });
 });

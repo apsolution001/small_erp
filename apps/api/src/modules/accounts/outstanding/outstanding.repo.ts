@@ -1,6 +1,9 @@
 /**
  * Outstanding report queries (read only), over the party type's open items (`party-sources.ts`).
  *
+ * Everything is AS OF `asOf`: only documents dated on or before it, paid amounts and advances from
+ * posted payments / receipts dated on or before it (`party-sources.ts`).
+ *
  * Ageing by due date as of `asOf`: days overdue = asOf − due date (0 when not yet due);
  * buckets Not due / 1–30 / 31–60 / 61–90 / 90+. Rows are paged; the party summary (balance per
  * bucket, on-account advances, net) covers every party of the filter. Values are cast to text in
@@ -68,7 +71,7 @@ function aged(t: TenantTx, source: PartySource, filter: OutstandingFilter): SQL 
              when ${days} <= 90 then 'D61_90'
              else 'D90_PLUS'
            end as bucket
-    from (${source.openItems(t, filter.partyId)}) o`;
+    from (${source.openItems(t, filter.partyId, filter.asOf)}) o`;
 }
 
 const SORTS: Readonly<Record<OutstandingSort, SQL>> = {
@@ -147,7 +150,7 @@ export async function countOutstandingItems(
   filter: OutstandingFilter,
 ): Promise<number> {
   const [row] = await t.tx.execute<{ total: string }>(sql`
-    select count(*)::text as total from (${source.openItems(t, filter.partyId)}) o`);
+    select count(*)::text as total from (${source.openItems(t, filter.partyId, filter.asOf)}) o`);
   return Number(row?.total ?? '0');
 }
 
@@ -187,7 +190,7 @@ export async function outstandingParties(
       from (${aged(t, source, filter)}) a
       group by a.party_id, a.party_code, a.party_name
     ),
-    advances as (${source.onAccount(t, filter.partyId)})
+    advances as (${source.onAccount(t, filter.partyId, filter.asOf)})
     select coalesce(i.party_id, v.party_id)::text as party_id,
            coalesce(i.party_code, v.party_code) as party_code,
            coalesce(i.party_name, v.party_name) as party_name,
