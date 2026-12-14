@@ -10,6 +10,8 @@
  */
 import { z } from 'zod';
 import {
+  binIdInputSchema,
+  binRefSchema,
   codeNameRefSchema,
   documentItemRefSchema,
   documentListQuerySchema,
@@ -96,6 +98,7 @@ export const goodsReceiptLineInputSchema = z.object({
   qty: quantitySchema.refine((value) => Number(value) > 0, 'Enter a quantity above 0.'),
   /** Set when receiving against a PO line; received qty can't exceed the line's pending qty. */
   purchaseOrderLineId: z.uuid().nullable().prefault(null),
+  binId: binIdInputSchema,
 });
 
 export const goodsReceiptInputSchema = z.object({
@@ -113,6 +116,7 @@ export const goodsReceiptLineSchema = z.object({
   id: z.uuid(),
   lineNo: z.int(),
   item: documentItemRefSchema,
+  bin: binRefSchema,
   qty: z.string(),
   returnedQty: z.string(),
   purchaseOrderLineId: z.uuid().nullable(),
@@ -243,6 +247,8 @@ export const purchaseReturnInputSchema = z.object({
     z.object({
       goodsReceiptLineId: z.uuid(),
       qty: quantitySchema.refine((value) => Number(value) > 0, 'Enter a quantity above 0.'),
+      /** The bin the goods leave (the screen suggests the GRN line's bin). */
+      binId: binIdInputSchema,
     }),
   ),
 });
@@ -259,6 +265,7 @@ export const purchaseReturnSchema = documentMetaSchema.extend({
       id: z.uuid(),
       lineNo: z.int(),
       item: documentItemRefSchema,
+      bin: binRefSchema,
       qty: z.string(),
       goodsReceiptLineId: z.uuid(),
     }),
@@ -283,6 +290,8 @@ export const goodsReceiptReturnableSchema = z.object({
     z.object({
       goodsReceiptLineId: z.uuid(),
       item: documentItemRefSchema,
+      /** The GRN line's bin (null without bins): the suggested bin of the return line. */
+      bin: binRefSchema,
       returnableQty: z.string(),
     }),
   ),

@@ -18,6 +18,7 @@ export * from './core/gst.js';
 export * from './core/documents.js';
 export * from './inventory/inventory.js';
 export * from './inventory/stock-transfer.js';
+export * from './inventory/bin.js';
 export * from './purchase/purchase.js';
 export * from './sales/sales-common.js';
 export * from './sales/quotation.js';

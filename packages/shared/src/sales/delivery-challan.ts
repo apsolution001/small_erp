@@ -14,6 +14,8 @@
  */
 import { z } from 'zod';
 import {
+  binIdInputSchema,
+  binRefSchema,
   codeNameRefSchema,
   documentItemRefSchema,
   documentListQuerySchema,
@@ -32,6 +34,7 @@ export const deliveryChallanLineInputSchema = z.object({
   qty: quantitySchema.refine((value) => Number(value) > 0, 'Enter a quantity above 0.'),
   /** Set when delivering against a sales order line; qty can't exceed the line's pending qty. */
   salesOrderLineId: z.uuid().nullable().prefault(null),
+  binId: binIdInputSchema,
 });
 
 export const deliveryChallanInputSchema = z.object({
@@ -50,6 +53,7 @@ export const deliveryChallanLineSchema = z.object({
   id: z.uuid(),
   lineNo: z.int(),
   item: documentItemRefSchema,
+  bin: binRefSchema,
   qty: z.string(),
   returnedQty: z.string(),
   salesOrderLineId: z.uuid().nullable(),
@@ -84,6 +88,8 @@ export const deliveryChallanReturnableSchema = z.object({
     z.object({
       deliveryChallanLineId: z.uuid(),
       item: documentItemRefSchema,
+      /** The challan line's bin (null without bins): the suggested bin of the return line. */
+      bin: binRefSchema,
       returnableQty: z.string(),
     }),
   ),

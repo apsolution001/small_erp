@@ -4,15 +4,19 @@
  * (`STR-MMYY-NNNN` from the document date; each line moves its quantity out of the FROM warehouse
  * and into the TO warehouse) → CANCELLED (reversed; refused when the moved stock was already used).
  *
- * Quantity only, no bins (not specified yet). The two warehouses must differ and belong to the
- * company; that rule is checked by the API (field error on `toWarehouseId`), like every rule that
- * needs the database.
+ * Bins (REMAINING-WORK item 9): each line names the bin it leaves (`fromBinId`, when the FROM
+ * warehouse uses bins) and the bin it enters (`toBinId`, when the TO warehouse uses bins). A
+ * bin-to-bin move inside one warehouse is a transfer with the same warehouse on both sides; it is
+ * allowed only in a warehouse that uses bins, and each line's two bins must differ. These rules
+ * need the database, so the API checks them (field errors on `toWarehouseId` / the line's bins).
  *
  * Routes under `/api/inventory/stock-transfers`: list, get, POST draft, PATCH draft, DELETE draft,
  * `POST /:id/post`, `POST /:id/cancel`, `GET /export`.
  */
 import { z } from 'zod';
 import {
+  binIdInputSchema,
+  binRefSchema,
   codeNameRefSchema,
   documentListQuerySchema,
   documentMetaSchema,
@@ -25,20 +29,29 @@ import {
 import { listResponseSchema } from '../core/list.js';
 import { qtyLineSchema } from './inventory.js';
 
+export const stockTransferLineInputSchema = qtyLineInputSchema.extend({
+  fromBinId: binIdInputSchema,
+  toBinId: binIdInputSchema,
+});
+
 export const stockTransferInputSchema = z.object({
   documentDate: requiredDateSchema,
   fromWarehouseId: z.uuid('Choose the warehouse to move from.'),
   toWarehouseId: z.uuid('Choose the warehouse to move to.'),
   notes: documentNotesSchema,
-  lines: linesSchema(qtyLineInputSchema),
+  lines: linesSchema(stockTransferLineInputSchema),
 });
 export type StockTransferInput = z.input<typeof stockTransferInputSchema>;
+
+export const stockTransferLineSchema = qtyLineSchema
+  .omit({ bin: true })
+  .extend({ fromBin: binRefSchema, toBin: binRefSchema });
 
 export const stockTransferSchema = documentMetaSchema.extend({
   status: documentStatusSchema,
   fromWarehouse: codeNameRefSchema,
   toWarehouse: codeNameRefSchema,
-  lines: z.array(qtyLineSchema),
+  lines: z.array(stockTransferLineSchema),
 });
 export type StockTransfer = z.infer<typeof stockTransferSchema>;
 

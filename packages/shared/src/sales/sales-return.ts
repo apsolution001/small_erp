@@ -12,6 +12,8 @@
  */
 import { z } from 'zod';
 import {
+  binIdInputSchema,
+  binRefSchema,
   codeNameRefSchema,
   documentItemRefSchema,
   documentListQuerySchema,
@@ -35,6 +37,8 @@ export const salesReturnInputSchema = z.object({
     z.object({
       deliveryChallanLineId: z.uuid(),
       qty: quantitySchema.refine((value) => Number(value) > 0, 'Enter a quantity above 0.'),
+      /** The bin the goods go back into (the screen suggests the challan line's bin). */
+      binId: binIdInputSchema,
     }),
   ),
 });
@@ -51,6 +55,7 @@ export const salesReturnSchema = documentMetaSchema.extend({
       id: z.uuid(),
       lineNo: z.int(),
       item: documentItemRefSchema,
+      bin: binRefSchema,
       qty: z.string(),
       deliveryChallanLineId: z.uuid(),
     }),
