@@ -215,7 +215,7 @@ words and the Chromium engine are shared (`core/pdf/`); a document adds only:
 
 1. **Permission:** add `'print'` to the screen's actions in `packages/shared/src/core/permissions.ts`
    (`actions: [...DOCUMENT_ACTIONS, 'print']`) and a custom migration that grants
-   `<screen>.print` to every default Manager role (see `0014_purchase_order_print_permission.sql`).
+   `<screen>.print` to every default Manager role (see `0026_purchase_order_print_permission.sql`).
 2. **`<feature>-print.ts`** (the "template file"): `load<Doc>Print(ctx, files, id)` reads the
    document, its lines, the party block, the HSN codes and `findPrintCompanyRow(t)` in ONE
    `withTenant`, then `toPrintCompany(row, files)`; a pure `toPrintable<Doc>(data)` maps it to a
