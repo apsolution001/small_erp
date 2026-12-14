@@ -1,13 +1,24 @@
 /**
- * Sends email through the ZeptoMail (Zoho) REST API with plain `fetch`: no SDK and no SMTP
- * library (docs/TECH-STACK.md). One POST per email:
+ * Sends email through ZeptoMail (Zoho) with its official SDK, `zeptomail` (`SendMailClient`),
+ * as the owner asked (docs/TECH-STACK.md). The SDK posts to `{ZEPTOMAIL_URL}v1.1/email` with
+ * `Authorization: Zoho-enczapikey <token>` and the body
  *
- *   POST {ZEPTOMAIL_API_URL}   Authorization: Zoho-enczapikey <token>
  *   { from, to: [{ email_address }], reply_to, subject, htmlbody, textbody, attachments }
  *
- * Any 2xx means ZeptoMail accepted it (201 "Email request received"). The token is never logged
- * or put into an error message.
+ * and rejects with its own errors (ApiError with the HTTP status and ZeptoMail's body,
+ * TimeoutError, NetworkError, ValidationError), mapped here to `EmailError`. The SDK sets no
+ * request timeout, so `send` gives up after ZEPTOMAIL_TIMEOUT_MS. The token is never logged or
+ * put into an error message.
  */
+import {
+  ApiError,
+  NetworkError,
+  SendMailClient,
+  TimeoutError,
+  type ZeptoMailClient,
+  type ZeptoMailSendOptions,
+} from './zeptomail-sdk.js';
+export type { ZeptoMailClient } from './zeptomail-sdk.js';
 import {
   assertSendable,
   EmailError,
@@ -22,26 +33,29 @@ export const ZEPTOMAIL_TIMEOUT_MS = 15_000;
 const AUTH_SCHEME = 'Zoho-enczapikey';
 
 export interface ZeptoMailOptions {
-  apiUrl: string;
+  /** `ZEPTOMAIL_URL`, e.g. `api.zeptomail.in/` (the SDK adds https:// and `v1.1/email`). */
+  url: string;
   /** The Send Mail token, with or without the `Zoho-enczapikey ` prefix ZeptoMail shows. */
   token: string;
   from: EmailAddress;
-  fetch?: typeof fetch;
+  /** Defaults to the SDK's `SendMailClient`. */
+  client?: ZeptoMailClient;
   timeoutMs?: number;
 }
 
-/** The Authorization header value; ZeptoMail's UI copies the token with or without its scheme. */
+/** The token as the SDK must send it: the SDK uses it as the whole Authorization header. */
 export function zeptoMailAuthorization(token: string): string {
   const trimmed = token.trim();
   return trimmed.startsWith(`${AUTH_SCHEME} `) ? trimmed : `${AUTH_SCHEME} ${trimmed}`;
 }
 
-function address(value: EmailAddress) {
-  return value.name === undefined ? { address: value.address } : value;
+/** The SDK requires a display name; without one the address is shown. */
+function address(value: EmailAddress): { address: string; name: string } {
+  return { address: value.address, name: value.name ?? value.address };
 }
 
-/** The ZeptoMail request body for `message`. */
-export function zeptoMailBody(from: EmailAddress, message: EmailMessage) {
+/** The SDK's `sendMail` options for `message`. */
+export function zeptoMailBody(from: EmailAddress, message: EmailMessage): ZeptoMailSendOptions {
   return {
     from: address(from),
     to: message.to.map((to) => ({ email_address: address(to) })),
@@ -61,15 +75,16 @@ export function zeptoMailBody(from: EmailAddress, message: EmailMessage) {
   };
 }
 
-/** ZeptoMail's `{ error: { code, message, details } }`, read defensively. */
-async function providerError(response: Response): Promise<{ code: string | null; text: string }> {
-  const payload: unknown = await response.json().catch(() => null);
-  const error =
-    typeof payload === 'object' && payload !== null && 'error' in payload ? payload.error : null;
-  if (typeof error !== 'object' || error === null) {
-    return { code: null, text: `HTTP ${String(response.status)}` };
-  }
-  const { code, message, details } = error as {
+/** ZeptoMail's `{ error: { code, message, details } }` from an SDK ApiError, read defensively. */
+function providerError(error: InstanceType<typeof ApiError>): {
+  code: string | null;
+  text: string;
+} {
+  const body: unknown = error.data;
+  const inner = typeof body === 'object' && body !== null && 'error' in body ? body.error : null;
+  const fallback = `HTTP ${String(error.statusCode)}`;
+  if (typeof inner !== 'object' || inner === null) return { code: null, text: fallback };
+  const { code, message, details } = inner as {
     code?: unknown;
     message?: unknown;
     details?: unknown;
@@ -87,47 +102,52 @@ async function providerError(response: Response): Promise<{ code: string | null;
   const text = [typeof message === 'string' ? message : null, detail || null]
     .filter((part) => part !== null)
     .join(': ');
-  return {
-    code: typeof code === 'string' ? code : null,
-    text: text === '' ? `HTTP ${String(response.status)}` : text,
-  };
+  return { code: typeof code === 'string' ? code : null, text: text === '' ? fallback : text };
+}
+
+/** Maps whatever the SDK rejected with to an `EmailError`. */
+function toEmailError(error: unknown): EmailError {
+  if (error instanceof EmailError) return error;
+  if (error instanceof ApiError) {
+    const { code, text } = providerError(error);
+    // 429 (too many) and 5xx (ZeptoMail down) may pass later; other 4xx are our request's fault.
+    const retryable = error.statusCode === 429 || error.statusCode >= 500;
+    return new EmailError(`ZeptoMail refused the email (${text})`, retryable, code);
+  }
+  if (error instanceof TimeoutError) return new EmailError('ZeptoMail timed out', true);
+  if (error instanceof NetworkError) return new EmailError('ZeptoMail could not be reached', true);
+  // The SDK's ValidationError (missing token, URL, to, from or subject) or anything unexpected.
+  const reason = error instanceof Error ? error.message : 'unknown error';
+  return new EmailError(`ZeptoMail refused the email (${reason})`, false);
+}
+
+/** Rejects with a retryable `EmailError` when `promise` has not settled after `timeoutMs`. */
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new EmailError(`ZeptoMail did not answer within ${String(timeoutMs)} ms`, true));
+    }, timeoutMs);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    clearTimeout(timer);
+  });
 }
 
 export function createZeptoMailSender(options: ZeptoMailOptions): EmailSender {
-  const doFetch = options.fetch ?? fetch;
   const timeoutMs = options.timeoutMs ?? ZEPTOMAIL_TIMEOUT_MS;
-  const authorization = zeptoMailAuthorization(options.token);
+  const client =
+    options.client ??
+    new SendMailClient({ url: options.url, token: zeptoMailAuthorization(options.token) });
 
   return {
     async send(message) {
       assertSendable(message);
-      let response: Response;
       try {
-        response = await doFetch(options.apiUrl, {
-          method: 'POST',
-          headers: {
-            accept: 'application/json',
-            'content-type': 'application/json',
-            authorization,
-          },
-          body: JSON.stringify(zeptoMailBody(options.from, message)),
-          signal: AbortSignal.timeout(timeoutMs),
-        });
+        await withTimeout(client.sendMail(zeptoMailBody(options.from, message)), timeoutMs);
       } catch (error) {
-        const timedOut = error instanceof DOMException && error.name === 'TimeoutError';
-        throw new EmailError(
-          timedOut
-            ? `ZeptoMail did not answer within ${String(timeoutMs)} ms`
-            : 'ZeptoMail could not be reached',
-          true,
-        );
+        throw toEmailError(error);
       }
-      if (response.ok) return;
-
-      const { code, text } = await providerError(response);
-      // 429 (too many) and 5xx (ZeptoMail down) may pass later; other 4xx are our request's fault.
-      const retryable = response.status === 429 || response.status >= 500;
-      throw new EmailError(`ZeptoMail refused the email (${text})`, retryable, code);
     },
   };
 }

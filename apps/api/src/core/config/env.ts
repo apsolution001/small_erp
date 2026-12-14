@@ -85,6 +85,26 @@ const trustProxySchema = z
   });
 
 /**
+ * The ZeptoMail SDK's `url`: a host with an optional path, optionally with https:// (never
+ * http://). Empty = not set. A trailing "/" is added, because the SDK appends `v1.1/email` to it.
+ */
+const zeptoMailUrlSchema = z
+  .string()
+  .trim()
+  .default('')
+  .transform((value, ctx) => {
+    if (value === '') return value;
+    if (!/^(https:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/[a-z0-9._/-]*)?$/i.test(value)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'must be a host like cpaas.zoho.com/ or api.zeptomail.in/',
+      });
+      return z.NEVER;
+    }
+    return value.endsWith('/') ? value : `${value}/`;
+  });
+
+/**
  * Environment variables the API needs. Parsed once at startup; the process exits
  * with a readable message when anything is missing or invalid (fail fast).
  */
@@ -113,21 +133,25 @@ const envSchema = z
      * (each email is logged as skipped), so development needs no account.
      */
     ZEPTOMAIL_TOKEN: z.string().trim().default(''),
-    /** ZeptoMail's send endpoint for the account's region (India: api.zeptomail.in). */
-    ZEPTOMAIL_API_URL: z
-      .url({ protocol: /^https$/ })
-      .default('https://api.zeptomail.in/v1.1/email'),
+    /**
+     * ZeptoMail host for the SDK, as ZeptoMail shows it (e.g. `cpaas.zoho.com/`,
+     * `api.zeptomail.in/`). The SDK adds https:// and `v1.1/email`. Required with a token.
+     */
+    ZEPTOMAIL_URL: zeptoMailUrlSchema,
     /** Sender address on the domain verified in ZeptoMail (SPF + DKIM). Required with a token. */
     MAIL_FROM_ADDRESS: z.union([z.literal(''), z.email()]).default(''),
     MAIL_FROM_NAME: z.string().trim().min(1).max(100).default('Small ERP'),
   })
   .superRefine((env, ctx) => {
-    if (env.ZEPTOMAIL_TOKEN !== '' && env.MAIL_FROM_ADDRESS === '') {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['MAIL_FROM_ADDRESS'],
-        message: 'is required when ZEPTOMAIL_TOKEN is set',
-      });
+    if (env.ZEPTOMAIL_TOKEN === '') return;
+    for (const key of ['ZEPTOMAIL_URL', 'MAIL_FROM_ADDRESS'] as const) {
+      if (env[key] === '') {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: 'is required when ZEPTOMAIL_TOKEN is set',
+        });
+      }
     }
   });
 

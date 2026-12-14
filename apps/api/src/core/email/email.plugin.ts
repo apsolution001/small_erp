@@ -23,7 +23,7 @@ export interface EmailPluginOptions {
   sender: EmailSender | undefined;
   config: Pick<
     AppConfig,
-    'ZEPTOMAIL_TOKEN' | 'ZEPTOMAIL_API_URL' | 'MAIL_FROM_ADDRESS' | 'MAIL_FROM_NAME'
+    'ZEPTOMAIL_TOKEN' | 'ZEPTOMAIL_URL' | 'MAIL_FROM_ADDRESS' | 'MAIL_FROM_NAME'
   >;
 }
 
@@ -48,7 +48,7 @@ export function emailSenderFor(
 ): EmailSender {
   if (config.ZEPTOMAIL_TOKEN === '') return createSkippingEmailSender(log);
   return createZeptoMailSender({
-    apiUrl: config.ZEPTOMAIL_API_URL,
+    url: config.ZEPTOMAIL_URL,
     token: config.ZEPTOMAIL_TOKEN,
     from: { address: config.MAIL_FROM_ADDRESS, name: config.MAIL_FROM_NAME },
   });
