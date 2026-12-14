@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
 import { createAppQueryClient } from './core/auth/session-sync';
 import { router } from './core/router';
+import { ThemeProvider } from './core/theme/ThemeProvider';
 import './index.css';
 
 const rootElement = document.getElementById('root');
@@ -15,8 +16,10 @@ const queryClient = createAppQueryClient();
 
 createRoot(rootElement).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ThemeProvider>
   </StrictMode>,
 );
