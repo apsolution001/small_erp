@@ -62,7 +62,11 @@ function session(permissions: PermissionKey[], isAdmin = false): SessionResponse
       mobile: null,
       mustChangePassword: false,
     },
-    company: { id: '7e8f9a0b-1c2d-4e3f-8a5b-6c7d8e9f0a1b', name: 'Ravi Steel' },
+    company: {
+      id: '7e8f9a0b-1c2d-4e3f-8a5b-6c7d8e9f0a1b',
+      name: 'Ravi Steel',
+      logoUpdatedAt: null,
+    },
     role: { id: ME.role.id, name: isAdmin ? 'Admin' : 'Staff', isAdmin },
     permissions,
   };

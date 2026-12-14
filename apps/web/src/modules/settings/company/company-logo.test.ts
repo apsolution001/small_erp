@@ -12,6 +12,7 @@ import {
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/core/api/api-error';
+import { sessionQueryKey } from '@/core/auth/session.api';
 import { companySettingsKeys } from './company.api';
 import {
   afterCompanyLogoChange,
@@ -173,5 +174,12 @@ describe('after a logo change', () => {
     expect(client.getQueryData<CompanySettings>(companySettingsKeys.detail)?.logoUpdatedAt).toBe(
       SAVED.logoUpdatedAt,
     );
+  });
+
+  it('re-reads the session, so the sidebar shows the new logo', () => {
+    const client = new QueryClient();
+    client.setQueryData(sessionQueryKey, null);
+    afterCompanyLogoChange(client, SAVED);
+    expect(client.getQueryState(sessionQueryKey)?.isInvalidated).toBe(true);
   });
 });

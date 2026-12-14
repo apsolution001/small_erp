@@ -19,6 +19,7 @@ import {
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ApiError, apiErrorFromResponse } from '@/core/api/api-error';
 import { api } from '@/core/api/client';
+import { sessionQueryKey } from '@/core/auth/session.api';
 import { serverFormErrors } from '@/core/forms/server-errors';
 import { companySettingsKeys } from './company.api';
 
@@ -93,9 +94,13 @@ export function logoUploadError(error: unknown): string {
   return errors.fields[LOGO_FIELD] ?? errors.form ?? '';
 }
 
-/** After an upload or removal: the returned settings replace the cached ones. */
+/**
+ * After an upload or removal: the returned settings replace the cached ones, and the session is
+ * re-read, because the sidebar shows the logo from the session's `company.logoUpdatedAt`.
+ */
 export function afterCompanyLogoChange(queryClient: QueryClient, saved: CompanySettings): void {
   queryClient.setQueryData(companySettingsKeys.detail, saved);
+  void queryClient.invalidateQueries({ queryKey: sessionQueryKey });
 }
 
 export function useUploadCompanyLogo() {

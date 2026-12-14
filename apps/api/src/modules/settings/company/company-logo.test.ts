@@ -4,7 +4,13 @@
  * deletes the old file, remove, GET sends the bytes with safe headers, company isolation,
  * permissions and audit rows. Files go to a temporary FILE_STORAGE_DIR that is removed afterwards.
  */
-import { apiErrorBodySchema, companySettingsSchema, type CompanySettings } from '@erp/shared';
+import {
+  apiErrorBodySchema,
+  AUTH_ROUTES,
+  companySettingsSchema,
+  sessionResponseSchema,
+  type CompanySettings,
+} from '@erp/shared';
 import { and, eq, like } from 'drizzle-orm';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
@@ -35,6 +41,13 @@ import {
 } from './company-logo.test-support.js';
 
 const URL = '/api/settings/company/logo';
+
+/** The session's company logo date (the sidebar's image source). */
+async function sessionLogoOf(as: SignedInUser): Promise<string | null> {
+  const response = await as.browser.get(`/api${AUTH_ROUTES.session}`);
+  expect(response.statusCode, response.body).toBe(200);
+  return sessionResponseSchema.parse(response.json()).company.logoUpdatedAt;
+}
 
 function errorOf(response: LightMyRequestResponse) {
   return apiErrorBodySchema.parse(response.json()).error;
@@ -109,12 +122,14 @@ describe.skipIf(testDatabaseUrl() === null)('Company logo (needs the test databa
       expect(response.statusCode).toBe(404);
       expect(errorOf(response).code).toBe('not_found');
       expect(await filesOf(companyId)).toEqual([]);
+      expect(await sessionLogoOf(admin)).toBeNull();
     });
 
     it('uploads a PNG: settings show logoUpdatedAt, the file is stored, GET sends it', async () => {
       const saved = await uploadOk(admin, PNG, 'My Logo.png', 'image/png');
       expect(saved.id).toBe(companyId);
       expect(saved.logoUpdatedAt).not.toBeNull();
+      expect(await sessionLogoOf(admin)).toBe(saved.logoUpdatedAt);
 
       const files = await filesOf(companyId);
       expect(files).toHaveLength(1);
@@ -183,6 +198,7 @@ describe.skipIf(testDatabaseUrl() === null)('Company logo (needs the test databa
       expect(response.statusCode, response.body).toBe(200);
       const settings: CompanySettings = companySettingsSchema.parse(response.json());
       expect(settings.logoUpdatedAt).toBeNull();
+      expect(await sessionLogoOf(admin)).toBeNull();
       expect(await filesOf(companyId)).toEqual([]);
       expect((await admin.browser.get(URL)).statusCode).toBe(404);
 

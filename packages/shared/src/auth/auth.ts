@@ -98,6 +98,8 @@ export type SessionUser = z.infer<typeof sessionUserSchema>;
 export const sessionCompanySchema = z.object({
   id: z.uuid(),
   name: z.string(),
+  /** When the logo was last uploaded; null without a logo. The sidebar builds the image URL from it. */
+  logoUpdatedAt: z.iso.datetime({ offset: true }).nullable(),
 });
 export type SessionCompany = z.infer<typeof sessionCompanySchema>;
 

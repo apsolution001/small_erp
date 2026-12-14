@@ -19,7 +19,7 @@ const SESSION: SessionResponse = {
     mobile: '9876543210',
     mustChangePassword: false,
   },
-  company: { id: '5f1d3a2b-8c4e-4d6f-a1b2-c3d4e5f60718', name: 'Ravi Steel' },
+  company: { id: '5f1d3a2b-8c4e-4d6f-a1b2-c3d4e5f60718', name: 'Ravi Steel', logoUpdatedAt: null },
   role: { id: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f', name: 'Admin', isAdmin: true },
   permissions: ['masters.item.view'],
 };

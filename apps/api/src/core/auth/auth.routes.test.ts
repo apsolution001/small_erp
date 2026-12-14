@@ -488,8 +488,16 @@ describe.skipIf(testDatabaseUrl() === null)('auth API (needs the test database)'
 
       const sessionA = sessionResponseSchema.parse((await browserA.get(authUrl('session'))).json());
       const sessionB = sessionResponseSchema.parse((await browserB.get(authUrl('session'))).json());
-      expect(sessionA.company).toEqual({ id: a.session.company.id, name: 'Company A' });
-      expect(sessionB.company).toEqual({ id: b.session.company.id, name: 'Company B' });
+      expect(sessionA.company).toEqual({
+        id: a.session.company.id,
+        name: 'Company A',
+        logoUpdatedAt: null,
+      });
+      expect(sessionB.company).toEqual({
+        id: b.session.company.id,
+        name: 'Company B',
+        logoUpdatedAt: null,
+      });
 
       // B sends A's company id every way it can; the tenant still comes from B's session.
       const response = await browserB.request({
