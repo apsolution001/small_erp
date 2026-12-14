@@ -7,7 +7,7 @@
  *   POST /api/imports/<path>            multipart `file` → import     <target permission>
  *
  * Every route checks the target's `…import` permission (`config.access`, before any byte of the
- * body is read). `@fastify/multipart` is registered inside this plugin only, with hard limits (one
+ * body is read); preview and import also check the importer's `alsoRequires`, if any. `@fastify/multipart` is registered inside this plugin only, with hard limits (one
  * part, which must be the file; 5 MB) enforced while the body streams in. The file must be named
  * `.xlsx`, but what decides is its content (`assertSafeXlsx` in the reader).
  *
@@ -22,9 +22,10 @@ import {
   importPreviewSchema,
   importResultSchema,
 } from '@erp/shared';
-import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest, RequestPayload } from 'fastify';
 import { fieldErrors, type AppError } from '../http/app-error.js';
 import type { ZodTypeProvider } from '../http/validation.js';
+import { requireAlso } from '../permissions/require-also.js';
 import { serviceContext } from '../tenant/request-scope.js';
 import type { Importer } from './importer.js';
 import { commitImport, FILE_PATH, importTemplate, previewImport } from './import.service.js';
@@ -129,6 +130,15 @@ export function importRoutes(importers: readonly Importer[]): FastifyPluginAsync
       const definition = IMPORT_TARGET_DEFINITIONS[importer.target];
       const base = `${API_BASE_PATH}/imports/${definition.path}`;
       const access = { permission: definition.permission };
+      const alsoRequires = importer.alsoRequires ?? [];
+      const preParsing = async (
+        request: FastifyRequest,
+        _reply: FastifyReply,
+        payload: RequestPayload,
+      ): Promise<RequestPayload> => {
+        await requireAlso(request, alsoRequires);
+        return payload;
+      };
 
       routes.get(`${base}/template`, { config: { access } }, async (_request, reply) => {
         const bytes = await importTemplate(importer);
@@ -143,6 +153,7 @@ export function importRoutes(importers: readonly Importer[]): FastifyPluginAsync
         `${base}/preview`,
         {
           config: { access, rateLimit: IMPORT_RATE_LIMIT },
+          preParsing,
           schema: { response: { 200: importPreviewSchema } },
         },
         async (request) => {
@@ -155,6 +166,7 @@ export function importRoutes(importers: readonly Importer[]): FastifyPluginAsync
         base,
         {
           config: { access, rateLimit: IMPORT_RATE_LIMIT },
+          preParsing,
           schema: { response: { 200: importResultSchema } },
         },
         async (request) => {

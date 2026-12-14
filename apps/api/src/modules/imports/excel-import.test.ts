@@ -37,6 +37,7 @@ import {
   type TestDatabase,
 } from '../../db/testing/test-database.js';
 import { buildTestApp } from '../../core/testing.js';
+import { addRole } from '../inventory/test-support.js';
 import { multipartBody } from '../settings/company/company-logo.test-support.js';
 import { signInWithRole, signUpAdmin, type SignedInUser } from '../settings/users/test-support.js';
 
@@ -622,6 +623,46 @@ describe.skipIf(testDatabaseUrl() === null)('Excel import (needs the test databa
         );
       expect(denied.length).toBeGreaterThanOrEqual(1);
     });
+
+    it(
+      'opening stock import also needs opening stock create and post',
+      async () => {
+        const bytes = await xlsx('Opening stock', [
+          ['Warehouse code', 'Item code', 'Quantity', 'Opening date'],
+          ['WH-B', 'FG-1', 2, '2026-08-01'],
+        ]);
+        const docsBefore = await tdb.db.$count(
+          openingStocks,
+          eq(openingStocks.companyId, companyOf(admin)),
+        );
+        for (const [role, permissions] of [
+          ['OS import only', ['inventory.openingStock.import']],
+          ['OS no post', ['inventory.openingStock.import', 'inventory.openingStock.create']],
+          ['OS no create', ['inventory.openingStock.import', 'inventory.openingStock.post']],
+        ] as const) {
+          await addRole(admin, role, [...permissions]);
+          const user = await signInWithRole(app, admin, role);
+          expect((await send(user, `${BASE}/opening-stock/preview`, bytes)).statusCode).toBe(403);
+          const response = await send(user, `${BASE}/opening-stock`, bytes);
+          expect(response.statusCode).toBe(403);
+          expect(errorOf(response).code).toBe('forbidden');
+        }
+        expect(
+          await tdb.db.$count(openingStocks, eq(openingStocks.companyId, companyOf(admin))),
+        ).toBe(docsBefore);
+
+        await addRole(admin, 'OS full', [
+          'inventory.openingStock.import',
+          'inventory.openingStock.create',
+          'inventory.openingStock.post',
+        ]);
+        const full = await signInWithRole(app, admin, 'OS full');
+        const result = await imported(full, 'opening-stock', bytes);
+        expect(result.imported).toBe(1);
+        expect(result.documents).toHaveLength(1);
+      },
+      DB_HOOK_TIMEOUT_MS,
+    );
 
     it('Manager may import (default role, opening stock included)', async () => {
       const manager = await signInWithRole(app, admin, 'Manager');

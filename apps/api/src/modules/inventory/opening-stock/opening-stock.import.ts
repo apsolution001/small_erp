@@ -1,5 +1,6 @@
 /**
- * Excel import of opening stock (`inventory.openingStock.import`), one row per item + warehouse:
+ * Excel import of opening stock (`inventory.openingStock.import`, plus `.create` and `.post`), one
+ * row per item + warehouse:
  *
  * - each row is checked with `openingStockInputSchema` (the create API's schema), with the
  *   warehouse and item referred to by CODE and resolved in the session's company only (active);
@@ -302,6 +303,8 @@ export const openingStockImporter: Importer<Key, OpeningStockImportRow> = {
     'An item that already has opening stock or any stock movement in that warehouse cannot be imported there; use a stock adjustment.',
   ],
   entityType: 'openingStock',
+  // Every imported document is created AND posted, so both rights are needed too.
+  alsoRequires: ['inventory.openingStock.create', 'inventory.openingStock.post'],
 
   async validate(t, rows) {
     const refs = { warehouses: await loadWarehouses(t, rows), items: await loadItems(t, rows) };

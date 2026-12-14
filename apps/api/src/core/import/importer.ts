@@ -11,7 +11,7 @@
  * - `write` runs only when `validate` found no issue, in the same transaction, and must not throw
  *   for rows `validate` accepted (except for a race with another user, which rolls back).
  */
-import type { ImportTarget } from '@erp/shared';
+import type { ImportTarget, PermissionKey } from '@erp/shared';
 import type { SheetRow } from '../excel/sheet-reader.js';
 import type { SheetColumn } from '../excel/sheet-columns.js';
 import type { RequestScope } from '../tenant/request-scope.js';
@@ -66,6 +66,11 @@ export interface Importer<K extends string = string, TPrepared = unknown> {
   readonly rules: readonly string[];
   /** Entity type recorded on the import's audit row (`item`, `openingStock`). */
   readonly entityType: string;
+  /**
+   * Permissions needed on top of the target's `…import` one to preview or import, when `write`
+   * does more than create records (Opening Stock creates AND posts documents).
+   */
+  readonly alsoRequires?: readonly PermissionKey[];
   validate(t: TenantTx, rows: readonly SheetRow<K>[]): Promise<ImportValidation<TPrepared>>;
   write(
     t: TenantTx,

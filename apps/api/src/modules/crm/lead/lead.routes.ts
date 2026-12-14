@@ -29,15 +29,11 @@ import {
   optionsResponseSchema,
   type PermissionKey,
 } from '@erp/shared';
-import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
-import { writeAudit } from '../../../core/audit/audit.js';
-import { hasPermission } from '../../../core/auth/auth-context.js';
-import { requireAuth } from '../../../core/auth/guard.js';
+import type { FastifyPluginCallback } from 'fastify';
 import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
-import { AppError } from '../../../core/http/app-error.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
-import { scopeOf, serviceContext } from '../../../core/tenant/request-scope.js';
-import { withTenant } from '../../../core/tenant/with-tenant.js';
+import { requireAlso } from '../../../core/permissions/require-also.js';
+import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { LeadRow } from './lead.repo.js';
 import {
   convertLead,
@@ -66,30 +62,6 @@ const CSV_COLUMNS: readonly CsvColumn<LeadRow>[] = [
   { header: 'Converted customer', value: (row) => row.convertedCustomerCode },
   { header: 'Created at', value: (row) => row.createdAt },
 ];
-
-/**
- * A second permission on top of the route's `config.access` (which holds one key). Runs as a
- * route `preParsing` hook, i.e. after the access hook and still before the body is read, and
- * answers like the access hook: 403 `forbidden` plus an audit row (outcome `denied`).
- */
-async function requireAlso(request: FastifyRequest, permission: PermissionKey): Promise<void> {
-  const auth = requireAuth(request);
-  if (hasPermission(auth, permission)) return;
-  const scope = scopeOf(request);
-  try {
-    await withTenant(request.server.db, scope.companyId, (t) =>
-      writeAudit(t.tx, scope, {
-        action: permission,
-        outcome: 'denied',
-        changes: { method: request.method, route: request.routeOptions.url ?? request.url },
-      }),
-    );
-  } catch (error) {
-    // The 403 still goes out; a lost audit row is an incident for the logs, not for the user.
-    request.log.error({ err: error, permission }, 'audit: could not record a denied request');
-  }
-  throw new AppError('forbidden');
-}
 
 export const leadRoutes: FastifyPluginCallback = (app, _options, done) => {
   const routes = app.withTypeProvider<ZodTypeProvider>();
@@ -162,7 +134,7 @@ export const leadRoutes: FastifyPluginCallback = (app, _options, done) => {
     {
       config: { access: { permission: 'crm.lead.edit' } },
       preParsing: async (request, _reply, payload) => {
-        await requireAlso(request, CONVERT_ALSO_NEEDS);
+        await requireAlso(request, [CONVERT_ALSO_NEEDS]);
         return payload;
       },
       schema: {

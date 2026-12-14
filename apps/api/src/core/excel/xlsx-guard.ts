@@ -7,6 +7,8 @@
  *   workbook (both OLE compound files, `D0 CF 11 E0`) gets its own clear message;
  * - it is a workbook: the archive holds `[Content_Types].xml` and `xl/workbook.xml`;
  * - no encrypted entries, no ZIP64, a bounded number of entries;
+ * - plain part names (same in the local and central headers, no `/`-prefix, `..`, `\`, unicode
+ *   path override), so exceljs never parses a worksheet under a name the scan below skipped;
  * - ZIP-bomb guard: every entry is really inflated with a hard output cap
  *   (`zlib.inflateRawSync({ maxOutputLength })`), so a header that lies about its size cannot make
  *   the parser expand a 5 MB upload into gigabytes. The total inflated size is capped too;
@@ -35,6 +37,13 @@ export const XLSX_MAX_CELLS = 300_000;
 export const XLSX_MAX_RANGE_CELLS = 100_000;
 
 const WORKSHEET_PART = /^xl\/worksheets\/[^/]+\.xml$/;
+/** How exceljs 4.4.0 spots a worksheet (unanchored), and the only form we let it see. */
+const EXCELJS_WORKSHEET = /xl\/worksheets\/sheet(\d+)[.]xml/;
+const STRICT_WORKSHEET = /^xl\/worksheets\/sheet\d+\.xml$/;
+/** Printable ASCII only: real OOXML part names never need more. */
+const SAFE_NAME_CHARS = /^[\x20-\x7e]+$/;
+/** ZIP "Info-ZIP Unicode Path" extra field: JSZip would use it instead of the stored name. */
+const UNICODE_PATH_EXTRA = 0x7075;
 
 /** Most entries (files) inside the archive. A real workbook has a few dozen. */
 export const XLSX_MAX_ENTRIES = 2000;
@@ -70,6 +79,7 @@ interface CentralEntry {
   compressedSize: number;
   uncompressedSize: number;
   localHeaderOffset: number;
+  hasUnicodePath: boolean;
 }
 
 function startsWith(bytes: Uint8Array, signature: readonly number[]): boolean {
@@ -78,6 +88,30 @@ function startsWith(bytes: Uint8Array, signature: readonly number[]): boolean {
 
 function reject(reason: XlsxRejection): never {
   throw new XlsxRejectedError(reason);
+}
+
+function hasExtraField(buffer: Buffer, start: number, end: number, id: number): boolean {
+  for (let offset = start; offset + 4 <= end; offset += 4 + buffer.readUInt16LE(offset + 2)) {
+    if (buffer.readUInt16LE(offset) === id) return true;
+  }
+  return false;
+}
+
+/**
+ * Rejects a part name exceljs/JSZip would read differently from how the scan below sees it:
+ * JSZip resolves `.`/`..`/empty segments (and uses the local header's name), exceljs strips a
+ * leading `/` and spots worksheets with an unanchored pattern. So only plain, canonical names
+ * pass, and any name exceljs would treat as a worksheet must be exactly `xl/worksheets/sheetN.xml`.
+ */
+function assertSafeName(name: string): void {
+  if (!SAFE_NAME_CHARS.test(name)) reject('corrupt');
+  if (name.startsWith('/') || name.includes('\\') || name.includes('..')) reject('corrupt');
+  const segments = name.split('/');
+  const last = segments.length - 1;
+  if (segments.some((segment, i) => segment === '.' || (segment === '' && i !== last))) {
+    reject('corrupt');
+  }
+  if (EXCELJS_WORKSHEET.test(name) && !STRICT_WORKSHEET.test(name)) reject('corrupt');
 }
 
 /** Offset of the End Of Central Directory record (searched from the end, past any comment). */
@@ -107,8 +141,9 @@ function readCentralDirectory(buffer: Buffer): CentralEntry[] {
     const extraLength = buffer.readUInt16LE(offset + 30);
     const commentLength = buffer.readUInt16LE(offset + 32);
     const nameEnd = offset + CENTRAL_HEADER_SIZE + nameLength;
-    if (nameEnd > eocd) reject('corrupt');
+    if (nameEnd + extraLength > eocd) reject('corrupt');
     entries.push({
+      hasUnicodePath: hasExtraField(buffer, nameEnd, nameEnd + extraLength, UNICODE_PATH_EXTRA),
       flags: buffer.readUInt16LE(offset + 8),
       method: buffer.readUInt16LE(offset + 10),
       compressedSize: buffer.readUInt32LE(offset + 20),
@@ -132,8 +167,14 @@ function inflate(buffer: Buffer, entry: CentralEntry, budget: number): Buffer {
   const local = entry.localHeaderOffset;
   if (local + LOCAL_HEADER_SIZE > buffer.length) reject('corrupt');
   if (buffer.readUInt32LE(local) !== LOCAL_HEADER) reject('corrupt');
-  const dataStart =
-    local + LOCAL_HEADER_SIZE + buffer.readUInt16LE(local + 26) + buffer.readUInt16LE(local + 28);
+  const localNameLength = buffer.readUInt16LE(local + 26);
+  const nameStart = local + LOCAL_HEADER_SIZE;
+  if (nameStart + localNameLength > buffer.length) reject('corrupt');
+  // JSZip (inside exceljs) takes the name from the local header, so it must match the one checked.
+  if (buffer.toString('utf8', nameStart, nameStart + localNameLength) !== entry.name) {
+    reject('corrupt');
+  }
+  const dataStart = nameStart + localNameLength + buffer.readUInt16LE(local + 28);
   const dataEnd = dataStart + entry.compressedSize;
   if (dataEnd > buffer.length) reject('corrupt');
   const data = buffer.subarray(dataStart, dataEnd);
@@ -161,6 +202,10 @@ export function assertSafeXlsx(bytes: Buffer): void {
   }
 
   const entries = readCentralDirectory(bytes);
+  for (const entry of entries) {
+    if (entry.hasUnicodePath) reject('corrupt');
+    assertSafeName(entry.name);
+  }
   const names = new Set(entries.map((entry) => entry.name));
   if (!REQUIRED_PARTS.every((part) => names.has(part))) reject('not_xlsx');
 
@@ -172,7 +217,7 @@ export function assertSafeXlsx(bytes: Buffer): void {
     if (data.length > remaining) reject('too_large');
     if (data.length !== entry.uncompressedSize) reject('corrupt');
     remaining -= data.length;
-    if (!WORKSHEET_PART.test(entry.name)) continue;
+    if (!WORKSHEET_PART.test(entry.name) && !EXCELJS_WORKSHEET.test(entry.name)) continue;
     const scan = scanWorksheet(data.toString('latin1'));
     if (scan.rangeCells === null) reject('corrupt');
     cells += scan.cells;

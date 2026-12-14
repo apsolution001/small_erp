@@ -2,11 +2,13 @@
  * Sales invoice limits: challan links (same customer, posted, not cancelled, of this company), the
  * challan-line checks (on the invoice's challans, same item), the billable-qty limit (on save, at
  * post under a lock, two posts at the same time, returns do not reduce it, cancelled invoices free
- * it), the sales order rule and the unit's decimals.
+ * it), the sales order rules (and its challans' orders) and the unit's decimals.
  */
 import { salesInvoiceSchema, type SalesInvoice, type SalesInvoiceInput } from '@erp/shared';
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { deliveryChallans } from '../../../db/schema/index.js';
 import {
   acquireTestDatabase,
   DB_HOOK_TIMEOUT_MS,
@@ -324,6 +326,63 @@ describe.skipIf(testDatabaseUrl() === null)(
             expect.objectContaining({ path: 'salesOrderId', code }),
           ]);
         }
+      });
+
+      it('with a sales order, each challan must be of that order or of none', async () => {
+        const line = { itemId: co.steel.id, qty: '10', rate: '100', gstRate: 18 };
+        const orderA = await seedSalesOrder(tdb.db, co, {
+          customerId: co.customerMh.id,
+          lines: [line],
+        });
+        const orderB = await seedSalesOrder(tdb.db, co, {
+          customerId: co.customerMh.id,
+          lines: [line],
+        });
+        const ofA = await seedChallan(tdb.db, co, {
+          customerId: co.customerMh.id,
+          salesOrderId: orderA.id,
+          lines: [{ itemId: co.steel.id, qty: '10' }],
+        });
+        const ofNone = await steelChallan('10');
+        const ofB = await seedChallan(tdb.db, co, {
+          customerId: co.customerMh.id,
+          salesOrderId: orderB.id,
+          lines: [{ itemId: co.steel.id, qty: '10' }],
+        });
+
+        const mixed = await co.admin.browser.post(
+          BASE,
+          invoiceOf(ofA, '1', {
+            salesOrderId: orderA.id,
+            deliveryChallanIds: [ofA.id, ofNone.id, ofB.id],
+          }),
+        );
+        expect(mixed.statusCode).toBe(400);
+        expect(fieldsOf(mixed)).toEqual([
+          {
+            path: 'deliveryChallanIds.2',
+            code: 'order_mismatch',
+            message: `Delivery challan ${ofB.number ?? ''} is for another sales order. Remove it, or change the invoice's sales order.`,
+          },
+        ]);
+
+        await create(
+          invoiceOf(ofA, '1', { salesOrderId: orderA.id, deliveryChallanIds: [ofA.id, ofNone.id] }),
+        );
+        // Without a sales order on the invoice, challans of any order may be mixed.
+        await create(invoiceOf(ofA, '1', { deliveryChallanIds: [ofA.id, ofB.id] }));
+
+        // Re-checked at post time.
+        const draft = await create(invoiceOf(ofNone, '1', { salesOrderId: orderA.id }));
+        await tdb.db
+          .update(deliveryChallans)
+          .set({ salesOrderId: orderB.id })
+          .where(eq(deliveryChallans.id, ofNone.id));
+        const posted = await postInvoice(draft.id);
+        expect(posted.statusCode).toBe(400);
+        expect(fieldsOf(posted)).toEqual([
+          expect.objectContaining({ path: 'deliveryChallanIds.0', code: 'order_mismatch' }),
+        ]);
       });
 
       it('a quantity may not use more decimals than the unit allows', async () => {
