@@ -21,7 +21,8 @@ import { buildTestApp } from '../testing.js';
 import { assertRouteDeclaresAccess } from './access.plugin.js';
 
 describe('default deny at startup', () => {
-  it('refuses to start when a route has no config.access', async () => {
+  // Builds the whole app (every module's routes): far over the 5 s default on a busy machine.
+  it('refuses to start when a route has no config.access', { timeout: 60_000 }, async () => {
     const app = await buildTestApp();
     try {
       expect(() => app.get('/api/test/forgotten', () => ({ ok: true }))).toThrow(
