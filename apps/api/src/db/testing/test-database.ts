@@ -29,8 +29,13 @@ function testDatabaseName(): string {
 }
 /** Arbitrary constant shared by every test file (advisory lock key). */
 const LOCK_KEY = 5_150_017;
-/** Waiting for another file's lock can take a while. */
-export const DB_HOOK_TIMEOUT_MS = 120_000;
+/**
+ * Hook timeout for `acquireTestDatabase` / `release`. The lock makes the database files run one
+ * after another, so a file's `beforeAll` also waits for every file queued before it: on a busy
+ * machine that wait is most of a full API run (several minutes), and a 2-minute limit failed
+ * healthy files at the back of the queue. The bound only catches a hang, not a slow queue.
+ */
+export const DB_HOOK_TIMEOUT_MS = 15 * 60_000;
 
 function envFileDatabaseUrl(): string | undefined {
   const envPath = fileURLToPath(new URL('../../../.env', import.meta.url));
