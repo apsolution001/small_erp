@@ -8,17 +8,27 @@
  *   the same way as this tab's own login and logout.
  * - Auth errors from any query or mutation: `unauthorized` (the session ended on the server) →
  *   session `null`, so the route guards open `/login?next=<this page>`;
- *   `password_change_required` → refetch the session, so the guards open the change-password page.
+ *   `password_change_required` → refetch the session, so the guards open the change-password page;
+ *   `organization_suspended` → the session cookie is cleared on the server, the API's message is
+ *   kept for the login page (`sessionEndQueryKey`) and the session becomes `null`.
  *
  * `createAppQueryClient()` wires both into the app's QueryClient (`main.tsx`).
  */
 import type { SessionResponse } from '@erp/shared';
 import { hashKey, type QueryClient } from '@tanstack/react-query';
 import { isApiError } from '../api/api-error';
+import { api, type ApiClient } from '../api/client';
 import { createQueryClient } from '../api/query-client';
-import { sessionQueryKey } from './session.api';
+import {
+  clearServerSession,
+  isSessionEndingError,
+  sessionEndQueryKey,
+  sessionQueryKey,
+  setSessionEndMessage,
+} from './session.api';
 
 const sessionQueryHash = hashKey(sessionQueryKey);
+const sessionEndQueryHash = hashKey(sessionEndQueryKey);
 
 /**
  * Who the session belongs to: `user:company`, `null` when logged out, `undefined` while unknown
@@ -32,12 +42,15 @@ export function sessionIdentity(
   return `${session.user.id}:${session.company.id}`;
 }
 
-const isOtherQuery = (query: { queryHash: string }) => query.queryHash !== sessionQueryHash;
+/** Every query except the session and the session end message (the login page shows it). */
+const isOtherQuery = (query: { queryHash: string }) =>
+  query.queryHash !== sessionQueryHash && query.queryHash !== sessionEndQueryHash;
 
 /**
  * Drops every cached query except the session. When logged out, nothing is refetched (the guards
- * leave the page). For a new identity, queries still on screen are reset and refetched for the
- * new user instead of keeping the old user's rows; in-flight requests are cancelled.
+ * leave the page) and the session end message stays for the login page. For a new identity,
+ * queries still on screen are reset and refetched for the new user instead of keeping the old
+ * user's rows (in-flight requests are cancelled), and the old session's end message is dropped.
  */
 export function clearOtherQueries(queryClient: QueryClient, loggedOut: boolean): void {
   if (loggedOut) {
@@ -45,6 +58,7 @@ export function clearOtherQueries(queryClient: QueryClient, loggedOut: boolean):
     queryClient.removeQueries({ predicate: isOtherQuery });
     return;
   }
+  queryClient.removeQueries({ queryKey: sessionEndQueryKey, exact: true });
   queryClient.removeQueries({ predicate: isOtherQuery, type: 'inactive' });
   void queryClient.resetQueries({ predicate: isOtherQuery, type: 'active' });
 }
@@ -71,9 +85,22 @@ export function watchSessionIdentity(queryClient: QueryClient): () => void {
   });
 }
 
-/** App-wide reaction to auth errors of any query or mutation. */
-export function handleAuthError(queryClient: QueryClient, error: unknown): void {
+/** App-wide reaction to auth errors of any query or mutation (`client` clears the cookie). */
+export function handleAuthError(
+  queryClient: QueryClient,
+  error: unknown,
+  client: ApiClient = api,
+): void {
   if (!isApiError(error)) return;
+  if (isSessionEndingError(error)) {
+    // Already logged out: nothing to do (several requests can fail at once).
+    if (queryClient.getQueryData(sessionQueryKey) === null) return;
+    // The message first: the session turning null clears every other query, but not this one.
+    setSessionEndMessage(queryClient, error.message);
+    queryClient.setQueryData(sessionQueryKey, null);
+    void clearServerSession(client);
+    return;
+  }
   if (error.code === 'unauthorized') {
     // Already logged out: nothing to do (avoids extra cache events).
     if (queryClient.getQueryData(sessionQueryKey) === null) return;
@@ -86,10 +113,10 @@ export function handleAuthError(queryClient: QueryClient, error: unknown): void 
 }
 
 /** The app's QueryClient: auth errors handled globally, cache cleared on identity change. */
-export function createAppQueryClient(): QueryClient {
+export function createAppQueryClient(client: ApiClient = api): QueryClient {
   const queryClient: QueryClient = createQueryClient({
     onError: (error) => {
-      handleAuthError(queryClient, error);
+      handleAuthError(queryClient, error, client);
     },
   });
   watchSessionIdentity(queryClient);

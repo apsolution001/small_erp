@@ -18,6 +18,7 @@ import { formatAmount } from '@/components/document/document-format';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
+import { ReceiptDownloadButton } from './ReceiptDownloadButton';
 import { useSubscription } from './subscription.api';
 
 /**
@@ -41,7 +42,8 @@ function statusBadgeVariant(status: string): 'default' | 'secondary' | 'outline'
 
 /**
  * `/settings/subscription`: the organization's subscription plan, usage, status, and payment history.
- * Shows plan details, seat usage, subscription dates, and a list of all payments received.
+ * Shows plan details, seat usage, subscription dates, and a list of all payments received, each
+ * with its PDF receipt.
  */
 export function SubscriptionViewPage() {
   const query = useSubscription();
@@ -134,6 +136,7 @@ export function SubscriptionViewPage() {
                     <TableHead className="text-right">Amount ₹</TableHead>
                     <TableHead>Mode</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Receipt</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -153,6 +156,9 @@ export function SubscriptionViewPage() {
                         <Badge variant={payment.status === 'POSTED' ? 'default' : 'secondary'}>
                           {SUBSCRIPTION_PAYMENT_STATUSES[payment.status]}
                         </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <ReceiptDownloadButton paymentId={payment.id} number={payment.number} />
                       </TableCell>
                     </TableRow>
                   ))}

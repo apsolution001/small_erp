@@ -61,7 +61,7 @@ export function SubscriptionBanner({ subscription }: SubscriptionBannerProps): R
           {message}
           {canViewSettings && (
             <>
-              <span className="mx-1">·</span>
+              <span>·</span>
               <Link to="/settings/subscription" className="underline hover:no-underline">
                 View subscription
               </Link>
@@ -82,7 +82,7 @@ export function SubscriptionBanner({ subscription }: SubscriptionBannerProps): R
           {message}
           {canViewSettings && (
             <>
-              <span className="mx-1">·</span>
+              <span>·</span>
               <Link to="/settings/subscription" className="underline hover:no-underline">
                 View subscription
               </Link>
@@ -104,7 +104,7 @@ export function SubscriptionBanner({ subscription }: SubscriptionBannerProps): R
           {message}
           {canViewSettings && (
             <>
-              <span className="mx-1">·</span>
+              <span>·</span>
               <Link to="/settings/subscription" className="underline hover:no-underline">
                 View subscription
               </Link>

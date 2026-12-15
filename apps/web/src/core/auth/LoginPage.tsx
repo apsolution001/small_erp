@@ -8,13 +8,19 @@ import { FormAlert } from '../forms/FormAlert';
 import { serverFormErrors, type ServerFormErrorOptions } from '../forms/server-errors';
 import { NEXT_PARAM, signupPath } from './auth-redirects';
 import { useLogin } from './auth.api';
+import { useSessionEndMessage } from './session.api';
 
 const EMPTY: LoginRequest = { email: '', password: '' };
 const ERRORS: ServerFormErrorOptions = { fields: ['email', 'password'] };
 
-/** `/login`. On success the session lands in the cache and `GuestOnly` opens the `next` page. */
+/**
+ * `/login`. On success the session lands in the cache and `GuestOnly` opens the `next` page. When
+ * the last session ended on its own (organization suspended), the API's message shows until the
+ * user tries to log in (the login answer then speaks for itself).
+ */
 export function LoginPage() {
   const login = useLogin();
+  const sessionEndMessage = useSessionEndMessage();
   const [params] = useSearchParams();
   const form = useAppForm({
     defaultValues: EMPTY,
@@ -26,7 +32,8 @@ export function LoginPage() {
       }
     },
   });
-  const formError = login.isError ? serverFormErrors(login.error, ERRORS).form : null;
+  const loginError = login.isError ? serverFormErrors(login.error, ERRORS).form : null;
+  const formError = login.isIdle ? sessionEndMessage : loginError;
 
   return (
     <Card>

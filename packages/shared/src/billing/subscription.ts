@@ -126,14 +126,18 @@ export {
 /**
  * The organization's own Settings → Subscription screen (read-only):
  *
- *   GET /api/settings/subscription   200 SubscriptionOverview   permission masters.company.view
+ *   GET /api/settings/subscription                          200 SubscriptionOverview
+ *   GET /api/settings/subscription/payments/:id/receipt.pdf 200 PDF (SUB-MMYY-NNNN.pdf)
  *
- * The organization sees its summary and its payment history (number, date, period, users, amount,
- * mode, status). The team's internal fields (reference, note, cancel reason, who entered it) are
- * not sent.
+ * Both need permission masters.company.view and, being GETs, stay open while the subscription is
+ * expired. The organization sees its summary and its payment history (number, date, period, users,
+ * amount, mode, status) and downloads the PDF receipt of any of its payments (owner decision: a
+ * receipt for every payment; a cancelled one is watermarked). The team's internal fields
+ * (reference, note, cancel reason, who entered it) are not sent in the list.
  */
 export const SUBSCRIPTION_SETTINGS_ROUTES = {
   overview: '/settings/subscription',
+  paymentReceipt: '/settings/subscription/payments/:id/receipt.pdf',
 } as const;
 
 export const organizationSubscriptionPaymentSchema = subscriptionPaymentSchema.pick({
