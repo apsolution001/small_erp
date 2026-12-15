@@ -7,9 +7,15 @@
  *
  * The user is created through the real Settings API with a temporary password, then logs in and
  * changes it, exactly as a real user would. No test framework imports.
+ *
+ * Seats: a new company is a 1-seat trial (owner 2026-12-15), so `signUpAdmin` gives its company
+ * `TEST_SEATS` seats, the way the Cipherverse team would after a payment; tests of the seat rule
+ * set their own count with `setTestSeats`.
  */
 import { companyUserSchema, optionsResponseSchema, type SessionResponse } from '@erp/shared';
 import type { FastifyInstance } from 'fastify';
+import { eq } from 'drizzle-orm';
+import { companySubscriptions } from '../../../db/schema/index.js';
 import {
   authUrl,
   Browser,
@@ -35,13 +41,32 @@ function expectStatus(response: { statusCode: number; body: string }, status: nu
   }
 }
 
-/** Signs a new company up; returns its first (Admin) user, signed in. */
+/** Seats `signUpAdmin` gives every test company, so tests can add the users they need. */
+export const TEST_SEATS = 100;
+
+/**
+ * Sets the company's seat count directly (the API's own connection: the tenant role cannot write
+ * subscriptions). Test setup only; in the product only platform payments change seats.
+ */
+export async function setTestSeats(
+  app: FastifyInstance,
+  companyId: string,
+  seats: number,
+): Promise<void> {
+  await app.db
+    .update(companySubscriptions)
+    .set({ seats })
+    .where(eq(companySubscriptions.companyId, companyId));
+}
+
+/** Signs a new company up; returns its first (Admin) user, signed in, with `TEST_SEATS` seats. */
 export async function signUpAdmin(
   app: FastifyInstance,
   companyName = 'Test Company',
 ): Promise<SignedInUser> {
   const browser = new Browser(app);
   const { email, password, session } = await signUpCompany(browser, { companyName });
+  await setTestSeats(app, session.company.id, TEST_SEATS);
   return { browser, email, password, session };
 }
 

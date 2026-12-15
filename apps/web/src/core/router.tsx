@@ -33,8 +33,10 @@ import { supplierRoutes } from '@/modules/masters/supplier/supplier.routes';
 import { uomRoutes } from '@/modules/masters/uom/uom.routes';
 import { warehouseRoutes } from '@/modules/masters/warehouse/warehouse.routes';
 import { companySettingsRoutes } from '@/modules/settings/company/company.routes';
+import { subscriptionRoutes } from '@/modules/settings/subscription/subscription.routes';
 import { roleRoutes } from '@/modules/settings/roles/roles.routes';
 import { userRoutes } from '@/modules/settings/users/users.routes';
+import { platformRoutes } from '@/platform/platform.routes';
 import { accountRoutes } from './account/account.routes';
 import { AuthLayout } from './auth/AuthLayout';
 import { ChangePasswordPage } from './auth/ChangePasswordPage';
@@ -60,6 +62,9 @@ import { RouteErrorPage } from './pages/RouteErrorPage';
  *   password must be changed. Otherwise `/change-password` redirects to `/account/security`.
  * - `RequireSession` (the app): logged in, and the password does not have to be changed.
  * - `RequirePermission` (inside a feature): the user's role allows the screen or action, else 403.
+ *
+ * `/platform/*` is the Cipherverse master admin area (`platform/platform.routes.tsx`): a separate
+ * login, its own guards, layout and QueryClient, outside every organization guard above.
  */
 export const routes: RouteObject[] = [
   {
@@ -67,6 +72,8 @@ export const routes: RouteObject[] = [
     HydrateFallback: SessionLoading,
     ErrorBoundary: RouteErrorPage,
     children: [
+      // The master admin area: never inside the organization session guards.
+      platformRoutes,
       {
         element: <GuestOnly />,
         children: [
@@ -190,6 +197,7 @@ export const routes: RouteObject[] = [
                 children: [
                   { index: true, element: <NotFoundPage /> },
                   companySettingsRoutes,
+                  subscriptionRoutes,
                   userRoutes,
                   roleRoutes,
                 ],

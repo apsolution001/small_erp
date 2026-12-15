@@ -9,6 +9,9 @@
  *   company, role and permissions. The cookies Better Auth sets are returned so the auth plugin
  *   can add them to the reply.
  * - An inactive user counts as signed out: their sessions stop working at once.
+ * - The company's subscription is read in the same query as the user (no extra round trip, no
+ *   cache): a suspension or expiry takes effect on the very next request. Enforcement is in the
+ *   access hook (core/permissions/access.plugin.ts), not here, so `logout` still finds the user.
  */
 import { getSessionCookie } from 'better-auth/cookies';
 import type { FastifyRequest } from 'fastify';
@@ -53,6 +56,7 @@ export async function resolveSession(
       company: subject.company,
       role: subject.role,
       permissions: subject.permissions,
+      subscription: subject.subscription,
       sessionId: found.session.id,
     },
     setCookies,

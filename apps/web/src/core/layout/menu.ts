@@ -7,6 +7,11 @@
  * order: Masters → CRM → Sales → Purchase → Inventory → Accounts → Production → Projects →
  * Settings. An entry's group and label come from the shared SCREENS registry, so they are never
  * written twice.
+ *
+ * A screen may have a second page in the menu (Settings → Subscription belongs to the company
+ * settings screen `masters.company` and shares its view permission, owner decision 2026-12-15):
+ * that entry repeats the screen and sets its own `label`. An entry is identified by its `path`
+ * (unique), never by its screen.
  */
 import { SCREENS, type ScreenKey } from '@erp/shared';
 import {
@@ -18,6 +23,7 @@ import {
   CalendarClock,
   ClipboardList,
   Contact,
+  CreditCard,
   Factory,
   HandCoins,
   FileText,
@@ -81,8 +87,12 @@ export const MENU_GROUPS: readonly MenuGroup[] = [
 ];
 
 export interface MenuEntry {
+  /** Decides the group and the view permission (`<screen>.view`). */
   readonly screen: ScreenKey;
+  /** Unique among the entries: the entry's identity (React key, active link). */
   readonly path: string;
+  /** Only for a second page of a screen; otherwise the label is the screen's, from SCREENS. */
+  readonly label?: string;
   readonly icon: LucideIcon;
   /** False until the screen's routes exist; unbuilt screens never show. */
   readonly built: boolean;
@@ -167,6 +177,13 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
   },
   { screen: 'projects.project', path: '/projects', icon: FolderKanban, built: true },
   { screen: 'masters.company', path: '/settings/company', icon: Building2, built: true },
+  {
+    screen: 'masters.company',
+    path: '/settings/subscription',
+    label: 'Subscription',
+    icon: CreditCard,
+    built: true,
+  },
   { screen: 'settings.users', path: '/settings/users', icon: Users, built: true },
   { screen: 'settings.roles', path: '/settings/roles', icon: ShieldCheck, built: true },
 ];
@@ -177,6 +194,7 @@ export const HOME_MENU_ITEM = { label: 'Dashboard', path: '/', icon: LayoutDashb
 export interface VisibleMenuItem {
   readonly screen: ScreenKey;
   readonly label: string;
+  /** Unique: the item's identity (React key). */
   readonly path: string;
   readonly icon: LucideIcon;
   readonly useBadge?: () => number | undefined;
@@ -205,7 +223,7 @@ export function visibleMenu(
         .filter((entry) => screenMenuGroup(entry.screen) === group.id)
         .map((entry) => ({
           screen: entry.screen,
-          label: SCREENS[entry.screen].label,
+          label: entry.label ?? SCREENS[entry.screen].label,
           path: entry.path,
           icon: entry.icon,
           ...(entry.useBadge ? { useBadge: entry.useBadge } : {}),

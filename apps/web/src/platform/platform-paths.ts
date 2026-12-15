@@ -1,0 +1,17 @@
+/**
+ * Browser paths of the master admin area. Everything lives under `/platform`, apart from the
+ * organization app's paths, so the two logins never share a page.
+ */
+export const PLATFORM_HOME = '/platform';
+
+export const PLATFORM_PATHS = {
+  home: PLATFORM_HOME,
+  login: `${PLATFORM_HOME}/login`,
+  changePassword: `${PLATFORM_HOME}/change-password`,
+  organizations: `${PLATFORM_HOME}/organizations`,
+  organization: (id: string) => `${PLATFORM_HOME}/organizations/${encodeURIComponent(id)}`,
+  recordPayment: (id: string) =>
+    `${PLATFORM_HOME}/organizations/${encodeURIComponent(id)}/payments/new`,
+  payments: `${PLATFORM_HOME}/payments`,
+  due: `${PLATFORM_HOME}/due`,
+} as const;

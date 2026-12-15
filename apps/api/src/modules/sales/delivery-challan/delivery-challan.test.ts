@@ -655,7 +655,12 @@ describe.skipIf(testDatabaseUrl() === null)('delivery challans (needs the test d
       );
       expect(returnable.deliveryChallan).toMatchObject({ id: posted.id, status: 'POSTED' });
       expect(returnable.lines).toEqual([
-        { deliveryChallanLineId: steelLine?.id, item: steelLine?.item, returnableQty: '1.500' },
+        {
+          deliveryChallanLineId: steelLine?.id,
+          item: steelLine?.item,
+          bin: steelLine?.bin,
+          returnableQty: '1.500',
+        },
       ]);
     });
   });

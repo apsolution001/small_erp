@@ -205,7 +205,10 @@ describe.skipIf(testDatabaseUrl() === null)('stock transfer (needs the test data
       expect(fieldsOf(noLines).map((f) => f.path)).toEqual(['lines']);
     });
 
-    it('refuses the same warehouse on both sides (and the database refuses it too)', async () => {
+    // Since bins (migration 0032) the database allows the same warehouse on both sides: a bin-to-bin
+    // move inside a warehouse that uses bins is a transfer (covered in core/stock/bin-stock.test.ts).
+    // For a warehouse without bins the service refuses it.
+    it('refuses the same warehouse on both sides when the warehouse has no bins', async () => {
       const item = await kit.item('Trf Same Wh');
       const response = await admin.browser.post(
         BASE,
@@ -223,16 +226,6 @@ describe.skipIf(testDatabaseUrl() === null)('stock transfer (needs the test data
       expect(fieldsOf(edit)).toEqual([
         expect.objectContaining({ path: 'toWarehouseId', code: 'same_warehouse' }),
       ]);
-
-      const companyId = admin.session.company.id;
-      await expect(
-        withTenant(tdb.db, companyId, (t) =>
-          t.tx
-            .update(stockTransfers)
-            .set({ toWarehouseId: kit.main })
-            .where(eq(stockTransfers.id, created.id)),
-        ),
-      ).rejects.toThrow();
     });
 
     it("refuses inactive and another company's warehouses and items", async () => {

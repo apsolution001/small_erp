@@ -23,6 +23,7 @@ import {
   isMenuPathActive,
   visibleMenu,
   type MenuGroupId,
+  type VisibleMenuItem,
 } from './menu';
 import { SidebarCompanyMark } from './SidebarCompanyMark';
 
@@ -94,54 +95,86 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-        {groups.map((group) => (
-          <Collapsible
-            key={group.id}
-            asChild
-            open={iconMode || openGroup === group.id}
-            onOpenChange={(open) => {
-              // The hidden labels of icon mode must not change the remembered open group.
-              if (!iconMode) setOpenGroup(open ? group.id : null);
-            }}
-            className="group/collapsible"
-          >
-            <SidebarGroup className="py-0">
-              <SidebarGroupLabel
-                asChild
-                className="w-full hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              >
-                <CollapsibleTrigger>
-                  {group.label}
-                  <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
-                </CollapsibleTrigger>
-              </SidebarGroupLabel>
-              <CollapsibleContent>
-                <SidebarGroupContent>
-                  <SidebarMenu>
-                    {group.items.map((item) => (
-                      <SidebarMenuItem key={item.screen}>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={isMenuPathActive(pathname, item.path)}
-                          tooltip={item.label}
-                        >
-                          <Link to={item.path} onClick={closeOnMobile}>
-                            <item.icon />
-                            <span>{item.label}</span>
-                          </Link>
-                        </SidebarMenuButton>
-                        {item.useBadge && <MenuBadge useCount={item.useBadge} />}
-                      </SidebarMenuItem>
-                    ))}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </CollapsibleContent>
+        {groups.map((group) => {
+          const [onlyItem, ...moreItems] = group.items;
+          // Owner: a group with a single screen shows that screen directly, with no group heading.
+          return onlyItem && moreItems.length === 0 ? (
+            <SidebarGroup key={group.id} className="py-0">
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  <MenuLink item={onlyItem} pathname={pathname} onNavigate={closeOnMobile} />
+                </SidebarMenu>
+              </SidebarGroupContent>
             </SidebarGroup>
-          </Collapsible>
-        ))}
+          ) : (
+            <Collapsible
+              key={group.id}
+              asChild
+              open={iconMode || openGroup === group.id}
+              onOpenChange={(open) => {
+                // The hidden labels of icon mode must not change the remembered open group.
+                if (!iconMode) setOpenGroup(open ? group.id : null);
+              }}
+              className="group/collapsible"
+            >
+              <SidebarGroup className="py-0">
+                <SidebarGroupLabel
+                  asChild
+                  className="w-full hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                >
+                  <CollapsibleTrigger>
+                    {group.label}
+                    <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
+                  </CollapsibleTrigger>
+                </SidebarGroupLabel>
+                <CollapsibleContent>
+                  <SidebarGroupContent>
+                    <SidebarMenu>
+                      {group.items.map((item) => (
+                        <MenuLink
+                          key={item.path}
+                          item={item}
+                          pathname={pathname}
+                          onNavigate={closeOnMobile}
+                        />
+                      ))}
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </CollapsibleContent>
+              </SidebarGroup>
+            </Collapsible>
+          );
+        })}
       </SidebarContent>
       <SidebarRail />
     </Sidebar>
+  );
+}
+
+/** One menu entry: icon + label link, active on its page and below, with its optional badge. */
+function MenuLink({
+  item,
+  pathname,
+  onNavigate,
+}: {
+  item: VisibleMenuItem;
+  pathname: string;
+  onNavigate: () => void;
+}) {
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        asChild
+        isActive={isMenuPathActive(pathname, item.path)}
+        tooltip={item.label}
+      >
+        <Link to={item.path} onClick={onNavigate}>
+          <item.icon />
+          <span>{item.label}</span>
+        </Link>
+      </SidebarMenuButton>
+      {item.useBadge && <MenuBadge useCount={item.useBadge} />}
+    </SidebarMenuItem>
   );
 }
 

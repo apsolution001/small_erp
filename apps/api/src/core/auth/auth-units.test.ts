@@ -93,6 +93,20 @@ describe('checkAccess (session, then password-change rule, then permission)', ()
     company: { id: '1b6f6f5e-8a77-4c3e-9c2b-6c0f2f0e9a01', name: 'Acme', logoUpdatedAt: null },
     role: { id: '3c1d7a52-58a4-4f51-8e3a-0d9b7c6a5e42', name: 'Staff', isAdmin },
     permissions: new Set(['masters.uom.view'] as const),
+    subscription: {
+      status: 'trial',
+      access: 'full',
+      trialEndsOn: '2026-12-28',
+      paidUntil: null,
+      graceEndsOn: null,
+      billingAnchorDay: null,
+      seats: 1,
+      seatsUsed: 1,
+      monthlyPrice: 200,
+      planName: 'Solo',
+      suspendedAt: null,
+      suspendedReason: null,
+    },
     sessionId: '9c1d7a52-58a4-4f51-8e3a-0d9b7c6a5e41',
   });
 

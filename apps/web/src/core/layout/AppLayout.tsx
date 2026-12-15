@@ -5,10 +5,12 @@ import { Separator } from '@/components/ui/separator';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { isApiError } from '../api/api-error';
+import { useAuthenticatedSession } from '../auth/session-context';
 import { useLogout } from '../auth/auth.api';
 import { UNEXPECTED_ERROR_MESSAGE } from '../forms/server-errors';
 import { AppBreadcrumbs } from './AppBreadcrumbs';
 import { AppSidebar } from './AppSidebar';
+import { SubscriptionBanner } from './SubscriptionBanner';
 import { UserMenu } from './UserMenu';
 
 /**
@@ -18,6 +20,7 @@ import { UserMenu } from './UserMenu';
  */
 export function AppLayout() {
   const logout = useLogout();
+  const session = useAuthenticatedSession();
 
   return (
     <TooltipProvider>
@@ -47,6 +50,7 @@ export function AppLayout() {
                 </AlertDescription>
               </Alert>
             )}
+            <SubscriptionBanner subscription={session.subscription} />
             <Outlet />
           </div>
         </SidebarInset>

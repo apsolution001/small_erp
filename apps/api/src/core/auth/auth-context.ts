@@ -4,9 +4,14 @@
  *
  * `company.id` is the tenant of the request: every query is scoped by it (multi-tenant-rules
  * skill). It comes only from the session, never from the request.
+ *
+ * `subscription` is the company's subscription at the moment the session was resolved (read in the
+ * same query as the user, so it is never stale by more than one request). The access hook uses its
+ * `access` to refuse suspended and read-only organizations; the session answer sends it to the web.
  */
 import {
   ALL_PERMISSIONS,
+  type CompanySubscription,
   type PermissionKey,
   type SessionCompany,
   type SessionResponse,
@@ -20,6 +25,8 @@ export interface AccessSubject {
   role: SessionRole;
   /** Admin: every key of the registry. Others: their role's ticked keys. */
   permissions: ReadonlySet<PermissionKey>;
+  /** The company's subscription now (status, access, seats …). */
+  subscription: CompanySubscription;
 }
 
 export interface AuthContext extends AccessSubject {
@@ -50,5 +57,6 @@ export function toSessionResponse(subject: AccessSubject): SessionResponse {
     role: { id: subject.role.id, name: subject.role.name, isAdmin: subject.role.isAdmin },
     // Registry order, so the answer is stable.
     permissions: ALL_PERMISSIONS.filter((key) => subject.permissions.has(key)),
+    subscription: subject.subscription,
   };
 }

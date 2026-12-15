@@ -7,17 +7,18 @@
  *   auth.signup                company + roles + document prefixes + first Admin user created
  *   auth.login.success         a session was started
  *   auth.login.failed          wrong password, unknown email (SHA-256 of the email only),
- *                              locked email or switched-off account
+ *                              locked email, switched-off account or suspended organization
  *   auth.lockout.engaged       this failure locked the email for 15 minutes
  *   auth.session_replaced      an older session ended by a newer login / password change
  *   auth.logout                the session was ended by its user
  *   auth.password.changed / auth.password.change_failed
  */
-import type { SessionResponse } from '@erp/shared';
+import { indiaToday, type SessionResponse } from '@erp/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db, Tx } from '../../db/client.js';
 import { isUniqueViolation } from '../../db/pg-errors.js';
 import { clientOf, emailFingerprint, writeAudit, type AuditActor } from '../audit/audit.js';
+import { insertTrialSubscription, loadSubscriptionState } from '../billing/company-subscription.js';
 import { AppError } from '../http/app-error.js';
 import { createDefaultRoles } from '../permissions/default-roles.js';
 import {
@@ -113,8 +114,8 @@ function lockedError(ctx: FlowContext, retryAfterSeconds: number): AppError {
 }
 
 /**
- * Public sign-up: the company, its three default roles, its default document number prefixes, its
- * first user (Admin) and the credential are created in ONE transaction, then the user is signed in. 409 `email_taken` for any email that
+ * Public sign-up: the company, its free trial subscription, its three default roles, its default
+ * document number prefixes, its first user (Admin) and the credential are created in ONE transaction, then the user is signed in. 409 `email_taken` for any email that
  * already has an account (emails are stored lower-case, so case does not matter).
  */
 export async function signUp(ctx: FlowContext, input: SignupInput): Promise<SessionResponse> {
@@ -123,6 +124,9 @@ export async function signUp(ctx: FlowContext, input: SignupInput): Promise<Sess
   try {
     userId = await ctx.db.transaction(async (tx) => {
       const companyId = await insertCompany(tx, input.companyName);
+      // The free trial starts with the company. Before the tenant switch: the tenant role may
+      // only read subscriptions (core/billing/company-subscription.ts).
+      await insertTrialSubscription(tx, companyId, indiaToday(new Date()));
       // From here on the transaction runs as the tenant role, bound to the new company.
       await enterTenant(tx, companyId);
       const adminRoleId = await createDefaultRoles({ tx, companyId });
@@ -164,7 +168,12 @@ async function auditLoginRefused(
   ctx: FlowContext,
   email: string,
   found: LoginCandidate | null,
-  reason: 'wrong_password' | 'unknown_email' | 'account_locked' | 'account_disabled',
+  reason:
+    | 'wrong_password'
+    | 'unknown_email'
+    | 'account_locked'
+    | 'account_disabled'
+    | 'organization_suspended',
   lockEngaged = false,
 ): Promise<void> {
   const changes = { reason, emailSha256: emailFingerprint(email) };
@@ -196,8 +205,10 @@ async function auditLoginRefused(
 /**
  * Login. Lockout first (a locked email is refused even with the right password), then one generic
  * 401 for an unknown email and a wrong password, with equal timing. `account_disabled` is only
- * told after a correct password, so it reveals nothing to someone who does not own the account.
- * A successful login ends the user's other sessions (one device at a time).
+ * told after a correct password, so it reveals nothing to someone who does not own the account;
+ * `organization_suspended` likewise (and after `account_disabled`). An expired (read-only)
+ * organization may still log in. A successful login ends the user's other sessions (one device at
+ * a time).
  */
 export async function logIn(
   ctx: FlowContext,
@@ -227,6 +238,15 @@ export async function logIn(
   if (!found.isActive) {
     await auditLoginRefused(ctx, input.email, found, 'account_disabled');
     throw new AppError('account_disabled');
+  }
+  // Suspended by the Cipherverse team: nobody in the organization may log in (owner 2026-12-15).
+  // Read on the API's own connection (the company is known, no tenant transaction is open yet).
+  // A suspension landing between this read and the session start is still caught: the access
+  // hook re-checks it on every request (core/permissions/access.plugin.ts).
+  const { access } = await loadSubscriptionState(ctx.db, found.companyId, new Date());
+  if (access === 'none') {
+    await auditLoginRefused(ctx, input.email, found, 'organization_suspended');
+    throw new AppError('organization_suspended');
   }
   return startSession(ctx, found.userId, 'login');
 }

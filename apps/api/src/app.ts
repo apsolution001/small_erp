@@ -17,11 +17,14 @@ import requestContextPlugin, {
 import securityPlugin from './core/http/security.js';
 import validationPlugin from './core/http/validation.js';
 import pdfPlugin from './core/pdf/pdf.plugin.js';
+import platformAuthPlugin from './core/platform/platform-auth.plugin.js';
+import { platformAuthRoutes } from './core/platform/platform-auth.routes.js';
 import type { PdfRenderer } from './core/pdf/pdf-renderer.js';
 import accessPlugin from './core/permissions/access.plugin.js';
 import redisPlugin, { createRedisClient } from './core/redis.js';
 import dbPlugin, { openDatabase, type DatabaseHandle } from './db/plugin.js';
 import { moduleRoutes } from './modules/routes.js';
+import { platformAdminRoutes } from './modules/platform/platform.routes.js';
 import { fileStoragePlugin } from './modules/settings/company/company-logo.storage.js';
 
 /** JSON bodies up to 1 MiB (Fastify's default): ERP documents are small. */
@@ -88,11 +91,14 @@ export async function buildApp(
     });
     await app.register(errorsPlugin, { exposeDebugDetails: config.NODE_ENV === 'development' });
     await app.register(authPlugin, { config });
+    // Cipherverse team login, apart from organization users (`request.platformAuth`).
+    await app.register(platformAuthPlugin, { secureCookies: config.NODE_ENV === 'production' });
     // Before any route: every route registered after it must declare `config.access`.
     await app.register(accessPlugin);
 
     await app.register(healthRoutes);
     await app.register(authRoutes);
+    await app.register(platformAuthRoutes);
     // Where uploaded files live (FILE_STORAGE_DIR, absolute); the logo routes read it per request.
     await app.register(fileStoragePlugin, { root: config.FILE_STORAGE_DIR });
     // Document PDFs (`app.pdf`); the print routes render through it.
@@ -100,6 +106,8 @@ export async function buildApp(
     // Email (`app.email`): ZeptoMail when configured.
     await app.register(emailPlugin, { sender: deps.email, config });
     await app.register(moduleRoutes);
+    // Cipherverse master admin (platform session only, never withTenant).
+    await app.register(platformAdminRoutes);
   } catch (error) {
     // Release whatever was opened (Redis, database pool) before reporting the failure.
     await app.close().catch(() => undefined);
