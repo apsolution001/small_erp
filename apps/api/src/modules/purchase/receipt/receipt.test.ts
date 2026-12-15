@@ -642,7 +642,12 @@ describe.skipIf(testDatabaseUrl() === null)('goods receipts (needs the test data
       );
       expect(returnable.goodsReceipt).toMatchObject({ id: posted.id, status: 'POSTED' });
       expect(returnable.lines).toEqual([
-        { goodsReceiptLineId: steelLine?.id, item: steelLine?.item, returnableQty: '1.500' },
+        {
+          goodsReceiptLineId: steelLine?.id,
+          item: steelLine?.item,
+          bin: steelLine?.bin,
+          returnableQty: '1.500',
+        },
       ]);
     });
   });

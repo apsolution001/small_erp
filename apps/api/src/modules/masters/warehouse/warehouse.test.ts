@@ -367,7 +367,7 @@ describe.skipIf(testDatabaseUrl() === null)('Warehouse master (needs the test da
     it('quotes an address with commas and quotes', async () => {
       const response = await lister.browser.get(`${BASE}/export?q=FG`);
       const lines = csvLines(response.body);
-      expect(lines[1]).toBe('FG,finished goods yard,"Gate 2, ""North"" side",Active');
+      expect(lines[1]).toBe('FG,finished goods yard,"Gate 2, ""North"" side",No,Active');
     });
   });
 
