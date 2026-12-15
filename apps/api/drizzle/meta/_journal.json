@@ -253,6 +253,20 @@
       "when": 1797349581775,
       "tag": "0035_platform_and_billing_security",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797356804881,
+      "tag": "0036_dashboard_layouts_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797356805974,
+      "tag": "0037_dashboard_layouts_security",
+      "breakpoints": true
     }
   ]
 }
