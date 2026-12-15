@@ -1,0 +1,42 @@
+/**
+ * The Cipherverse master admin API (owner decisions 2026-12-15, SecondBrain
+ * `projects/SmallERP/decisions/2026-12-15-master-admin-billing`): ONE plugin registering every
+ * `/api/platform/*` route except the platform login (core/platform/platform-auth.routes.ts).
+ *
+ *   app.register(platformAdminRoutes);            // in buildApp, after the access plugin
+ *   app.register(platformAdminRoutes, { now });   // tests: a fixed clock
+ *
+ * Rules every route here follows:
+ * - `config: { access: 'platform' }` (a platform session without a pending password change; the
+ *   one access hook enforces it before the body is read), then `requirePlatformUser(request)`
+ *   through `platformContext()`;
+ * - platform tables are used on `app.db` / `app.db.transaction`, never `withTenant`; every write is
+ *   one transaction with its `writePlatformAudit` row;
+ * - organization data is only COUNTED (users, records) or summarised (last login), never returned,
+ *   and rows behind FORCE RLS are read through read-only tenant transactions
+ *   (platform-common/tenant-reads.ts).
+ *
+ * Features: organizations/ (list, detail, suspend, seats, audit), payments/ (list, quote, record,
+ * cancel, receipt PDF), due/ (whom to follow up), dashboard/. Shared rules: platform-common/.
+ */
+import type { FastifyPluginAsync } from 'fastify';
+import { platformDashboardRoutes } from './dashboard/dashboard.routes.js';
+import { platformDueRoutes } from './due/due.routes.js';
+import { platformOrganizationRoutes } from './organizations/organizations.routes.js';
+import { platformPaymentRoutes } from './payments/payments.routes.js';
+
+export interface PlatformAdminRoutesOptions {
+  /** Clock (tests). Default: the real time. */
+  now?: () => Date;
+}
+
+export const platformAdminRoutes: FastifyPluginAsync<PlatformAdminRoutesOptions> = async (
+  app,
+  options,
+) => {
+  const shared = options.now === undefined ? {} : { now: options.now };
+  await app.register(platformOrganizationRoutes, shared);
+  await app.register(platformPaymentRoutes, shared);
+  await app.register(platformDueRoutes, shared);
+  await app.register(platformDashboardRoutes, shared);
+};

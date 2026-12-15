@@ -8,6 +8,7 @@
  * forgotten passwords are reset by an admin with a temporary password the user must change.
  */
 import { z } from 'zod';
+import { companySubscriptionSchema } from '../billing/subscription-summary.js';
 import { permissionKeySchema } from '../core/permissions.js';
 
 export const AUTH_ROUTES = {
@@ -122,5 +123,12 @@ export const sessionResponseSchema = z.object({
   company: sessionCompanySchema,
   role: sessionRoleSchema.nullable().default(null),
   permissions: z.array(permissionKeySchema).default([]),
+  /**
+   * The company's subscription now (status, access, trial end, paid until, grace end, seats and
+   * seats used), so the web shows the trial / payment-due / expired banners on every screen. The
+   * API always sends it. Optional in the contract only so older answers and existing typed
+   * fixtures stay valid; the web treats a missing value as "no banner".
+   */
+  subscription: companySubscriptionSchema.optional(),
 });
 export type SessionResponse = z.infer<typeof sessionResponseSchema>;

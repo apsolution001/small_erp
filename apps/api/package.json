@@ -11,7 +11,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate && prettier --write drizzle/meta",
     "db:migrate": "tsx --conditions=@erp/source --env-file-if-exists=.env src/db/migrate.ts",
-    "admin:reset-password": "tsx --conditions=@erp/source --env-file-if-exists=.env src/scripts/reset-password.ts"
+    "admin:reset-password": "tsx --conditions=@erp/source --env-file-if-exists=.env src/scripts/reset-password.ts",
+    "platform:create-user": "tsx --conditions=@erp/source --env-file-if-exists=.env src/scripts/create-platform-user.ts"
   },
   "dependencies": {
     "@erp/shared": "workspace:*",

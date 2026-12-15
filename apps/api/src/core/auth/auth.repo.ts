@@ -11,16 +11,22 @@ import {
   type DocumentType,
   type PermissionKey,
 } from '@erp/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Db, Tx } from '../../db/client.js';
 import {
   account,
   companies,
+  companySubscriptions,
   documentPrefixes,
   rolePermissions,
   roles,
   user,
 } from '../../db/schema/index.js';
+import {
+  subscriptionStateOf,
+  SubscriptionIntegrityError,
+  toCompanySubscription,
+} from '../billing/company-subscription.js';
 import { enterTenantOfUser, type TenantTx } from '../tenant/with-tenant.js';
 import type { AccessSubject } from './auth-context.js';
 
@@ -142,10 +148,30 @@ export async function findUserIdByEmail(
 export type SessionSubject = AccessSubject & { isActive: boolean };
 
 /**
- * The user, company, role and permissions, as the session needs them. `tx` must already be bound
- * to the user's company (roles are behind RLS).
+ * Active users of the subject's company (the seats in use), as a correlated subquery of the subject
+ * query. The inner table is aliased, so the bare `"user"` reference is the outer row.
+ * Uses `user_company_id_idx`.
  */
-export async function loadSessionSubjectIn(tx: Tx, userId: string): Promise<SessionSubject | null> {
+const seatsUsedOfSubject = sql<number>`(select count(*)::int from ${user} as seat_user where seat_user.company_id = ${user.companyId} and seat_user.is_active)`;
+
+/**
+ * The user, company, role, permissions and the company's subscription, as the session needs them.
+ * `tx` must already be bound to the user's company (roles and `company_subscriptions` are behind
+ * RLS; the tenant role may read its own company's subscription row).
+ *
+ * The subscription row and the seat count come from the SAME statement as the user (a join and a
+ * subquery), so checking the subscription on every request costs no extra round trip and needs no
+ * cache: a suspension or expiry applies on the very next request. `now` decides the derived
+ * status (trial / active / grace / expired).
+ *
+ * @throws SubscriptionIntegrityError when the company has no subscription row (a data fault: every
+ *   company gets one at sign-up or from the 0035 backfill). Never read as "signed out".
+ */
+export async function loadSessionSubjectIn(
+  tx: Tx,
+  userId: string,
+  now: Date = new Date(),
+): Promise<SessionSubject | null> {
   const [found] = await tx
     .select({
       id: user.id,
@@ -160,13 +186,24 @@ export async function loadSessionSubjectIn(tx: Tx, userId: string): Promise<Sess
       roleId: roles.id,
       roleName: roles.name,
       roleIsAdmin: roles.isAdmin,
+      subscription: companySubscriptions,
+      seatsUsed: seatsUsedOfSubject,
     })
     .from(user)
     .innerJoin(companies, eq(companies.id, user.companyId))
     .innerJoin(roles, and(eq(roles.id, user.roleId), eq(roles.companyId, user.companyId)))
+    // LEFT join: a missing row is a data fault to report, not a reason to drop the user.
+    .leftJoin(companySubscriptions, eq(companySubscriptions.companyId, user.companyId))
     .where(eq(user.id, userId))
     .limit(1);
   if (!found) return null;
+  if (!found.subscription) {
+    throw new SubscriptionIntegrityError(`Company ${found.companyId} has no subscription row`);
+  }
+  const subscription = toCompanySubscription(
+    subscriptionStateOf(found.subscription, now),
+    found.seatsUsed,
+  );
 
   let permissions: ReadonlySet<PermissionKey>;
   if (found.roleIsAdmin) {
@@ -198,6 +235,7 @@ export async function loadSessionSubjectIn(tx: Tx, userId: string): Promise<Sess
     },
     role: { id: found.roleId, name: found.roleName, isAdmin: found.roleIsAdmin },
     permissions,
+    subscription,
     isActive: found.isActive,
   };
 }

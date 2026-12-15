@@ -1,0 +1,194 @@
+/**
+ * Master admin organization flows: list, detail (details, subscription, users, record counts,
+ * recent payments), suspend / unsuspend, and the one free seat change.
+ *
+ * Reads combine the owner connection (companies, subscriptions, payments) with ONE read-only tenant
+ * transaction per page or organization for what sits behind FORCE RLS (roles, last logins, record
+ * counts; platform-common/tenant-reads.ts). Writes are one platform transaction each: lock the
+ * subscription row, change it, write the platform audit row.
+ *
+ * Suspension only flips the stored flag: the organization app enforces it on login and on every
+ * request (core/auth, core/permissions), so existing sessions stop working at once.
+ */
+import {
+  ORGANIZATION_DETAIL_PAYMENTS,
+  subscriptionStatus,
+  type CompanySubscription,
+  type OrganizationDetail,
+  type OrganizationListResponse,
+  type organizationListQuerySchema,
+} from '@erp/shared';
+import { eq } from 'drizzle-orm';
+import type { z } from 'zod';
+import {
+  countActiveUsers,
+  loadSubscriptionState,
+  toCompanySubscription,
+} from '../../../core/billing/company-subscription.js';
+import { AppError } from '../../../core/http/app-error.js';
+import { writePlatformAudit } from '../../../core/platform/platform-audit.js';
+import type { Tx } from '../../../db/client.js';
+import { companySubscriptions } from '../../../db/schema/index.js';
+import { isoOrNull, lastLoginByUser, latestLogins } from '../platform-common/last-login.js';
+import type { PlatformServiceContext } from '../platform-common/platform-context.js';
+import { statusDayOf } from '../platform-common/subscription-status-sql.js';
+import { readTenant } from '../platform-common/tenant-reads.js';
+import {
+  loadBillingSnapshot,
+  ORGANIZATION_NOT_FOUND,
+  updateBillingFacts,
+} from '../platform-common/billing-snapshot.js';
+import { planSeatChange } from '../platform-common/payment-plan.js';
+import { findRecentPayments } from '../platform-common/payment-rows.js';
+import { countRecords, findOrganizationUsers } from './organization-tenant.repo.js';
+import { findOrganization, listOrganizations } from './organizations.repo.js';
+
+type ListQuery = z.output<typeof organizationListQuerySchema>;
+
+export async function listOrganizationsPage(
+  ctx: PlatformServiceContext,
+  query: ListQuery,
+): Promise<OrganizationListResponse> {
+  const { rows, total } = await listOrganizations(ctx.db, query, statusDayOf(ctx.today));
+  const logins = await latestLogins(
+    ctx.db,
+    rows.map((row) => row.id),
+  );
+  return {
+    items: rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      createdAt: row.createdAt.toISOString(),
+      status: subscriptionStatus({
+        now: ctx.now,
+        trialEndsOn: row.facts.trialEndsOn,
+        paidUntil: row.facts.paidUntil,
+        suspended: row.facts.suspendedAt !== null,
+      }),
+      seats: row.facts.seats,
+      activeUsers: row.activeUsers,
+      totalUsers: row.totalUsers,
+      trialEndsOn: row.facts.trialEndsOn,
+      paidUntil: row.facts.paidUntil,
+      lastLoginAt: isoOrNull(logins.get(row.id)),
+    })),
+    total,
+    page: query.page,
+    pageSize: query.pageSize,
+  };
+}
+
+export async function getOrganizationDetail(
+  ctx: PlatformServiceContext,
+  id: string,
+): Promise<OrganizationDetail> {
+  const organization = await findOrganization(ctx.db, id);
+  if (!organization) throw new AppError('not_found', ORGANIZATION_NOT_FOUND);
+  const state = await loadSubscriptionState(ctx.db, id, ctx.now);
+  const payments = await findRecentPayments(ctx.db, id, ORGANIZATION_DETAIL_PAYMENTS);
+  const inside = await readTenant(ctx.db, id, async (t) => {
+    const users = await findOrganizationUsers(t);
+    const logins = await lastLoginByUser(
+      t,
+      users.map((u) => u.id),
+    );
+    return { users, logins, recordCounts: await countRecords(t) };
+  });
+  const seatsUsed = inside.users.filter((u) => u.isActive).length;
+  return {
+    organization: { ...organization, createdAt: organization.createdAt.toISOString() },
+    subscription: toCompanySubscription(state, seatsUsed),
+    users: inside.users.map((u) => ({ ...u, lastLoginAt: isoOrNull(inside.logins.get(u.id)) })),
+    recordCounts: inside.recordCounts,
+    payments,
+  };
+}
+
+/** The subscription answer after a write, read in the same transaction. */
+async function subscriptionAfter(
+  tx: Tx,
+  ctx: PlatformServiceContext,
+  id: string,
+): Promise<CompanySubscription> {
+  const state = await loadSubscriptionState(tx, id, ctx.now);
+  return toCompanySubscription(state, await countActiveUsers(tx, id));
+}
+
+export function suspendOrganization(
+  ctx: PlatformServiceContext,
+  id: string,
+  reason: string,
+): Promise<CompanySubscription> {
+  return ctx.db.transaction(async (tx) => {
+    const { state } = await loadBillingSnapshot(tx, ctx.now, id, true);
+    if (state.facts.suspendedAt !== null) {
+      throw new AppError('not_allowed', 'This organization is already suspended.');
+    }
+    await tx
+      .update(companySubscriptions)
+      .set({ suspendedAt: ctx.now, suspendedReason: reason, suspendedBy: ctx.platformUserId })
+      .where(eq(companySubscriptions.companyId, id));
+    await writePlatformAudit(tx, ctx.actor, {
+      action: 'platform.organization.suspend',
+      companyId: id,
+      entityType: 'company',
+      entityId: id,
+      changes: { reason: { to: reason }, status: { from: state.status, to: 'suspended' } },
+    });
+    return subscriptionAfter(tx, ctx, id);
+  });
+}
+
+export function unsuspendOrganization(
+  ctx: PlatformServiceContext,
+  id: string,
+): Promise<CompanySubscription> {
+  return ctx.db.transaction(async (tx) => {
+    const { state } = await loadBillingSnapshot(tx, ctx.now, id, true);
+    if (state.facts.suspendedAt === null) {
+      throw new AppError('not_allowed', 'This organization is not suspended.');
+    }
+    await tx
+      .update(companySubscriptions)
+      .set({ suspendedAt: null, suspendedReason: null, suspendedBy: null })
+      .where(eq(companySubscriptions.companyId, id));
+    const after = await subscriptionAfter(tx, ctx, id);
+    await writePlatformAudit(tx, ctx.actor, {
+      action: 'platform.organization.unsuspend',
+      companyId: id,
+      entityType: 'company',
+      entityId: id,
+      changes: {
+        suspendedReason: { from: state.facts.suspendedReason, to: null },
+        status: { from: 'suspended', to: after.status },
+      },
+    });
+    return after;
+  });
+}
+
+/** More users at the same monthly price (4 → 5), without a payment (payment-plan.ts). */
+export function changeSeats(
+  ctx: PlatformServiceContext,
+  id: string,
+  seats: number,
+): Promise<CompanySubscription> {
+  return ctx.db.transaction(async (tx) => {
+    const snapshot = await loadBillingSnapshot(tx, ctx.now, id, true);
+    const after = planSeatChange({
+      facts: snapshot.facts,
+      posted: snapshot.posted,
+      today: ctx.today,
+      seats,
+    });
+    await updateBillingFacts(tx, id, after);
+    await writePlatformAudit(tx, ctx.actor, {
+      action: 'platform.organization.seats',
+      companyId: id,
+      entityType: 'company',
+      entityId: id,
+      changes: { seats: { from: snapshot.facts.seats, to: after.seats } },
+    });
+    return subscriptionAfter(tx, ctx, id);
+  });
+}

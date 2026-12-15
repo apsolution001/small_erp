@@ -55,9 +55,26 @@ small_erp/
 │  │  │  │  ├─ excel/              xlsx-guard.ts + worksheet-scan.ts (magic bytes, ZIP-bomb and parser-bomb caps), sheet-reader.ts (rows as text by header), template.ts (template + dropdowns), cell-text.ts, sheet-columns.ts
 │  │  │  │  ├─ email/              outgoing email: ZeptoMail sender on the official SDK (zeptomail.ts, typed via zeptomail-sdk.ts), `app.email` plugin, provider-neutral types (email.ts)
 │  │  │  │  ├─ import/             Excel import pipeline: importer.ts (what a target provides), import.service.ts (preview / all-or-nothing import + audit), import.routes.ts (template / preview / import per target), master-rows.ts, company-lookups.ts, row-checks.ts, batches.ts
+│  │  │  │  ├─ platform/           Cipherverse team (master admin) login, apart from organization users: own tables + cookie
+│  │  │  │  │  ├─ platform-auth.plugin.ts  request.platformAuth, app.resolvePlatformSession, app.platformCookie (+ design note)
+│  │  │  │  │  ├─ platform-guard.ts        checkPlatformAccess (access hook), requirePlatformUser(request)
+│  │  │  │  │  ├─ platform-auth.routes.ts  /api/platform/auth/login, logout, me, change-password
+│  │  │  │  │  ├─ platform-auth.service.ts login (lockout, equal timing), logout, change password + audit rows
+│  │  │  │  │  ├─ platform-auth.repo.ts    platform users and sessions queries
+│  │  │  │  │  ├─ platform-session.ts      token (only its SHA-256 stored), cookie on Path=/api/platform
+│  │  │  │  │  ├─ platform-auth-context.ts PlatformAuthContext + PlatformSessionResponse mapping
+│  │  │  │  │  ├─ platform-audit.ts        writePlatformAudit (platform_audit_log, write-only)
+│  │  │  │  │  └─ platform-user-create.ts  logic of the platform:create-user script
+│  │  │  │  ├─ billing/
+│  │  │  │  │  ├─ company-subscription.ts  THE read seam of an organization's subscription (status via @erp/shared), trial row at sign-up
+│  │  │  │  │  └─ seat-limit.ts            paid-seat check: 409 seat_limit_reached when every paid user seat is in use
+│  │  │  │  ├─ stock/              THE stock ledger: stock.service.ts (movements in the caller's transaction, negative stock blocked), stock.repo.ts, quantity.ts, bin-rules.ts, stock-shortage.ts
+│  │  │  │  ├─ numbering/          document numbers PPP-MMYY-NNNN
+│  │  │  │  │  ├─ document-number.ts            format / parse (pure)
+│  │  │  │  │  ├─ numbering.service.ts          company series: next number inside the tenant transaction
+│  │  │  │  │  └─ platform-numbering.service.ts platform series (SUB-MMYY-NNNN receipts; no company)
 │  │  │  │  ├─ redis.ts            shared Redis connection
-│  │  │  │  ├─ testing.ts          buildTestApp() and other test helpers
-│  │  │  │  └─ (later) stock/, numbering/
+│  │  │  │  └─ testing.ts          buildTestApp() and other test helpers
 │  │  │  ├─ db/
 │  │  │  │  ├─ schema/<module>.ts    Drizzle tables for one module (masters.ts, sales.ts …)
 │  │  │  │  ├─ schema/companies.ts   companies: the tenant root (no company_id)
@@ -65,6 +82,8 @@ small_erp/
 │  │  │  │  ├─ schema/settings.ts    roles, role_permissions
 │  │  │  │  ├─ schema/audit.ts       audit_log (write-only)
 │  │  │  │  ├─ schema/masters.ts     uoms (and later the other masters)
+│  │  │  │  ├─ schema/platform.ts    platform users, sessions, audit log, platform number series (no company_id; tenant role has no rights)
+│  │  │  │  ├─ schema/billing.ts     company_subscriptions (one row per company), subscription_payments (SUB-MMYY-NNNN, cancel-only)
 │  │  │  │  ├─ schema/columns.ts     shared id + timestamp column helpers
 │  │  │  │  ├─ schema/documents.ts   document header / line / tax-total / status-check column helpers
 │  │  │  │  ├─ schema/index.ts      re-exports every module file
@@ -88,7 +107,11 @@ small_erp/
 │  │  │  ├─ modules/<module>/<feature>/<feature>.import.ts  the feature's Excel importer (columns + rows → its own rules)
 │  │  │  ├─ modules/imports/imports.routes.ts  lists every importer for the shared pipeline (one line per target)
 │  │  │  ├─ modules/me/profile/    GET /api/me/profile: the signed-in user's own details + current session (read-only)
-│  │  │  ├─ scripts/               server scripts run by hand (reset-password.ts → `admin:reset-password`)
+│  │  │  ├─ modules/settings/subscription/  GET /api/settings/subscription (summary + payments) and
+│  │  │  │                         GET /api/settings/subscription/payments/:id/receipt.pdf (the platform
+│  │  │  │                         receipt renderer, company from the session only; another company's → 404)
+│  │  │  ├─ scripts/               server scripts run by hand (reset-password.ts → `admin:reset-password`,
+│  │  │  │                         create-platform-user.ts → `platform:create-user`)
 │  │  │  └─ jobs/                   (later) BullMQ workers: pdf, excel-import, notifications
 │  │  └─ package.json
 │  ├─ web/                         React + Vite app
@@ -99,8 +122,9 @@ small_erp/
 │  │  │  │  ├─ api/                api client (+ file download), ApiError, QueryClient, save-file
 │  │  │  │  ├─ auth/               session hooks, route guards, login / sign-up / forced change-password pages, ChangePasswordForm
 │  │  │  │  ├─ account/            the user's own pages from the avatar menu: My profile (read-only), Security (password, last login, device)
+│  │  │  │  │  ├─ session.api.ts        the session query (401 / organization_suspended = logged out) + why it ended
+│  │  │  │  │  └─ session-sync.ts       app QueryClient: cache cleared on user/company change, global 401 / password_change_required / organization_suspended
 │  │  │  │  ├─ theme/              Light / Dark / System: rules (theme.ts), ThemeProvider + useTheme; index.html applies it before first paint
-│  │  │  │  │  └─ session-sync.ts       app QueryClient: cache cleared on user/company change, global 401 / password_change_required
 │  │  │  │  ├─ forms/              useAppForm (TanStack Form), field components, server error → field mapping
 │  │  │  │  │  ├─ FieldShell.tsx, use-field-props.ts   shared label / error / a11y frame of every field
 │  │  │  │  │  ├─ TextField, TextareaField, NumberField, SelectField, ComboboxField, SwitchField
@@ -115,6 +139,7 @@ small_erp/
 │  │  │  │  ├─ health/             system status hook + card
 │  │  │  │  ├─ layout/             app frame: shadcn sidebar, header, breadcrumbs, user menu
 │  │  │  │  │  ├─ menu.ts               THE menu config (screen → path + icon + built) and the visibility filter
+│  │  │  │  │  ├─ SubscriptionBanner.tsx  trial / grace / read-only notice above every page
 │  │  │  │  │  ├─ user-menu.ts          avatar menu links (Profile, Security, Settings by permission)
 │  │  │  │  │  └─ breadcrumbs.ts        crumbs from route `handle.breadcrumb`
 │  │  │  │  ├─ pages/              home, not found, 403, route error
@@ -129,6 +154,15 @@ small_erp/
 │  │  │  │     ├─ <Feature>FormPage.tsx  create + edit pages (TanStack Form, backend-only validation)
 │  │  │  │     ├─ <Feature>ViewPage.tsx
 │  │  │  │     └─ components/            pieces only this feature uses
+│  │  │  ├─ modules/settings/subscription/  Settings → Subscription: SubscriptionViewPage (plan, users, dates,
+│  │  │  │                            payments), ReceiptDownloadButton (PDF receipt per payment), subscription.api.ts
+│  │  │  ├─ platform/                 Cipherverse master admin, apart from the organization app (own login,
+│  │  │  │  │                         layout, QueryClient; never imports the org session)
+│  │  │  │  ├─ PlatformRoot.tsx, platform.routes.tsx, platform.api.ts, platform-query-client.ts, platform-paths.ts
+│  │  │  │  ├─ auth/                  platform login / change-password pages, session guard
+│  │  │  │  ├─ layout/                PlatformLayout, PlatformSidebar (platform-menu.ts), user menu
+│  │  │  │  ├─ components/            status badges, ReasonDialog, ReceiptPdfButton
+│  │  │  │  └─ dashboard/, organizations/, payments/, due/   one folder per screen
 │  │  │  ├─ components/ui/            shadcn/ui components (generated by `shadcn add`, never hand-edited)
 │  │  │  └─ components/data-table/    the one shared DataTable for all lists (TanStack Table v9, server paging/sort/search)
 │  │  │     ├─ list-state.ts            list state ⇄ URL (pure, tested); use-list-state.ts (the hook)
@@ -140,6 +174,10 @@ small_erp/
 ├─ packages/
 │  └─ shared/src/                  Zod schemas + types used by api AND web
 │     ├─ api/                      error codes, health
+│     ├─ billing/                  pure subscription rules: pricing (monthlyPrice), subscription-status (subscriptionStatus,
+│     │                            SUBSCRIPTION_ACCESS), billing-period (nextPeriod, renewalPeriod, proRataExtraSeats),
+│     │                            billing-dates (India date arithmetic), subscription (payment + summary schemas)
+│     ├─ platform/                 platform-auth (login / session contract), organizations (master admin: counts only)
 │     └─ <module>/<feature>.ts
 ├─ infra/docker-compose.dev.yml    local Postgres (5433) + Redis (6380)
 ├─ apps/api/Dockerfile             API image (Node 24 + Chromium headless shell), built from the repo root
@@ -163,7 +201,7 @@ Use kebab-case folder names. They match the README scope:
 | Module folder | Feature folders |
 |---|---|
 | `masters` | `company`, `customer`, `supplier`, `item`, `uom`, `warehouse`, `payment-term` |
-| `settings` | `users`, `roles` |
+| `settings` | `users`, `roles`, `subscription` (the organization's own plan, users and payment history, read-only) |
 | `crm` | `lead`, `contact`, `follow-up`, `opportunity` |
 | `sales` | `quotation`, `sales-order`, `delivery-challan`, `sales-invoice`, `sales-return` |
 | `purchase` | `purchase-order`, `grn`, `purchase-bill`, `purchase-return` |
@@ -172,6 +210,7 @@ Use kebab-case folder names. They match the README scope:
 | `production` | `daily-production` |
 | `projects` | `project` |
 | `imports` | none: `imports.routes.ts` lists the importers; each importer lives in its feature folder |
+| `platform` | `organizations`, `payments`, `due`, `dashboard`, `platform-common` (Cipherverse master admin; routes under `/api/platform/`, `config.access: 'platform'`, never `withTenant` except read-only counts). Web: `apps/web/src/platform/` (own login, layout, QueryClient; never imports the org session) |
 
 A new module or feature needs a row here **in the same commit**.
 

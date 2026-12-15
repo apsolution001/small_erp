@@ -1,0 +1,34 @@
+/**
+ * Query keys of the master admin area (all under `['platform', …]`, in the platform QueryClient)
+ * and the one refresh every change uses.
+ */
+import type { QueryClient } from '@tanstack/react-query';
+import { platformSessionQueryHash } from './auth/platform-session';
+import type { PaymentQuoteQuery, PlatformListQuery } from './platform.api';
+
+export const platformKeys = {
+  dashboard: ['platform', 'dashboard'] as const,
+  organizations: ['platform', 'organizations'] as const,
+  organizationList: (query: PlatformListQuery) =>
+    ['platform', 'organizations', 'list', query] as const,
+  organization: (id: string) => ['platform', 'organizations', 'detail', id] as const,
+  audit: (id: string, query: PlatformListQuery) =>
+    ['platform', 'organizations', 'audit', id, query] as const,
+  quote: (id: string, query: PaymentQuoteQuery) =>
+    ['platform', 'organizations', 'quote', id, query] as const,
+  organizationPayments: (id: string, query: PlatformListQuery) =>
+    ['platform', 'organizations', 'payments', id, query] as const,
+  payments: (query: PlatformListQuery) => ['platform', 'payments', query] as const,
+  due: (query: PlatformListQuery) => ['platform', 'due', query] as const,
+};
+
+/**
+ * After any change (payment recorded or cancelled, suspend, seats): every platform screen may show
+ * it (dashboard money, due list, organization status, payments list), so all platform data is
+ * marked stale. The session is left alone.
+ */
+export function refreshPlatformData(queryClient: QueryClient): Promise<void> {
+  return queryClient.invalidateQueries({
+    predicate: (query) => query.queryHash !== platformSessionQueryHash,
+  });
+}
