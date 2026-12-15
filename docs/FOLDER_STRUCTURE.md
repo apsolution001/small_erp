@@ -181,7 +181,7 @@ Use kebab-case folder names. They match the README scope:
 | Module folder | Feature folders |
 |---|---|
 | `masters` | `company`, `customer`, `supplier`, `item`, `uom`, `warehouse`, `payment-term` |
-| `settings` | `users`, `roles` |
+| `settings` | `users`, `roles`, `subscription` (the organization's own plan, users and payment history, read-only) |
 | `crm` | `lead`, `contact`, `follow-up`, `opportunity` |
 | `sales` | `quotation`, `sales-order`, `delivery-challan`, `sales-invoice`, `sales-return` |
 | `purchase` | `purchase-order`, `grn`, `purchase-bill`, `purchase-return` |
@@ -190,7 +190,7 @@ Use kebab-case folder names. They match the README scope:
 | `production` | `daily-production` |
 | `projects` | `project` |
 | `imports` | none: `imports.routes.ts` lists the importers; each importer lives in its feature folder |
-| `platform` | `organizations`, `payments` (Cipherverse master admin; routes under `/api/platform/`, `config.access: 'platform'`, never `withTenant`) |
+| `platform` | `organizations`, `payments`, `due`, `dashboard`, `platform-common` (Cipherverse master admin; routes under `/api/platform/`, `config.access: 'platform'`, never `withTenant` except read-only counts). Web: `apps/web/src/platform/` (own login, layout, QueryClient; never imports the org session) |
 
 A new module or feature needs a row here **in the same commit**.
 

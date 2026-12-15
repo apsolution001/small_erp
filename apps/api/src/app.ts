@@ -24,6 +24,7 @@ import accessPlugin from './core/permissions/access.plugin.js';
 import redisPlugin, { createRedisClient } from './core/redis.js';
 import dbPlugin, { openDatabase, type DatabaseHandle } from './db/plugin.js';
 import { moduleRoutes } from './modules/routes.js';
+import { platformAdminRoutes } from './modules/platform/platform.routes.js';
 import { fileStoragePlugin } from './modules/settings/company/company-logo.storage.js';
 
 /** JSON bodies up to 1 MiB (Fastify's default): ERP documents are small. */
@@ -105,6 +106,8 @@ export async function buildApp(
     // Email (`app.email`): ZeptoMail when configured.
     await app.register(emailPlugin, { sender: deps.email, config });
     await app.register(moduleRoutes);
+    // Cipherverse master admin (platform session only, never withTenant).
+    await app.register(platformAdminRoutes);
   } catch (error) {
     // Release whatever was opened (Redis, database pool) before reporting the failure.
     await app.close().catch(() => undefined);

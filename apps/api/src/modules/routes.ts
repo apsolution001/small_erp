@@ -37,6 +37,7 @@ import { supplierRoutes } from './masters/supplier/supplier.routes.js';
 import { uomRoutes } from './masters/uom/uom.routes.js';
 import { warehouseRoutes } from './masters/warehouse/warehouse.routes.js';
 import { companySettingsRoutes } from './settings/company/company.routes.js';
+import { subscriptionSettingsRoutes } from './settings/subscription/subscription.routes.js';
 import { roleRoutes } from './settings/roles/roles.routes.js';
 import { userRoutes } from './settings/users/users.routes.js';
 import { excelImportRoutes } from './imports/imports.routes.js';
@@ -49,6 +50,7 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   await app.register(roleRoutes);
   await app.register(userRoutes);
   await app.register(companySettingsRoutes);
+  await app.register(subscriptionSettingsRoutes);
   // Masters
   await app.register(uomRoutes);
   await app.register(paymentTermRoutes);

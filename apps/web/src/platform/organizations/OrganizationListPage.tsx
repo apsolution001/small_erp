@@ -1,0 +1,77 @@
+import { SUBSCRIPTION_STATUSES, type OrganizationListRow } from '@erp/shared';
+import { dataTableColumnHelper } from '@/components/data-table/columns';
+import { DataTable } from '@/components/data-table/DataTable';
+import { useListState } from '@/components/data-table/use-list-state';
+import { formatDate } from '@/components/document/document-format';
+import { toDocumentListQuery } from '@/components/document/document-list';
+import { DocumentStatusFilter } from '@/components/document/DocumentListFilters';
+import { formatDateTime } from '@/core/page/format';
+import { PageHeader } from '@/core/page/PageHeader';
+import { SubscriptionStatusBadge } from '../components/SubscriptionStatusBadge';
+import { PLATFORM_PATHS } from '../platform-paths';
+import { ORGANIZATION_LIST, useOrganizations } from './organizations.api';
+
+const column = dataTableColumnHelper<OrganizationListRow>();
+// Column ids are the server's sort names (name, createdAt, trialEndsOn, paidUntil).
+const COLUMNS = column.columns([
+  column.accessor('name', { header: 'Name' }),
+  column.accessor('createdAt', {
+    header: 'Signed up',
+    // A timestamp: `formatDate` shows its day in the viewer's time zone.
+    cell: (info) => formatDate(info.getValue()),
+  }),
+  column.accessor('status', {
+    header: 'Status',
+    cell: (info) => <SubscriptionStatusBadge status={info.getValue()} />,
+  }),
+  column.accessor('seats', { header: 'Seats', meta: { align: 'end' } }),
+  column.accessor('activeUsers', {
+    header: 'Active users',
+    cell: (info) => `${String(info.getValue())} of ${String(info.row.original.totalUsers)}`,
+    meta: { align: 'end' },
+  }),
+  column.accessor('trialEndsOn', {
+    header: 'Trial ends',
+    cell: (info) => formatDate(info.getValue()),
+  }),
+  column.accessor('paidUntil', {
+    header: 'Paid until',
+    cell: (info) => formatDate(info.getValue()) || 'Never paid',
+  }),
+  column.accessor('lastLoginAt', {
+    header: 'Last login',
+    cell: (info) => {
+      const value = info.getValue();
+      return value === null ? 'Never' : formatDateTime(value);
+    },
+  }),
+]);
+
+/**
+ * `/platform/organizations`: every organization on Small ERP with its subscription status, seats,
+ * users and last login. Search by name; filter by status (`?status=grace`).
+ */
+export function OrganizationListPage() {
+  const list = useListState(ORGANIZATION_LIST);
+  // The master Active / Inactive filter never reaches the API: `status` is the subscription one.
+  const rows = useOrganizations(toDocumentListQuery(list.state));
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title="Organizations"
+        description="Every organization on Small ERP. Counts only: their business records stay private."
+      />
+      <DataTable
+        columns={COLUMNS}
+        list={list}
+        query={rows}
+        rowHref={(organization) => PLATFORM_PATHS.organization(organization.id)}
+        searchPlaceholder="Search organizations…"
+        filters={<DocumentStatusFilter list={list} labels={SUBSCRIPTION_STATUSES} />}
+        hideStatusFilter
+        emptyMessage="No organizations yet."
+      />
+    </div>
+  );
+}
