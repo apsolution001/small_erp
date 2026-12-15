@@ -1,0 +1,18 @@
+/*
+ * react-grid-layout, in the shadcn theme: the drop placeholder and resize handle use theme tokens,
+ * so light and dark mode both work (the library's own placeholder is red).
+ */
+.dashboard-grid .react-grid-item.react-grid-placeholder {
+  background: var(--primary);
+  opacity: 0.12;
+  border-radius: var(--radius-xl);
+}
+
+.dashboard-grid .react-grid-item > .react-resizable-handle::after {
+  border-color: var(--muted-foreground);
+}
+
+/* While customizing, a drag must not select the cards' text. */
+.dashboard-grid.dashboard-grid-editing {
+  user-select: none;
+}

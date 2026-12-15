@@ -20,5 +20,6 @@ export * from './production.js';
 export * from './sales.js';
 export * from './projects.js';
 export * from './accounts.js';
+export * from './dashboard.js';
 export * from './platform.js';
 export * from './billing.js';

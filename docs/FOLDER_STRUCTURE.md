@@ -86,6 +86,7 @@ small_erp/
 │  │  │  │  ├─ schema/billing.ts     company_subscriptions (one row per company), subscription_payments (SUB-MMYY-NNNN, cancel-only)
 │  │  │  │  ├─ schema/columns.ts     shared id + timestamp column helpers
 │  │  │  │  ├─ schema/documents.ts   document header / line / tax-total / status-check column helpers
+│  │  │  │  ├─ schema/dashboard.ts   user_dashboard_layouts (one layout per user, jsonb, RLS)
 │  │  │  │  ├─ schema/index.ts      re-exports every module file
 │  │  │  │  ├─ testing/test-database.ts  acquireTestDatabase(): the small_erp_test database
 │  │  │  │  ├─ pg-errors.ts          PostgreSQL error inspection (unique violation → field error)
@@ -107,6 +108,10 @@ small_erp/
 │  │  │  ├─ modules/<module>/<feature>/<feature>.import.ts  the feature's Excel importer (columns + rows → its own rules)
 │  │  │  ├─ modules/imports/imports.routes.ts  lists every importer for the shared pipeline (one line per target)
 │  │  │  ├─ modules/me/profile/    GET /api/me/profile: the signed-in user's own details + current session (read-only)
+│  │  │  ├─ modules/dashboard/layout/   GET / PUT /api/dashboard/layout + POST …/reset: the user's OWN layout (normalized, only permitted widgets)
+│  │  │  ├─ modules/dashboard/widgets/  one loader per widget (`<id>.widget.ts`) + `widget-loaders.ts` (THE registry); routes
+│  │  │  │                         `GET /api/dashboard/widgets/<id>` are generated from the shared catalogue (permission = `<screen>.view`);
+│  │  │  │                         shared reads: dashboard-dates, sales-totals.repo, purchase-totals.repo, outstanding-totals.repo
 │  │  │  ├─ modules/settings/subscription/  GET /api/settings/subscription (summary + payments) and
 │  │  │  │                         GET /api/settings/subscription/payments/:id/receipt.pdf (the platform
 │  │  │  │                         receipt renderer, company from the session only; another company's → 404)
@@ -136,15 +141,18 @@ small_erp/
 │  │  │  │  ├─ excel-import/       "Import from Excel" button + dialog (template, preview errors in the DataTable, import), use-import-flow.ts, excel-import.api.ts
 │  │  │  │  ├─ page/               PageHeader, PageQueryState (loading / not found / error), DetailList, record id, formats
 │  │  │  │  ├─ hooks/              use-mobile (shadcn), use-debounced-value
-│  │  │  │  ├─ health/             system status hook + card
 │  │  │  │  ├─ layout/             app frame: shadcn sidebar, header, breadcrumbs, user menu
 │  │  │  │  │  ├─ menu.ts               THE menu config (screen → path + icon + built) and the visibility filter
 │  │  │  │  │  ├─ SubscriptionBanner.tsx  trial / grace / read-only notice above every page
 │  │  │  │  │  ├─ user-menu.ts          avatar menu links (Profile, Security, Settings by permission)
 │  │  │  │  │  └─ breadcrumbs.ts        crumbs from route `handle.breadcrumb`
-│  │  │  │  ├─ pages/              home, not found, 403, route error
+│  │  │  │  ├─ pages/              home (welcome + lazy dashboard), not found, 403, route error
 │  │  │  │  ├─ lib/cn.ts           the shadcn "utils" alias target
 │  │  │  │  └─ router.tsx          route table (each feature's `<feature>.routes.tsx` is added here)
+│  │  │  ├─ modules/dashboard/      the home page dashboard: DashboardBoard (lazy), dashboard.api.ts, dashboard-grid.ts (grid ⇄ layout),
+│  │  │  │                         use-layout-saver.ts (debounced, ordered saves), widget-format.ts, components/ (frame, kind
+│  │  │  │                         renderers Card / Chart / List, toolbar, Add widget, Reset to preset), widgets/ (one view per
+│  │  │  │                         widget + `widget-views.ts`, THE registry)
 │  │  │  ├─ modules/<module>/
 │  │  │  │  ├─ master-api.ts          (masters only) createMasterApi: list / record / create / update / (de)activate / export / options hooks
 │  │  │  │  └─ <feature>/
@@ -174,6 +182,8 @@ small_erp/
 ├─ packages/
 │  └─ shared/src/                  Zod schemas + types used by api AND web
 │     ├─ api/                      error codes, health
+│     ├─ dashboard/                widget catalogue (`widget-catalogue.ts` = THE list + the add-a-widget recipe; one file per
+│     │                            widget in `widgets/`), widget data shapes, presets, layout contract, pure layout geometry
 │     ├─ billing/                  pure subscription rules: pricing (monthlyPrice), subscription-status (subscriptionStatus,
 │     │                            SUBSCRIPTION_ACCESS), billing-period (nextPeriod, renewalPeriod, proRataExtraSeats),
 │     │                            billing-dates (India date arithmetic), subscription (payment + summary schemas)
@@ -209,6 +219,7 @@ Use kebab-case folder names. They match the README scope:
 | `accounts` | `ledger`, `receipt`, `payment`, `outstanding`, `gst-tds` (shared by the reports: `party-sources.ts`, `accounts-dates.ts`; tests: `test-support.ts` payable, `receivables-test-support.ts` receivable; web: `party-sides.ts` supplier / customer side of the reports) |
 | `production` | `daily-production` |
 | `projects` | `project` |
+| `dashboard` | `layout`, `widgets` (one file per widget; recipe in `packages/shared/src/dashboard/widget-catalogue.ts`) |
 | `imports` | none: `imports.routes.ts` lists the importers; each importer lives in its feature folder |
 | `platform` | `organizations`, `payments`, `due`, `dashboard`, `platform-common` (Cipherverse master admin; routes under `/api/platform/`, `config.access: 'platform'`, never `withTenant` except read-only counts). Web: `apps/web/src/platform/` (own login, layout, QueryClient; never imports the org session) |
 
