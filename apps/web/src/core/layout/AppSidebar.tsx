@@ -33,6 +33,7 @@ import { SidebarCompanyMark } from './SidebarCompanyMark';
  * Menu groups are an accordion: at most one is open. The group of the current page opens on load
  * and whenever navigation moves to another group; clicking the open group's label closes it. In
  * desktop icon mode the labels are hidden, so every group shows open to keep all icons reachable.
+ * Owner choice: the groups have no vertical padding, so closed groups sit close together.
  */
 export function AppSidebar() {
   const session = useAuthenticatedSession();
@@ -104,7 +105,7 @@ export function AppSidebar() {
             }}
             className="group/collapsible"
           >
-            <SidebarGroup>
+            <SidebarGroup className="py-0">
               <SidebarGroupLabel
                 asChild
                 className="w-full hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
