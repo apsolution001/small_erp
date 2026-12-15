@@ -1,7 +1,7 @@
 import type { DashboardPresetId, DashboardWidgetId } from '@erp/shared';
 import { Check, LayoutGrid } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { AddWidgetMenu } from './AddWidgetMenu';
+import { AddWidgetPanel } from './AddWidgetPanel';
 import { ResetLayoutMenu } from './ResetLayoutMenu';
 
 /**
@@ -27,7 +27,7 @@ export function DashboardToolbar({
     <div className="flex flex-wrap items-center justify-end gap-2">
       {editing ? (
         <>
-          <AddWidgetMenu available={available} onAdd={onAdd} />
+          <AddWidgetPanel available={available} onAdd={onAdd} />
           <ResetLayoutMenu allowed={allowed} onReset={onReset} />
           <Button
             onClick={() => {

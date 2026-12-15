@@ -151,8 +151,8 @@ small_erp/
 │  │  │  │  └─ router.tsx          route table (each feature's `<feature>.routes.tsx` is added here)
 │  │  │  ├─ modules/dashboard/      the home page dashboard: DashboardBoard (lazy), dashboard.api.ts, dashboard-grid.ts (grid ⇄ layout),
 │  │  │  │                         use-layout-saver.ts (debounced, ordered saves), widget-format.ts, components/ (frame, kind
-│  │  │  │                         renderers Card / Chart / List, toolbar, Add widget, Reset to preset), widgets/ (one view per
-│  │  │  │                         widget + `widget-views.ts`, THE registry)
+│  │  │  │                         renderers Card / Chart / List, toolbar, AddWidgetPanel side panel, Reset to preset), widget-groups.ts (widgets by module),
+│  │  │  │                         widgets/ (one view per widget + `widget-views.ts`, THE registry)
 │  │  │  ├─ modules/<module>/
 │  │  │  │  ├─ master-api.ts          (masters only) createMasterApi: list / record / create / update / (de)activate / export / options hooks
 │  │  │  │  └─ <feature>/
