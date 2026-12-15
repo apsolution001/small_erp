@@ -1,19 +1,33 @@
-import { SystemStatusCard } from '../health/SystemStatusCard';
+import { lazy, Suspense } from 'react';
+import { DashboardSkeleton } from '@/modules/dashboard/components/DashboardSkeleton';
 import { useAuthenticatedSession } from '../auth/session-context';
+import { SystemStatusCard } from '../health/SystemStatusCard';
+import { PageHeader } from '../page/PageHeader';
 
-/** `/`: a short welcome and the system status (the home page is only reachable when signed in). */
+// The grid and chart libraries load only with the dashboard, not with every page of the app.
+const DashboardBoard = lazy(async () => ({
+  default: (await import('@/modules/dashboard/DashboardBoard')).DashboardBoard,
+}));
+
+/**
+ * `/` (only reachable when signed in): a short welcome, the user's dashboard of widgets
+ * (`modules/dashboard`), and the system status.
+ */
 export function HomePage() {
   const { user, company } = useAuthenticatedSession();
 
   return (
-    <div className="flex max-w-xl flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold">Welcome, {user.name}</h1>
-        <p className="text-muted-foreground">
-          You are working in {company.name}. Open a screen from the menu to get started.
-        </p>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={`Welcome, ${user.name}`}
+        description={`You are working in ${company.name}.`}
+      />
+      <Suspense fallback={<DashboardSkeleton />}>
+        <DashboardBoard />
+      </Suspense>
+      <div className="max-w-xl">
+        <SystemStatusCard />
       </div>
-      <SystemStatusCard />
     </div>
   );
 }

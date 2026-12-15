@@ -41,10 +41,15 @@ import { roleRoutes } from './settings/roles/roles.routes.js';
 import { userRoutes } from './settings/users/users.routes.js';
 import { excelImportRoutes } from './imports/imports.routes.js';
 import { myProfileRoutes } from './me/profile/profile.routes.js';
+import { dashboardLayoutRoutes } from './dashboard/layout/dashboard-layout.routes.js';
+import { dashboardWidgetRoutes } from './dashboard/widgets/dashboard-widgets.routes.js';
 
 export const moduleRoutes: FastifyPluginAsync = async (app) => {
   // The signed-in user's own profile
   await app.register(myProfileRoutes);
+  // Dashboard: the user's own layout + one read-only route per widget
+  await app.register(dashboardLayoutRoutes);
+  await app.register(dashboardWidgetRoutes);
   // Settings
   await app.register(roleRoutes);
   await app.register(userRoutes);

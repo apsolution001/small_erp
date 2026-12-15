@@ -133,6 +133,9 @@ export function createApiClient(options: ApiClientOptions = {}) {
       request('POST', path, schema, { ...opts, body }),
     patch: <S extends z.ZodType>(path: string, schema: S, body?: unknown, opts?: RequestOptions) =>
       request('PATCH', path, schema, { ...opts, body }),
+    /** Replaces a whole resource (the user's dashboard layout). */
+    put: <S extends z.ZodType>(path: string, schema: S, body?: unknown, opts?: RequestOptions) =>
+      request('PUT', path, schema, { ...opts, body }),
     delete: <S extends z.ZodType>(path: string, schema: S, opts?: RequestOptions) =>
       request('DELETE', path, schema, opts),
     /**
