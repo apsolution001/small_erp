@@ -34,9 +34,10 @@
  *        return { value, unit: 'money', details: [...] };   // typed by the widget's kind
  *      };
  *
- *    Helpers already there: `currentMonth` / `lastMonths` (`dashboard-dates.ts`), `salesByMonth`
- *    (`sales-totals.repo.ts`), `outstandingTotals` (`outstanding-totals.repo.ts`). A list returns
- *    at most `LIST_WIDGET_MAX_ROWS` rows plus `total`.
+ *    Helpers already there: `currentMonth` / `lastMonths` / `addDays` (`dashboard-dates.ts`),
+ *    `salesByMonth` (`sales-totals.repo.ts`), `purchaseByMonth` (`purchase-totals.repo.ts`),
+ *    `outstandingTotals` (`outstanding-totals.repo.ts`). A list returns at most
+ *    `LIST_WIDGET_MAX_ROWS` rows plus `total`.
  *
  *    + ONE line in `WIDGET_LOADERS` (`widgets/widget-loaders.ts`). The route
  *    `GET /api/dashboard/widgets/<id>`, its permission (`<screen>.view`), the tenant transaction and
@@ -67,6 +68,16 @@ import { payablesOutstandingWidget } from './widgets/payables-outstanding.js';
 import { receivablesOutstandingWidget } from './widgets/receivables-outstanding.js';
 import { salesLast6MonthsWidget } from './widgets/sales-last-6-months.js';
 import { salesThisMonthWidget } from './widgets/sales-this-month.js';
+import { purchaseThisMonthWidget } from './widgets/purchase-this-month.js';
+import { pendingPurchaseOrdersWidget } from './widgets/pending-purchase-orders.js';
+import { todaysGrnsWidget } from './widgets/todays-grns.js';
+import { stockTransfersWidget } from './widgets/stock-transfers.js';
+import { todaysProductionWidget } from './widgets/todays-production.js';
+import { pendingSalesOrdersWidget } from './widgets/pending-sales-orders.js';
+import { todasChallansWidget } from './widgets/todays-challans.js';
+import { myQuotationsWidget } from './widgets/my-quotations.js';
+import { followUpsDueWidget } from './widgets/follow-ups-due.js';
+import { pipelineWidget } from './widgets/pipeline.js';
 
 export const DASHBOARD_WIDGETS = {
   'sales-this-month': salesThisMonthWidget,
@@ -74,6 +85,16 @@ export const DASHBOARD_WIDGETS = {
   'payables-outstanding': payablesOutstandingWidget,
   'low-stock-count': lowStockCountWidget,
   'sales-last-6-months': salesLast6MonthsWidget,
+  'purchase-this-month': purchaseThisMonthWidget,
+  'pending-purchase-orders': pendingPurchaseOrdersWidget,
+  'todays-grns': todaysGrnsWidget,
+  'stock-transfers': stockTransfersWidget,
+  'todays-production': todaysProductionWidget,
+  'pending-sales-orders': pendingSalesOrdersWidget,
+  'todays-challans': todasChallansWidget,
+  'my-quotations': myQuotationsWidget,
+  'follow-ups-due': followUpsDueWidget,
+  pipeline: pipelineWidget,
 } as const satisfies Record<string, DashboardWidgetDefinition>;
 
 export type DashboardWidgetId = keyof typeof DASHBOARD_WIDGETS;

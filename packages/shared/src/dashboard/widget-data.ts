@@ -16,19 +16,26 @@ export type WidgetValueUnit = (typeof WIDGET_VALUE_UNITS)[number];
 const unitSchema = z.enum(WIDGET_VALUE_UNITS);
 const decimalTextSchema = z.string().regex(/^-?\d+(?:\.\d+)?$/);
 
-/** A small labelled figure under a card's main value. */
+/**
+ * A small labelled figure under a card's main value. `suffix` is optional text shown after the
+ * formatted figure, e.g. a quantity's UOM code (`120 pcs`).
+ */
 export const widgetFigureSchema = z.object({
   label: z.string(),
   value: decimalTextSchema,
   unit: unitSchema,
+  suffix: z.string().min(1).optional(),
 });
 export type WidgetFigure = z.infer<typeof widgetFigureSchema>;
 
-/** `card`: one main figure and up to 4 small ones. */
+/** Most small figures under a card's main value. */
+export const CARD_WIDGET_MAX_DETAILS = 5;
+
+/** `card`: one main figure and up to `CARD_WIDGET_MAX_DETAILS` small ones. */
 export const cardWidgetDataSchema = z.object({
   value: decimalTextSchema,
   unit: unitSchema,
-  details: z.array(widgetFigureSchema).max(4),
+  details: z.array(widgetFigureSchema).max(CARD_WIDGET_MAX_DETAILS),
 });
 export type CardWidgetData = z.infer<typeof cardWidgetDataSchema>;
 

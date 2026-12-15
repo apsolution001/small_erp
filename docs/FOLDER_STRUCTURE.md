@@ -92,7 +92,7 @@ small_erp/
 │  │  │  ├─ modules/dashboard/layout/   GET / PUT /api/dashboard/layout + POST …/reset: the user's OWN layout (normalized, only permitted widgets)
 │  │  │  ├─ modules/dashboard/widgets/  one loader per widget (`<id>.widget.ts`) + `widget-loaders.ts` (THE registry); routes
 │  │  │  │                         `GET /api/dashboard/widgets/<id>` are generated from the shared catalogue (permission = `<screen>.view`);
-│  │  │  │                         shared reads: dashboard-dates, sales-totals.repo, outstanding-totals.repo
+│  │  │  │                         shared reads: dashboard-dates, sales-totals.repo, purchase-totals.repo, outstanding-totals.repo
 │  │  │  ├─ scripts/               server scripts run by hand (reset-password.ts → `admin:reset-password`)
 │  │  │  └─ jobs/                   (later) BullMQ workers: pdf, excel-import, notifications
 │  │  └─ package.json

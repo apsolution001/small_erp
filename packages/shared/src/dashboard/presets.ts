@@ -4,7 +4,8 @@
  * (`presets: [...]` in `widgets/<id>.ts`), so adding a widget never touches this file.
  *
  * Placement: cards first, then charts, then lists (catalogue order within a kind), each in the
- * first free spot top-down, left to right, at its default size. The result has no gaps.
+ * first free spot top-down, left to right, at its default size. The result is stable under
+ * packing: compacting it moves nothing (widgets of different heights can still leave holes).
  */
 import { z } from 'zod';
 import { firstFreeSpot, type DashboardGridItem } from './layout-geometry.js';

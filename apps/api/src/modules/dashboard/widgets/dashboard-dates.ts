@@ -55,3 +55,11 @@ export function lastMonths(today: string, count: number): CalendarMonth[] {
   const [year = 0, month = 1] = today.split('-').map(Number);
   return Array.from({ length: count }, (_, index) => monthOf(year, month - count + index));
 }
+
+/** `day` (`YYYY-MM-DD`) moved by `days` calendar days (negative goes back), as `YYYY-MM-DD`. */
+export function addDays(day: string, days: number): string {
+  const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
+  // Date.UTC normalizes a day of month outside the month into the right month and year.
+  const moved = new Date(Date.UTC(year, month - 1, date + days));
+  return `${String(moved.getUTCFullYear())}-${pad(moved.getUTCMonth() + 1)}-${pad(moved.getUTCDate())}`;
+}

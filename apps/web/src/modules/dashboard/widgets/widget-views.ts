@@ -11,6 +11,16 @@ import { payablesOutstandingView } from './payables-outstanding';
 import { receivablesOutstandingView } from './receivables-outstanding';
 import { salesLast6MonthsView } from './sales-last-6-months';
 import { salesThisMonthView } from './sales-this-month';
+import { purchaseThisMonthView } from './purchase-this-month';
+import { pendingPurchaseOrdersView } from './pending-purchase-orders';
+import { todaysGrnsView } from './todays-grns';
+import { stockTransfersView } from './stock-transfers';
+import { todaysProductionView } from './todays-production';
+import { pendingSalesOrdersView } from './pending-sales-orders';
+import { todasChallansView } from './todays-challans';
+import { myQuotationsView } from './my-quotations';
+import { followUpsDueView } from './follow-ups-due';
+import { pipelineView } from './pipeline';
 import type { WidgetViews } from './widget-view';
 
 export const WIDGET_VIEWS: WidgetViews = {
@@ -19,4 +29,14 @@ export const WIDGET_VIEWS: WidgetViews = {
   'payables-outstanding': payablesOutstandingView,
   'low-stock-count': lowStockCountView,
   'sales-last-6-months': salesLast6MonthsView,
+  'purchase-this-month': purchaseThisMonthView,
+  'pending-purchase-orders': pendingPurchaseOrdersView,
+  'todays-grns': todaysGrnsView,
+  'stock-transfers': stockTransfersView,
+  'todays-production': todaysProductionView,
+  'pending-sales-orders': pendingSalesOrdersView,
+  'todays-challans': todasChallansView,
+  'my-quotations': myQuotationsView,
+  'follow-ups-due': followUpsDueView,
+  pipeline: pipelineView,
 };

@@ -4,7 +4,7 @@
  * file each in `widgets/`, listed in `widget-catalogue.ts` (read the recipe there).
  *
  * - The grid has 12 columns. A widget's size is in grid cells: `w` columns by `h` rows.
- * - A widget has a kind: `card` (one figure + up to 4 small figures), `chart` (one bar series) or
+ * - A widget has a kind: `card` (one figure + up to 5 small figures), `chart` (one bar series) or
  *   `list` (up to 20 rows). The kind fixes the shape of its data (`widget-data.ts`), so the API
  *   answer and the web renderer of every widget of a kind are the same.
  * - A widget belongs to ONE screen of the permission registry: the user sees it only with

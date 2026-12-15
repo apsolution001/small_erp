@@ -6,6 +6,10 @@
  * - `flush` sends a waiting layout now (Done, leaving the page);
  * - `settle` drops a waiting layout and resolves once no save runs (a reset must come after it);
  * - a failed save is kept for `retry` and reported through `onFailedChange`.
+ *
+ * Generations: `settle` starts a new generation. A save sent before it belongs to the old one, and
+ * its outcome is ignored: if it fails while `settle` waits, it must neither raise the failure flag
+ * nor be kept for `retry` (Retry would re-send the pre-reset layout over the reset).
  */
 export interface SaveQueueOptions<T> {
   save: (value: T) => Promise<unknown>;
@@ -27,6 +31,8 @@ export function createSaveQueue<T>(options: SaveQueueOptions<T>): SaveQueue<T> {
   let waiting: { value: T } | null = null;
   let lastFailed: { value: T } | null = null;
   let running: Promise<void> | null = null;
+  /** Bumped by `settle`; a save's outcome counts only within the generation it was sent in. */
+  let generation = 0;
 
   const clearTimer = () => {
     if (timer !== null) clearTimeout(timer);
@@ -42,15 +48,16 @@ export function createSaveQueue<T>(options: SaveQueueOptions<T>): SaveQueue<T> {
     clearTimer();
     if (running !== null || waiting === null) return;
     const entry = waiting;
+    const sentIn = generation;
     waiting = null;
     running = options
       .save(entry.value)
       .then(
         () => {
-          markFailed(null);
+          if (sentIn === generation) markFailed(null);
         },
         () => {
-          markFailed(entry);
+          if (sentIn === generation) markFailed(entry);
         },
       )
       .finally(() => {
@@ -69,6 +76,7 @@ export function createSaveQueue<T>(options: SaveQueueOptions<T>): SaveQueue<T> {
     async settle() {
       clearTimer();
       waiting = null;
+      generation += 1;
       markFailed(null);
       while (running !== null) await running;
     },
