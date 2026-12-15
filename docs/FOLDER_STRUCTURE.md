@@ -117,7 +117,6 @@ small_erp/
 │  │  │  │  ├─ excel-import/       "Import from Excel" button + dialog (template, preview errors in the DataTable, import), use-import-flow.ts, excel-import.api.ts
 │  │  │  │  ├─ page/               PageHeader, PageQueryState (loading / not found / error), DetailList, record id, formats
 │  │  │  │  ├─ hooks/              use-mobile (shadcn), use-debounced-value
-│  │  │  │  ├─ health/             system status hook + card
 │  │  │  │  ├─ layout/             app frame: shadcn sidebar, header, breadcrumbs, user menu
 │  │  │  │  │  ├─ menu.ts               THE menu config (screen → path + icon + built) and the visibility filter
 │  │  │  │  │  ├─ user-menu.ts          avatar menu links (Profile, Security, Settings by permission)
