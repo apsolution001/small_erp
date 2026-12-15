@@ -115,7 +115,7 @@ describe('app shell', () => {
   const groupLabel = (label: string) => new RegExp(`data-sidebar="group-label"[^>]*>${label}<`);
 
   it('shows Units under Masters for a user who can view it, with the user menu', () => {
-    const html = render('/masters/uoms', session(['masters.uom.view']), shell);
+    const html = render('/masters/uoms', session(['masters.uom.view', 'masters.item.view']), shell);
     expect(html).toContain('Dashboard');
     expect(html).toMatch(groupLabel('Masters'));
     expect(html).toContain('Units (UOM)');
@@ -125,11 +125,18 @@ describe('app shell', () => {
   });
 
   it('shows the group labels but no group links on the home page', () => {
-    const html = render('/', session(['masters.uom.view']), shell);
+    const html = render('/', session(['masters.uom.view', 'masters.item.view']), shell);
     expect(html).toContain('Dashboard');
     expect(html).toMatch(groupLabel('Masters'));
     expect(html).not.toContain('href="/masters/uoms"');
+    expect(html).not.toContain('href="/masters/items"');
     expect(html).toContain('Welcome, Ravi Kumar');
+  });
+
+  it('shows a lone visible screen as a plain link, with no group label, even on home', () => {
+    const html = render('/', session(['masters.uom.view']), shell);
+    expect(html).toContain('href="/masters/uoms"');
+    expect(html).not.toMatch(groupLabel('Masters'));
   });
 
   it('shows only the screens the user can view, and hides empty groups', () => {
@@ -138,7 +145,8 @@ describe('app shell', () => {
     expect(html).toContain('href="/masters/items"');
     expect(html).not.toContain('Units (UOM)');
     expect(html).not.toContain('Customers');
-    expect(html).toMatch(groupLabel('Masters'));
+    // Masters holds one visible screen, so it shows as a plain link with no group label.
+    expect(html).not.toMatch(groupLabel('Masters'));
     expect(html).not.toMatch(groupLabel('Settings'));
     expect(html).not.toContain('>Settings<');
   });

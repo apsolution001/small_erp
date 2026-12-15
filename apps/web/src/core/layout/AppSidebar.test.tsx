@@ -1,7 +1,8 @@
 /**
  * The sidebar's menu groups are an accordion. Rendered to HTML with react-dom/server (the web tests
  * run without a DOM library), so this covers the state on load: which group starts open, that a
- * closed group renders none of its links, and that desktop icon mode shows every group open.
+ * closed group renders none of its links, that desktop icon mode shows every group open, and that
+ * a group with a single visible screen shows that screen directly, with no group label.
  */
 import type { PermissionKey, SessionResponse } from '@erp/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -53,50 +54,70 @@ function render(url: string, user: SessionResponse = ADMIN, sidebarOpen = true) 
 }
 
 interface RenderedGroup {
+  /** True for an accordion group (label + collapsible); false for a plain group of links. */
+  readonly collapsible: boolean;
   readonly label: string;
   readonly state: string;
   readonly hrefs: readonly string[];
 }
 
-/** Each collapsible menu group: its label, open/closed state and the links rendered inside it. */
-function groups(html: string): RenderedGroup[] {
+/**
+ * Every sidebar group in render order (the Dashboard group first). An accordion group's root div
+ * carries `data-slot="collapsible"`; a plain group (Dashboard, or a menu group with one screen)
+ * carries `data-slot="sidebar-group"`.
+ */
+function allGroups(html: string): RenderedGroup[] {
   return html
-    .split('data-slot="collapsible"')
+    .split(/(?=<div data-slot="(?:collapsible|sidebar-group)" data-sidebar="group")/)
     .slice(1)
-    .map((part) => ({
-      label: /data-sidebar="group-label"[^>]*>([^<]+)</.exec(part)?.[1] ?? '',
-      state: /data-state="(open|closed)"/.exec(part)?.[1] ?? '',
-      hrefs: [...part.matchAll(/href="([^"]+)"/g)].map((match) => match[1] ?? ''),
-    }));
+    .map((part) => {
+      const collapsible = part.startsWith('<div data-slot="collapsible"');
+      return {
+        collapsible,
+        label: /data-sidebar="group-label"[^>]*>([^<]+)</.exec(part)?.[1] ?? '',
+        state: collapsible ? (/data-state="(open|closed)"/.exec(part)?.[1] ?? '') : '',
+        hrefs: [...part.matchAll(/href="([^"]+)"/g)].map((match) => match[1] ?? ''),
+      };
+    });
 }
+
+/** The accordion groups: label, open/closed state and the links rendered inside each. */
+const groups = (html: string) => allGroups(html).filter((group) => group.collapsible);
+
+/** The links of the plain groups: the Dashboard, then each single-screen menu group. */
+const plainHrefs = (html: string) =>
+  allGroups(html)
+    .filter((group) => !group.collapsible)
+    .flatMap((group) => group.hrefs);
+
+/** Every group label in the HTML, whatever group it belongs to. */
+const groupLabels = (html: string) =>
+  [...html.matchAll(/data-sidebar="group-label"[^>]*>([^<]+)</g)].map((match) => match[1] ?? '');
 
 const openLabels = (html: string) =>
   groups(html)
     .filter((group) => group.state === 'open')
     .map((group) => group.label);
 
-const ALL_LABELS = [
-  'Masters',
-  'CRM',
-  'Sales',
-  'Purchase',
-  'Inventory',
-  'Accounts',
-  'Production',
-  'Projects',
-  'Settings',
-];
+/** Admin's accordion groups. Production and Projects hold one screen each, so they have none. */
+const ALL_LABELS = ['Masters', 'CRM', 'Sales', 'Purchase', 'Inventory', 'Accounts', 'Settings'];
+
+/** Admin's single-screen groups, shown as plain links after the Dashboard. */
+const SINGLE_LINKS = ['/production/daily-production', '/projects'];
 
 describe('AppSidebar menu groups', () => {
-  it('shows every visible group as a closed accordion on the home page', () => {
+  it('shows every multi-screen group as a closed accordion on the home page', () => {
     const html = render('/');
     const rendered = groups(html);
     expect(rendered.map((group) => group.label)).toEqual(ALL_LABELS);
+    expect(groupLabels(html)).toEqual(ALL_LABELS);
     expect(openLabels(html)).toEqual([]);
-    // Closed groups render no links at all; only the Dashboard and the header logo link remain.
+    // Closed groups render no links at all.
     expect(rendered.every((group) => group.hrefs.length === 0)).toBe(true);
     expect(html).not.toContain('href="/masters/uoms"');
     expect(html).not.toContain('href="/inventory/bins"');
+    // Only the Dashboard and the single-screen groups' links show (plus the header logo link).
+    expect(plainHrefs(html)).toEqual(['/', ...SINGLE_LINKS]);
     expect(html).toContain('Dashboard');
   });
 
@@ -108,9 +129,8 @@ describe('AppSidebar menu groups', () => {
     ['/purchase/orders', 'Purchase', '/purchase/orders'],
     ['/inventory/bins', 'Inventory', '/inventory/bins'],
     ['/accounts/receipts', 'Accounts', '/accounts/receipts'],
-    ['/production/daily-production', 'Production', '/production/daily-production'],
-    ['/projects', 'Projects', '/projects'],
     ['/settings/roles', 'Settings', '/settings/roles'],
+    ['/settings/subscription', 'Settings', '/settings/subscription'],
   ])('on %s only the %s group is open, with its links', (url, label, href) => {
     const html = render(url);
     expect(openLabels(html)).toEqual([label]);
@@ -122,6 +142,21 @@ describe('AppSidebar menu groups', () => {
       expect(group.state).toBe('closed');
       expect(group.hrefs).toEqual([]);
     }
+    // The single-screen groups' links show on every page.
+    expect(plainHrefs(html)).toEqual(['/', ...SINGLE_LINKS]);
+  });
+
+  it.each([
+    ['/production/daily-production', '/production/daily-production'],
+    ['/production/daily-production/4/edit', '/production/daily-production'],
+    ['/projects', '/projects'],
+    ['/projects/3', '/projects'],
+  ])('on %s the single-screen link is active and every accordion stays closed', (url, href) => {
+    const html = render(url);
+    expect(openLabels(html)).toEqual([]);
+    expect(groups(html).every((group) => group.hrefs.length === 0)).toBe(true);
+    expect(plainHrefs(html)).toEqual(['/', ...SINGLE_LINKS]);
+    expect(html).toMatch(new RegExp(`data-active="true"[^>]*href="${href}"`));
   });
 
   it('renders every link of the open group, and the open page is the active one', () => {
@@ -144,10 +179,52 @@ describe('AppSidebar menu groups', () => {
   });
 
   it('opens no group when the page is not in the user’s menu, and hides empty groups', () => {
-    const user = session(['masters.item.view', 'sales.order.view']);
+    const user = session([
+      'masters.item.view',
+      'masters.uom.view',
+      'sales.order.view',
+      'sales.invoice.view',
+    ]);
     const html = render('/settings/users', user);
     expect(groups(html).map((group) => group.label)).toEqual(['Masters', 'Sales']);
     expect(openLabels(html)).toEqual([]);
+    expect(plainHrefs(html)).toEqual(['/']);
+    expect(html).not.toContain('href="/settings/users"');
+  });
+
+  it('a group with one visible screen shows that link with no group label, even on /', () => {
+    // Masters and Sales each hold only one screen this user may view.
+    const user = session(['masters.item.view', 'sales.order.view']);
+    const html = render('/', user);
+    expect(groups(html)).toEqual([]);
+    expect(groupLabels(html)).toEqual([]);
+    expect(html).not.toContain('data-slot="collapsible"');
+    expect(plainHrefs(html)).toEqual(['/', '/masters/items', '/sales/orders']);
+    expect(html).not.toContain('>Masters<');
+    expect(html).not.toContain('>Sales<');
+  });
+
+  it('a group with two or more visible screens keeps its collapsible label', () => {
+    // Masters has two screens (an accordion); Sales has one (a plain link).
+    const user = session(['masters.item.view', 'masters.uom.view', 'sales.order.view']);
+    const html = render('/', user);
+    expect(groupLabels(html)).toEqual(['Masters']);
+    expect(groups(html)).toEqual([
+      { collapsible: true, label: 'Masters', state: 'closed', hrefs: [] },
+    ]);
+    expect(plainHrefs(html)).toEqual(['/', '/sales/orders']);
+
+    const onPage = render('/masters/uoms', user);
+    expect(openLabels(onPage)).toEqual(['Masters']);
+    expect(groups(onPage)[0]?.hrefs).toEqual(['/masters/items', '/masters/uoms']);
+  });
+
+  it('company settings view shows Company settings and Subscription as one accordion', () => {
+    const user = session(['masters.company.view']);
+    const html = render('/settings/subscription', user);
+    expect(openLabels(html)).toEqual(['Settings']);
+    expect(groups(html)[0]?.hrefs).toEqual(['/settings/company', '/settings/subscription']);
+    expect(html).toContain('>Subscription<');
   });
 
   it('in desktop icon mode shows every group open, so every icon is reachable', () => {
@@ -159,6 +236,7 @@ describe('AppSidebar menu groups', () => {
     expect(html).toContain('href="/masters/uoms"');
     expect(html).toContain('href="/inventory/bins"');
     expect(html).toContain('href="/settings/roles"');
+    expect(plainHrefs(html)).toEqual(['/', ...SINGLE_LINKS]);
   });
 
   it('in icon mode on a group page still shows every group open', () => {

@@ -92,9 +92,9 @@ describe('visibleMenu', () => {
 });
 
 describe('the menu config', () => {
-  it('lists every screen of the registry once, with a unique path', () => {
+  it('lists every screen of the registry at least once, with a unique path', () => {
     const screens = MENU_ENTRIES.map((menuEntry) => menuEntry.screen);
-    expect([...screens].sort()).toEqual(Object.keys(SCREENS).sort());
+    expect([...new Set(screens)].sort()).toEqual(Object.keys(SCREENS).sort());
     const paths = MENU_ENTRIES.map((menuEntry) => menuEntry.path);
     expect(new Set(paths).size).toBe(paths.length);
   });
@@ -110,6 +110,7 @@ describe('the menu config', () => {
         '/masters/warehouses',
         '/masters/payment-terms',
         '/settings/company',
+        '/settings/subscription',
         '/settings/users',
         '/settings/roles',
         '/crm/leads',
@@ -141,7 +142,26 @@ describe('the menu config', () => {
         '/projects',
       ]),
     );
-    expect(paths).toHaveLength(36);
+    expect(paths).toHaveLength(37);
+  });
+
+  it('uses the label override for a second page of a screen, sharing its view permission', () => {
+    const settings = visibleMenu(user(['masters.company.view'])).find(
+      (group) => group.id === 'settings',
+    );
+    expect(settings?.items).toEqual([
+      expect.objectContaining({
+        screen: 'masters.company',
+        path: '/settings/company',
+        label: SCREENS['masters.company'].label,
+      }),
+      expect.objectContaining({
+        screen: 'masters.company',
+        path: '/settings/subscription',
+        label: 'Subscription',
+      }),
+    ]);
+    expect(SCREENS['masters.company'].label).not.toBe('Subscription');
   });
 
   it('shows the sales documents in sales order, filtered by view permission', () => {
