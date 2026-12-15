@@ -4,7 +4,14 @@ import { describe, expect, it } from 'vitest';
 import type { PermissionSubject } from '../permissions/permissions';
 import { breadcrumbsFromMatches } from './breadcrumbs';
 import { initials } from './initials';
-import { isMenuPathActive, MENU_ENTRIES, MENU_GROUPS, visibleMenu, type MenuEntry } from './menu';
+import {
+  activeMenuGroup,
+  isMenuPathActive,
+  MENU_ENTRIES,
+  MENU_GROUPS,
+  visibleMenu,
+  type MenuEntry,
+} from './menu';
 
 function user(permissions: PermissionKey[], isAdmin = false): PermissionSubject {
   return {
@@ -165,6 +172,42 @@ describe('isMenuPathActive', () => {
     ['/masters', '/masters/uoms', false],
   ])('%s with link %s → %s', (pathname, path, active) => {
     expect(isMenuPathActive(pathname, path)).toBe(active);
+  });
+});
+
+describe('activeMenuGroup', () => {
+  const admin = visibleMenu(user([], true));
+
+  it.each([
+    ['/masters/uoms', 'masters'],
+    ['/masters/uoms/7/edit', 'masters'],
+    ['/crm/leads/new', 'crm'],
+    ['/sales/delivery-challans', 'sales'],
+    ['/purchase/receipts/9', 'purchase'],
+    ['/inventory/bins', 'inventory'],
+    ['/accounts/gst-tds', 'accounts'],
+    ['/production/daily-production', 'production'],
+    ['/projects/3', 'projects'],
+    ['/settings/company', 'settings'],
+    ['/settings/roles/1/edit', 'settings'],
+  ])('%s opens the %s group', (pathname, group) => {
+    expect(activeMenuGroup(admin, pathname)).toBe(group);
+  });
+
+  it.each([['/'], ['/masters'], ['/masters/uomsx'], ['/profile'], ['/nowhere/at/all']])(
+    '%s is outside every group → null (all groups start closed)',
+    (pathname) => {
+      expect(activeMenuGroup(admin, pathname)).toBeNull();
+    },
+  );
+
+  it('only looks at the groups the user can see', () => {
+    const groups = visibleMenu(user(['masters.item.view']));
+    expect(activeMenuGroup(groups, '/masters/items')).toBe('masters');
+    // A page whose menu entry the user cannot see opens no group.
+    expect(activeMenuGroup(groups, '/masters/uoms')).toBeNull();
+    expect(activeMenuGroup(groups, '/settings/users')).toBeNull();
+    expect(activeMenuGroup([], '/masters/items')).toBeNull();
   });
 });
 

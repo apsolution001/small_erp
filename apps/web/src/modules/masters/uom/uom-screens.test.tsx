@@ -101,25 +101,45 @@ const withList = (client: QueryClient) => {
 };
 
 describe('app shell', () => {
+  // Menu groups are an accordion: only the current page's group renders its links, so the menu
+  // entries are checked on a Masters page (the home page content stands in for any page).
   const shell: RouteObject[] = [
-    { element: <AppLayout />, children: [{ index: true, element: <HomePage /> }] },
+    {
+      element: <AppLayout />,
+      children: [
+        { index: true, element: <HomePage /> },
+        { path: '*', element: <HomePage /> },
+      ],
+    },
   ];
+  const groupLabel = (label: string) => new RegExp(`data-sidebar="group-label"[^>]*>${label}<`);
 
   it('shows Units under Masters for a user who can view it, with the user menu', () => {
-    const html = render('/', session(['masters.uom.view']), shell);
+    const html = render('/masters/uoms', session(['masters.uom.view']), shell);
     expect(html).toContain('Dashboard');
-    expect(html).toContain('Masters');
+    expect(html).toMatch(groupLabel('Masters'));
     expect(html).toContain('Units (UOM)');
     expect(html).toContain('href="/masters/uoms"');
     expect(html).toContain('Account menu for Ravi Kumar');
     expect(html).toContain('Welcome, Ravi Kumar');
   });
 
+  it('shows the group labels but no group links on the home page', () => {
+    const html = render('/', session(['masters.uom.view']), shell);
+    expect(html).toContain('Dashboard');
+    expect(html).toMatch(groupLabel('Masters'));
+    expect(html).not.toContain('href="/masters/uoms"');
+    expect(html).toContain('Welcome, Ravi Kumar');
+  });
+
   it('shows only the screens the user can view, and hides empty groups', () => {
-    const html = render('/', session(['masters.item.view']), shell);
+    const html = render('/masters/items', session(['masters.item.view']), shell);
     expect(html).toContain('Items');
+    expect(html).toContain('href="/masters/items"');
     expect(html).not.toContain('Units (UOM)');
     expect(html).not.toContain('Customers');
+    expect(html).toMatch(groupLabel('Masters'));
+    expect(html).not.toMatch(groupLabel('Settings'));
     expect(html).not.toContain('>Settings<');
   });
 });

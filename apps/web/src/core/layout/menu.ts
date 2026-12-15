@@ -214,6 +214,15 @@ export function visibleMenu(
     .filter((group) => group.items.length > 0);
 }
 
+/** The group holding the page now open (it starts expanded); null on pages outside the groups. */
+export function activeMenuGroup(
+  groups: readonly VisibleMenuGroup[],
+  pathname: string,
+): MenuGroupId | null {
+  const group = groups.find((g) => g.items.some((item) => isMenuPathActive(pathname, item.path)));
+  return group?.id ?? null;
+}
+
 /** A menu link is active on its own page and every page below it (`/masters/uoms/123/edit`). */
 export function isMenuPathActive(pathname: string, path: string): boolean {
   if (path === '/') return pathname === '/';
