@@ -239,20 +239,6 @@
       "when": 1797274382883,
       "tag": "0033_warehouse_bins_security_and_permissions",
       "breakpoints": true
-    },
-    {
-      "idx": 34,
-      "version": "7",
-      "when": 1797351196135,
-      "tag": "0034_dashboard_layouts_table",
-      "breakpoints": true
-    },
-    {
-      "idx": 35,
-      "version": "7",
-      "when": 1797351197164,
-      "tag": "0035_dashboard_layouts_security",
-      "breakpoints": true
     }
   ]
 }
