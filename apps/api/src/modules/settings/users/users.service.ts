@@ -10,11 +10,16 @@
  *   `settings.users.edit` could make themselves Admin or lock the Admins out);
  * - * reset password and log out everywhere are refused for yourself (use Change password /
  *   Log out instead), so an admin cannot end their own session by accident.
+ * - seats (owner 2026-12-15): creating or reactivating a user is refused with 409
+ *   `seat_limit_reached` when the company already has as many active users as paid seats (trial:
+ *   1). Checked under the company's seat lock in the same transaction, so two parallel creates
+ *   cannot both take the last seat (core/billing/seat-limit.ts).
  * Every change is audited in its own transaction; changes that can reduce the number of active
  * Admins first lock the company's Admin role row, so they cannot race each other.
  */
 import type { CompanyUser, OptionsResponse } from '@erp/shared';
 import { writeAudit } from '../../../core/audit/audit.js';
+import { assertSeatAvailable } from '../../../core/billing/seat-limit.js';
 import {
   insertUserWithCredential,
   setPassword,
@@ -152,6 +157,8 @@ export async function createUser(ctx: ServiceContext, input: NewUserInput): Prom
   const passwordHash = await hashPassword(input.temporaryPassword);
   try {
     return await withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+      // Takes the company's seat lock: a parallel create waits and then counts this user.
+      await assertSeatAvailable(t, new Date());
       await checkRole(ctx, t, input.roleId);
       const id = await insertUserWithCredential(t.tx, {
         companyId: t.companyId,
@@ -276,6 +283,8 @@ export function setUserActive(
       await updateUser(t, id, { isActive: false });
       ended = await endAllSessions(t.tx, id);
     } else {
+      // Lock order: Admin role row (above), then the seat lock, the same in every path.
+      await assertSeatAvailable(t, new Date());
       await updateUser(t, id, { isActive: true });
     }
     await writeAudit(t.tx, ctx.scope, {

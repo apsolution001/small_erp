@@ -19,7 +19,7 @@ import { optionalText } from '../masters/common.js';
 import { positiveMoneySchema } from '../accounts/payment.js';
 import { MAX_PERIOD_MONTHS } from './billing-period.js';
 import { MAX_SEATS } from './pricing.js';
-import { subscriptionStatusSchema } from './subscription-status.js';
+import { companySubscriptionSchema } from './subscription-summary.js';
 
 /** Number prefix of subscription payment receipts (platform series, not set by any company). */
 export const SUBSCRIPTION_PAYMENT_PREFIX = 'SUB';
@@ -112,23 +112,47 @@ export const subscriptionPaymentSchema = z.object({
 });
 export type SubscriptionPayment = z.infer<typeof subscriptionPaymentSchema>;
 
-/** An organization's subscription now (stored facts + the derived status). */
-export const companySubscriptionSchema = z.object({
-  status: subscriptionStatusSchema,
-  trialEndsOn: z.iso.date(),
-  paidUntil: z.iso.date().nullable(),
-  /** Last day of grace after `paidUntil`; null when never paid. */
-  graceEndsOn: z.iso.date().nullable(),
-  /** Day of month the organization renews; null until the first payment. */
-  billingAnchorDay: z.int().min(1).max(31).nullable(),
-  /** Active users allowed. */
-  seats: z.int().min(1),
-  /** Active users now (inactive users don't use a seat). */
-  seatsUsed: z.int().nonnegative(),
-  /** Whole rupees per month for `seats`. */
-  monthlyPrice: z.int().nonnegative(),
-  planName: z.string(),
-  suspendedAt: z.iso.datetime({ offset: true }).nullable(),
-  suspendedReason: z.string().nullable(),
+/**
+ * The summary schema lives in `subscription-summary.ts` (the session contract imports it, and this
+ * file would make that an import cycle); re-exported here so the billing contract stays one import.
+ */
+export {
+  companySubscriptionSchema,
+  seatLimitMessage,
+  subscriptionAccessSchema,
+  type CompanySubscription,
+} from './subscription-summary.js';
+
+/**
+ * The organization's own Settings → Subscription screen (read-only):
+ *
+ *   GET /api/settings/subscription   200 SubscriptionOverview   permission masters.company.view
+ *
+ * The organization sees its summary and its payment history (number, date, period, users, amount,
+ * mode, status). The team's internal fields (reference, note, cancel reason, who entered it) are
+ * not sent.
+ */
+export const SUBSCRIPTION_SETTINGS_ROUTES = {
+  overview: '/settings/subscription',
+} as const;
+
+export const organizationSubscriptionPaymentSchema = subscriptionPaymentSchema.pick({
+  id: true,
+  number: true,
+  kind: true,
+  receivedOn: true,
+  periodFrom: true,
+  periodTo: true,
+  seats: true,
+  amount: true,
+  mode: true,
+  status: true,
 });
-export type CompanySubscription = z.infer<typeof companySubscriptionSchema>;
+export type OrganizationSubscriptionPayment = z.infer<typeof organizationSubscriptionPaymentSchema>;
+
+export const subscriptionOverviewSchema = z.object({
+  subscription: companySubscriptionSchema,
+  /** Newest first (received date, then entry time); cancelled payments are listed with their status. */
+  payments: z.array(organizationSubscriptionPaymentSchema),
+});
+export type SubscriptionOverview = z.infer<typeof subscriptionOverviewSchema>;

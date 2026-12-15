@@ -19,6 +19,16 @@
  *   the API's own connection / a platform transaction (sees every company).
  * - `toCompanySubscription(state, seatsUsed)` maps it to the shared `CompanySubscription` answer;
  *   `countActiveUsers(q, companyId)` gives `seatsUsed`.
+ * - `subscriptionStateOf(row, now)` derives status + access from a row read by a larger query (the
+ *   session subject joins the row: core/auth/auth.repo.ts).
+ *
+ * Enforcement inside the organization app (all built on this file)
+ * - Suspended (`access: 'none'`): login refused (core/auth/auth.service.ts) and every non-public
+ *   request of an existing session refused (core/permissions/access.plugin.ts), 403
+ *   `organization_suspended`.
+ * - Expired (`access: 'read_only'`): every write request refused centrally in the access hook, 403
+ *   `subscription_read_only`.
+ * - Seats: `assertSeatAvailable` (seat-limit.ts) before a user is created or reactivated.
  *
  * Who writes
  * - Only platform code (payments, suspend, seats) and sign-up. The tenant role has SELECT only on
@@ -102,6 +112,15 @@ export async function loadSubscriptionState(
   if (!facts) {
     throw new SubscriptionIntegrityError(`Company ${companyId} has no subscription row`);
   }
+  return subscriptionStateOf(facts, now);
+}
+
+/**
+ * Status and access of an already-read row at `now`. Pure. For callers that read the row as part of
+ * a larger query (the session subject joins it, core/auth/auth.repo.ts) instead of
+ * `loadSubscriptionState`.
+ */
+export function subscriptionStateOf(facts: SubscriptionFactsRow, now: Date): SubscriptionState {
   const status = subscriptionStatus({
     now,
     trialEndsOn: facts.trialEndsOn,
@@ -128,6 +147,7 @@ export function toCompanySubscription(
   const { facts } = state;
   return {
     status: state.status,
+    access: state.access,
     trialEndsOn: facts.trialEndsOn,
     paidUntil: facts.paidUntil,
     graceEndsOn: facts.paidUntil === null ? null : graceEndsOn(facts.paidUntil),

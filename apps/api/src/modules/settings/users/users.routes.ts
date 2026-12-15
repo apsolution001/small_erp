@@ -12,6 +12,8 @@
  *   POST  /api/settings/users/:id/activate        activate                            settings.users.deactivate
  *
  * * Any signed-in user may pick a person to assign work to (CRM leads, follow-ups).
+ * Expired subscription (read-only): only logout and deactivate stay open (`allowWhenReadOnly`), so
+ * an organization can still cut a leaver's access; create, edit, reset and activate are refused.
  */
 import {
   API_BASE_PATH,
@@ -121,7 +123,8 @@ export const userRoutes: FastifyPluginCallback = (app, _options, done) => {
   routes.post(
     `${BASE}/:id/logout`,
     {
-      config: { access: { permission: 'settings.users.edit' } },
+      // Security action: stays allowed while the subscription is expired (owner 2026-12-15).
+      config: { access: { permission: 'settings.users.edit' }, allowWhenReadOnly: true },
       schema: { params: idParamsSchema, response: { 200: companyUserSchema } },
     },
     (request) => logOutUser(serviceContext(request), request.params.id),
@@ -130,7 +133,8 @@ export const userRoutes: FastifyPluginCallback = (app, _options, done) => {
   routes.post(
     `${BASE}/:id/deactivate`,
     {
-      config: { access: { permission: 'settings.users.deactivate' } },
+      // Security action: stays allowed while the subscription is expired (owner 2026-12-15).
+      config: { access: { permission: 'settings.users.deactivate' }, allowWhenReadOnly: true },
       schema: { params: idParamsSchema, response: { 200: companyUserSchema } },
     },
     (request) => setUserActive(serviceContext(request), request.params.id, false),

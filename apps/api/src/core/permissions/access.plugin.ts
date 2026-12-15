@@ -23,7 +23,10 @@
  *   declaration can never ship as an open route.
  * - Per request: ONE `preParsing` hook (after the rate limit, before the body is read, so an
  *   anonymous client cannot make the server parse a body or learn its schema) resolves the
- *   session and enforces, in order: session → password-change rule → permission.
+ *   session and enforces, in order: session → organization suspended (403
+ *   `organization_suspended`) → password-change rule → permission → expired subscription = no
+ *   writes (403 `subscription_read_only`). The subscription comes with the session (same query,
+ *   core/auth/auth.repo.ts `loadSessionSubjectIn`), so these checks cost no extra database work.
  * - A permission denial answers 403 `forbidden` and writes an audit row (outcome `denied`, action
  *   = the permission key).
  * - On a `'public'` route a session that cannot be resolved (database down) counts as anonymous,
@@ -51,6 +54,12 @@ declare module 'fastify' {
   interface FastifyContextConfig {
     /** Who may call the route. Required on every route (see access.plugin.ts). */
     access?: RouteAccess;
+    /**
+     * A WRITE that stays allowed while the subscription is expired (read-only). Only for security
+     * actions the owner approved (2026-12-15): deactivate a user and log a user out everywhere
+     * (modules/settings/users). See `checkSubscriptionWrite`.
+     */
+    allowWhenReadOnly?: true;
   }
 }
 
@@ -81,8 +90,16 @@ const PLATFORM_URL_PREFIX = `${PLATFORM_COOKIE_PATH}/`;
  * or an organization access inside it (runs when the route is registered).
  */
 export function assertRouteDeclaresAccess(route: RouteOptions): void {
-  const config = route.config as { access?: unknown } | undefined;
+  const config = route.config as { access?: unknown; allowWhenReadOnly?: unknown } | undefined;
   const access = config?.access;
+  const exemption = config?.allowWhenReadOnly;
+  if (exemption !== undefined && (exemption !== true || typeof access !== 'object')) {
+    // Only meaningful on a permission route (the only kind it may unblock); refuse anything else
+    // at startup so a typo or a misplaced flag can never widen what an expired organization does.
+    throw new Error(
+      `${routeName(route)}: config.allowWhenReadOnly must be true and only on a { permission } route`,
+    );
+  }
   if (!isRouteAccess(access)) {
     throw new Error(
       `${routeName(route)} must declare config.access ('public' | 'session' | 'authenticated' | { permission } | 'platform' | 'platform-session') with a registered permission key`,
@@ -111,10 +128,44 @@ export function checkAccess(
 ): PermissionKey | null {
   if (access === 'public') return null;
   if (!auth) throw new AppError('unauthorized');
+  // Suspended organization: nobody may use it, not even the session / change-password routes.
+  if (auth.subscription.access === 'none') throw new AppError('organization_suspended');
   if (access === 'session') return null;
   if (auth.user.mustChangePassword) throw new AppError('password_change_required');
   if (access === 'authenticated') return null;
   return hasPermission(auth, access.permission) ? null : access.permission;
+}
+
+/** Methods that only read. Every other method is a write. */
+const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * Expired subscription (`access: 'read_only'`): every WRITE (any method other than GET / HEAD /
+ * OPTIONS) on an `'authenticated'` or permission route answers 403 `subscription_read_only`.
+ * Runs after `checkAccess`, so a user without the permission still gets (and audits) `forbidden`.
+ *
+ * Not refused, by design:
+ * - reads: lists, details, reports, CSV exports and prints are all GET routes;
+ * - `'public'` routes (login, logout, sign-up, health);
+ * - `'session'` routes: the user's own session and change password (a forced password change must
+ *   stay possible, or a user with a temporary password could never get in to view);
+ * - routes that declare `config.allowWhenReadOnly: true`: the security actions the owner approved
+ *   (2026-12-15) so an expired organization can still cut a leaver's access: deactivate a user
+ *   and log a user out everywhere. Reactivate and create stay blocked. The flag is per route and
+ *   checked at startup (`assertRouteDeclaresAccess`), never a path list here.
+ * A new route that only reads must therefore use GET, the rule the API already follows.
+ */
+export function checkSubscriptionWrite(
+  access: Exclude<RouteAccess, 'platform' | 'platform-session'>,
+  auth: AuthContext | null,
+  method: string,
+  allowWhenReadOnly = false,
+): void {
+  if (!auth || access === 'public' || access === 'session') return;
+  if (auth.subscription.access !== 'read_only') return;
+  if (READ_METHODS.has(method.toUpperCase())) return;
+  if (allowWhenReadOnly) return;
+  throw new AppError('subscription_read_only');
 }
 
 const accessPlugin: FastifyPluginCallback = (app, _options, done) => {
@@ -178,6 +229,12 @@ const accessPlugin: FastifyPluginCallback = (app, _options, done) => {
       await auditDenied(request, request.auth, denied);
       throw new AppError('forbidden');
     }
+    checkSubscriptionWrite(
+      access,
+      request.auth,
+      request.method,
+      request.routeOptions.config.allowWhenReadOnly === true,
+    );
     return payload;
   });
 
