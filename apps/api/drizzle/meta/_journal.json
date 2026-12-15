@@ -239,6 +239,20 @@
       "when": 1797274382883,
       "tag": "0033_warehouse_bins_security_and_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797349578003,
+      "tag": "0034_platform_and_billing_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797349581775,
+      "tag": "0035_platform_and_billing_security",
+      "breakpoints": true
     }
   ]
 }

@@ -55,6 +55,17 @@ small_erp/
 │  │  │  │  ├─ excel/              xlsx-guard.ts + worksheet-scan.ts (magic bytes, ZIP-bomb and parser-bomb caps), sheet-reader.ts (rows as text by header), template.ts (template + dropdowns), cell-text.ts, sheet-columns.ts
 │  │  │  │  ├─ email/              outgoing email: ZeptoMail sender on the official SDK (zeptomail.ts, typed via zeptomail-sdk.ts), `app.email` plugin, provider-neutral types (email.ts)
 │  │  │  │  ├─ import/             Excel import pipeline: importer.ts (what a target provides), import.service.ts (preview / all-or-nothing import + audit), import.routes.ts (template / preview / import per target), master-rows.ts, company-lookups.ts, row-checks.ts, batches.ts
+│  │  │  │  ├─ platform/           Cipherverse team (master admin) login, apart from organization users: own tables + cookie
+│  │  │  │  │  ├─ platform-auth.plugin.ts  request.platformAuth, app.resolvePlatformSession, app.platformCookie (+ design note)
+│  │  │  │  │  ├─ platform-guard.ts        checkPlatformAccess (access hook), requirePlatformUser(request)
+│  │  │  │  │  ├─ platform-auth.routes.ts  /api/platform/auth/login, logout, me, change-password
+│  │  │  │  │  ├─ platform-auth.service.ts login (lockout, equal timing), logout, change password + audit rows
+│  │  │  │  │  ├─ platform-auth.repo.ts    platform users and sessions queries
+│  │  │  │  │  ├─ platform-session.ts      token (only its SHA-256 stored), cookie on Path=/api/platform
+│  │  │  │  │  ├─ platform-auth-context.ts PlatformAuthContext + PlatformSessionResponse mapping
+│  │  │  │  │  ├─ platform-audit.ts        writePlatformAudit (platform_audit_log, write-only)
+│  │  │  │  │  └─ platform-user-create.ts  logic of the platform:create-user script
+│  │  │  │  ├─ billing/            company-subscription.ts: THE read seam of an organization's subscription (status via @erp/shared), trial row at sign-up
 │  │  │  │  ├─ redis.ts            shared Redis connection
 │  │  │  │  ├─ testing.ts          buildTestApp() and other test helpers
 │  │  │  │  └─ (later) stock/, numbering/
@@ -65,6 +76,8 @@ small_erp/
 │  │  │  │  ├─ schema/settings.ts    roles, role_permissions
 │  │  │  │  ├─ schema/audit.ts       audit_log (write-only)
 │  │  │  │  ├─ schema/masters.ts     uoms (and later the other masters)
+│  │  │  │  ├─ schema/platform.ts    platform users, sessions, audit log, platform number series (no company_id; tenant role has no rights)
+│  │  │  │  ├─ schema/billing.ts     company_subscriptions (one row per company), subscription_payments (SUB-MMYY-NNNN, cancel-only)
 │  │  │  │  ├─ schema/columns.ts     shared id + timestamp column helpers
 │  │  │  │  ├─ schema/documents.ts   document header / line / tax-total / status-check column helpers
 │  │  │  │  ├─ schema/index.ts      re-exports every module file
@@ -88,7 +101,8 @@ small_erp/
 │  │  │  ├─ modules/<module>/<feature>/<feature>.import.ts  the feature's Excel importer (columns + rows → its own rules)
 │  │  │  ├─ modules/imports/imports.routes.ts  lists every importer for the shared pipeline (one line per target)
 │  │  │  ├─ modules/me/profile/    GET /api/me/profile: the signed-in user's own details + current session (read-only)
-│  │  │  ├─ scripts/               server scripts run by hand (reset-password.ts → `admin:reset-password`)
+│  │  │  ├─ scripts/               server scripts run by hand (reset-password.ts → `admin:reset-password`,
+│  │  │  │                         create-platform-user.ts → `platform:create-user`)
 │  │  │  └─ jobs/                   (later) BullMQ workers: pdf, excel-import, notifications
 │  │  └─ package.json
 │  ├─ web/                         React + Vite app
@@ -140,6 +154,10 @@ small_erp/
 ├─ packages/
 │  └─ shared/src/                  Zod schemas + types used by api AND web
 │     ├─ api/                      error codes, health
+│     ├─ billing/                  pure subscription rules: pricing (monthlyPrice), subscription-status (subscriptionStatus,
+│     │                            SUBSCRIPTION_ACCESS), billing-period (nextPeriod, renewalPeriod, proRataExtraSeats),
+│     │                            billing-dates (India date arithmetic), subscription (payment + summary schemas)
+│     ├─ platform/                 platform-auth (login / session contract), organizations (master admin: counts only)
 │     └─ <module>/<feature>.ts
 ├─ infra/docker-compose.dev.yml    local Postgres (5433) + Redis (6380)
 ├─ apps/api/Dockerfile             API image (Node 24 + Chromium headless shell), built from the repo root
@@ -172,6 +190,7 @@ Use kebab-case folder names. They match the README scope:
 | `production` | `daily-production` |
 | `projects` | `project` |
 | `imports` | none: `imports.routes.ts` lists the importers; each importer lives in its feature folder |
+| `platform` | `organizations`, `payments` (Cipherverse master admin; routes under `/api/platform/`, `config.access: 'platform'`, never `withTenant`) |
 
 A new module or feature needs a row here **in the same commit**.
 

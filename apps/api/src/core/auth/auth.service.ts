@@ -13,11 +13,12 @@
  *   auth.logout                the session was ended by its user
  *   auth.password.changed / auth.password.change_failed
  */
-import type { SessionResponse } from '@erp/shared';
+import { indiaToday, type SessionResponse } from '@erp/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db, Tx } from '../../db/client.js';
 import { isUniqueViolation } from '../../db/pg-errors.js';
 import { clientOf, emailFingerprint, writeAudit, type AuditActor } from '../audit/audit.js';
+import { insertTrialSubscription } from '../billing/company-subscription.js';
 import { AppError } from '../http/app-error.js';
 import { createDefaultRoles } from '../permissions/default-roles.js';
 import {
@@ -113,8 +114,8 @@ function lockedError(ctx: FlowContext, retryAfterSeconds: number): AppError {
 }
 
 /**
- * Public sign-up: the company, its three default roles, its default document number prefixes, its
- * first user (Admin) and the credential are created in ONE transaction, then the user is signed in. 409 `email_taken` for any email that
+ * Public sign-up: the company, its free trial subscription, its three default roles, its default
+ * document number prefixes, its first user (Admin) and the credential are created in ONE transaction, then the user is signed in. 409 `email_taken` for any email that
  * already has an account (emails are stored lower-case, so case does not matter).
  */
 export async function signUp(ctx: FlowContext, input: SignupInput): Promise<SessionResponse> {
@@ -123,6 +124,9 @@ export async function signUp(ctx: FlowContext, input: SignupInput): Promise<Sess
   try {
     userId = await ctx.db.transaction(async (tx) => {
       const companyId = await insertCompany(tx, input.companyName);
+      // The free trial starts with the company. Before the tenant switch: the tenant role may
+      // only read subscriptions (core/billing/company-subscription.ts).
+      await insertTrialSubscription(tx, companyId, indiaToday(new Date()));
       // From here on the transaction runs as the tenant role, bound to the new company.
       await enterTenant(tx, companyId);
       const adminRoleId = await createDefaultRoles({ tx, companyId });

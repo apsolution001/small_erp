@@ -38,6 +38,7 @@ These ports don't clash with NestingWebApp (5173, 3000, 5432, 6379), so both can
 | `corepack pnpm --filter @erp/api db:generate` | write a migration from `src/db/schema` changes |
 | `corepack pnpm --filter @erp/api db:migrate` | apply migrations |
 | `corepack pnpm --filter @erp/api admin:reset-password <email>` | give a user a temporary password (see below) |
+| `corepack pnpm --filter @erp/api platform:create-user <email> "<name>"` | create a Cipherverse team (master admin) login (see below) |
 
 ## Tests and the test database
 
@@ -83,6 +84,18 @@ corepack pnpm --filter @erp/api admin:reset-password user@example.com
 ```
 
 It prints a random temporary password **once**. Give it to the user privately. All their sessions end, and after logging in with it they can only change their password until they do. An unknown email prints an error and exits with code 1.
+
+## Platform (master admin) users
+
+The Cipherverse team logs in separately from organizations (`/api/platform/auth/login`, its own
+users and cookie). There is no sign-up; on the server, the owner runs:
+
+```bash
+corepack pnpm --filter @erp/api platform:create-user person@cipherverse.in "Person Name"
+```
+
+It prints a random temporary password **once**; the person must change it at their first platform
+login. An email that is already a platform user prints an error and exits with code 1.
 
 ## Adding a shadcn component
 

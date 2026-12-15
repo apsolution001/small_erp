@@ -26,6 +26,11 @@ export const apiErrorCodeSchema = z.enum([
   'insufficient_stock',
   // document numbering: the month's PPP-MMYY-NNNN series has reached 9999
   'document_series_full',
+  // subscription billing (owner 2026-12-15): expired = read-only, suspended = no login,
+  // seats used up = no more active users
+  'subscription_read_only',
+  'organization_suspended',
+  'seat_limit_reached',
 ]);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 
@@ -61,6 +66,9 @@ export const API_ERROR_STATUS: Record<ApiErrorCode, number> = {
   password_change_required: 403,
   insufficient_stock: 422,
   document_series_full: 422,
+  subscription_read_only: 403,
+  organization_suspended: 403,
+  seat_limit_reached: 409,
 };
 
 /** Default user-facing texts; an endpoint may send a more specific text. */
@@ -82,6 +90,10 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   insufficient_stock: 'Not enough stock. Check the available quantity and try again.',
   document_series_full:
     'This month has reached 9999 documents of this type. Contact your company admin.',
+  subscription_read_only:
+    'Your subscription has expired. You can view and export, but not add or change anything. Contact Cipherverse to renew.',
+  organization_suspended: 'This organization is suspended. Contact Cipherverse.',
+  seat_limit_reached: 'All paid users are in use. Contact Cipherverse to add a user.',
 };
 
 /** Fills `{name}` placeholders of a message template. */
