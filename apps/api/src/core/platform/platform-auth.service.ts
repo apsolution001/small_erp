@@ -10,14 +10,15 @@
  *     platform.auth.login.success / platform.auth.login.failed / platform.auth.lockout.engaged
  *     platform.auth.logout
  *     platform.auth.password.changed / platform.auth.password.change_failed
- *   An unknown email is recorded as a SHA-256, never as the address.
+ *   A refused login keeps the email as typed next to its SHA-256 (`loginAttemptChanges`, owner
+ *   decision 2026-12-16), so the master admin login audit can show it.
  * - Several devices may be signed in at once (no one-device rule for the team); changing the
  *   password ends every OTHER session.
  */
 import type { PlatformSessionResponse } from '@erp/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from '../../db/client.js';
-import { emailFingerprint } from '../audit/audit.js';
+import { loginAttemptChanges } from '../audit/audit.js';
 import { clientInfo, appendSetCookies } from '../auth/http.js';
 import type { LoginThrottle } from '../auth/login-throttle.js';
 import { hashPassword, passwordMatches } from '../auth/password.js';
@@ -76,7 +77,7 @@ async function auditLoginRefused(
   reason: 'wrong_password' | 'unknown_email' | 'account_locked' | 'account_disabled',
   lockEngaged = false,
 ): Promise<void> {
-  const changes = { reason, emailSha256: emailFingerprint(email) };
+  const changes = loginAttemptChanges(reason, email);
   const target = found ? { entityType: 'platform_user', entityId: found.id } : {};
   await ctx.db.transaction(async (tx) => {
     const actor = anonymousActor(ctx);

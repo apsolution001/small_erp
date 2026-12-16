@@ -13,8 +13,8 @@
  *   GET  /platform/organizations/:id/audit          PlatformAuditQuery → PlatformAuditListResponse
  *
  * Payments, the quote, the due list and receipts: `platform-payments.ts`; the dashboard:
- * `platform-dashboard.ts` (both re-exported below, so `@erp/shared` exposes the whole platform
- * contract through this one module).
+ * `platform-dashboard.ts`; the login audit: `platform-login-audit.ts` (all re-exported below, so
+ * `@erp/shared` exposes the whole platform contract through this one module).
  *
  * Seats (owner 2026-12-15: more users mid-period are charged pro-rata; fewer users take effect
  * from the next period; no refunds) are changed through payments (see `platform-payments.ts`):
@@ -35,6 +35,7 @@ import { PLATFORM_BASE_PATH } from './platform-auth.js';
 
 export * from './platform-payments.js';
 export * from './platform-dashboard.js';
+export * from './platform-login-audit.js';
 
 export const PLATFORM_ORGANIZATION_ROUTES = {
   list: `${PLATFORM_BASE_PATH}/organizations`,

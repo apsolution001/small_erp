@@ -1,0 +1,1 @@
+CREATE INDEX "audit_log_auth_created_idx" ON "audit_log" USING btree ("created_at" DESC NULLS LAST) WHERE "audit_log"."action" like 'auth.%';

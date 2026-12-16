@@ -14,4 +14,5 @@ export const PLATFORM_PATHS = {
     `${PLATFORM_HOME}/organizations/${encodeURIComponent(id)}/payments/new`,
   payments: `${PLATFORM_HOME}/payments`,
   due: `${PLATFORM_HOME}/due`,
+  loginAudit: `${PLATFORM_HOME}/login-audit`,
 } as const;

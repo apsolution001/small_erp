@@ -120,6 +120,14 @@ export const platformRoutes: RouteObject = {
               },
             },
             {
+              path: 'login-audit',
+              handle: { breadcrumb: 'Login audit' } satisfies RouteHandle,
+              lazy: {
+                Component: async () =>
+                  (await import('./login-audit/LoginAuditPage')).LoginAuditPage,
+              },
+            },
+            {
               path: '*',
               lazy: {
                 Component: async () =>

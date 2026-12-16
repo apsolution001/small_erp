@@ -267,6 +267,20 @@
       "when": 1797356805974,
       "tag": "0037_dashboard_layouts_security",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797437274981,
+      "tag": "0038_login_audit_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797437280898,
+      "tag": "0039_login_audit_platform_read",
+      "breakpoints": true
     }
   ]
 }

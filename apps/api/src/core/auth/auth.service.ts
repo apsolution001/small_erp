@@ -6,8 +6,8 @@
  *
  *   auth.signup                company + roles + document prefixes + first Admin user created
  *   auth.login.success         a session was started
- *   auth.login.failed          wrong password, unknown email (SHA-256 of the email only),
- *                              locked email, switched-off account or suspended organization
+ *   auth.login.failed          wrong password, unknown email, locked email, switched-off
+ *                              account or suspended organization (typed email + its SHA-256)
  *   auth.lockout.engaged       this failure locked the email for 15 minutes
  *   auth.session_replaced      an older session ended by a newer login / password change
  *   auth.logout                the session was ended by its user
@@ -17,7 +17,7 @@ import { indiaToday, type SessionResponse } from '@erp/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db, Tx } from '../../db/client.js';
 import { isUniqueViolation } from '../../db/pg-errors.js';
-import { clientOf, emailFingerprint, writeAudit, type AuditActor } from '../audit/audit.js';
+import { clientOf, loginAttemptChanges, writeAudit, type AuditActor } from '../audit/audit.js';
 import { insertTrialSubscription, loadSubscriptionState } from '../billing/company-subscription.js';
 import { AppError } from '../http/app-error.js';
 import { createDefaultRoles } from '../permissions/default-roles.js';
@@ -162,7 +162,8 @@ export async function signUp(ctx: FlowContext, input: SignupInput): Promise<Sess
 
 /**
  * Audits a refused login. A known account's row goes to its company (the admin may see it); an
- * unknown email has no company and is recorded as a SHA-256, never as the raw address.
+ * unknown email has no company. Every row keeps the email as typed next to its SHA-256
+ * (`loginAttemptChanges`, owner decision 2026-12-16), so the master admin login audit can show it.
  */
 async function auditLoginRefused(
   ctx: FlowContext,
@@ -176,7 +177,7 @@ async function auditLoginRefused(
     | 'organization_suspended',
   lockEngaged = false,
 ): Promise<void> {
-  const changes = { reason, emailSha256: emailFingerprint(email) };
+  const changes = loginAttemptChanges(reason, email);
   if (!found) {
     await withoutTenant(ctx.db, (tx) =>
       writeAudit(tx, actorFor(ctx, null, null), {
