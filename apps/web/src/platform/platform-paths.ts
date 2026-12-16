@@ -17,4 +17,5 @@ export const PLATFORM_PATHS = {
   due: `${PLATFORM_HOME}/due`,
   loginAudit: `${PLATFORM_HOME}/login-audit`,
   announcements: `${PLATFORM_HOME}/announcements`,
+  emailSettings: `${PLATFORM_HOME}/email-settings`,
 } as const;

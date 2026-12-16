@@ -8,6 +8,7 @@ import {
   IndianRupee,
   LayoutDashboard,
   LogIn,
+  Mail,
   Megaphone,
   type LucideIcon,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ export const PLATFORM_MENU: readonly PlatformMenuItem[] = [
     path: PLATFORM_PATHS.announcements,
     icon: Megaphone,
   },
+  { id: 'email-settings', label: 'Email settings', path: PLATFORM_PATHS.emailSettings, icon: Mail },
 ];
 
 /**

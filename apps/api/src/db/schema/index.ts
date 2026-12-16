@@ -24,3 +24,4 @@ export * from './dashboard.js';
 export * from './platform.js';
 export * from './billing.js';
 export * from './announcements.js';
+export * from './platform-settings.js';

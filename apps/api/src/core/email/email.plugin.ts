@@ -3,63 +3,59 @@
  * renderer it can be injected (`AppDependencies.email`), so tests record emails instead of
  * sending them.
  *
- * Without `ZEPTOMAIL_TOKEN` (development, tests) nothing is sent: each email is logged as
- * skipped with its subject and recipient count, never its addresses or body.
+ * Without an injected sender it sends over SMTP with the settings the Cipherverse team saved in
+ * the panel (settings-email-sender.ts), read from the database before each send. Nothing saved
+ * (or no database, as in most tests) = every send rejects with `EmailNotConfiguredError`, logged;
+ * nothing else in the app depends on email working.
+ *
+ * Also decorates `app.settingsSecrets`: the `SecretBox` (key `SETTINGS_ENCRYPTION_KEY`) that seals
+ * the SMTP password when the email settings are saved and opens it here. Email settings are its
+ * only user today, so it lives with them.
  */
-import type { FastifyBaseLogger, FastifyPluginCallback } from 'fastify';
+import type { FastifyPluginCallback } from 'fastify';
 import fp from 'fastify-plugin';
 import type { AppConfig } from '../config/env.js';
-import { assertSendable, type EmailSender } from './email.js';
-import { createZeptoMailSender } from './zeptomail.js';
+import { createSecretBox, type SecretBox } from '../crypto/secret-box.js';
+import type { EmailSender } from './email.js';
+import { findEmailSettingsRow } from './email-settings.repo.js';
+import { createSettingsEmailSender } from './settings-email-sender.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
     readonly email: EmailSender;
+    /** Seals / opens secrets stored in settings tables (the SMTP password). */
+    readonly settingsSecrets: SecretBox;
   }
 }
 
 export interface EmailPluginOptions {
-  /** `undefined` = build the sender from the config; a value = use it as is. */
+  /** `undefined` = send through the saved SMTP settings; a value = use it as is (tests). */
   sender: EmailSender | undefined;
-  config: Pick<
-    AppConfig,
-    'ZEPTOMAIL_TOKEN' | 'ZEPTOMAIL_URL' | 'MAIL_FROM_ADDRESS' | 'MAIL_FROM_NAME'
-  >;
-}
-
-/** The sender used while no provider is configured: checks the message, logs, sends nothing. */
-export function createSkippingEmailSender(log: FastifyBaseLogger): EmailSender {
-  return {
-    send(message) {
-      assertSendable(message);
-      log.info(
-        { subject: message.subject, recipients: message.to.length },
-        'email not sent: ZEPTOMAIL_TOKEN is not set',
-      );
-      return Promise.resolve();
-    },
-  };
-}
-
-/** The sender for `config`: ZeptoMail with a token, else the skipping sender. */
-export function emailSenderFor(
-  config: EmailPluginOptions['config'],
-  log: FastifyBaseLogger,
-): EmailSender {
-  if (config.ZEPTOMAIL_TOKEN === '') return createSkippingEmailSender(log);
-  return createZeptoMailSender({
-    url: config.ZEPTOMAIL_URL,
-    token: config.ZEPTOMAIL_TOKEN,
-    from: { address: config.MAIL_FROM_ADDRESS, name: config.MAIL_FROM_NAME },
-  });
+  config: Pick<AppConfig, 'SETTINGS_ENCRYPTION_KEY'>;
 }
 
 const emailPlugin: FastifyPluginCallback<EmailPluginOptions> = (app, options, done) => {
-  app.decorate(
-    'email',
-    options.sender ?? emailSenderFor(options.config, app.log.child({ component: 'email' })),
-  );
+  const secrets = createSecretBox(options.config.SETTINGS_ENCRYPTION_KEY);
+  app.decorate('settingsSecrets', secrets);
+
+  if (options.sender !== undefined) {
+    app.decorate('email', options.sender);
+    done();
+    return;
+  }
+
+  const sender = createSettingsEmailSender({
+    loadSettings: () =>
+      app.hasDatabase ? findEmailSettingsRow(app.db) : Promise.resolve(undefined),
+    secrets,
+    log: app.log.child({ component: 'email' }),
+  });
+  app.decorate('email', sender);
+  app.addHook('onClose', (_instance, hookDone) => {
+    sender.close();
+    hookDone();
+  });
   done();
 };
 
-export default fp(emailPlugin, { name: 'erp-email', fastify: '5.x' });
+export default fp(emailPlugin, { name: 'erp-email', fastify: '5.x', dependencies: ['erp-db'] });

@@ -25,6 +25,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { platformDashboardRoutes } from './dashboard/dashboard.routes.js';
 import { platformDueRoutes } from './due/due.routes.js';
 import { platformAnnouncementRoutes } from './announcements/announcements.routes.js';
+import { platformEmailSettingsRoutes } from './email-settings/email-settings.routes.js';
 import { platformLoginAuditRoutes } from './login-audit/login-audit.routes.js';
 import { platformOrganizationRoutes } from './organizations/organizations.routes.js';
 import { platformPaymentRoutes } from './payments/payments.routes.js';
@@ -45,4 +46,5 @@ export const platformAdminRoutes: FastifyPluginAsync<PlatformAdminRoutesOptions>
   await app.register(platformDashboardRoutes, shared);
   await app.register(platformLoginAuditRoutes, shared);
   await app.register(platformAnnouncementRoutes, shared);
+  await app.register(platformEmailSettingsRoutes, shared);
 };

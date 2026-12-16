@@ -139,6 +139,14 @@ export const platformRoutes: RouteObject = {
             },
             announcementRoutes,
             {
+              path: 'email-settings',
+              handle: { breadcrumb: 'Email settings' } satisfies RouteHandle,
+              lazy: {
+                Component: async () =>
+                  (await import('./email-settings/EmailSettingsPage')).EmailSettingsPage,
+              },
+            },
+            {
               path: '*',
               lazy: {
                 Component: async () =>

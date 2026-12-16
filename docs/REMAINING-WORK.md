@@ -15,7 +15,7 @@ Current state: Status (SecondBrain `projects/SmallERP/Status.md`) · Ideas for l
 | 3 | Accounts part 2: customer receipts, receivables ledger + outstanding | ~6% | ✅ yes | nothing (defaults approved) |
 | 4 | Sales Invoice + Delivery Challan PDFs | ~1% | ✅ yes | nothing |
 | 5 | Profile menu (Profile, Security, Theme Light / Dark / System, Log out) + dark mode | ~2% | ✅ built on `feat/profile-menu-dark-mode` (not merged) | owner: visual check in dark |
-| 6 | Notifications (**email only**, ZeptoMail): which emails, templates, background job | ~2% | ✅ yes | owner fills the ZeptoMail token, URL and sender later |
+| 6 | Notifications (**email only**, SMTP): which emails, templates, background job | ~2% | ✅ yes | owner saves the SMTP settings in the Cipherverse panel |
 | 7 | Dashboards: widgets shown by permission, each user arranges their own (drag & drop, auto layout, presets) | ~4% | ⚠️ after library approval | **owner:** approve the layout library (react-grid-layout) |
 | 8 | Cipherverse master admin (whole app: organizations, users, admin tasks) + user-wise subscription payments | ~4% | ❌ | **owner:** answer the billing questions |
 | 9 | Bins (rack / shelf inside a warehouse), industry standard | ~1% | ✅ yes | nothing (decided by the standard) |
@@ -74,10 +74,10 @@ API: `GET /api/me/profile` (any signed-in user, own data from the session; last 
 Dark mode: no hard-coded light colours were found in screens (DataTable, forms, pipeline board, stock badge use theme tokens). **Still to do: a visual check of every screen in dark in a browser**, especially the sidebar company logo (a dark logo on the dark background may be hard to see).
 
 ### 6. Notifications — email only (~2%) — can start now
-- **Owner (2026-12-14): notifications are email only** (no WhatsApp, no SMS), through ZeptoMail.
-- **Email sending is done:** `app.email` in `apps/api/src/core/email/` uses ZeptoMail's official SDK `zeptomail` (owner's choice), merged 2026-12-14 (main 168d952). Nothing sends email yet.
+- **Owner (2026-12-14): notifications are email only** (no WhatsApp, no SMS). Since 2026-12-16 they go through **SMTP (nodemailer)**, so Google, ZeptoMail or any provider works.
+- **Email sending is done:** `app.email` in `apps/api/src/core/email/` sends over SMTP with the settings saved in the Cipherverse panel (Email settings, F1, 2026-12-16; replaced the ZeptoMail SDK). Nothing sends email yet.
 - **To build:** a BullMQ worker process, the list of emails with their templates (for example invoice sent with the PDF attached, payment reminder, password reset, trial ending), a send log, and retry for "try later" failures.
-- **Owner:** create the ZeptoMail account, verify the sending domain (SPF + DKIM, needs the domain from item 10), and set `ZEPTOMAIL_TOKEN`, `ZEPTOMAIL_URL` (e.g. `cpaas.zoho.com/`) and `MAIL_FROM_ADDRESS` in `.env` — the owner does this later.
+- **Owner:** pick the SMTP provider, verify the sending domain (SPF + DKIM, needs the domain from item 10), and save host / port / user / password / sender in the Cipherverse panel → Email settings, then "Send test email".
 
 ### 7. Dashboards: permission-based widgets + your own layout (~4%) — direction decided
 **Owner's direction (2026-12-14):** the dashboard isn't fixed per role. It's a set of **widgets** (cards, charts, lists), and each one shows only when the user has permission for its module (for example, the Accounts widgets only for someone with an Accounts permission). Each user **arranges their own dashboard**: drag and drop, resize, auto layout. There are also a few **presets** to start from.
@@ -109,7 +109,7 @@ Decided to the common ERP standard (as in Odoo / ERPNext / SAP storage bins):
 - **GitHub Actions workflow:** on push to `main`, run the gate (`corepack pnpm check`), then build and push the images to `ghcr.io/apsolution001/small_erp-*` tagged `latest` + commit SHA.
 - **`docker-compose.prod.yml`:** API, web, worker, Postgres, Redis, using the GHCR images. The DB migrate step runs on start.
 - **`.env.prod.example`** at the repo root (client + server variables in one file, per the env rule), and a short **deploy README**: first run, update (`docker compose pull && up -d`), backup of the database + files folder, `TRUST_PROXY=1`, `client_max_body_size` ≥ 5 MB.
-- The owner's VPS, domain and SSL are the owner's side. The domain is also needed to verify ZeptoMail sending.
+- The owner's VPS, domain and SSL are the owner's side. The domain is also needed to verify the email sending domain.
 
 ### 11. Marketing website (~3%) — ask the owner last
 - Astro site in `apps/site`: product, features, pricing (from the pricing decision), contact. It uses real screenshots.
@@ -118,7 +118,7 @@ Decided to the common ERP standard (as in Odoo / ERPNext / SAP storage bins):
 ---
 
 ## Waiting on the owner (all questions in one place)
-1. ZeptoMail account, verified sender domain, and token / URL / sender in `.env` (owner does it later; notifications are email only).
+1. SMTP provider, verified sender domain, and the SMTP settings saved in the Cipherverse panel (owner does it later; notifications are email only).
 2. Dashboard layout library: approve **react-grid-layout** (or dnd-kit) — item 7.
 3. Master admin + billing questions (item 8).
 4. ~~Profile page: which fields a user may edit~~ Decided 2026-12-14: none, the profile is display only — item 5.
