@@ -288,6 +288,20 @@
       "when": 1797438893916,
       "tag": "0040_company_subscription_trial_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797438988068,
+      "tag": "0041_announcements_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797438989181,
+      "tag": "0042_announcements_security",
+      "breakpoints": true
     }
   ]
 }

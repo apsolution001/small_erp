@@ -38,6 +38,7 @@ import { roleRoutes } from '@/modules/settings/roles/roles.routes';
 import { userRoutes } from '@/modules/settings/users/users.routes';
 import { platformRoutes } from '@/platform/platform.routes';
 import { accountRoutes } from './account/account.routes';
+import { whatsNewRoutes } from './announcements/whats-new.routes';
 import { AuthLayout } from './auth/AuthLayout';
 import { ChangePasswordPage } from './auth/ChangePasswordPage';
 import { SessionLoading } from './auth/components/SessionLoading';
@@ -103,6 +104,7 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <HomePage /> },
               accountRoutes,
+              whatsNewRoutes,
               {
                 path: 'masters',
                 handle: { breadcrumb: 'Masters', breadcrumbLink: false } satisfies RouteHandle,

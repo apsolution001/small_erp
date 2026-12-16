@@ -8,6 +8,7 @@ import { isApiError } from '../api/api-error';
 import { useAuthenticatedSession } from '../auth/session-context';
 import { useLogout } from '../auth/auth.api';
 import { UNEXPECTED_ERROR_MESSAGE } from '../forms/server-errors';
+import { AnnouncementBanners } from './AnnouncementBanners';
 import { AppBreadcrumbs } from './AppBreadcrumbs';
 import { AppSidebar } from './AppSidebar';
 import { SubscriptionBanner } from './SubscriptionBanner';
@@ -50,6 +51,7 @@ export function AppLayout() {
                 </AlertDescription>
               </Alert>
             )}
+            <AnnouncementBanners />
             <SubscriptionBanner subscription={session.subscription} />
             <Outlet />
           </div>

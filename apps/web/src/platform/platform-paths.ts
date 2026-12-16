@@ -16,4 +16,5 @@ export const PLATFORM_PATHS = {
   payments: `${PLATFORM_HOME}/payments`,
   due: `${PLATFORM_HOME}/due`,
   loginAudit: `${PLATFORM_HOME}/login-audit`,
+  announcements: `${PLATFORM_HOME}/announcements`,
 } as const;

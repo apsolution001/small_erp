@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { AuthLayout } from '@/core/auth/AuthLayout';
 import type { RouteHandle } from '@/core/layout/breadcrumbs';
+import { announcementRoutes } from './announcements/announcements.routes';
 import { PlatformGuestOnly } from './auth/PlatformGuestOnly';
 import {
   RequirePlatformSession,
@@ -136,6 +137,7 @@ export const platformRoutes: RouteObject = {
                   (await import('./login-audit/LoginAuditPage')).LoginAuditPage,
               },
             },
+            announcementRoutes,
             {
               path: '*',
               lazy: {

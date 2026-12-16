@@ -23,3 +23,4 @@ export * from './accounts.js';
 export * from './dashboard.js';
 export * from './platform.js';
 export * from './billing.js';
+export * from './announcements.js';
