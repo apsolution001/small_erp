@@ -7,15 +7,24 @@
  *   POST /platform/announcements                 create
  *   GET  /platform/announcements/:id             detail (with the chosen organizations)
  *   PUT  /platform/announcements/:id             edit
+ *   DELETE /platform/announcements/:id           delete a scheduled one (204)
  *   POST /platform/announcements/:id/end         end now
  *
  * Every change refreshes all platform data (`refreshPlatformData`), like every other platform
  * change. Runs inside the platform's own QueryClient (PlatformRoot).
  */
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  hashKey,
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { z } from 'zod';
 import type { ListConfig } from '@/components/data-table/list-state';
 import { api, type ApiClient } from '@/core/api/client';
 import { PLATFORM_HOME } from '../platform-paths';
+import { platformSessionQueryHash } from '../auth/platform-session';
 import { refreshPlatformData } from '../platform-queries';
 import type { PlatformListQuery } from '../platform.api';
 import {
@@ -48,7 +57,8 @@ export const ANNOUNCEMENT_LIST: ListConfig<AnnouncementSort> = {
   },
 };
 
-const announcementKeys = {
+/** Query keys (exported for the screen tests, which fill the cache). */
+export const announcementKeys = {
   list: (query: PlatformListQuery) => ['platform', 'announcements', 'list', query] as const,
   detail: (id: string) => ['platform', 'announcements', 'detail', id] as const,
 };
@@ -72,6 +82,8 @@ export function createAnnouncementApi(client: ApiClient = api) {
     update: (id: string, body: AnnouncementInput) =>
       client.put(detailPath(id), platformAnnouncementSchema, body),
     end: (id: string) => client.post(endPath(id), platformAnnouncementSchema),
+    /** 204: nothing to read back. */
+    remove: (id: string) => client.delete(detailPath(id), z.unknown()),
   };
 }
 
@@ -109,4 +121,28 @@ export function useUpdateAnnouncement(id: string) {
 
 export function useEndAnnouncement(id: string) {
   return useAnnouncementMutation(() => announcementApi.end(id));
+}
+
+/**
+ * Deletes a SCHEDULED announcement. The caller navigates to the list afterwards. Its own detail is
+ * only marked stale (no refetch while the page still shows it, which would answer "not found");
+ * every other platform query refreshes as after any change.
+ */
+export function useDeleteAnnouncement(id: string) {
+  const queryClient = useQueryClient();
+  const detailHash = hashKey(announcementKeys.detail(id));
+  return useMutation({
+    mutationFn: () => announcementApi.remove(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: announcementKeys.detail(id),
+        exact: true,
+        refetchType: 'none',
+      });
+      await queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryHash !== platformSessionQueryHash && query.queryHash !== detailHash,
+      });
+    },
+  });
 }

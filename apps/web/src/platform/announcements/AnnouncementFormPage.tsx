@@ -1,5 +1,5 @@
 import { useSelector } from '@tanstack/react-form';
-import { CircleStop } from 'lucide-react';
+import { CircleStop, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { ConfirmActionButton } from '@/components/document/ConfirmActionButton';
 import { Card, CardContent } from '@/components/ui/card';
@@ -13,7 +13,11 @@ import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
-import { ANNOUNCEMENT_AUDIENCES, type PlatformAnnouncement } from '@erp/shared';
+import {
+  ANNOUNCEMENT_AUDIENCES,
+  canDeleteAnnouncement,
+  type PlatformAnnouncement,
+} from '@erp/shared';
 import {
   ANNOUNCEMENT_AUDIENCE_OPTIONS,
   ANNOUNCEMENT_FIELDS,
@@ -27,6 +31,7 @@ import {
   ANNOUNCEMENT_PATHS,
   useAnnouncement,
   useCreateAnnouncement,
+  useDeleteAnnouncement,
   useEndAnnouncement,
   useUpdateAnnouncement,
 } from './announcements.api';
@@ -57,7 +62,10 @@ export function AnnouncementCreatePage() {
   );
 }
 
-/** `/platform/announcements/:id`: edit and end a running or scheduled one; an ended one is read-only. */
+/**
+ * `/platform/announcements/:id`: edit a running or scheduled one, end a running one, delete a
+ * scheduled one; an ended one is read-only.
+ */
 export function AnnouncementDetailPage() {
   const id = useRecordId();
   const query = useAnnouncement(id);
@@ -82,28 +90,12 @@ export function AnnouncementDetailPage() {
 
 function EditAnnouncement({ announcement }: { announcement: PlatformAnnouncement }) {
   const update = useUpdateAnnouncement(announcement.id);
-  const end = useEndAnnouncement(announcement.id);
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title={announcement.title}
         badges={<AnnouncementStatusBadge status={announcement.status} />}
-        actions={
-          announcement.status === 'ACTIVE' ? (
-            <ConfirmActionButton
-              destructive
-              icon={<CircleStop />}
-              texts={{
-                action: 'End now',
-                pending: 'Ending…',
-                title: 'End this announcement now?',
-                description:
-                  'The banner disappears for every organization on their next refresh (within 10 minutes). An ended announcement can no longer be edited.',
-              }}
-              onConfirm={() => end.mutateAsync()}
-            />
-          ) : undefined
-        }
+        actions={<AnnouncementActions announcement={announcement} />}
       />
       <AnnouncementForm
         defaultValues={announcementValues(announcement)}
@@ -115,6 +107,54 @@ function EditAnnouncement({ announcement }: { announcement: PlatformAnnouncement
       />
     </div>
   );
+}
+
+/**
+ * The life-cycle button of an open announcement, behind a confirm dialog that shows the server's
+ * refusal: an ACTIVE one can be ended now; a SCHEDULED one (never shown) can be deleted, then the
+ * page goes back to the list. The server re-checks both (409 when the status changed meanwhile).
+ */
+function AnnouncementActions({ announcement }: { announcement: PlatformAnnouncement }) {
+  const navigate = useNavigate();
+  const end = useEndAnnouncement(announcement.id);
+  const remove = useDeleteAnnouncement(announcement.id);
+
+  if (canDeleteAnnouncement(announcement.status)) {
+    return (
+      <ConfirmActionButton
+        destructive
+        icon={<Trash2 />}
+        texts={{
+          action: 'Delete',
+          pending: 'Deleting…',
+          title: 'Delete this announcement?',
+          description:
+            'It has not started yet, so no organization has seen it. It is removed for good.',
+        }}
+        onConfirm={async () => {
+          await remove.mutateAsync();
+          await navigate(ANNOUNCEMENT_PATHS.list, { replace: true });
+        }}
+      />
+    );
+  }
+  if (announcement.status === 'ACTIVE') {
+    return (
+      <ConfirmActionButton
+        destructive
+        icon={<CircleStop />}
+        texts={{
+          action: 'End now',
+          pending: 'Ending…',
+          title: 'End this announcement now?',
+          description:
+            'The banner disappears for every organization on their next refresh (within 10 minutes). An ended announcement can no longer be edited.',
+        }}
+        onConfirm={() => end.mutateAsync()}
+      />
+    );
+  }
+  return null;
 }
 
 function EndedAnnouncement({ announcement }: { announcement: PlatformAnnouncement }) {

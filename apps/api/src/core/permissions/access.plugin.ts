@@ -55,9 +55,11 @@ declare module 'fastify' {
     /** Who may call the route. Required on every route (see access.plugin.ts). */
     access?: RouteAccess;
     /**
-     * A WRITE that stays allowed while the subscription is expired (read-only). Only for security
-     * actions the owner approved (2026-12-15): deactivate a user and log a user out everywhere
-     * (modules/settings/users). See `checkSubscriptionWrite`.
+     * A WRITE that stays allowed while the subscription is expired (read-only). Only on an
+     * `'authenticated'` or `{ permission }` route, and only for the actions the owner approved:
+     * deactivate a user and log a user out everywhere (2026-12-15, modules/settings/users), and
+     * close an announcement banner for oneself (2026-12-16, modules/me/announcements). A suspended
+     * organization is still refused (`checkAccess` runs first). See `checkSubscriptionWrite`.
      */
     allowWhenReadOnly?: true;
   }
@@ -82,6 +84,17 @@ function routeName(route: Pick<RouteOptions, 'method' | 'url'>): string {
   return `${method} ${route.url}`;
 }
 
+/**
+ * The accesses whose writes the expired-subscription rule refuses (`checkSubscriptionWrite`): the
+ * only ones on which `allowWhenReadOnly` means anything.
+ */
+function isReadOnlyCheckedAccess(access: unknown): boolean {
+  return (
+    access === 'authenticated' ||
+    (typeof access === 'object' && access !== null && 'permission' in access)
+  );
+}
+
 /** Platform routes live here and only here (`/api/platform/…`). */
 const PLATFORM_URL_PREFIX = `${PLATFORM_COOKIE_PATH}/`;
 
@@ -93,11 +106,12 @@ export function assertRouteDeclaresAccess(route: RouteOptions): void {
   const config = route.config as { access?: unknown; allowWhenReadOnly?: unknown } | undefined;
   const access = config?.access;
   const exemption = config?.allowWhenReadOnly;
-  if (exemption !== undefined && (exemption !== true || typeof access !== 'object')) {
-    // Only meaningful on a permission route (the only kind it may unblock); refuse anything else
-    // at startup so a typo or a misplaced flag can never widen what an expired organization does.
+  if (exemption !== undefined && (exemption !== true || !isReadOnlyCheckedAccess(access))) {
+    // Only meaningful on the two kinds of route the read-only rule refuses ('authenticated' and
+    // { permission }); refuse anything else at startup so a typo or a misplaced flag can never
+    // widen what an expired organization does.
     throw new Error(
-      `${routeName(route)}: config.allowWhenReadOnly must be true and only on a { permission } route`,
+      `${routeName(route)}: config.allowWhenReadOnly must be true and only on an 'authenticated' or { permission } route`,
     );
   }
   if (!isRouteAccess(access)) {
@@ -149,10 +163,14 @@ const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
  * - `'public'` routes (login, logout, sign-up, health);
  * - `'session'` routes: the user's own session and change password (a forced password change must
  *   stay possible, or a user with a temporary password could never get in to view);
- * - routes that declare `config.allowWhenReadOnly: true`: the security actions the owner approved
- *   (2026-12-15) so an expired organization can still cut a leaver's access: deactivate a user
- *   and log a user out everywhere. Reactivate and create stay blocked. The flag is per route and
- *   checked at startup (`assertRouteDeclaresAccess`), never a path list here.
+ * - routes that declare `config.allowWhenReadOnly: true` (only on an `'authenticated'` or permission
+ *   route, checked at startup by `assertRouteDeclaresAccess`; never a path list here):
+ *   - the security actions the owner approved (2026-12-15) so an expired organization can still
+ *     cut a leaver's access: deactivate a user and log a user out everywhere. Reactivate and
+ *     create stay blocked;
+ *   - closing an announcement banner for oneself (owner 2026-12-16): a personal display choice,
+ *     not business data. Every other `'authenticated'` write (dashboard layout …) stays blocked.
+ * A suspended organization never gets here: `checkAccess` refuses it first, flag or not.
  * A new route that only reads must therefore use GET, the rule the API already follows.
  */
 export function checkSubscriptionWrite(

@@ -187,6 +187,22 @@ export async function updateAnnouncement(
   return row;
 }
 
+/**
+ * Removes an announcement and its chosen organizations. Called only under the row lock, for a
+ * SCHEDULED one (never shown, so no user can have closed it; the dismissals foreign key cascades
+ * anyway, so the delete can never fail on one).
+ */
+export async function deleteAnnouncement(tx: Tx, id: string): Promise<void> {
+  await tx
+    .delete(announcementOrganizations)
+    .where(eq(announcementOrganizations.announcementId, id));
+  const deleted = await tx
+    .delete(announcements)
+    .where(eq(announcements.id, id))
+    .returning({ id: announcements.id });
+  if (deleted.length !== 1) throw new Error(`Announcement ${id} vanished under its row lock`);
+}
+
 /** Makes the chosen organizations exactly `companyIds` (none for ALL). */
 export async function replaceTargets(
   tx: Tx,

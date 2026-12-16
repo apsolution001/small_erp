@@ -7,6 +7,10 @@
  *   GET  /api/me/announcements               200 { items }   active, not closed, newest first
  *   POST /api/me/announcements/:id/dismiss   204             404 when not meant for this company
  *   GET  /api/me/announcements/whats-new     200 page        started Update announcements
+ *
+ * Expired (read-only) organization: closing a banner stays allowed (owner decision 2026-12-16,
+ * `allowWhenReadOnly` on that route only; it is a personal display choice, not business data). A
+ * suspended organization is refused every route here, like everywhere else.
  */
 import { API_BASE_PATH } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
@@ -27,6 +31,8 @@ import {
 
 const url = (path: string) => `${API_BASE_PATH}${path}`;
 const ACCESS = { access: 'authenticated' } as const;
+/** The close: the one write here, still allowed while the subscription is expired. */
+const DISMISS_ACCESS = { access: 'authenticated', allowWhenReadOnly: true } as const;
 
 export interface MyAnnouncementRoutesOptions {
   /** Clock (tests). Default: the real time. */
@@ -49,7 +55,7 @@ export const myAnnouncementRoutes: FastifyPluginCallback<MyAnnouncementRoutesOpt
 
   routes.post(
     url(ME_ANNOUNCEMENT_ROUTES.dismiss),
-    { config: ACCESS, schema: { params: announcementParamsSchema } },
+    { config: DISMISS_ACCESS, schema: { params: announcementParamsSchema } },
     async (request, reply) => {
       await dismissMyAnnouncement(serviceContext(request), request.params.id, clock());
       return reply.code(204).send();

@@ -54,7 +54,7 @@ const COLUMNS = column.columns([
 
 /**
  * `/platform/announcements`: every announcement, latest start first. A row opens it (edit, end
- * now). Filters: type and status (scheduled / active / ended); search: title.
+ * now, delete a scheduled one). Filters: type and status (scheduled / active / ended); search: title.
  */
 export function AnnouncementListPage() {
   const list = useListState(ANNOUNCEMENT_LIST);

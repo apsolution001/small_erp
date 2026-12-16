@@ -1,9 +1,9 @@
 /**
  * Master admin announcements on the test database: create (start defaults to now), the input
  * rules (lengths, plain text, audience, end after start, organizations that exist), edit with the
- * chosen organizations replaced, end now, the refusals (ended = read-only, a scheduled one cannot
- * be ended), the list filters, the audit rows, and that an organization session cannot reach any
- * of it.
+ * chosen organizations replaced, end now, delete (scheduled only), the refusals (ended = read-only,
+ * a scheduled one cannot be ended, a started one cannot be deleted), the list filters, the audit
+ * rows, and that an organization session cannot reach any of it.
  *
  * Needs the announcement routes registered in `platform.routes.ts` and the announcement migrations
  * applied to the test database.
@@ -95,6 +95,8 @@ describe.skipIf(testDatabaseUrl() === null)(
 
     const put = (id: string, payload: object) =>
       team.browser.request({ method: 'PUT', url: `${BASE}/${id}`, payload });
+
+    const remove = (id: string) => team.browser.request({ method: 'DELETE', url: `${BASE}/${id}` });
 
     async function auditRows(id: string, action: string) {
       return app.db
@@ -236,6 +238,98 @@ describe.skipIf(testDatabaseUrl() === null)(
       expect((await team.browser.get(`${BASE}/${id}`)).statusCode).toBe(404);
       expect((await put(id, input())).statusCode).toBe(404);
       expect((await team.browser.post(`${BASE}/${id}/end`)).statusCode).toBe(404);
+      const removed = await remove(id);
+      expect(removed.statusCode).toBe(404);
+      expect(errorOf(removed).code).toBe('not_found');
+      expect(await auditRows(id, 'platform.announcement.delete')).toHaveLength(0);
+    });
+
+    it('deletes a scheduled announcement: 204, its organizations gone, one audit row, off the list', async () => {
+      const tag = `Del${randomUUID().slice(0, 8)}`;
+      const startsAt = isoIn(24 * HOUR);
+      const created = await create({
+        title: `${tag} scheduled`,
+        type: 'MAINTENANCE',
+        audience: 'SELECTED',
+        organizationIds: [orgA.id, orgB.id],
+        startsAt,
+      });
+      expect(created.status).toBe('SCHEDULED');
+
+      const response = await remove(created.id);
+      expect(response.statusCode, response.body).toBe(204);
+      expect(response.body).toBe('');
+
+      expect((await team.browser.get(`${BASE}/${created.id}`)).statusCode).toBe(404);
+      const list = platformAnnouncementListResponseSchema.parse(
+        (await team.browser.get(`${BASE}?q=${tag}`)).json(),
+      );
+      expect(list.items).toEqual([]);
+      expect(list.total).toBe(0);
+
+      const targets = await app.db
+        .select()
+        .from(announcementOrganizations)
+        .where(eq(announcementOrganizations.announcementId, created.id));
+      expect(targets).toHaveLength(0);
+
+      // The audit row outlives the announcement (entity_id has no foreign key).
+      const rows = await auditRows(created.id, 'platform.announcement.delete');
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        platformUserId: team.id,
+        entityType: 'announcement',
+        outcome: 'success',
+        companyId: null,
+      });
+      expect(rows[0]?.changes).toMatchObject({
+        title: { from: `${tag} scheduled` },
+        type: { from: 'MAINTENANCE' },
+        startsAt: { from: created.startsAt },
+        audience: { from: 'SELECTED' },
+        organizationIds: { from: [orgA.id, orgB.id].sort() },
+      });
+
+      // Deleting again: it is gone.
+      expect((await remove(created.id)).statusCode).toBe(404);
+    });
+
+    it('refuses to delete an announcement that has started or ended (409, nothing removed)', async () => {
+      const active = await create({ startsAt: isoIn(-HOUR) });
+      expect(active.status).toBe('ACTIVE');
+      const activeResponse = await remove(active.id);
+      expect(activeResponse.statusCode).toBe(409);
+      expect(errorOf(activeResponse)).toMatchObject({ code: 'not_allowed' });
+      expect(errorOf(activeResponse).message).toMatch(/already been shown.*End it instead/);
+
+      const ended = await create({ startsAt: isoIn(-48 * HOUR), endsAt: isoIn(-24 * HOUR) });
+      expect(ended.status).toBe('ENDED');
+      const endedResponse = await remove(ended.id);
+      expect(endedResponse.statusCode).toBe(409);
+      expect(errorOf(endedResponse).code).toBe('not_allowed');
+      expect(errorOf(endedResponse).message).toMatch(/already been shown/);
+
+      for (const id of [active.id, ended.id]) {
+        expect((await team.browser.get(`${BASE}/${id}`)).statusCode).toBe(200);
+        expect(await auditRows(id, 'platform.announcement.delete')).toHaveLength(0);
+      }
+    });
+
+    it('refuses to delete for an organization session or an anonymous caller', async () => {
+      const scheduled = await create({ startsAt: isoIn(24 * HOUR) });
+      expect(
+        (await orgA.browser.request({ method: 'DELETE', url: `${BASE}/${scheduled.id}` }))
+          .statusCode,
+      ).toBe(401);
+      expect(
+        (await new Browser(app).request({ method: 'DELETE', url: `${BASE}/${scheduled.id}` }))
+          .statusCode,
+      ).toBe(401);
+      expect((await team.browser.get(`${BASE}/${scheduled.id}`)).statusCode).toBe(200);
+    });
+
+    it('answers 400 for a malformed id on delete', async () => {
+      expect((await remove('not-a-uuid')).statusCode).toBe(400);
     });
 
     it('lists with search, type and status filters, latest start first', async () => {

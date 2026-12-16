@@ -1,7 +1,7 @@
 /**
  * Announcements written by the Cipherverse team (owner approval 2026-12-16, C1 + C2). Every write
  * is ONE platform transaction (`app.db.transaction`, never `withTenant`) with its
- * `writePlatformAudit` row: `platform.announcement.create | update | end`.
+ * `writePlatformAudit` row: `platform.announcement.create | update | end | delete`.
  *
  * Rules applied here (the shared schema already checked lengths, plain text, the type, the
  * audience, "at least one organization" and end-after-start when both dates were sent):
@@ -10,7 +10,12 @@
  * - an ENDED announcement is history: edit and end are refused (409 `not_allowed`);
  * - "End now" needs a started announcement: a scheduled one has not been shown yet, so ending it
  *   "now" would put the end before its start; its dates are edited instead.
- * Edits and end lock the row (`FOR UPDATE`) so two team members saving at once queue up.
+ * - Delete only a SCHEDULED announcement (owner decision 2026-12-16): it has never been shown, so
+ *   nothing of it can be missing from anyone's history. A started one is refused (409
+ *   `not_allowed`): an active one is ended instead, an ended one stays as history. The audit row
+ *   keeps the announcement's id and its facts (`platform_audit_log.entity_id` has no foreign key).
+ * Edits, end and delete lock the row (`FOR UPDATE`) and re-check it, so two team members acting at
+ * once queue up.
  */
 import {
   announcementStatus,
@@ -23,6 +28,7 @@ import { writePlatformAudit } from '../../../core/platform/platform-audit.js';
 import type { Tx } from '../../../db/client.js';
 import type { PlatformServiceContext } from '../platform-common/platform-context.js';
 import {
+  deleteAnnouncement as deleteAnnouncementRow,
   existingOrganizationIds,
   findAnnouncement,
   findTargetOrganizations,
@@ -37,6 +43,10 @@ export const ANNOUNCEMENT_NOT_FOUND = 'This announcement was not found.';
 const ALREADY_ENDED = 'This announcement has ended. It can no longer be changed.';
 const NOT_STARTED =
   'This announcement has not started yet, so it cannot be ended now. Change its start or end date instead.';
+const DELETE_ACTIVE =
+  'This announcement has already been shown, so it cannot be deleted. End it instead.';
+const DELETE_ENDED =
+  'This announcement has already been shown, so it cannot be deleted. It stays in the history.';
 
 type Queryable = PlatformServiceContext['db'] | Tx;
 
@@ -192,5 +202,30 @@ export function endAnnouncement(
       },
     });
     return toDetail(tx, row, ctx.now);
+  });
+}
+
+/**
+ * Deletes an announcement that has never been shown (start still in the future at `ctx.now`),
+ * with its chosen organizations. The row is locked and its status re-checked inside the
+ * transaction, so a concurrent edit that moved the start into the past wins and the delete is
+ * refused. 404 when unknown, 409 once started.
+ */
+export function deleteAnnouncement(ctx: PlatformServiceContext, id: string): Promise<void> {
+  return ctx.db.transaction(async (tx) => {
+    const before = await findAnnouncement(tx, id, { forUpdate: true });
+    if (!before) throw new AppError('not_found', ANNOUNCEMENT_NOT_FOUND);
+    const status = announcementStatus(before, ctx.now);
+    if (status === 'ACTIVE') throw new AppError('not_allowed', DELETE_ACTIVE);
+    if (status === 'ENDED') throw new AppError('not_allowed', DELETE_ENDED);
+    const targets = (await findTargetOrganizations(tx, id)).map((org) => org.id);
+    await deleteAnnouncementRow(tx, id);
+    const facts = auditFacts(before, targets);
+    await writePlatformAudit(tx, ctx.actor, {
+      action: 'platform.announcement.delete',
+      entityType: 'announcement',
+      entityId: id,
+      changes: Object.fromEntries(Object.entries(facts).map(([key, from]) => [key, { from }])),
+    });
   });
 }

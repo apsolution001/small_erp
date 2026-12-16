@@ -2,22 +2,25 @@
  * Organization side of announcements on the test database: which banners a user gets (active,
  * meant for their organization, not closed by them, newest first), that nothing about other
  * organizations leaks (no audience, no chosen organizations, another organization's id is 404),
- * closing a banner for one user only (stored under the session's company), and What's new.
+ * closing a banner for one user only (stored under the session's company), What's new, and the
+ * subscription states (an expired organization can still close a banner but no other write; a
+ * suspended one gets nothing).
  *
  * Needs the announcement routes registered (`platform.routes.ts`, `modules/routes.ts`) and the
  * announcement migrations applied to the test database.
  */
 import { randomUUID } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Browser } from '../../../core/auth/test-support.js';
+import { authUrl, Browser } from '../../../core/auth/test-support.js';
 import {
   signInPlatformUser,
   type SignedInPlatformUser,
 } from '../../../core/platform/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
+import { companySubscriptions } from '../../../db/schema/index.js';
 import { announcementDismissals } from '../../../db/schema/announcements.js';
 import {
   acquireTestDatabase,
@@ -31,14 +34,21 @@ import {
   type SignedInUser,
 } from '../../settings/users/test-support.js';
 import {
+  addDaysIso,
+  apiErrorBodySchema,
+  indiaToday,
   myActiveAnnouncementsSchema,
   platformAnnouncementSchema,
+  sessionResponseSchema,
   whatsNewListResponseSchema,
 } from '@erp/shared';
 
 const ACTIVE = '/api/me/announcements';
 const WHATS_NEW = '/api/me/announcements/whats-new';
 const dismissUrl = (id: string) => `/api/me/announcements/${id}/dismiss`;
+const SESSION = authUrl('session');
+const DASHBOARD_LAYOUT = '/api/dashboard/layout';
+const DASHBOARD_RESET = '/api/dashboard/layout/reset';
 const HOUR = 60 * 60 * 1000;
 const isoIn = (ms: number) => new Date(Date.now() + ms).toISOString();
 
@@ -222,6 +232,97 @@ describe.skipIf(testDatabaseUrl() === null)('my announcements (needs the test da
       (await adminA.browser.get(`${WHATS_NEW}?page=2&pageSize=1`)).json(),
     );
     expect(second.items[0]?.id).not.toBe(first.items[0]?.id);
+  });
+
+  describe('subscription states (owner decision 2026-12-16)', () => {
+    /** Expired after grace (read-only): paid until 8 days ago, trial long over. */
+    async function expire(companyId: string): Promise<void> {
+      const today = indiaToday(new Date());
+      await tdb.db
+        .update(companySubscriptions)
+        .set({
+          trialEndsOn: addDaysIso(today, -60),
+          paidUntil: addDaysIso(today, -8),
+          billingAnchorDay: 1,
+        })
+        .where(eq(companySubscriptions.companyId, companyId));
+    }
+
+    function errorCode(response: LightMyRequestResponse): string {
+      return apiErrorBodySchema.parse(response.json()).error.code;
+    }
+
+    it('an expired (read-only) organization can still close a banner', async () => {
+      const admin = await signUpAdmin(app, 'Banner Expired');
+      await expire(admin.session.company.id);
+
+      // Read-only indeed: the session says so, and a business write is refused.
+      const session = sessionResponseSchema.parse((await admin.browser.get(SESSION)).json());
+      expect(session.subscription?.access).toBe('read_only');
+
+      const id = idOf('maintenance');
+      expect(await bannerIds(admin)).toContain(id);
+      const response = await admin.browser.post(dismissUrl(id));
+      expect(response.statusCode, response.body).toBe(204);
+      expect(await bannerIds(admin)).not.toContain(id);
+
+      // The usual checks still apply: another organization's announcement is 404, not a write.
+      expect((await admin.browser.post(dismissUrl(idOf('onlyB')))).statusCode).toBe(404);
+    });
+
+    it("an expired organization's other writes on 'authenticated' routes stay refused", async () => {
+      const admin = await signUpAdmin(app, 'Banner Expired Writes');
+      await expire(admin.session.company.id);
+
+      // POST and PUT on the dashboard layout ('authenticated', no allowWhenReadOnly).
+      const reset = await admin.browser.post(DASHBOARD_RESET, { preset: 'default' });
+      expect(reset.statusCode).toBe(403);
+      expect(errorCode(reset)).toBe('subscription_read_only');
+      const save = await admin.browser.request({
+        method: 'PUT',
+        url: DASHBOARD_LAYOUT,
+        payload: { items: [] },
+      });
+      expect(save.statusCode).toBe(403);
+      expect(errorCode(save)).toBe('subscription_read_only');
+
+      // Reads keep working.
+      expect((await admin.browser.get(ACTIVE)).statusCode).toBe(200);
+      expect((await admin.browser.get(`${WHATS_NEW}?page=1&pageSize=10`)).statusCode).toBe(200);
+    });
+
+    it('a suspended organization cannot close a banner (or read them)', async () => {
+      const admin = await signUpAdmin(app, 'Banner Suspended');
+      const id = idOf('maintenance');
+      expect(await bannerIds(admin)).toContain(id);
+
+      const suspend = await team.browser.post(
+        `/api/platform/organizations/${admin.session.company.id}/suspend`,
+        { reason: 'Unpaid for two months' },
+      );
+      expect(suspend.statusCode, suspend.body).toBe(200);
+
+      const dismiss = await admin.browser.post(dismissUrl(id));
+      expect(dismiss.statusCode).toBe(403);
+      expect(errorCode(dismiss)).toBe('organization_suspended');
+      const read = await admin.browser.get(ACTIVE);
+      expect(read.statusCode).toBe(403);
+      expect(errorCode(read)).toBe('organization_suspended');
+
+      // Nothing was stored for that user.
+      const rows = await withTenant(app.db, admin.session.company.id, (t) =>
+        t.tx
+          .select()
+          .from(announcementDismissals)
+          .where(
+            and(
+              eq(announcementDismissals.companyId, t.companyId),
+              eq(announcementDismissals.userId, admin.session.user.id),
+            ),
+          ),
+      );
+      expect(rows).toHaveLength(0);
+    });
   });
 
   it('needs a signed-in organization user', async () => {

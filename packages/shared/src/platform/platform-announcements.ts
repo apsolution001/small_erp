@@ -10,6 +10,7 @@
  *   POST /platform/announcements              AnnouncementInput → PlatformAnnouncement (201)
  *   GET  /platform/announcements/:id          → PlatformAnnouncement
  *   PUT  /platform/announcements/:id          AnnouncementInput → PlatformAnnouncement
+ *   DELETE /platform/announcements/:id        → 204 (a scheduled one only; 409 once started)
  *   POST /platform/announcements/:id/end      → PlatformAnnouncement (ends it now)
  *
  * Organization routes (under `/api`, `config.access: 'authenticated'`: any signed-in user, no
@@ -28,6 +29,10 @@
  *   closed for that user only.
  * - Title and message are PLAIN TEXT: the web renders them as text, never as HTML.
  * - An ended announcement is history: it can no longer be edited or ended again.
+ * - Only a SCHEDULED announcement (never shown) can be deleted; an active one is ended instead and
+ *   an ended one stays as history.
+ * - Closing a banner stays allowed while the organization's subscription is expired (read-only);
+ *   a suspended organization gets nothing.
  * - What's new lists the started Update announcements meant for the organization (active or
  *   ended), newest first, whether or not the user closed the banner.
  */
@@ -102,6 +107,14 @@ export function announcementStatus(
   if (window.startsAt.getTime() > now.getTime()) return 'SCHEDULED';
   if (window.endsAt !== null && window.endsAt.getTime() <= now.getTime()) return 'ENDED';
   return 'ACTIVE';
+}
+
+/**
+ * Only a SCHEDULED announcement (never shown to anyone) can be deleted. The API re-checks it under
+ * the row lock; the web uses it to show the Delete button.
+ */
+export function canDeleteAnnouncement(status: AnnouncementStatus): boolean {
+  return status === 'SCHEDULED';
 }
 
 /* --------------------------------------------------------------------------------- input */

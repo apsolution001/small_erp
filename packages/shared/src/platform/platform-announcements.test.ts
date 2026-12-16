@@ -1,9 +1,14 @@
 /**
- * Announcement contract rules: status from the dates, and the input schema (lengths, plain text,
- * audience, organizations de-duplicated / dropped for ALL, empty dates, end after start).
+ * Announcement contract rules: status from the dates, which ones can be deleted, and the input
+ * schema (lengths, plain text, audience, organizations de-duplicated / dropped for ALL, empty
+ * dates, end after start).
  */
 import { describe, expect, it } from 'vitest';
-import { announcementInputSchema, announcementStatus } from './platform-announcements.js';
+import {
+  announcementInputSchema,
+  announcementStatus,
+  canDeleteAnnouncement,
+} from './platform-announcements.js';
 
 const ORG_A = '7e8f9a0b-1c2d-4e3f-8a5b-6c7d8e9f0a1b';
 const ORG_B = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
@@ -38,6 +43,14 @@ describe('announcementStatus', () => {
     expect(announcementStatus({ startsAt: at('2026-12-15T00:00:00Z'), endsAt: now }, now)).toBe(
       'ENDED',
     );
+  });
+});
+
+describe('canDeleteAnnouncement', () => {
+  it('allows only a scheduled (never shown) announcement', () => {
+    expect(canDeleteAnnouncement('SCHEDULED')).toBe(true);
+    expect(canDeleteAnnouncement('ACTIVE')).toBe(false);
+    expect(canDeleteAnnouncement('ENDED')).toBe(false);
   });
 });
 

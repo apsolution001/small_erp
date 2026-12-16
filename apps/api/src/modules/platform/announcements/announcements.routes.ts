@@ -6,6 +6,7 @@
  *   POST /api/platform/announcements            create                 201
  *   GET  /api/platform/announcements/:id        detail (with the chosen organizations)
  *   PUT  /api/platform/announcements/:id        edit (refused once ended)
+ *   DELETE /api/platform/announcements/:id      delete a scheduled one 204 (refused once started)
  *   POST /api/platform/announcements/:id/end    end now (refused when scheduled or ended)
  */
 import { API_BASE_PATH } from '@erp/shared';
@@ -24,6 +25,7 @@ import {
 import { listAnnouncements } from './announcements.repo.js';
 import {
   createAnnouncement,
+  deleteAnnouncement,
   endAnnouncement,
   getAnnouncement,
   updateAnnouncement,
@@ -89,6 +91,15 @@ export const platformAnnouncementRoutes: FastifyPluginCallback<PlatformAdminRout
     },
     (request) =>
       updateAnnouncement(platformContext(request, clock), request.params.id, request.body),
+  );
+
+  routes.delete(
+    url(PLATFORM_ANNOUNCEMENT_ROUTES.detail),
+    { config: ACCESS, schema: { params: announcementParamsSchema } },
+    async (request, reply) => {
+      await deleteAnnouncement(platformContext(request, clock), request.params.id);
+      return reply.code(204).send();
+    },
   );
 
   routes.post(
