@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
+import { useAuthenticatedSession } from '@/core/auth/session-context';
 import { useAppForm } from '@/core/forms/app-form';
 import { applyServerFieldErrors } from '@/core/forms/field-errors';
 import { FormAlert } from '@/core/forms/FormAlert';
@@ -68,12 +69,13 @@ export function LeadEditPage() {
 /** Create + edit form. After saving, the lead's View page opens. */
 function LeadForm({ lead }: { lead: Lead | null }) {
   const navigate = useNavigate();
+  const session = useAuthenticatedSession();
   const create = leadApi.useCreate();
   const update = leadApi.useUpdate(lead?.id ?? '');
   const save = lead === null ? create : update;
   // Fixed at mount: later refetches of the record never overwrite typing.
   const [defaultValues] = useState<LeadFormValues>(() =>
-    lead === null ? emptyLeadValues() : toLeadFormValues(lead),
+    lead === null ? emptyLeadValues(session.user.id) : toLeadFormValues(lead),
   );
   const form = useAppForm({
     defaultValues,

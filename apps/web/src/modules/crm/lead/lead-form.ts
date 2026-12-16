@@ -24,8 +24,11 @@ export interface LeadFormValues {
   notes: string;
 }
 
-/** A new lead: status New (the contract's default), nothing else chosen. */
-export function emptyLeadValues(): LeadFormValues {
+/**
+ * A new lead: status New (the contract's default), assigned to the signed-in user who creates it
+ * (they can pick someone else or clear it); nothing else chosen.
+ */
+export function emptyLeadValues(currentUserId: string): LeadFormValues {
   return {
     personName: '',
     companyName: '',
@@ -33,7 +36,7 @@ export function emptyLeadValues(): LeadFormValues {
     email: '',
     source: '',
     status: 'NEW',
-    assignedToId: '',
+    assignedToId: currentUserId,
     notes: '',
   };
 }

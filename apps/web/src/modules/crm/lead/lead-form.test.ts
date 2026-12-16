@@ -23,11 +23,18 @@ const LEAD: Lead = {
   updatedAt: '2026-12-09T10:00:00.000Z',
 };
 
+const CREATOR_ID = '7d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6';
+
 describe('lead form values', () => {
-  it('starts a new lead as New, with no source and nobody assigned', () => {
-    const values = emptyLeadValues();
+  it('starts a new lead as New, with no source, assigned to the user who creates it', () => {
+    const values = emptyLeadValues(CREATOR_ID);
     expect(values.status).toBe('NEW');
     expect(values.source).toBe('');
+    expect(toLeadRequest(values).assignedToId).toBe(CREATOR_ID);
+  });
+
+  it('sends nobody assigned when the creator clears Assigned to', () => {
+    const values = { ...emptyLeadValues(CREATOR_ID), assignedToId: '' };
     expect(toLeadRequest(values).assignedToId).toBeNull();
   });
 
@@ -47,7 +54,9 @@ describe('lead form values', () => {
   });
 
   it('sends a source not yet chosen as typed, for the backend to refuse', () => {
-    expect(leadInputSchema.safeParse(toLeadRequest(emptyLeadValues())).success).toBe(false);
+    expect(leadInputSchema.safeParse(toLeadRequest(emptyLeadValues(CREATOR_ID))).success).toBe(
+      false,
+    );
   });
 });
 
