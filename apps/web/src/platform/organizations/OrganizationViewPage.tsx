@@ -4,11 +4,11 @@ import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
+import { SubscriptionStatusBadge } from '../components/SubscriptionStatusBadge';
 import { PLATFORM_PATHS } from '../platform-paths';
 import { OrganizationActions } from './components/OrganizationActions';
 import { OrganizationAuditCard } from './components/OrganizationAuditCard';
 import { OrganizationPaymentsCard } from './components/OrganizationPaymentsCard';
-import { OrganizationStatusBadge } from './components/OrganizationStatusBadge';
 import { OrganizationUsersCard } from './components/OrganizationUsersCard';
 import { RecordCountsCard } from './components/RecordCountsCard';
 import { SubscriptionSummaryCard } from './components/SubscriptionSummaryCard';
@@ -40,12 +40,7 @@ export function OrganizationViewPage() {
       <PageHeader
         title={organization.name}
         description={`Signed up ${formatDateTime(organization.createdAt)}`}
-        badges={
-          <OrganizationStatusBadge
-            status={detail.subscription.status}
-            trialKind={detail.trialKind}
-          />
-        }
+        badges={<SubscriptionStatusBadge status={detail.subscription.status} />}
         actions={<OrganizationActions detail={detail} />}
       />
       <div className="grid gap-4 lg:grid-cols-2">
@@ -66,7 +61,7 @@ export function OrganizationViewPage() {
             </DetailList>
           </CardContent>
         </Card>
-        <SubscriptionSummaryCard subscription={detail.subscription} trialKind={detail.trialKind} />
+        <SubscriptionSummaryCard subscription={detail.subscription} />
       </div>
       <OrganizationUsersCard users={detail.users} />
       <RecordCountsCard counts={detail.recordCounts} />

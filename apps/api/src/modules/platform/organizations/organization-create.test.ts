@@ -3,10 +3,12 @@
  * - create: same set-up as sign-up (roles, prefixes, Admin), FREE period with the given end and
  *   seats, no payment or receipt, a temporary password returned once (hash stored, must change at
  *   first login), the sign-up's 409 `email_taken`, a platform audit row without the password;
- * - the free period ends unpaid → read-only at once (no grace), like a trial;
+ * - its status is `free` (its own status, owner 2026-12-16) with full access;
+ * - the free period ends unpaid → `expired`, read-only at once (no grace), like a trial;
  * - a payment during the free period starts a paid period on its received date (trial rule);
- * - extend: trial and free only (paid / grace / expired / suspended refused), later day only,
- *   reason in the platform audit;
+ * - extend: a running trial or free period, and also one that ended for an organization that never
+ *   paid (the new day must then be after today; full access again); paid / grace /
+ *   expired-after-paid / suspended refused; later day only, reason in the platform audit;
  * - change seats: any number during a free period; a sign-up trial keeps the old rule.
  */
 import {
@@ -20,6 +22,7 @@ import {
   platformAuditListResponseSchema,
   platformPaymentQuoteSchema,
   sessionResponseSchema,
+  subscriptionPaymentSchema,
   trialEndsOn,
   type OrganizationCreateResult,
 } from '@erp/shared';
@@ -132,8 +135,9 @@ describe.skipIf(testDatabaseUrl() === null)(
         expect(created.adminEmail).toBe(email);
         expect(created.temporaryPassword).toMatch(/^[A-Za-z2-9]{5}(-[A-Za-z2-9]{5}){3}$/);
         expect(created.subscription).toMatchObject({
-          status: 'trial',
+          status: 'free',
           access: 'full',
+          trialKind: 'FREE',
           trialEndsOn: addDaysIso(today, 30),
           paidUntil: null,
           seats: 5,
@@ -173,7 +177,7 @@ describe.skipIf(testDatabaseUrl() === null)(
         const detail = organizationDetailSchema.parse(
           (await team.browser.get(`${ORGS}/${created.organizationId}`)).json(),
         );
-        expect(detail.trialKind).toBe('FREE');
+        expect(detail.subscription).toMatchObject({ status: 'free', trialKind: 'FREE' });
         expect(detail.organization.name).toBe('Free Test Traders');
         expect(detail.users).toEqual([
           expect.objectContaining({ email, roleName: 'Admin', isActive: true }),
@@ -182,7 +186,7 @@ describe.skipIf(testDatabaseUrl() === null)(
           (await team.browser.get(`${ORGS}?q=Free%20Test%20Traders&pageSize=100`)).json(),
         );
         expect(list.items.find((row) => row.id === created.organizationId)).toMatchObject({
-          status: 'trial',
+          status: 'free',
           trialKind: 'FREE',
           seats: 5,
         });
@@ -198,6 +202,11 @@ describe.skipIf(testDatabaseUrl() === null)(
         const session = sessionResponseSchema.parse(login.json());
         expect(session.user.mustChangePassword).toBe(true);
         expect(session.company.id).toBe(created.organizationId);
+        expect(session.subscription).toMatchObject({
+          status: 'free',
+          access: 'full',
+          trialKind: 'FREE',
+        });
         // Until the password is changed, the app refuses everything else.
         const blocked = await browser.get('/api/masters/customers');
         expect(blocked.statusCode).toBe(403);
@@ -266,14 +275,40 @@ describe.skipIf(testDatabaseUrl() === null)(
       expect((await new Browser(app).post(ORGS, createBody())).statusCode).toBe(401);
     });
 
-    it('the free period ends unpaid → read-only at once (no grace)', async () => {
+    it('is free (full access) on its last day and expired (read-only, no grace) the day after', async () => {
       const created = await createOk();
+      await setFacts(created.organizationId, { trialEndsOn: today });
+      const lastDay = organizationDetailSchema.parse(
+        (await team.browser.get(`${ORGS}/${created.organizationId}`)).json(),
+      );
+      expect(lastDay.subscription).toMatchObject({ status: 'free', access: 'full' });
       await setFacts(created.organizationId, { trialEndsOn: addDaysIso(today, -1) });
       const detail = organizationDetailSchema.parse(
         (await team.browser.get(`${ORGS}/${created.organizationId}`)).json(),
       );
-      expect(detail.subscription).toMatchObject({ status: 'expired', access: 'read_only' });
-      expect(detail.trialKind).toBe('FREE');
+      expect(detail.subscription).toMatchObject({
+        status: 'expired',
+        access: 'read_only',
+        trialKind: 'FREE',
+        graceEndsOn: null,
+      });
+      const expired = organizationListResponseSchema.parse(
+        (await team.browser.get(`${ORGS}?status=expired&pageSize=100`)).json(),
+      );
+      expect(expired.items.map((row) => row.id)).toContain(created.organizationId);
+    });
+
+    it('the organizations list filters free organizations by the free status', async () => {
+      const created = await createOk();
+      const free = organizationListResponseSchema.parse(
+        (await team.browser.get(`${ORGS}?status=free&pageSize=100`)).json(),
+      );
+      expect(free.items.map((row) => row.id)).toContain(created.organizationId);
+      expect(free.items.every((row) => row.status === 'free')).toBe(true);
+      const trials = organizationListResponseSchema.parse(
+        (await team.browser.get(`${ORGS}?status=trial&pageSize=100`)).json(),
+      );
+      expect(trials.items.map((row) => row.id)).not.toContain(created.organizationId);
     });
 
     it('a payment during the free period starts a paid period on its received date (trial rule)', async () => {
@@ -296,7 +331,12 @@ describe.skipIf(testDatabaseUrl() === null)(
       const detail = organizationDetailSchema.parse(
         (await team.browser.get(`${ORGS}/${created.organizationId}`)).json(),
       );
-      expect(detail.subscription).toMatchObject({ status: 'active', paidUntil: q.periodTo });
+      // A paid period beats the free period (whose last day is still 30 days ahead).
+      expect(detail.subscription).toMatchObject({
+        status: 'active',
+        paidUntil: q.periodTo,
+        trialKind: 'FREE',
+      });
     });
 
     describe('extend', () => {
@@ -311,13 +351,14 @@ describe.skipIf(testDatabaseUrl() === null)(
         });
         expect(response.statusCode, response.body).toBe(200);
         expect(companySubscriptionSchema.parse(response.json())).toMatchObject({
-          status: 'trial',
+          status: 'free',
           trialEndsOn: until,
         });
         const rows = await auditRows(created.organizationId, 'platform.organization.extend');
         expect(rows[0]?.changes).toMatchObject({
           trialEndsOn: { from: addDaysIso(today, 30), to: until },
           trialKind: { to: 'FREE' },
+          status: { from: 'free', to: 'free' },
           reason: { to: 'Customer asked for more time' },
         });
         const trail = platformAuditListResponseSchema.parse(
@@ -338,7 +379,102 @@ describe.skipIf(testDatabaseUrl() === null)(
           reason: 'Demo next week',
         });
         expect(response.statusCode, response.body).toBe(200);
-        expect(companySubscriptionSchema.parse(response.json()).trialEndsOn).toBe(until);
+        expect(companySubscriptionSchema.parse(response.json())).toMatchObject({
+          status: 'trial',
+          trialEndsOn: until,
+        });
+      });
+
+      it('extends an expired free period that was never paid: full access again until the new day', async () => {
+        const created = await createOk();
+        const ended = addDaysIso(today, -5);
+        await setFacts(created.organizationId, { trialEndsOn: ended });
+        const until = addDaysIso(today, 14);
+        const response = await team.browser.post(extendUrl(created.organizationId), {
+          until,
+          reason: 'Paying next week',
+        });
+        expect(response.statusCode, response.body).toBe(200);
+        expect(companySubscriptionSchema.parse(response.json())).toMatchObject({
+          status: 'free',
+          access: 'full',
+          trialEndsOn: until,
+          paidUntil: null,
+        });
+        const rows = await auditRows(created.organizationId, 'platform.organization.extend');
+        expect(rows[0]?.changes).toMatchObject({
+          trialEndsOn: { from: ended, to: until },
+          status: { from: 'expired', to: 'free' },
+        });
+      });
+
+      it('extends an expired sign-up trial that was never paid', async () => {
+        const browser = new Browser(app);
+        const { session } = await signUpCompany(browser);
+        const id = session.company.id;
+        await setFacts(id, { trialEndsOn: addDaysIso(today, -1) });
+        const until = addDaysIso(today, 7);
+        const response = await team.browser.post(extendUrl(id), { until, reason: 'Late start' });
+        expect(response.statusCode, response.body).toBe(200);
+        expect(companySubscriptionSchema.parse(response.json())).toMatchObject({
+          status: 'trial',
+          access: 'full',
+          trialEndsOn: until,
+        });
+      });
+
+      it('after expiry the new day must be after today (India), not only after the old last day', async () => {
+        const created = await createOk();
+        await setFacts(created.organizationId, { trialEndsOn: addDaysIso(today, -5) });
+        for (const until of [addDaysIso(today, -2), today]) {
+          const response = await team.browser.post(extendUrl(created.organizationId), {
+            until,
+            reason: 'x',
+          });
+          expect(response.statusCode, until).toBe(400);
+          expect(JSON.stringify(errorOf(response).details)).toContain(
+            `Choose a day after today (${today}).`,
+          );
+        }
+        const tomorrow = await team.browser.post(extendUrl(created.organizationId), {
+          until: addDaysIso(today, 1),
+          reason: 'One more day',
+        });
+        expect(tomorrow.statusCode, tomorrow.body).toBe(200);
+      });
+
+      it('a cancelled payment does not count: the organization still never paid', async () => {
+        const created = await createOk({ seats: 1 });
+        const quoted = await team.browser.get(
+          `${ORGS}/${created.organizationId}/payments/quote?kind=SUBSCRIPTION&seats=1&months=1`,
+        );
+        expect(quoted.statusCode, quoted.body).toBe(200);
+        const q = platformPaymentQuoteSchema.parse(quoted.json());
+        const paid = await team.browser.post(`${ORGS}/${created.organizationId}/payments`, {
+          kind: 'SUBSCRIPTION',
+          seats: 1,
+          months: 1,
+          amount: q.amount,
+          receivedOn: today,
+          mode: 'CASH',
+        });
+        expect(paid.statusCode, paid.body).toBe(201);
+        const payment = subscriptionPaymentSchema.parse(paid.json());
+        const cancelled = await team.browser.post(
+          `${ORGS}/${created.organizationId}/payments/${payment.id}/cancel`,
+          { reason: 'Entered for the wrong organization' },
+        );
+        expect(cancelled.statusCode, cancelled.body).toBe(200);
+        await setFacts(created.organizationId, { trialEndsOn: addDaysIso(today, -1) });
+        const response = await team.browser.post(extendUrl(created.organizationId), {
+          until: addDaysIso(today, 10),
+          reason: 'Never really paid',
+        });
+        expect(response.statusCode, response.body).toBe(200);
+        expect(companySubscriptionSchema.parse(response.json())).toMatchObject({
+          status: 'free',
+          paidUntil: null,
+        });
       });
 
       it('refuses a day that is not after the current last day, and a missing reason', async () => {
@@ -372,7 +508,15 @@ describe.skipIf(testDatabaseUrl() === null)(
             trialEndsOn: addDaysIso(today, -60),
           },
         ],
-        ['expired', { trialEndsOn: addDaysIso(today, -1) }],
+        [
+          'expired-after-paid',
+          {
+            // Paid period and its 7 grace days are over; the organization DID pay once.
+            paidUntil: addDaysIso(today, -10),
+            billingAnchorDay: 1,
+            trialEndsOn: addDaysIso(today, -60),
+          },
+        ],
       ] as const)('refuses a %s organization with 409 not_allowed', async (_status, values) => {
         const created = await createOk();
         await setFacts(created.organizationId, values);
@@ -382,6 +526,9 @@ describe.skipIf(testDatabaseUrl() === null)(
         });
         expect(response.statusCode).toBe(409);
         expect(errorOf(response).code).toBe('not_allowed');
+        expect(
+          (await auditRows(created.organizationId, 'platform.organization.extend')).length,
+        ).toBe(0);
       });
 
       it('refuses a suspended organization', async () => {
@@ -428,6 +575,26 @@ describe.skipIf(testDatabaseUrl() === null)(
         const response = await team.browser.post(seatsUrl(session.company.id), { seats: 3 });
         expect(response.statusCode).toBe(409);
         expect(errorOf(response).code).toBe('not_allowed');
+      });
+
+      it('a free organization that paid is active, not free: more users cost an Extra users payment', async () => {
+        const created = await createOk({ seats: 3 });
+        const quoted = await team.browser.get(
+          `${ORGS}/${created.organizationId}/payments/quote?kind=SUBSCRIPTION&seats=3&months=1`,
+        );
+        const q = platformPaymentQuoteSchema.parse(quoted.json());
+        const paid = await team.browser.post(`${ORGS}/${created.organizationId}/payments`, {
+          kind: 'SUBSCRIPTION',
+          seats: 3,
+          months: 1,
+          amount: q.amount,
+          receivedOn: today,
+          mode: 'UPI',
+        });
+        expect(paid.statusCode, paid.body).toBe(201);
+        const response = await team.browser.post(seatsUrl(created.organizationId), { seats: 12 });
+        expect(response.statusCode).toBe(409);
+        expect(errorOf(response).message).toContain('Extra users payment');
       });
 
       it('a free organization whose period ended is no longer free: the old rule applies', async () => {

@@ -54,17 +54,21 @@ export async function receivedBetween(
   return { amount: row?.amount ?? '0.00', payments: row?.payments ?? 0 };
 }
 
-/** Paid periods ending in the window or in grace, and trials ending in the window. */
+/**
+ * Paid periods ending in the window or in grace, sign-up trials ending in the window, and free
+ * periods ending in the window.
+ */
 export async function countDue(
   db: Db,
   day: StatusDay,
-): Promise<{ payments: number; trials: number }> {
+): Promise<{ payments: number; trials: number; free: number }> {
   const paymentsDue = or(dueCondition(day, 'active'), dueCondition(day, 'grace'));
   const [row] = await db
     .select({
       payments: sql<number>`(count(*) filter (where ${paymentsDue}))::int`,
       trials: sql<number>`(count(*) filter (where ${dueCondition(day, 'trial')}))::int`,
+      free: sql<number>`(count(*) filter (where ${dueCondition(day, 'free')}))::int`,
     })
     .from(companySubscriptions);
-  return { payments: row?.payments ?? 0, trials: row?.trials ?? 0 };
+  return { payments: row?.payments ?? 0, trials: row?.trials ?? 0, free: row?.free ?? 0 };
 }

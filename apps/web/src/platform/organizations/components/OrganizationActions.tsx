@@ -1,4 +1,4 @@
-import type { OrganizationDetail } from '@erp/shared';
+import { canExtendUnpaidPeriod, type OrganizationDetail } from '@erp/shared';
 import { Ban, IndianRupee, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -10,13 +10,13 @@ import { ChangeSeatsDialog } from './ChangeSeatsDialog';
 import { ExtendPeriodDialog } from './ExtendPeriodDialog';
 
 /**
- * Header actions of one organization: Record payment, Change seats, Extend (only while a sign-up
- * trial or a free period runs, owner 2026-12-16), and Suspend (with a reason) or Unsuspend.
- * Suspended = nobody in the organization can log in (owner 2026-12-15).
+ * Header actions of one organization: Record payment, Change seats, Extend (while a sign-up trial
+ * or a free period runs, or after it ended for an organization that never paid: the shared
+ * `canExtendUnpaidPeriod`, the same rule the API applies; owner 2026-12-16), and Suspend (with a
+ * reason) or Unsuspend. Suspended = nobody in the organization can log in (owner 2026-12-15).
  */
 export function OrganizationActions({ detail }: { detail: OrganizationDetail }) {
-  const { organization, subscription, trialKind } = detail;
-  const inTrial = subscription.status === 'trial';
+  const { organization, subscription } = detail;
   const suspend = useSuspendOrganization(organization.id);
   const unsuspend = useUnsuspendOrganization(organization.id);
 
@@ -31,12 +31,12 @@ export function OrganizationActions({ detail }: { detail: OrganizationDetail }) 
       <ChangeSeatsDialog
         organizationId={organization.id}
         seats={subscription.seats}
-        inFreePeriod={inTrial && trialKind === 'FREE'}
+        inFreePeriod={subscription.status === 'free'}
       />
-      {inTrial && (
+      {canExtendUnpaidPeriod(subscription) && (
         <ExtendPeriodDialog
           organizationId={organization.id}
-          trialKind={trialKind}
+          trialKind={subscription.trialKind}
           endsOn={subscription.trialEndsOn}
         />
       )}

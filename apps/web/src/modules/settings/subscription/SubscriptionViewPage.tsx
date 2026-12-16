@@ -1,7 +1,9 @@
 import {
+  isUnpaidPeriod,
   SUBSCRIPTION_STATUSES,
   SUBSCRIPTION_PAYMENT_MODES,
   SUBSCRIPTION_PAYMENT_STATUSES,
+  type SubscriptionStatus,
 } from '@erp/shared';
 import {
   Table,
@@ -24,9 +26,12 @@ import { useSubscription } from './subscription.api';
 /**
  * Status badge styling based on subscription status.
  */
-function statusBadgeVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
+function statusBadgeVariant(
+  status: SubscriptionStatus,
+): 'default' | 'secondary' | 'outline' | 'destructive' {
   switch (status) {
     case 'trial':
+    case 'free':
       return 'secondary';
     case 'active':
       return 'default';
@@ -35,8 +40,6 @@ function statusBadgeVariant(status: string): 'default' | 'secondary' | 'outline'
     case 'expired':
     case 'suspended':
       return 'destructive';
-    default:
-      return 'outline';
   }
 }
 
@@ -70,7 +73,8 @@ export function SubscriptionViewPage() {
               <Badge variant={statusBadgeVariant(subscription.status)}>{statusLabel}</Badge>
             </DetailItem>
             <DetailItem label="Users">
-              {subscription.seatsUsed} of {subscription.seats} paid
+              {subscription.seatsUsed} of {subscription.seats}{' '}
+              {isUnpaidPeriod(subscription.status) ? 'allowed' : 'paid'}
             </DetailItem>
             <DetailItem label="Price">
               ₹{formatAmount(String(subscription.monthlyPrice))} per month
@@ -87,6 +91,11 @@ export function SubscriptionViewPage() {
           <DetailList>
             {subscription.status === 'trial' && (
               <DetailItem label="Free trial ends on">
+                {formatDate(subscription.trialEndsOn)}
+              </DetailItem>
+            )}
+            {subscription.status === 'free' && (
+              <DetailItem label="Free plan until">
                 {formatDate(subscription.trialEndsOn)}
               </DetailItem>
             )}

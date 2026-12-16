@@ -7,7 +7,8 @@
  *
  *   suspended  suspended_at is set
  *   active     today <= paid_until
- *   trial      today <= trial_ends_on
+ *   free       today <= trial_ends_on and trial_kind = 'FREE'
+ *   trial      today <= trial_ends_on (trial_kind 'TRIAL', the only other value its CHECK allows)
  *   grace      today <= paid_until + GRACE_DAYS   (i.e. paid_until >= today - GRACE_DAYS)
  *   expired    everything else
  *
@@ -38,6 +39,7 @@ export function statusCase(day: StatusDay): SQL<SubscriptionStatus> {
   return sql<SubscriptionStatus>`(case
     when ${cs.suspendedAt} is not null then 'suspended'
     when ${cs.paidUntil} >= ${day.today}::date then 'active'
+    when ${cs.trialEndsOn} >= ${day.today}::date and ${cs.trialKind} = 'FREE' then 'free'
     when ${cs.trialEndsOn} >= ${day.today}::date then 'trial'
     when ${cs.paidUntil} >= ${day.graceFrom}::date then 'grace'
     else 'expired'

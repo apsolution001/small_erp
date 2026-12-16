@@ -4,7 +4,8 @@
  * - organizations by status: every status listed, 0 when none;
  * - paying seats: seats of organizations in `active` or `grace` (a paid period, or its grace);
  * - money this month: POSTED payments received in the current India calendar month;
- * - due in 7 days / trials ending in 7 days: the due list's own windows (due/due-window.ts).
+ * - due in 7 days / trials ending / free periods ending in 7 days: the due list's own windows
+ *   (due/due-window.ts).
  */
 import {
   daysInMonth,
@@ -55,5 +56,6 @@ export async function getDashboard(ctx: PlatformServiceContext): Promise<Platfor
     moneyThisMonth: { month: month.month, amount: money.amount, payments: money.payments },
     dueInSevenDays: due.payments,
     trialsEndingInSevenDays: due.trials,
+    freeEndingInSevenDays: due.free,
   };
 }

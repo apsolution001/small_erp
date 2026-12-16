@@ -5,7 +5,8 @@
  *
  * - `company_subscriptions`: ONE row per company (created with the company at sign-up, or by the
  *   team's "Create organization" with a FREE period, owner 2026-12-16). It stores
- *   facts (dates, seats, the suspension flag); the status trial / active / grace / expired is
+ *   facts (dates, trial kind, seats, the suspension flag); the status trial / free / active /
+ *   grace / expired is
  *   DERIVED from them by `subscriptionStatus()` in `@erp/shared` and never stored, so it can never
  *   go stale. `suspended` is the one stored status (set by hand).
  * - `subscription_payments`: every payment received, numbered `SUB-MMYY-NNNN` from a platform
@@ -57,9 +58,10 @@ export const companySubscriptions = pgTable(
     /**
      * What the unpaid period is (owner 2026-12-16): TRIAL = the self sign-up trial (1 user, 14 days);
      * FREE = an organization the Cipherverse team created from the panel (free test / early customer)
-     * with its own end date and seats. Both follow the SAME status rule (`trial`: full access until
-     * `trialEndsOn`, then read-only at once, no grace) and the same first-payment rule; FREE only
-     * changes what the team may do (seats without a payment) and what the panel shows.
+     * with its own end date and seats. It decides the derived status of the running period
+     * (TRIAL → `trial`, FREE → `free`, owner 2026-12-16); both behave the same way (full access
+     * until `trialEndsOn`, then `expired`: read-only at once, no grace) and follow the same
+     * first-payment rule. FREE also changes what the team may do (seats without a payment).
      */
     trialKind: text('trial_kind').notNull().default('TRIAL'),
     /** Last paid day (inclusive). Null = never paid. */

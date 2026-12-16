@@ -97,6 +97,7 @@ describe('checkAccess (session, then password-change rule, then permission)', ()
       status: 'trial',
       access: 'full',
       trialEndsOn: '2026-12-28',
+      trialKind: 'TRIAL',
       paidUntil: null,
       graceEndsOn: null,
       billingAnchorDay: null,

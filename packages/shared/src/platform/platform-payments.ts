@@ -120,12 +120,12 @@ export const platformPaymentQuoteSchema = z.object({
 export type PlatformPaymentQuote = z.infer<typeof platformPaymentQuoteSchema>;
 
 /** Statuses that can be on the due list. */
-export const dueStatusSchema = z.enum(['trial', 'active', 'grace']);
+export const dueStatusSchema = z.enum(['trial', 'free', 'active', 'grace']);
 
 /**
- * Whom to follow up: trials ending in the next 7 days, paid periods ending in the next 7 days and
- * organizations in grace (overdue). Suspended organizations are never listed. Without `sort`: the
- * soonest `dueOn` first.
+ * Whom to follow up: trials and free periods ending in the next 7 days, paid periods ending in the
+ * next 7 days and organizations in grace (overdue). Suspended organizations are never listed.
+ * Without `sort`: the soonest `dueOn` first.
  */
 export const platformDueListQuerySchema = pageQuerySchema(['dueOn', 'name']).extend({
   status: dueStatusSchema.optional(),
@@ -143,9 +143,9 @@ export const platformDueRowSchema = z.object({
   seats: z.int().min(1),
   /** Whole rupees per month for `seats`. */
   monthlyPrice: z.int().nonnegative(),
-  /** Last day covered: `trialEndsOn` for a trial, else `paidUntil`. */
+  /** Last day covered: `trialEndsOn` for a trial or free period, else `paidUntil`. */
   dueOn: z.iso.date(),
-  /** Last day of grace; null for a trial (a trial has no grace). */
+  /** Last day of grace; null for a trial or free period (an unpaid period has no grace). */
   graceEndsOn: z.iso.date().nullable(),
   /** The organization's own contact details, to follow up. */
   phone: z.string().nullable(),

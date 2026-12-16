@@ -1,7 +1,8 @@
 /**
- * `planSeatChange` (pure): during a FREE period the team may set any other number of users
- * (owner 2026-12-16); outside it the old rule stays (only more users at the same monthly price in a
- * running paid period).
+ * `planSeatChange` (pure): during a FREE period (status `free`; the service passes
+ * `inFreePeriod` = status is `free`) the team may set any other number of users (owner
+ * 2026-12-16); outside it the old rule stays (only more users at the same monthly price in a
+ * running paid period), including for a free organization that has paid or whose period ended.
  */
 import { describe, expect, it } from 'vitest';
 import { isAppError } from '../../../core/http/app-error.js';

@@ -18,10 +18,11 @@
  * free test or an early customer, with a "free until" date and a number of seats, and NO payment
  * or receipt. Its first user is the Admin, with a temporary password the API returns ONCE and the
  * user must change at the first login. The free period is the same unpaid period as the sign-up
- * trial (`trialKind` FREE instead of TRIAL; status `trial`, full access until `trialEndsOn`, then
- * read-only at once, no grace); a payment starts a normal paid period exactly like after a trial.
- * `POST …/extend` moves the end of a trial or a free period (reason required); it is refused for
- * any other status.
+ * trial (`trialKind` FREE instead of TRIAL), with its own status `free`: full access until
+ * `trialEndsOn`, then `expired` (read-only at once, no grace); a payment starts a normal paid period
+ * exactly like after a trial. `POST …/extend` moves the end of a trial or a free period (reason
+ * required), also after it ended as long as the organization never paid
+ * (`canExtendUnpaidPeriod`); it is refused for any other status.
  *
  * Payments, the quote, the due list and receipts: `platform-payments.ts`; the dashboard:
  * `platform-dashboard.ts`; the login audit: `platform-login-audit.ts` (all re-exported below, so
@@ -44,7 +45,10 @@ import {
   seatsSchema,
   subscriptionPaymentSchema,
 } from '../billing/subscription.js';
-import { subscriptionStatusSchema } from '../billing/subscription-status.js';
+import {
+  organizationTrialKindSchema,
+  subscriptionStatusSchema,
+} from '../billing/subscription-status.js';
 import { PLATFORM_BASE_PATH } from './platform-auth.js';
 
 export * from './platform-payments.js';
@@ -70,17 +74,6 @@ export const PLATFORM_ORGANIZATION_ROUTES = {
 
 /** `:id` of every organization route. */
 export const organizationParamsSchema = z.object({ id: z.uuid() });
-
-/**
- * What an organization's unpaid period is (stored `company_subscriptions.trial_kind`): the self
- * sign-up trial, or a free period given by the team when it created the organization.
- */
-export const ORGANIZATION_TRIAL_KINDS = {
-  TRIAL: 'Sign-up trial',
-  FREE: 'Free',
-} as const;
-export type OrganizationTrialKind = keyof typeof ORGANIZATION_TRIAL_KINDS;
-export const organizationTrialKindSchema = z.enum(['TRIAL', 'FREE']);
 
 export const organizationListQuerySchema = pageQuerySchema([
   'name',
@@ -151,9 +144,8 @@ export const organizationDetailSchema = z.object({
     email: z.string().nullable(),
     createdAt: z.iso.datetime({ offset: true }),
   }),
+  /** Its `trialKind` says whether the unpaid period is the sign-up trial or a free period. */
   subscription: companySubscriptionSchema,
-  /** TRIAL (sign-up) or FREE (created by the team): what `subscription.trialEndsOn` ends. */
-  trialKind: organizationTrialKindSchema,
   /** Every user of the organization, by name. */
   users: z.array(organizationUserSchema),
   recordCounts: z.array(organizationRecordCountSchema),
@@ -205,8 +197,10 @@ export const organizationCreateResultSchema = z.object({
 export type OrganizationCreateResult = z.infer<typeof organizationCreateResultSchema>;
 
 /**
- * Move the end of a trial or a free period to a later day (owner 2026-12-16), with a reason. The
- * screen may offer "+ N days"; the API takes the resulting date, so there is one rule to check.
+ * Move the end of a trial or a free period to a later day (owner 2026-12-16), with a reason. Also
+ * allowed after the period ended for an organization that never paid (`canExtendUnpaidPeriod`):
+ * the new last day must then be after today (India), which only the API knows. The screen may
+ * offer "+ N days"; the API takes the resulting date, so there is one rule to check.
  */
 export const organizationExtendInputSchema = z.object({
   until: requiredDateSchema,

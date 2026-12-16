@@ -7,12 +7,12 @@ import type { CompanySubscription } from '@erp/shared';
 import { usePermission } from '../permissions/use-permission';
 
 /**
- * Days remaining in trial before showing the banner (3 = show if 3 or fewer days left).
+ * Days left in a trial or free period before the banner shows (3 = show if 3 or fewer days left).
  */
 const TRIAL_WARNING_DAYS = 3;
 
 /**
- * Returns the number of days remaining in the trial period.
+ * Returns the number of days left in the trial / free period, today and the last day included.
  */
 function daysRemainingInTrial(trialEndsOn: string): number {
   const today = indiaToday(new Date());
@@ -29,12 +29,17 @@ interface SubscriptionBannerProps {
 
 /**
  * Subscription status banner shown at the top of AppLayout content when needed.
- * - Trial: shown only in the last 3 days before the free trial ends.
+ * - Trial: shown only in the last 3 days before the free trial ends ("Free trial ends on …").
+ * - Free (a free period given by Cipherverse, owner 2026-12-16): the same rule and wording style,
+ *   "Free plan ends on …" in its last 3 days.
  * - Grace: shown when payment is due but the organization still has access.
- * - Expired: shown when the organization has no active subscription and is in read-only mode.
+ * - Expired: shown when the organization has no active subscription and is in read-only mode
+ *   (after grace, or after a trial / free period that was never paid).
  * - Active/none: nothing is shown.
  *
- * The banner links to `/settings/subscription` only if the user can view company settings.
+ * The status is worked out again from the session's facts with the real clock, so a tab left open
+ * across India midnight shows the right banner. The banner links to `/settings/subscription` only
+ * if the user can view company settings.
  */
 export function SubscriptionBanner({ subscription }: SubscriptionBannerProps): React.ReactNode {
   const canViewSettings = usePermission('masters.company.view');
@@ -44,76 +49,75 @@ export function SubscriptionBanner({ subscription }: SubscriptionBannerProps): R
   const currentStatus = subscriptionStatus({
     now: new Date(),
     trialEndsOn: subscription.trialEndsOn,
+    trialKind: subscription.trialKind,
     paidUntil: subscription.paidUntil,
     suspended: subscription.status === 'suspended',
   });
 
-  // Trial warning: show only in the last TRIAL_WARNING_DAYS days
-  if (currentStatus === 'trial') {
+  // Trial / free period warning: show only in the last TRIAL_WARNING_DAYS days.
+  if (currentStatus === 'trial' || currentStatus === 'free') {
     const daysLeft = daysRemainingInTrial(subscription.trialEndsOn);
     if (daysLeft > TRIAL_WARNING_DAYS) return null;
-
-    const message = `Free trial ends on ${formatDate(subscription.trialEndsOn)}`;
+    const period = currentStatus === 'free' ? 'Free plan' : 'Free trial';
     return (
-      <Alert>
-        <AlertCircle className="h-4 w-4" />
-        <AlertDescription className="flex items-center gap-2">
-          {message}
-          {canViewSettings && (
-            <>
-              <span>·</span>
-              <Link to="/settings/subscription" className="underline hover:no-underline">
-                View subscription
-              </Link>
-            </>
-          )}
-        </AlertDescription>
-      </Alert>
+      <BannerAlert
+        tone="info"
+        message={`${period} ends on ${formatDate(subscription.trialEndsOn)}`}
+        canViewSettings={canViewSettings}
+      />
     );
   }
 
   // Grace period: payment due but still has access
   if (currentStatus === 'grace' && subscription.graceEndsOn) {
-    const message = `Payment due. The app becomes read-only on ${formatDate(subscription.graceEndsOn)}`;
     return (
-      <Alert variant="destructive">
-        <AlertTriangle className="h-4 w-4" />
-        <AlertDescription className="flex items-center gap-2">
-          {message}
-          {canViewSettings && (
-            <>
-              <span>·</span>
-              <Link to="/settings/subscription" className="underline hover:no-underline">
-                View subscription
-              </Link>
-            </>
-          )}
-        </AlertDescription>
-      </Alert>
+      <BannerAlert
+        tone="warning"
+        message={`Payment due. The app becomes read-only on ${formatDate(subscription.graceEndsOn)}`}
+        canViewSettings={canViewSettings}
+      />
     );
   }
 
   // Expired: no longer has access
   if (currentStatus === 'expired') {
-    const message =
-      'Subscription expired. The app is read-only: you can view and export, but not create or post. Contact Cipherverse to renew.';
     return (
-      <Alert variant="destructive">
-        <AlertTriangle className="h-4 w-4" />
-        <AlertDescription className="flex items-center gap-2">
-          {message}
-          {canViewSettings && (
-            <>
-              <span>·</span>
-              <Link to="/settings/subscription" className="underline hover:no-underline">
-                View subscription
-              </Link>
-            </>
-          )}
-        </AlertDescription>
-      </Alert>
+      <BannerAlert
+        tone="warning"
+        message="Subscription expired. The app is read-only: you can view and export, but not create or post. Contact Cipherverse to renew."
+        canViewSettings={canViewSettings}
+      />
     );
   }
 
   return null;
+}
+
+/** One banner: the message and, for users who may see company settings, the subscription link. */
+function BannerAlert({
+  tone,
+  message,
+  canViewSettings,
+}: {
+  tone: 'info' | 'warning';
+  message: string;
+  canViewSettings: boolean;
+}) {
+  const Icon = tone === 'info' ? AlertCircle : AlertTriangle;
+  return (
+    <Alert variant={tone === 'info' ? 'default' : 'destructive'}>
+      <Icon className="h-4 w-4" />
+      <AlertDescription className="flex items-center gap-2">
+        {message}
+        {canViewSettings && (
+          <>
+            <span>·</span>
+            <Link to="/settings/subscription" className="underline hover:no-underline">
+              View subscription
+            </Link>
+          </>
+        )}
+      </AlertDescription>
+    </Alert>
+  );
 }

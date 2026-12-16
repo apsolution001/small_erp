@@ -11,7 +11,7 @@ import { DocumentStatusFilter } from '@/components/document/DocumentListFilters'
 import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PLATFORM_PATHS } from '../platform-paths';
-import { OrganizationStatusBadge } from './components/OrganizationStatusBadge';
+import { SubscriptionStatusBadge } from '../components/SubscriptionStatusBadge';
 import { ORGANIZATION_LIST, useOrganizations } from './organizations.api';
 
 const column = dataTableColumnHelper<OrganizationListRow>();
@@ -25,9 +25,7 @@ const COLUMNS = column.columns([
   }),
   column.accessor('status', {
     header: 'Status',
-    cell: (info) => (
-      <OrganizationStatusBadge status={info.getValue()} trialKind={info.row.original.trialKind} />
-    ),
+    cell: (info) => <SubscriptionStatusBadge status={info.getValue()} />,
   }),
   column.accessor('seats', { header: 'Seats', meta: { align: 'end' } }),
   column.accessor('activeUsers', {

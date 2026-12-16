@@ -1,4 +1,7 @@
-/** Organizations that need money soon (trial ending, period ending, in grace): list + hook. */
+/**
+ * Organizations that need money soon (trial or free period ending, period ending, in grace):
+ * list + hook.
+ */
 import { dueStatusSchema, platformDueListQuerySchema } from '@erp/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ListConfig } from '@/components/data-table/list-state';
@@ -10,6 +13,7 @@ type DueSort = NonNullable<ReturnType<typeof platformDueListQuerySchema.parse>['
 /** Labels of the due list's statuses (`dueStatusSchema`: expired and suspended are never listed). */
 export const DUE_STATUSES = {
   trial: 'Trial ending',
+  free: 'Free ending',
   active: 'Renewal due',
   grace: 'Payment due',
 } as const satisfies Record<(typeof dueStatusSchema.options)[number], string>;

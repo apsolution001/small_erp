@@ -1,16 +1,18 @@
 /**
- * The due list answer: rows from due.repo.ts with the shared status (`subscriptionStatus`), price,
- * grace end and last login (one read-only tenant transaction for the page).
+ * The due list answer: rows from due.repo.ts with the shared status (`subscriptionStateOf`, the
+ * same rule every other screen uses), price, grace end and last login (one read-only tenant
+ * transaction for the page).
  */
 import {
   graceEndsOn,
+  isUnpaidPeriod,
   monthlyPrice,
-  subscriptionStatus,
   type platformDueListQuerySchema,
   type PlatformDueListResponse,
   type PlatformDueRow,
 } from '@erp/shared';
 import type { z } from 'zod';
+import { subscriptionStateOf } from '../../../core/billing/company-subscription.js';
 import { isoOrNull, latestLogins } from '../platform-common/last-login.js';
 import type { PlatformServiceContext } from '../platform-common/platform-context.js';
 import { statusDayOf } from '../platform-common/subscription-status-sql.js';
@@ -20,14 +22,10 @@ type DueQuery = z.output<typeof platformDueListQuerySchema>;
 
 function toDueRow(now: Date, row: DueDbRow, lastLogin: Date | null | undefined): PlatformDueRow {
   const { facts } = row;
-  const status = subscriptionStatus({
-    now,
-    trialEndsOn: facts.trialEndsOn,
-    paidUntil: facts.paidUntil,
-    suspended: facts.suspendedAt !== null,
-  });
-  // A trial is due on its last trial day; a paid period (active or grace) on its last paid day.
-  const paidUntil = status === 'trial' ? null : facts.paidUntil;
+  const { status } = subscriptionStateOf(facts, now);
+  // A trial or free period is due on its last unpaid day; a paid period (active or grace) on its
+  // last paid day.
+  const paidUntil = isUnpaidPeriod(status) ? null : facts.paidUntil;
   return {
     id: row.id,
     name: row.name,

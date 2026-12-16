@@ -13,7 +13,6 @@
  */
 import {
   ORGANIZATION_DETAIL_PAYMENTS,
-  subscriptionStatus,
   type CompanySubscription,
   type OrganizationDetail,
   type OrganizationListResponse,
@@ -24,8 +23,8 @@ import type { z } from 'zod';
 import {
   countActiveUsers,
   loadSubscriptionState,
+  subscriptionStateOf,
   toCompanySubscription,
-  trialKindOf,
 } from '../../../core/billing/company-subscription.js';
 import { AppError } from '../../../core/http/app-error.js';
 import { writePlatformAudit } from '../../../core/platform/platform-audit.js';
@@ -58,24 +57,22 @@ export async function listOrganizationsPage(
     rows.map((row) => row.id),
   );
   return {
-    items: rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      createdAt: row.createdAt.toISOString(),
-      status: subscriptionStatus({
-        now: ctx.now,
+    items: rows.map((row) => {
+      const state = subscriptionStateOf(row.facts, ctx.now);
+      return {
+        id: row.id,
+        name: row.name,
+        createdAt: row.createdAt.toISOString(),
+        status: state.status,
+        seats: row.facts.seats,
+        activeUsers: row.activeUsers,
+        totalUsers: row.totalUsers,
+        trialKind: state.trialKind,
         trialEndsOn: row.facts.trialEndsOn,
         paidUntil: row.facts.paidUntil,
-        suspended: row.facts.suspendedAt !== null,
-      }),
-      seats: row.facts.seats,
-      activeUsers: row.activeUsers,
-      totalUsers: row.totalUsers,
-      trialKind: trialKindOf(row.facts),
-      trialEndsOn: row.facts.trialEndsOn,
-      paidUntil: row.facts.paidUntil,
-      lastLoginAt: isoOrNull(logins.get(row.id)),
-    })),
+        lastLoginAt: isoOrNull(logins.get(row.id)),
+      };
+    }),
     total,
     page: query.page,
     pageSize: query.pageSize,
@@ -102,7 +99,6 @@ export async function getOrganizationDetail(
   return {
     organization: { ...organization, createdAt: organization.createdAt.toISOString() },
     subscription: toCompanySubscription(state, seatsUsed),
-    trialKind: trialKindOf(state.facts),
     users: inside.users.map((u) => ({ ...u, lastLoginAt: isoOrNull(inside.logins.get(u.id)) })),
     recordCounts: inside.recordCounts,
     payments,
@@ -188,8 +184,7 @@ export function changeSeats(
       posted: snapshot.posted,
       today: ctx.today,
       seats,
-      inFreePeriod:
-        snapshot.state.status === 'trial' && trialKindOf(snapshot.state.facts) === 'FREE',
+      inFreePeriod: snapshot.state.status === 'free',
     });
     await updateBillingFacts(tx, id, after);
     await writePlatformAudit(tx, ctx.actor, {
@@ -204,8 +199,10 @@ export function changeSeats(
 }
 
 /**
- * Moves the last day of a running sign-up trial or FREE period to `until` (organization-extend.ts),
- * with the reason in the platform audit row `platform.organization.extend`.
+ * Moves the last day of a sign-up trial or FREE period to `until` (organization-extend.ts): while it
+ * runs, or after it ended for an organization that never paid. The reason goes in the platform
+ * audit row `platform.organization.extend`, with the status before and after (an expired
+ * organization gets full access again).
  */
 export function extendPeriod(
   ctx: PlatformServiceContext,
@@ -214,17 +211,20 @@ export function extendPeriod(
 ): Promise<CompanySubscription> {
   return ctx.db.transaction(async (tx) => {
     const { state } = await loadBillingSnapshot(tx, ctx.now, id, true);
-    const trialKind = trialKindOf(state.facts);
+    const { trialKind } = state;
     const extension = planExtension({
       status: state.status,
       trialKind,
       trialEndsOn: state.facts.trialEndsOn,
+      paidUntil: state.facts.paidUntil,
+      today: ctx.today,
       until: input.until,
     });
     await tx
       .update(companySubscriptions)
       .set({ trialEndsOn: extension.to })
       .where(eq(companySubscriptions.companyId, id));
+    const after = await subscriptionAfter(tx, ctx, id);
     await writePlatformAudit(tx, ctx.actor, {
       action: 'platform.organization.extend',
       companyId: id,
@@ -233,9 +233,10 @@ export function extendPeriod(
       changes: {
         trialEndsOn: { from: extension.from, to: extension.to },
         trialKind: { to: trialKind },
+        status: { from: state.status, to: after.status },
         reason: { to: input.reason },
       },
     });
-    return subscriptionAfter(tx, ctx, id);
+    return after;
   });
 }

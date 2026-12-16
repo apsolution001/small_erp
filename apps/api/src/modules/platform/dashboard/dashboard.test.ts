@@ -2,7 +2,9 @@
  * Master admin dashboard and due list on the test database: exact counts per status (with the
  * 7-day window edges), paying seats, money this month (cancelled payments excluded), and the
  * dashboard's due counts equal to the due list's totals. The organization list's status filter
- * gives the same counts as the dashboard.
+ * gives the same counts as the dashboard. Free periods (`trialKind` FREE, owner 2026-12-16) are
+ * their own status `free`, their own "Free ending" count and their own due reason, with the same
+ * window as trials; a free organization that paid is `active` and not "Free ending".
  *
  * Statuses are set by writing `company_subscriptions` relative to today's India date (the app uses
  * the real clock).
@@ -83,6 +85,23 @@ describe.skipIf(testDatabaseUrl() === null)(
         suspendedAt: new Date(),
         suspendedReason: 'test',
       });
+      const free = (endOffset: number) => ({
+        trialKind: 'FREE',
+        trialEndsOn: addDaysIso(today, endOffset),
+        seats: 5,
+      });
+      await organization('freeSoon', free(2));
+      await organization('freeEdgeIn', free(6));
+      await organization('freeEdgeOut', free(7));
+      await organization('freeLater', free(30));
+      await organization('freeExpired', free(-1));
+      // Paid during its free period (free until today + 3): active, so neither "Free ending" nor due.
+      await organization('freePaid', {
+        ...free(3),
+        paidUntil: addDaysIso(today, 20),
+        billingAnchorDay: 1,
+        seats: 2,
+      });
 
       // Money this month: one posted (200.00), one posted then cancelled.
       await organization('money', {});
@@ -134,19 +153,23 @@ describe.skipIf(testDatabaseUrl() === null)(
       const d = await dashboard();
       expect(d.today).toBe(today);
       // trial: trialSoon, trialLater, trialEdgeIn, trialEdgeOut, moneyCancelled
-      // active: activeSoon, activeLater, activeEdgeIn, activeEdgeOut, money
+      // free: freeSoon, freeEdgeIn, freeEdgeOut, freeLater
+      // active: activeSoon, activeLater, activeEdgeIn, activeEdgeOut, money, freePaid
+      // expired: expired, freeExpired
       expect(d.organizations).toEqual({
-        total: 13,
-        byStatus: { trial: 5, active: 5, grace: 1, expired: 1, suspended: 1 },
+        total: 19,
+        byStatus: { trial: 5, free: 4, active: 6, grace: 1, expired: 2, suspended: 1 },
       });
-      // active 3 + 2 + 1 + 1 + 1 (money) + grace 4
-      expect(d.payingSeats).toBe(12);
+      // active 3 + 2 + 1 + 1 + 1 (money) + 2 (freePaid) + grace 4; free seats are not paid for
+      expect(d.payingSeats).toBe(14);
       expect(d.moneyThisMonth).toEqual({
         month: today.slice(0, 7),
         amount: '200.00',
         payments: 1,
       });
       expect(d.trialsEndingInSevenDays).toBe(2);
+      // freeSoon, freeEdgeIn (today + 6 is the last day in the window; today + 7 is out)
+      expect(d.freeEndingInSevenDays).toBe(2);
       expect(d.dueInSevenDays).toBe(3);
     });
 
@@ -154,15 +177,32 @@ describe.skipIf(testDatabaseUrl() === null)(
       const d = await dashboard();
       const all = await due();
       const trials = await due('trial');
+      const free = await due('free');
       const active = await due('active');
       const grace = await due('grace');
       expect(trials.total).toBe(d.trialsEndingInSevenDays);
+      expect(free.total).toBe(d.freeEndingInSevenDays);
       expect(active.total + grace.total).toBe(d.dueInSevenDays);
-      expect(all.total).toBe(trials.total + active.total + grace.total);
+      expect(all.total).toBe(trials.total + free.total + active.total + grace.total);
 
       const nameOf = (id: string) => Object.entries(ids).find(([, v]) => v === id)?.[0];
       expect(new Set(all.items.map((row) => nameOf(row.id)))).toEqual(
-        new Set(['trialSoon', 'trialEdgeIn', 'activeSoon', 'activeEdgeIn', 'grace']),
+        new Set([
+          'trialSoon',
+          'trialEdgeIn',
+          'freeSoon',
+          'freeEdgeIn',
+          'activeSoon',
+          'activeEdgeIn',
+          'grace',
+        ]),
+      );
+      // The free filter lists free periods only (never a sign-up trial, never a free org that paid).
+      expect(new Set(free.items.map((row) => nameOf(row.id)))).toEqual(
+        new Set(['freeSoon', 'freeEdgeIn']),
+      );
+      expect(new Set(trials.items.map((row) => nameOf(row.id)))).toEqual(
+        new Set(['trialSoon', 'trialEdgeIn']),
       );
       // Soonest due first: grace (overdue) leads.
       expect(nameOf(all.items[0]?.id ?? '')).toBe('grace');
@@ -183,11 +223,18 @@ describe.skipIf(testDatabaseUrl() === null)(
         dueOn: addDaysIso(today, 3),
         graceEndsOn: null,
       });
+      const freeRow = all.items.find((row) => row.id === ids.freeSoon);
+      expect(freeRow).toMatchObject({
+        status: 'free',
+        dueOn: addDaysIso(today, 2),
+        graceEndsOn: null,
+        seats: 5,
+      });
     });
 
     it('the organization list status filter agrees with the dashboard', async () => {
       const d = await dashboard();
-      for (const status of ['trial', 'active', 'grace', 'expired', 'suspended'] as const) {
+      for (const status of ['trial', 'free', 'active', 'grace', 'expired', 'suspended'] as const) {
         const list = organizationListResponseSchema.parse(
           (
             await team.browser.get(`/api/platform/organizations?status=${status}&pageSize=100`)

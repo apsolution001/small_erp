@@ -338,8 +338,8 @@ export interface SeatChangeInput {
   today: string;
   seats: number;
   /**
-   * True while the organization runs on a FREE period the team gave it (status `trial` with
-   * `trial_kind` FREE, owner 2026-12-16): nothing is paid, so any number of users is free too.
+   * True while the organization runs on a FREE period the team gave it (status `free`, owner
+   * 2026-12-16): nothing is paid, so any number of users is free too.
    */
   inFreePeriod: boolean;
 }
