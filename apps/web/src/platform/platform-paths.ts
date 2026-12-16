@@ -9,6 +9,7 @@ export const PLATFORM_PATHS = {
   login: `${PLATFORM_HOME}/login`,
   changePassword: `${PLATFORM_HOME}/change-password`,
   organizations: `${PLATFORM_HOME}/organizations`,
+  newOrganization: `${PLATFORM_HOME}/organizations/new`,
   organization: (id: string) => `${PLATFORM_HOME}/organizations/${encodeURIComponent(id)}`,
   recordPayment: (id: string) =>
     `${PLATFORM_HOME}/organizations/${encodeURIComponent(id)}/payments/new`,

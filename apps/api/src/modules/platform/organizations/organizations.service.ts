@@ -1,6 +1,7 @@
 /**
  * Master admin organization flows: list, detail (details, subscription, users, record counts,
- * recent payments), suspend / unsuspend, and the one free seat change.
+ * recent payments), suspend / unsuspend, seat changes without a payment, and extending a trial or
+ * free period. Creating an organization: organization-create.service.ts.
  *
  * Reads combine the owner connection (companies, subscriptions, payments) with ONE read-only tenant
  * transaction per page or organization for what sits behind FORCE RLS (roles, last logins, record
@@ -24,6 +25,7 @@ import {
   countActiveUsers,
   loadSubscriptionState,
   toCompanySubscription,
+  trialKindOf,
 } from '../../../core/billing/company-subscription.js';
 import { AppError } from '../../../core/http/app-error.js';
 import { writePlatformAudit } from '../../../core/platform/platform-audit.js';
@@ -40,6 +42,7 @@ import {
 } from '../platform-common/billing-snapshot.js';
 import { planSeatChange } from '../platform-common/payment-plan.js';
 import { findRecentPayments } from '../platform-common/payment-rows.js';
+import { planExtension } from './organization-extend.js';
 import { countRecords, findOrganizationUsers } from './organization-tenant.repo.js';
 import { findOrganization, listOrganizations } from './organizations.repo.js';
 
@@ -68,6 +71,7 @@ export async function listOrganizationsPage(
       seats: row.facts.seats,
       activeUsers: row.activeUsers,
       totalUsers: row.totalUsers,
+      trialKind: trialKindOf(row.facts),
       trialEndsOn: row.facts.trialEndsOn,
       paidUntil: row.facts.paidUntil,
       lastLoginAt: isoOrNull(logins.get(row.id)),
@@ -98,6 +102,7 @@ export async function getOrganizationDetail(
   return {
     organization: { ...organization, createdAt: organization.createdAt.toISOString() },
     subscription: toCompanySubscription(state, seatsUsed),
+    trialKind: trialKindOf(state.facts),
     users: inside.users.map((u) => ({ ...u, lastLoginAt: isoOrNull(inside.logins.get(u.id)) })),
     recordCounts: inside.recordCounts,
     payments,
@@ -167,7 +172,10 @@ export function unsuspendOrganization(
   });
 }
 
-/** More users at the same monthly price (4 → 5), without a payment (payment-plan.ts). */
+/**
+ * Seats without a payment (payment-plan.ts `planSeatChange`): any number during a FREE period,
+ * otherwise only more users at the same monthly price (4 → 5) during a paid period.
+ */
 export function changeSeats(
   ctx: PlatformServiceContext,
   id: string,
@@ -180,6 +188,8 @@ export function changeSeats(
       posted: snapshot.posted,
       today: ctx.today,
       seats,
+      inFreePeriod:
+        snapshot.state.status === 'trial' && trialKindOf(snapshot.state.facts) === 'FREE',
     });
     await updateBillingFacts(tx, id, after);
     await writePlatformAudit(tx, ctx.actor, {
@@ -188,6 +198,43 @@ export function changeSeats(
       entityType: 'company',
       entityId: id,
       changes: { seats: { from: snapshot.facts.seats, to: after.seats } },
+    });
+    return subscriptionAfter(tx, ctx, id);
+  });
+}
+
+/**
+ * Moves the last day of a running sign-up trial or FREE period to `until` (organization-extend.ts),
+ * with the reason in the platform audit row `platform.organization.extend`.
+ */
+export function extendPeriod(
+  ctx: PlatformServiceContext,
+  id: string,
+  input: { until: string; reason: string },
+): Promise<CompanySubscription> {
+  return ctx.db.transaction(async (tx) => {
+    const { state } = await loadBillingSnapshot(tx, ctx.now, id, true);
+    const trialKind = trialKindOf(state.facts);
+    const extension = planExtension({
+      status: state.status,
+      trialKind,
+      trialEndsOn: state.facts.trialEndsOn,
+      until: input.until,
+    });
+    await tx
+      .update(companySubscriptions)
+      .set({ trialEndsOn: extension.to })
+      .where(eq(companySubscriptions.companyId, id));
+    await writePlatformAudit(tx, ctx.actor, {
+      action: 'platform.organization.extend',
+      companyId: id,
+      entityType: 'company',
+      entityId: id,
+      changes: {
+        trialEndsOn: { from: extension.from, to: extension.to },
+        trialKind: { to: trialKind },
+        reason: { to: input.reason },
+      },
     });
     return subscriptionAfter(tx, ctx, id);
   });

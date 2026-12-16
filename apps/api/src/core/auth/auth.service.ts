@@ -16,32 +16,22 @@
 import { indiaToday, type SessionResponse } from '@erp/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db, Tx } from '../../db/client.js';
-import { isUniqueViolation } from '../../db/pg-errors.js';
 import { clientOf, loginAttemptChanges, writeAudit, type AuditActor } from '../audit/audit.js';
 import { insertTrialSubscription, loadSubscriptionState } from '../billing/company-subscription.js';
 import { AppError } from '../http/app-error.js';
-import { createDefaultRoles } from '../permissions/default-roles.js';
-import {
-  enterTenant,
-  enterTenantOfUser,
-  withoutTenant,
-  withTenant,
-} from '../tenant/with-tenant.js';
+import { enterTenantOfUser, withoutTenant, withTenant } from '../tenant/with-tenant.js';
 import { toSessionResponse, type AuthContext } from './auth-context.js';
 import {
   findLoginCandidate,
   findPasswordHash,
-  insertCompany,
-  insertDefaultDocumentPrefixes,
-  insertUserWithCredential,
   loadSessionSubjectIn,
   setPassword,
-  USER_EMAIL_UNIQUE,
   type LoginCandidate,
 } from './auth.repo.js';
 import type { SmallErpAuth } from './better-auth.js';
 import { appendSetCookies, clientInfo, requestHeaders, setCookiesOf } from './http.js';
 import type { LoginThrottle } from './login-throttle.js';
+import { createOrganization, emailTakenError, isEmailTaken } from './organization-setup.js';
 import { hashPassword, passwordMatches } from './password.js';
 import { replaceOlderSessions, replaceOtherSessions } from './sessions.js';
 
@@ -123,38 +113,31 @@ export async function signUp(ctx: FlowContext, input: SignupInput): Promise<Sess
   let userId: string;
   try {
     userId = await ctx.db.transaction(async (tx) => {
-      const companyId = await insertCompany(tx, input.companyName);
-      // The free trial starts with the company. Before the tenant switch: the tenant role may
-      // only read subscriptions (core/billing/company-subscription.ts).
-      await insertTrialSubscription(tx, companyId, indiaToday(new Date()));
-      // From here on the transaction runs as the tenant role, bound to the new company.
-      await enterTenant(tx, companyId);
-      const adminRoleId = await createDefaultRoles({ tx, companyId });
-      await insertDefaultDocumentPrefixes({ tx, companyId });
-      const createdId = await insertUserWithCredential(tx, {
-        companyId,
-        roleId: adminRoleId,
-        name: input.name,
-        email: input.email,
-        mobile: input.mobile,
-        passwordHash,
-        mustChangePassword: false,
+      // The one organization set-up path (organization-setup.ts), shared with the team's
+      // "Create organization". The free trial starts with the company, before the tenant switch:
+      // the tenant role may only read subscriptions (core/billing/company-subscription.ts).
+      const { companyId, adminUserId } = await createOrganization(tx, {
+        companyName: input.companyName,
+        admin: {
+          name: input.name,
+          email: input.email,
+          mobile: input.mobile,
+          passwordHash,
+          mustChangePassword: false,
+        },
+        beforeTenant: (id) => insertTrialSubscription(tx, id, indiaToday(new Date())),
       });
-      await writeAudit(tx, actorFor(ctx, companyId, createdId), {
+      // The transaction now runs as the tenant role, bound to the new company.
+      await writeAudit(tx, actorFor(ctx, companyId, adminUserId), {
         action: 'auth.signup',
         entityType: 'company',
         entityId: companyId,
         changes: { companyName: { to: input.companyName }, userEmail: { to: input.email } },
       });
-      return createdId;
+      return adminUserId;
     });
   } catch (error) {
-    // The unique key decides, so two sign-ups for one email at the same moment cannot both win.
-    if (isUniqueViolation(error, USER_EMAIL_UNIQUE)) {
-      throw new AppError('email_taken', undefined, {
-        fields: [{ path: 'email', message: 'An account with this email already exists.' }],
-      });
-    }
+    if (isEmailTaken(error)) throw emailTakenError();
     throw error;
   }
   return startSession(ctx, userId, 'signup');

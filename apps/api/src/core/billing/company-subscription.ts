@@ -10,8 +10,9 @@
  *   it by `SUBSCRIPTION_ACCESS` (`full` / `read_only` / `none`). Prices: `monthlyPrice()`; periods:
  *   `renewalPeriod()` / `nextPeriod()`; mid-period seats: `proRataExtraSeats()`.
  * - Every company has exactly one row, created with the company at sign-up
- *   (`insertTrialSubscription`, called by core/auth/auth.service.ts) and backfilled for older
- *   companies by migration 0035.
+ *   (`insertTrialSubscription`, called by core/auth/auth.service.ts) or by the team's "Create
+ *   organization" (`insertFreeSubscription`, modules/platform/organizations), and backfilled for
+ *   older companies by migration 0035.
  *
  * How to read a company's subscription
  * - `loadSubscriptionState(q, companyId, now)` → facts + status + access. `q` may be a tenant
@@ -43,12 +44,14 @@
 import {
   graceEndsOn,
   monthlyPrice,
+  organizationTrialKindSchema,
   planName,
   SUBSCRIPTION_ACCESS,
   subscriptionStatus,
   TRIAL_SEATS,
   trialEndsOn,
   type CompanySubscription,
+  type OrganizationTrialKind,
   type SubscriptionAccess,
   type SubscriptionStatus,
 } from '@erp/shared';
@@ -90,6 +93,43 @@ export async function insertTrialSubscription(
     trialEndsOn: trialEndsOn(signUpDate),
     seats: TRIAL_SEATS,
   });
+}
+
+/**
+ * Starts the FREE period of a company the Cipherverse team creates from the panel (owner
+ * 2026-12-16): full access for `seats` users until `freeUntil` (inclusive), no payment. It is the
+ * same unpaid period as the sign-up trial, stored in the same columns (`trial_ends_on`, `seats`)
+ * with `trial_kind` FREE, so enforcement, banners, the due list and the dashboard treat it exactly
+ * like a trial: read-only at once when it ends unpaid, and the first payment starts a paid period
+ * on its received date. Same transaction rule as `insertTrialSubscription` (before the tenant
+ * switch). The caller has checked `freeUntil` is after today and `seats` is 1..MAX_SEATS.
+ */
+export async function insertFreeSubscription(
+  tx: Tx,
+  companyId: string,
+  freeUntil: string,
+  seats: number,
+): Promise<void> {
+  await tx.insert(companySubscriptions).values({
+    companyId,
+    trialEndsOn: freeUntil,
+    trialKind: 'FREE',
+    seats,
+  });
+}
+
+/**
+ * What the company's unpaid period is: TRIAL (sign-up) or FREE (given by the team). The column is
+ * guarded by a CHECK, so anything else is a data-integrity fault (a logged 500).
+ */
+export function trialKindOf(facts: SubscriptionFactsRow): OrganizationTrialKind {
+  const parsed = organizationTrialKindSchema.safeParse(facts.trialKind);
+  if (!parsed.success) {
+    throw new SubscriptionIntegrityError(
+      `Company ${facts.companyId} has an unknown trial kind "${facts.trialKind}"`,
+    );
+  }
+  return parsed.data;
 }
 
 /**

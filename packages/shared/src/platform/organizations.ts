@@ -6,11 +6,22 @@
  * Routes (under `/api`, every one `config.access: 'platform'`):
  *
  *   GET  /platform/organizations                    OrganizationListQuery → OrganizationListResponse
+ *   POST /platform/organizations                    OrganizationCreateInput → OrganizationCreateResult (201)
  *   GET  /platform/organizations/:id                → OrganizationDetail
  *   POST /platform/organizations/:id/suspend        OrganizationSuspendInput → CompanySubscription
  *   POST /platform/organizations/:id/unsuspend      → CompanySubscription
  *   POST /platform/organizations/:id/seats          OrganizationSeatsInput → CompanySubscription
+ *   POST /platform/organizations/:id/extend         OrganizationExtendInput → CompanySubscription
  *   GET  /platform/organizations/:id/audit          PlatformAuditQuery → PlatformAuditListResponse
+ *
+ * Free organizations (owner 2026-12-16): the team creates an organization from the panel for a
+ * free test or an early customer, with a "free until" date and a number of seats, and NO payment
+ * or receipt. Its first user is the Admin, with a temporary password the API returns ONCE and the
+ * user must change at the first login. The free period is the same unpaid period as the sign-up
+ * trial (`trialKind` FREE instead of TRIAL; status `trial`, full access until `trialEndsOn`, then
+ * read-only at once, no grace); a payment starts a normal paid period exactly like after a trial.
+ * `POST …/extend` moves the end of a trial or a free period (reason required); it is refused for
+ * any other status.
  *
  * Payments, the quote, the due list and receipts: `platform-payments.ts`; the dashboard:
  * `platform-dashboard.ts`; the login audit: `platform-login-audit.ts` (all re-exported below, so
@@ -20,10 +31,13 @@
  * from the next period; no refunds) are changed through payments (see `platform-payments.ts`):
  * more users mid-period is an EXTRA_SEATS payment, fewer users is the next SUBSCRIPTION payment
  * with fewer seats. `POST …/seats` only covers the one change that costs nothing: more users at
- * the same monthly price (4 → 5 users, both ₹400) during a running paid period. Every other change
- * is refused with the payment to record instead.
+ * the same monthly price (4 → 5 users, both ₹400) during a running paid period, or any number of
+ * users during a FREE period (nothing is paid then). Every other change is refused with the payment
+ * to record instead.
  */
 import { z } from 'zod';
+import { signupRequestSchema } from '../auth/auth.js';
+import { requiredDateSchema } from '../core/documents.js';
 import { listResponseSchema, pageQuerySchema } from '../core/list.js';
 import {
   companySubscriptionSchema,
@@ -39,7 +53,10 @@ export * from './platform-login-audit.js';
 
 export const PLATFORM_ORGANIZATION_ROUTES = {
   list: `${PLATFORM_BASE_PATH}/organizations`,
+  /** POST on the list path. */
+  create: `${PLATFORM_BASE_PATH}/organizations`,
   detail: `${PLATFORM_BASE_PATH}/organizations/:id`,
+  extend: `${PLATFORM_BASE_PATH}/organizations/:id/extend`,
   suspend: `${PLATFORM_BASE_PATH}/organizations/:id/suspend`,
   unsuspend: `${PLATFORM_BASE_PATH}/organizations/:id/unsuspend`,
   seats: `${PLATFORM_BASE_PATH}/organizations/:id/seats`,
@@ -51,6 +68,17 @@ export const PLATFORM_ORGANIZATION_ROUTES = {
 
 /** `:id` of every organization route. */
 export const organizationParamsSchema = z.object({ id: z.uuid() });
+
+/**
+ * What an organization's unpaid period is (stored `company_subscriptions.trial_kind`): the self
+ * sign-up trial, or a free period given by the team when it created the organization.
+ */
+export const ORGANIZATION_TRIAL_KINDS = {
+  TRIAL: 'Sign-up trial',
+  FREE: 'Free',
+} as const;
+export type OrganizationTrialKind = keyof typeof ORGANIZATION_TRIAL_KINDS;
+export const organizationTrialKindSchema = z.enum(['TRIAL', 'FREE']);
 
 export const organizationListQuerySchema = pageQuerySchema([
   'name',
@@ -73,6 +101,8 @@ export const organizationListRowSchema = z.object({
   seats: z.int().min(1),
   activeUsers: z.int().nonnegative(),
   totalUsers: z.int().nonnegative(),
+  /** TRIAL (sign-up) or FREE (created by the team); `trialEndsOn` is the last day of either. */
+  trialKind: organizationTrialKindSchema,
   trialEndsOn: z.iso.date(),
   paidUntil: z.iso.date().nullable(),
   /** Latest login of any of the organization's users; null when nobody logged in yet. */
@@ -120,6 +150,8 @@ export const organizationDetailSchema = z.object({
     createdAt: z.iso.datetime({ offset: true }),
   }),
   subscription: companySubscriptionSchema,
+  /** TRIAL (sign-up) or FREE (created by the team): what `subscription.trialEndsOn` ends. */
+  trialKind: organizationTrialKindSchema,
   /** Every user of the organization, by name. */
   users: z.array(organizationUserSchema),
   recordCounts: z.array(organizationRecordCountSchema),
@@ -141,6 +173,48 @@ export type OrganizationSuspendInput = z.input<typeof organizationSuspendInputSc
 /** Set the seat count without a payment (only a change that costs nothing, see the header). */
 export const organizationSeatsInputSchema = z.object({ seats: seatsSchema });
 export type OrganizationSeatsInput = z.input<typeof organizationSeatsInputSchema>;
+
+/**
+ * Create an organization from the panel (owner 2026-12-16). The same organization and first-user
+ * fields as the public sign-up (`signupRequestSchema`, so the same trimming, lower-cased email and
+ * mobile rules), without the password: the API generates a temporary one. `freeUntil` must be after
+ * today (India); the API checks that, because only it knows "today".
+ */
+export const organizationCreateInputSchema = signupRequestSchema
+  .pick({ companyName: true, email: true, mobile: true })
+  .extend({
+    /** The first user (the organization's Admin). */
+    name: z.string().trim().min(1, "Enter the admin user's name.").max(100, 'Name is too long.'),
+    freeUntil: requiredDateSchema,
+    seats: seatsSchema,
+  });
+export type OrganizationCreateInput = z.input<typeof organizationCreateInputSchema>;
+export type OrganizationCreateValues = z.output<typeof organizationCreateInputSchema>;
+
+/** The created organization and its Admin's temporary password, returned ONCE (never stored). */
+export const organizationCreateResultSchema = z.object({
+  organizationId: z.uuid(),
+  adminUserId: z.uuid(),
+  adminEmail: z.string(),
+  /** Shown once to the team member; the Admin must change it at the first login. */
+  temporaryPassword: z.string(),
+  subscription: companySubscriptionSchema,
+});
+export type OrganizationCreateResult = z.infer<typeof organizationCreateResultSchema>;
+
+/**
+ * Move the end of a trial or a free period to a later day (owner 2026-12-16), with a reason. The
+ * screen may offer "+ N days"; the API takes the resulting date, so there is one rule to check.
+ */
+export const organizationExtendInputSchema = z.object({
+  until: requiredDateSchema,
+  reason: z
+    .string()
+    .trim()
+    .min(1, 'Enter why the period is extended.')
+    .max(500, 'Use at most 500 characters.'),
+});
+export type OrganizationExtendInput = z.input<typeof organizationExtendInputSchema>;
 
 /** The platform audit trail of one organization: newest first, paged. */
 export const platformAuditQuerySchema = pageQuerySchema(['createdAt']).pick({

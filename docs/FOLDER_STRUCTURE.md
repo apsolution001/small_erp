@@ -29,6 +29,7 @@ small_erp/
 │  │  │  │  │  ├─ guard.ts               requireAuth(): the typed request.auth (access is enforced by permissions/)
 │  │  │  │  │  ├─ auth.routes.ts         /api/auth/signup, login, logout, session, change-password
 │  │  │  │  │  ├─ auth.service.ts        sign-up, login, logout, change-password flows + their audit rows
+│  │  │  │  │  ├─ organization-setup.ts  creates a company + subscription + roles + prefixes + first Admin (sign-up, platform create)
 │  │  │  │  │  ├─ auth.repo.ts           user, company, credential and session-subject queries
 │  │  │  │  │  ├─ auth-context.ts        AuthContext ({ user, company, role, permissions }) + SessionResponse mapping
 │  │  │  │  │  ├─ session-resolver.ts    session cookie → AuthContext (once per request)
@@ -221,7 +222,7 @@ Use kebab-case folder names. They match the README scope:
 | `projects` | `project` |
 | `dashboard` | `layout`, `widgets` (one file per widget; recipe in `packages/shared/src/dashboard/widget-catalogue.ts`) |
 | `imports` | none: `imports.routes.ts` lists the importers; each importer lives in its feature folder |
-| `platform` | `organizations`, `payments`, `due`, `dashboard`, `platform-common` (Cipherverse master admin; routes under `/api/platform/`, `config.access: 'platform'`, never `withTenant` except read-only counts). Web: `apps/web/src/platform/` (own login, layout, QueryClient; never imports the org session) |
+| `platform` | `organizations`, `payments`, `due`, `dashboard`, `login-audit`, `announcements`, `platform-common` (Cipherverse master admin; routes under `/api/platform/`, `config.access: 'platform'`, never `withTenant` except read-only counts). Web: `apps/web/src/platform/` (own login, layout, QueryClient; never imports the org session) |
 
 A new module or feature needs a row here **in the same commit**.
 

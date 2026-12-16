@@ -7,13 +7,16 @@ import { ReasonDialog } from '../../components/ReasonDialog';
 import { PLATFORM_PATHS } from '../../platform-paths';
 import { useSuspendOrganization, useUnsuspendOrganization } from '../organizations.api';
 import { ChangeSeatsDialog } from './ChangeSeatsDialog';
+import { ExtendPeriodDialog } from './ExtendPeriodDialog';
 
 /**
- * Header actions of one organization: Record payment, Change seats, and Suspend (with a reason)
- * or Unsuspend. Suspended = nobody in the organization can log in (owner 2026-12-15).
+ * Header actions of one organization: Record payment, Change seats, Extend (only while a sign-up
+ * trial or a free period runs, owner 2026-12-16), and Suspend (with a reason) or Unsuspend.
+ * Suspended = nobody in the organization can log in (owner 2026-12-15).
  */
 export function OrganizationActions({ detail }: { detail: OrganizationDetail }) {
-  const { organization, subscription } = detail;
+  const { organization, subscription, trialKind } = detail;
+  const inTrial = subscription.status === 'trial';
   const suspend = useSuspendOrganization(organization.id);
   const unsuspend = useUnsuspendOrganization(organization.id);
 
@@ -25,7 +28,18 @@ export function OrganizationActions({ detail }: { detail: OrganizationDetail }) 
           Record payment
         </Link>
       </Button>
-      <ChangeSeatsDialog organizationId={organization.id} seats={subscription.seats} />
+      <ChangeSeatsDialog
+        organizationId={organization.id}
+        seats={subscription.seats}
+        inFreePeriod={inTrial && trialKind === 'FREE'}
+      />
+      {inTrial && (
+        <ExtendPeriodDialog
+          organizationId={organization.id}
+          trialKind={trialKind}
+          endsOn={subscription.trialEndsOn}
+        />
+      )}
       {subscription.suspendedAt === null ? (
         <ReasonDialog
           destructive
@@ -48,7 +62,7 @@ export function OrganizationActions({ detail }: { detail: OrganizationDetail }) 
             pending: 'Unsuspending…',
             title: `Unsuspend ${organization.name}?`,
             description:
-              'Its users can log in again. What they may do follows the subscription status (trial, paid, grace or expired).',
+              'Its users can log in again. What they may do follows the subscription status (trial or free, paid, grace or expired).',
           }}
           onConfirm={() => unsuspend.mutateAsync()}
         />

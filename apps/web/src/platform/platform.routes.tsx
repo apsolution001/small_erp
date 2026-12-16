@@ -82,6 +82,15 @@ export const platformRoutes: RouteObject = {
                   },
                 },
                 {
+                  path: 'new',
+                  handle: { breadcrumb: 'Create' } satisfies RouteHandle,
+                  lazy: {
+                    Component: async () =>
+                      (await import('./organizations/CreateOrganizationPage'))
+                        .CreateOrganizationPage,
+                  },
+                },
+                {
                   path: ':id',
                   handle: { breadcrumb: 'Details' } satisfies RouteHandle,
                   children: [

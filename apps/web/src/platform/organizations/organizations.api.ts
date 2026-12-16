@@ -6,14 +6,36 @@
  * The organization is always in the URL path; nothing the browser sends picks another one.
  */
 import {
+  companySubscriptionSchema,
+  organizationCreateResultSchema,
   organizationListQuerySchema,
+  PLATFORM_ORGANIZATION_ROUTES,
   subscriptionStatusSchema,
+  type OrganizationCreateInput,
+  type OrganizationExtendInput,
   type SubscriptionPaymentInput,
 } from '@erp/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ListConfig } from '@/components/data-table/list-state';
+import { api } from '@/core/api/client';
 import { platformApi, type PaymentQuoteQuery, type PlatformListQuery } from '../platform.api';
 import { platformKeys, refreshPlatformData } from '../platform-queries';
+
+/**
+ * Create organization and Extend (owner 2026-12-16), on the shared contract like every
+ * `platformApi` call (response schema named, so answers are typed and checked in dev and tests).
+ */
+export const organizationWriteApi = {
+  /** 201 with the Admin's temporary password: shown once, never cached (`gcTime: 0` below). */
+  create: (body: OrganizationCreateInput) =>
+    api.post(PLATFORM_ORGANIZATION_ROUTES.create, organizationCreateResultSchema, body),
+  extend: (id: string, body: OrganizationExtendInput) =>
+    api.post(
+      PLATFORM_ORGANIZATION_ROUTES.extend.replace(':id', encodeURIComponent(id)),
+      companySubscriptionSchema,
+      body,
+    ),
+};
 
 type OrganizationSort = NonNullable<ReturnType<typeof organizationListQuerySchema.parse>['sort']>;
 
@@ -67,6 +89,27 @@ export function useUnsuspendOrganization(id: string) {
     mutationFn: () => platformApi.unsuspend(id),
     onSuccess: () => refreshPlatformData(queryClient),
   });
+}
+
+/**
+ * Creates an organization with a free period. The answer (with the temporary password) lives only
+ * in this mutation's state while the page shows it: `gcTime: 0` drops it from the cache as soon as
+ * the page unmounts.
+ */
+export function useCreateOrganization() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: OrganizationCreateInput) => organizationWriteApi.create(body),
+    gcTime: 0,
+    onSuccess: () => refreshPlatformData(queryClient),
+  });
+}
+
+/** Moves the end of a trial or free period (with a reason). */
+export function useExtendPeriod(id: string) {
+  return useOrganizationMutation((body: OrganizationExtendInput) =>
+    organizationWriteApi.extend(id, body),
+  );
 }
 
 export function useChangeSeats(id: string) {

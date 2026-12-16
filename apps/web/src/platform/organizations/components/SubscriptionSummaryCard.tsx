@@ -1,13 +1,22 @@
-import type { CompanySubscription } from '@erp/shared';
+import type { CompanySubscription, OrganizationTrialKind } from '@erp/shared';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDate } from '@/components/document/document-format';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { formatDateTime } from '@/core/page/format';
-import { SubscriptionStatusBadge } from '../../components/SubscriptionStatusBadge';
 import { formatRupees } from '../../platform-format';
+import { OrganizationStatusBadge } from './OrganizationStatusBadge';
 
-/** The organization's subscription now: status, plan, seats, price and its key dates. */
-export function SubscriptionSummaryCard({ subscription }: { subscription: CompanySubscription }) {
+/**
+ * The organization's subscription now: status, plan, seats, price and its key dates. For an
+ * organization the team created (`trialKind` FREE) the unpaid period's last day reads "Free until".
+ */
+export function SubscriptionSummaryCard({
+  subscription,
+  trialKind,
+}: {
+  subscription: CompanySubscription;
+  trialKind: OrganizationTrialKind;
+}) {
   return (
     <Card>
       <CardHeader>
@@ -16,14 +25,16 @@ export function SubscriptionSummaryCard({ subscription }: { subscription: Compan
       <CardContent>
         <DetailList>
           <DetailItem label="Status">
-            <SubscriptionStatusBadge status={subscription.status} />
+            <OrganizationStatusBadge status={subscription.status} trialKind={trialKind} />
           </DetailItem>
           <DetailItem label="Plan">{subscription.planName}</DetailItem>
           <DetailItem label="Seats used">
             {`${String(subscription.seatsUsed)} of ${String(subscription.seats)}`}
           </DetailItem>
           <DetailItem label="Price per month">{formatRupees(subscription.monthlyPrice)}</DetailItem>
-          <DetailItem label="Trial ends">{formatDate(subscription.trialEndsOn)}</DetailItem>
+          <DetailItem label={trialKind === 'FREE' ? 'Free until' : 'Trial ends'}>
+            {formatDate(subscription.trialEndsOn)}
+          </DetailItem>
           <DetailItem label="Paid until">
             {formatDate(subscription.paidUntil) || 'Never paid'}
           </DetailItem>

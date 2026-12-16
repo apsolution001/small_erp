@@ -281,6 +281,13 @@
       "when": 1797437280898,
       "tag": "0039_login_audit_platform_read",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797438893916,
+      "tag": "0040_company_subscription_trial_kind",
+      "breakpoints": true
     }
   ]
 }
