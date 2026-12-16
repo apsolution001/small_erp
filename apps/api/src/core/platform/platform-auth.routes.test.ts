@@ -16,6 +16,7 @@ import {
   testDatabaseUrl,
   type TestDatabase,
 } from '../../db/testing/test-database.js';
+import { emailFingerprint } from '../audit/audit.js';
 import { LOGIN_MAX_FAILURES } from '../auth/login-throttle.js';
 import { authUrl, Browser, nextEmail, signUpCompany, TEST_PASSWORD } from '../auth/test-support.js';
 import { buildTestApp } from '../testing.js';
@@ -83,8 +84,9 @@ describe.skipIf(testDatabaseUrl() === null)('platform auth API (needs the test d
         email: created.email,
         password: 'Wrong-password-2026',
       });
+      const unknownEmail = nextEmail('nobody');
       const unknown = await new Browser(app).post(platformAuthUrl('login'), {
-        email: nextEmail('nobody'),
+        email: unknownEmail,
         password: 'Wrong-password-2026',
       });
       expect(wrong.statusCode).toBe(401);
@@ -99,8 +101,21 @@ describe.skipIf(testDatabaseUrl() === null)('platform auth API (needs the test d
         .where(eq(platformAuditLog.action, 'platform.auth.login.failed'));
       const reasons = failed.map((row) => (row.changes as { reason?: string } | null)?.reason);
       expect(reasons).toEqual(expect.arrayContaining(['wrong_password', 'unknown_email']));
-      // The unknown address is never stored in plain text.
-      expect(JSON.stringify(failed)).not.toContain('nobody.');
+      // Owner decision 2026-12-16: the typed email is kept next to its SHA-256, for both refusals.
+      const changesOf = (email: string) =>
+        failed.find((row) => (row.changes as { email?: string } | null)?.email === email)?.changes;
+      expect(changesOf(created.email)).toEqual({
+        reason: 'wrong_password',
+        email: created.email,
+        emailSha256: emailFingerprint(created.email),
+      });
+      expect(changesOf(unknownEmail)).toEqual({
+        reason: 'unknown_email',
+        email: unknownEmail,
+        emailSha256: emailFingerprint(unknownEmail),
+      });
+      // Never the password.
+      expect(JSON.stringify(failed)).not.toContain('Wrong-password-2026');
     });
 
     it('an organization user cannot log in to the platform with their own password', async () => {
