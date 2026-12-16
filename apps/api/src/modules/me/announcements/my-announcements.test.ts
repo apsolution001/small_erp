@@ -198,7 +198,8 @@ describe.skipIf(testDatabaseUrl() === null)('my announcements (needs the test da
     expect((await adminA.browser.post(dismissUrl(idOf('onlyB')))).statusCode).toBe(404);
     expect((await adminA.browser.post(dismissUrl(idOf('scheduled')))).statusCode).toBe(404);
     expect((await adminA.browser.post(dismissUrl(randomUUID()))).statusCode).toBe(404);
-    expect((await adminA.browser.post(dismissUrl('not-a-uuid'))).statusCode).toBe(400);
+    // A malformed id is 404 like an unknown one (same rule as every other module).
+    expect((await adminA.browser.post(dismissUrl('not-a-uuid'))).statusCode).toBe(404);
   });
 
   it("lists What's new: started Update announcements for the organization, newest first", async () => {

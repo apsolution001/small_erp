@@ -328,8 +328,8 @@ describe.skipIf(testDatabaseUrl() === null)(
       expect((await team.browser.get(`${BASE}/${scheduled.id}`)).statusCode).toBe(200);
     });
 
-    it('answers 400 for a malformed id on delete', async () => {
-      expect((await remove('not-a-uuid')).statusCode).toBe(400);
+    it('answers 404 for a malformed id on delete, like an unknown one', async () => {
+      expect((await remove('not-a-uuid')).statusCode).toBe(404);
     });
 
     it('lists with search, type and status filters, latest start first', async () => {
