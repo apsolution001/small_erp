@@ -16,6 +16,7 @@
  */
 import {
   indiaToday,
+  LOGIN_AUDIT_REASONS,
   platformLoginAuditSummarySchema,
   type LoginAuditCounts,
   type PlatformLoginAuditSummary,
@@ -29,7 +30,7 @@ import {
   loginAttemptChanges,
 } from '../../../core/audit/audit.js';
 import { LOGIN_MAX_FAILURES } from '../../../core/auth/login-throttle.js';
-import { Browser, nextEmail, TEST_PASSWORD } from '../../../core/auth/test-support.js';
+import { authUrl, Browser, nextEmail, TEST_PASSWORD } from '../../../core/auth/test-support.js';
 import {
   createPlatformTestUser,
   PLATFORM_TEMPORARY_PASSWORD,
@@ -301,6 +302,47 @@ describe.skipIf(testDatabaseUrl() === null)(
         expect(whileLocked[0]?.typedEmail).toBe(y.email);
       });
 
+      it('lockout by wrong current passwords on "Change password": its own reason and label', async () => {
+        const p = await newAccount(app, 'Change Pw Locked Co', 'Change Pw Locked User');
+        for (let i = 0; i < LOGIN_MAX_FAILURES; i += 1) {
+          const wrong = await p.browser.post(authUrl('changePassword'), {
+            currentPassword: `Wrong-pass-${String(i)}`,
+            newPassword: 'Changed-pass-2026',
+          });
+          expect(wrong.statusCode).toBe(401);
+        }
+
+        const lockouts = await tdb.db
+          .select()
+          .from(auditLog)
+          .where(and(eq(auditLog.action, 'auth.lockout.engaged'), eq(auditLog.entityId, p.userId)));
+        expect(lockouts).toHaveLength(1);
+        expect(lockouts[0]).toMatchObject({
+          companyId: p.companyId,
+          userId: p.userId,
+          entityType: 'user',
+        });
+        // The user is known: the reason only, no typed email.
+        expect(lockouts[0]?.changes).toEqual({ reason: 'password_change_failed' });
+
+        const locked = await list({ search: p.email, result: 'locked' });
+        expect(locked.items).toHaveLength(1);
+        expect(locked.items[0]).toMatchObject({
+          id: lockouts[0]?.id,
+          organization: { id: p.companyId, name: p.companyName },
+          user: { id: p.userId, name: p.name, email: p.email },
+          typedEmail: null,
+          result: 'locked',
+          reason: 'password_change_failed',
+          reasonLabel: LOGIN_AUDIT_REASONS.password_change_failed,
+        });
+        expect(LOGIN_AUDIT_REASONS.password_change_failed).toBe(
+          'Lockout started (wrong current password on password change)',
+        );
+        // No failed login precedes it: the label is what explains the lockout.
+        expect((await list({ search: p.email, result: 'failed' })).items).toHaveLength(0);
+      });
+
       it('switched-off user: refused after the right password, email kept', async () => {
         const z = await newAccount(app, 'Typed Disabled Co', 'Disabled User');
         await tdb.db.update(user).set({ isActive: false }).where(eq(user.id, z.userId));
@@ -454,6 +496,13 @@ describe.skipIf(testDatabaseUrl() === null)(
         await teamAt('platform.auth.login.failed', ist('2030-06-12', '08:00:00')); // 7 + 30
         await teamAt('platform.auth.lockout.engaged', ist('2030-06-12', '08:00:01')); // 7 + 30
         await teamAt('platform.auth.login.success', ist('2030-05-20', '08:00:00')); // 30 only
+        // At or after NOW (23:30 IST on the 15th): never counted, though on or after every
+        // period's first day (the periods end at `now`, exclusive).
+        await event('auth.login.success', NOW); // exactly now: excluded
+        await event('auth.lockout.engaged', ist('2030-06-15', '23:45:00'));
+        await event('auth.login.failed', ist('2030-06-16', '01:00:00'), null);
+        await teamAt('platform.auth.login.success', ist('2030-06-16', '08:00:00'));
+        await teamAt('platform.auth.lockout.engaged', ist('2030-07-01', '08:00:00'));
       });
 
       it('all sources: today, 7 and 30 India days, total = success + failed', async () => {
@@ -478,6 +527,78 @@ describe.skipIf(testDatabaseUrl() === null)(
           last7Days: counts(1, 1, 1),
           last30Days: counts(2, 1, 1),
         });
+      });
+
+      it('rows at or after `now` are never counted (a past `now`, clock skew)', async () => {
+        // 11:00:00 IST on the 15th: the failed login at 11:00:00 and the lockout at 11:00:01 are
+        // not yet; neither is anything written later that day or on the 16th.
+        const morning = ist('2030-06-15', '11:00:00');
+        expect(await summarizeLoginAudit(contextAt(morning), 'all')).toEqual({
+          asOf: '2030-06-15',
+          today: counts(3, 1, 0),
+          last7Days: counts(4, 3, 1),
+          last30Days: counts(5, 4, 2),
+        });
+        expect(await summarizeLoginAudit(contextAt(morning), 'organization')).toEqual({
+          asOf: '2030-06-15',
+          today: counts(2, 1, 0),
+          last7Days: counts(3, 2, 0),
+          last30Days: counts(3, 3, 1),
+        });
+        // At the first instant of 17 May: every later row is out, though inside the periods' days.
+        expect(await summarizeLoginAudit(contextAt(ist('2030-05-17', '00:00:00')), 'all')).toEqual({
+          asOf: '2030-05-17',
+          today: counts(0, 0, 0),
+          // The 16 May login (23:59:59) only; the 17 May lockout is exactly `now`.
+          last7Days: counts(1, 0, 0),
+          last30Days: counts(1, 0, 0),
+        });
+      });
+
+      it('through the route: brute force on an UNKNOWN email is Locked in the list and summary', async () => {
+        const ghost = nextEmail('ghost-brute');
+        const before = await summary('organization');
+        for (let i = 0; i < LOGIN_MAX_FAILURES; i += 1) {
+          expect((await login(ghost, `Wrong-pass-${String(i)}`)).statusCode).toBe(401);
+        }
+        expect(errorCode(await login(ghost, 'Wrong-pass-again'))).toBe('account_locked');
+
+        // One anonymous lockout row, in the same shape as the failed attempts' rows.
+        const lockouts = await refusedRows('auth.lockout.engaged', ghost);
+        expect(lockouts).toHaveLength(1);
+        expect(lockouts[0]).toMatchObject({
+          companyId: null,
+          userId: null,
+          entityType: null,
+          entityId: null,
+          outcome: 'success',
+        });
+        expect(lockouts[0]?.changes).toEqual({
+          reason: 'unknown_email',
+          email: ghost,
+          emailSha256: emailFingerprint(ghost),
+        });
+        const failed = await refusedRows('auth.login.failed', ghost);
+        expect(failed).toHaveLength(LOGIN_MAX_FAILURES + 1);
+
+        const locked = await list({ search: ghost, result: 'locked' });
+        expect(locked.items).toHaveLength(1);
+        expect(locked.items[0]).toMatchObject({
+          id: lockouts[0]?.id,
+          source: 'organization',
+          organization: null,
+          user: null,
+          typedEmail: ghost,
+          result: 'locked',
+          reason: null,
+          reasonLabel: 'Lockout started (too many failed attempts)',
+        });
+
+        const after = await summary('organization');
+        // Wrong passwords: LOGIN_MAX_FAILURES failed + 1 refused while locked; one lockout.
+        expect(after.today.locked - before.today.locked).toBe(1);
+        expect(after.today.failed - before.today.failed).toBe(LOGIN_MAX_FAILURES + 1);
+        expect(after.last30Days.locked - before.last30Days.locked).toBe(1);
       });
 
       it('the day of `now` is its India date (18:30 UTC is already the next day)', async () => {

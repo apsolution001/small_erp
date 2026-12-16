@@ -12,7 +12,9 @@
  * Events and how they are shown:
  *   auth.login.success, auth.signup, platform.auth.login.success   → success
  *   auth.login.failed, platform.auth.login.failed                  → failed (+ reason)
- *   auth.lockout.engaged, platform.auth.lockout.engaged            → locked (lockout engaged)
+ *   auth.lockout.engaged, platform.auth.lockout.engaged            → locked (lockout engaged; by
+ *                                                                    logins, or by wrong current
+ *                                                                    passwords on password change)
  *   auth.logout, platform.auth.logout                              → logout
  *
  * Days are India days (Asia/Kolkata). Without `from` / `to` the list covers the last 7 days
@@ -58,13 +60,18 @@ export type LoginAuditSourceFilter = z.infer<typeof loginAuditSourceFilterSchema
 export const loginAuditSourceSchema = z.enum(['organization', 'team']);
 export type LoginAuditSource = z.infer<typeof loginAuditSourceSchema>;
 
-/** Why a login was refused (`changes.reason` of the auth rows). */
+/**
+ * Why a login was refused (`changes.reason` of the auth rows), plus `password_change_failed`: the
+ * reason of a lockout that a wrong CURRENT password on "Change password" engaged (the same
+ * per-email lockout as login, core/auth/auth.service.ts).
+ */
 export const LOGIN_AUDIT_REASONS = {
   wrong_password: 'Wrong password',
   unknown_email: 'Unknown email',
   account_locked: 'Email locked (too many failed attempts)',
   account_disabled: 'User switched off',
   organization_suspended: 'Organization suspended',
+  password_change_failed: 'Lockout started (wrong current password on password change)',
 } as const;
 export const loginAuditReasonSchema = z.enum([
   'wrong_password',
@@ -72,6 +79,7 @@ export const loginAuditReasonSchema = z.enum([
   'account_locked',
   'account_disabled',
   'organization_suspended',
+  'password_change_failed',
 ]);
 export type LoginAuditReason = z.infer<typeof loginAuditReasonSchema>;
 
@@ -123,7 +131,11 @@ export const platformLoginAuditRowSchema = z.object({
   /** The email as typed on a refused login; null on other events and on rows before 2026-12-16. */
   typedEmail: z.string().nullable(),
   result: loginAuditResultSchema,
-  /** Why a login was refused; null for other results. */
+  /**
+   * Why a login was refused (`failed` rows). On a `locked` row only `password_change_failed` (the
+   * lockout came from "Change password", not from logins); a login lockout repeats its failed
+   * attempt's reason, so it is null there. Null for every other result.
+   */
   reason: loginAuditReasonSchema.nullable(),
   /** One line a person can read, e.g. "Wrong password" or "Logged in". */
   reasonLabel: z.string(),

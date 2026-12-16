@@ -59,17 +59,27 @@ function reasonLabelOf(row: LoginEventRow, reason: PlatformLoginAuditRow['reason
     case 'failed':
       return reason === null ? EVENT_LABELS.failed : LOGIN_AUDIT_REASONS[reason];
     case 'locked':
-      return EVENT_LABELS.locked;
+      return reason === null ? EVENT_LABELS.locked : LOGIN_AUDIT_REASONS[reason];
     case 'logout':
       return EVENT_LABELS.logout;
   }
 }
 
+/**
+ * The reason told for a row: a refused login's reason; on a lockout only `password_change_failed`
+ * (a login lockout repeats its failed attempt's reason, which that attempt's row already tells).
+ */
+function shownReason(row: LoginEventRow): PlatformLoginAuditRow['reason'] {
+  const parsed = loginAuditReasonSchema.safeParse(row.reason);
+  if (!parsed.success) return null;
+  if (row.result === 'failed') return parsed.data;
+  if (row.result === 'locked' && parsed.data === 'password_change_failed') return parsed.data;
+  return null;
+}
+
 /** A database row as the contract row. Only `reason` and `email` of the row's details are used. */
 export function toLoginAuditRow(row: LoginEventRow): PlatformLoginAuditRow {
-  const parsedReason = loginAuditReasonSchema.safeParse(row.reason);
-  // A reason is told only for a refused login (a lockout row repeats the attempt's reason).
-  const reason = row.result === 'failed' && parsedReason.success ? parsedReason.data : null;
+  const reason = shownReason(row);
   const typedEmail = row.typed_email === null || row.typed_email === '' ? null : row.typed_email;
   return {
     id: row.id,
@@ -121,7 +131,10 @@ function withTotal(counts: LoginCounts): LoginAuditCounts {
   return { total: counts.success + counts.failed, ...counts };
 }
 
-/** Today, the last 7 and the last 30 days (India days, today included in each). */
+/**
+ * Today, the last 7 and the last 30 days (India days, today included in each), every period ending
+ * at the request's instant `ctx.now` (exclusive).
+ */
 export async function summarizeLoginAudit(
   ctx: PlatformServiceContext,
   source: LoginAuditSourceFilter,
@@ -130,6 +143,7 @@ export async function summarizeLoginAudit(
     today: ctx.today,
     last7Days: addDaysIso(ctx.today, -6),
     last30Days: addDaysIso(ctx.today, -29),
+    now: ctx.now,
   });
   return {
     asOf: ctx.today,

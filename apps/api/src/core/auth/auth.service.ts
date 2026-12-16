@@ -8,12 +8,14 @@
  *   auth.login.success         a session was started
  *   auth.login.failed          wrong password, unknown email, locked email, switched-off
  *                              account or suspended organization (typed email + its SHA-256)
- *   auth.lockout.engaged       this failure locked the email for 15 minutes
+ *   auth.lockout.engaged       this failure locked the email for 15 minutes (a login: the same
+ *                              changes as its failed row, anonymous for an unknown email; a
+ *                              password change: reason `password_change_failed`)
  *   auth.session_replaced      an older session ended by a newer login / password change
  *   auth.logout                the session was ended by its user
  *   auth.password.changed / auth.password.change_failed
  */
-import { indiaToday, type SessionResponse } from '@erp/shared';
+import { indiaToday, type LoginAuditReason, type SessionResponse } from '@erp/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db, Tx } from '../../db/client.js';
 import { clientOf, loginAttemptChanges, writeAudit, type AuditActor } from '../audit/audit.js';
@@ -51,6 +53,9 @@ export interface SignupInput {
   mobile: string | null;
   password: string;
 }
+
+/** `changes.reason` of a lockout engaged by wrong current passwords on "Change password". */
+const PASSWORD_CHANGE_LOCKOUT_REASON = 'password_change_failed' satisfies LoginAuditReason;
 
 function actorFor(ctx: FlowContext, companyId: string | null, userId: string | null): AuditActor {
   return { companyId, userId, client: clientOf(ctx.request) };
@@ -162,13 +167,14 @@ async function auditLoginRefused(
 ): Promise<void> {
   const changes = loginAttemptChanges(reason, email);
   if (!found) {
-    await withoutTenant(ctx.db, (tx) =>
-      writeAudit(tx, actorFor(ctx, null, null), {
-        action: 'auth.login.failed',
-        outcome: 'failed',
-        changes,
-      }),
-    );
+    // The lockout counts per typed email whether or not an account has it (login-throttle.ts), so
+    // brute force on a non-existent email engages it too: that lockout is audited, anonymous, in
+    // the same transaction as the failed attempt (as the team flow does, platform-auth.service.ts).
+    await withoutTenant(ctx.db, async (tx) => {
+      const actor = actorFor(ctx, null, null);
+      await writeAudit(tx, actor, { action: 'auth.login.failed', outcome: 'failed', changes });
+      if (lockEngaged) await writeAudit(tx, actor, { action: 'auth.lockout.engaged', changes });
+    });
     return;
   }
   await withTenant(ctx.db, found.companyId, async (t) => {
@@ -280,7 +286,15 @@ export async function changePassword(
         outcome: 'failed',
         ...target,
       });
-      if (lockEngaged) await writeAudit(t.tx, actor, { action: 'auth.lockout.engaged', ...target });
+      if (lockEngaged) {
+        // The reason tells the login audit this lockout came from "Change password", not from
+        // failed logins (none precede it). The user is known, so no typed email is kept.
+        await writeAudit(t.tx, actor, {
+          action: 'auth.lockout.engaged',
+          ...target,
+          changes: { reason: PASSWORD_CHANGE_LOCKOUT_REASON },
+        });
+      }
     });
     throw new AppError('invalid_credentials', 'Your current password is wrong. Try again.');
   }

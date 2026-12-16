@@ -19,7 +19,7 @@
  * the only text written into the SQL is fixed constants of this file.
  */
 import type { LoginAuditResult, LoginAuditResultFilter, LoginAuditSource } from '@erp/shared';
-import { and, eq, ilike, inArray, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
+import { and, eq, ilike, inArray, lt, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { escapeLike } from '../../../core/list/list-page.js';
 import type { Db } from '../../../db/client.js';
 import {
@@ -221,14 +221,19 @@ export async function listLoginEvents(
   return { rows: [...rows], total: counted[0]?.n ?? 0 };
 }
 
-/** Days the summary periods start on (India dates); every period runs up to now. */
+/**
+ * Days the summary periods start on (India dates), and `now`: the request's one instant, the
+ * exclusive end of every period. Rows at or after `now` (a fixed or past `now`, clock skew between
+ * the API and the database) are never counted.
+ */
 export interface SummaryPeriods {
   today: string;
   last7Days: string;
   last30Days: string;
+  now: Date;
 }
 
-type Period = keyof SummaryPeriods;
+type Period = Exclude<keyof SummaryPeriods, 'now'>;
 const PERIODS: readonly Period[] = ['today', 'last7Days', 'last30Days'];
 const COUNTED: readonly (keyof LoginCounts)[] = ['success', 'failed', 'locked'];
 
@@ -238,8 +243,8 @@ function countColumn(period: Period, result: keyof LoginCounts): string {
 }
 
 /**
- * Successful, failed and locked events of the three periods, in ONE scan of the last 30 days.
- * Only the `source` filter applies; logouts are not counted.
+ * Successful, failed and locked events of the three periods, in ONE scan of the last 30 days up
+ * to `periods.now` (exclusive). Only the `source` filter applies; logouts are not counted.
  */
 export async function summarizeLoginEvents(
   db: Db,
@@ -260,6 +265,7 @@ export async function summarizeLoginEvents(
           COUNTED.flatMap((result) => ORGANIZATION_LOGIN_ACTIONS[result]),
         ),
         sql`${auditLog.createdAt} >= ${since}`,
+        lt(auditLog.createdAt, periods.now),
       )}`);
   }
   if (source !== 'organization') {
@@ -273,6 +279,7 @@ export async function summarizeLoginEvents(
           COUNTED.flatMap((result) => TEAM_LOGIN_ACTIONS[result]),
         ),
         sql`${platformAuditLog.createdAt} >= ${since}`,
+        lt(platformAuditLog.createdAt, periods.now),
       )}`);
   }
   const columns = PERIODS.flatMap((period) =>
