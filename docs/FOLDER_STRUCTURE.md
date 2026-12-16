@@ -29,6 +29,7 @@ small_erp/
 │  │  │  │  │  ├─ guard.ts               requireAuth(): the typed request.auth (access is enforced by permissions/)
 │  │  │  │  │  ├─ auth.routes.ts         /api/auth/signup, login, logout, session, change-password
 │  │  │  │  │  ├─ auth.service.ts        sign-up, login, logout, change-password flows + their audit rows
+│  │  │  │  │  ├─ organization-setup.ts  creates a company + subscription + roles + prefixes + first Admin (sign-up, platform create)
 │  │  │  │  │  ├─ auth.repo.ts           user, company, credential and session-subject queries
 │  │  │  │  │  ├─ auth-context.ts        AuthContext ({ user, company, role, permissions }) + SessionResponse mapping
 │  │  │  │  │  ├─ session-resolver.ts    session cookie → AuthContext (once per request)
@@ -53,7 +54,8 @@ small_erp/
 │  │  │  │  │  ├─ html.ts                auto-escaping html`` builder; print-format.ts; amount-in-words.ts; render-slots.ts
 │  │  │  │  │  └─ *.test.ts
 │  │  │  │  ├─ excel/              xlsx-guard.ts + worksheet-scan.ts (magic bytes, ZIP-bomb and parser-bomb caps), sheet-reader.ts (rows as text by header), template.ts (template + dropdowns), cell-text.ts, sheet-columns.ts
-│  │  │  │  ├─ email/              outgoing email: ZeptoMail sender on the official SDK (zeptomail.ts, typed via zeptomail-sdk.ts), `app.email` plugin, provider-neutral types (email.ts)
+│  │  │  │  ├─ email/              outgoing email: SMTP via nodemailer (smtp.ts), settings-driven sender (settings-email-sender.ts), settings row queries (email-settings.repo.ts), `app.email` + `app.settingsSecrets` plugin, provider-neutral types (email.ts)
+│  │  │  │  ├─ crypto/             secret-box.ts: AES-256-GCM for secrets stored in settings tables
 │  │  │  │  ├─ import/             Excel import pipeline: importer.ts (what a target provides), import.service.ts (preview / all-or-nothing import + audit), import.routes.ts (template / preview / import per target), master-rows.ts, company-lookups.ts, row-checks.ts, batches.ts
 │  │  │  │  ├─ platform/           Cipherverse team (master admin) login, apart from organization users: own tables + cookie
 │  │  │  │  │  ├─ platform-auth.plugin.ts  request.platformAuth, app.resolvePlatformSession, app.platformCookie (+ design note)
@@ -84,6 +86,8 @@ small_erp/
 │  │  │  │  ├─ schema/masters.ts     uoms (and later the other masters)
 │  │  │  │  ├─ schema/platform.ts    platform users, sessions, audit log, platform number series (no company_id; tenant role has no rights)
 │  │  │  │  ├─ schema/billing.ts     company_subscriptions (one row per company), subscription_payments (SUB-MMYY-NNNN, cancel-only)
+│  │  │  │  ├─ schema/platform-settings.ts platform_email_settings (one row, no company_id; tenant role has no rights)
+│  │  │  │  ├─ schema/announcements.ts announcements + chosen organizations (platform), per-user dismissals (company, RLS)
 │  │  │  │  ├─ schema/columns.ts     shared id + timestamp column helpers
 │  │  │  │  ├─ schema/documents.ts   document header / line / tax-total / status-check column helpers
 │  │  │  │  ├─ schema/dashboard.ts   user_dashboard_layouts (one layout per user, jsonb, RLS)
@@ -221,7 +225,7 @@ Use kebab-case folder names. They match the README scope:
 | `projects` | `project` |
 | `dashboard` | `layout`, `widgets` (one file per widget; recipe in `packages/shared/src/dashboard/widget-catalogue.ts`) |
 | `imports` | none: `imports.routes.ts` lists the importers; each importer lives in its feature folder |
-| `platform` | `organizations`, `payments`, `due`, `dashboard`, `platform-common` (Cipherverse master admin; routes under `/api/platform/`, `config.access: 'platform'`, never `withTenant` except read-only counts). Web: `apps/web/src/platform/` (own login, layout, QueryClient; never imports the org session) |
+| `platform` | `organizations`, `payments`, `due`, `dashboard`, `login-audit`, `announcements`, `email-settings`, `platform-common` (Cipherverse master admin; routes under `/api/platform/`, `config.access: 'platform'`, never `withTenant` except read-only counts). Web: `apps/web/src/platform/` (own login, layout, QueryClient; never imports the org session) |
 
 A new module or feature needs a row here **in the same commit**.
 

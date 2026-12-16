@@ -3,5 +3,3 @@ packages:
   - packages/*
 allowBuilds:
   esbuild: true
-  # Its postinstall only prints an advert for another package; never run it.
-  zeptomail: false

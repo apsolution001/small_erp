@@ -25,8 +25,8 @@ const withStatus = (path: string, status: SubscriptionStatus) =>
 
 /**
  * `/platform`: the numbers the team checks every day: organizations by status, paying seats, money
- * received this month, renewals due in the next 7 days and trials ending. Counts only; never an
- * organization's business data.
+ * received this month, renewals due in the next 7 days, trials ending and free periods ending (both
+ * in the next 7 days). Counts only; never an organization's business data.
  */
 export function PlatformDashboardPage() {
   const query = usePlatformDashboard();
@@ -42,7 +42,7 @@ export function PlatformDashboardPage() {
         title="Dashboard"
         description={`Small ERP organizations and subscriptions on ${formatDate(data.today)}.`}
       />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StatCard
           title="Paying seats"
           value={String(data.payingSeats)}
@@ -65,9 +65,16 @@ export function PlatformDashboardPage() {
         <StatCard
           title="Trials ending"
           value={String(data.trialsEndingInSevenDays)}
-          description="Free trials ending in the next 7 days."
+          description="Sign-up trials ending in the next 7 days."
           to={withStatus(PLATFORM_PATHS.due, 'trial')}
           linkLabel="See trials"
+        />
+        <StatCard
+          title="Free ending"
+          value={String(data.freeEndingInSevenDays)}
+          description="Free periods given by Cipherverse ending in the next 7 days."
+          to={withStatus(PLATFORM_PATHS.due, 'free')}
+          linkLabel="See free periods"
         />
       </div>
       <Card>

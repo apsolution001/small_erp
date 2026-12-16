@@ -9,9 +9,13 @@ export const PLATFORM_PATHS = {
   login: `${PLATFORM_HOME}/login`,
   changePassword: `${PLATFORM_HOME}/change-password`,
   organizations: `${PLATFORM_HOME}/organizations`,
+  newOrganization: `${PLATFORM_HOME}/organizations/new`,
   organization: (id: string) => `${PLATFORM_HOME}/organizations/${encodeURIComponent(id)}`,
   recordPayment: (id: string) =>
     `${PLATFORM_HOME}/organizations/${encodeURIComponent(id)}/payments/new`,
   payments: `${PLATFORM_HOME}/payments`,
   due: `${PLATFORM_HOME}/due`,
+  loginAudit: `${PLATFORM_HOME}/login-audit`,
+  announcements: `${PLATFORM_HOME}/announcements`,
+  emailSettings: `${PLATFORM_HOME}/email-settings`,
 } as const;

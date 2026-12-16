@@ -1,4 +1,7 @@
 import { SUBSCRIPTION_STATUSES, type OrganizationListRow } from '@erp/shared';
+import { Plus } from 'lucide-react';
+import { Link } from 'react-router';
+import { Button } from '@/components/ui/button';
 import { dataTableColumnHelper } from '@/components/data-table/columns';
 import { DataTable } from '@/components/data-table/DataTable';
 import { useListState } from '@/components/data-table/use-list-state';
@@ -7,8 +10,8 @@ import { toDocumentListQuery } from '@/components/document/document-list';
 import { DocumentStatusFilter } from '@/components/document/DocumentListFilters';
 import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
-import { SubscriptionStatusBadge } from '../components/SubscriptionStatusBadge';
 import { PLATFORM_PATHS } from '../platform-paths';
+import { SubscriptionStatusBadge } from '../components/SubscriptionStatusBadge';
 import { ORGANIZATION_LIST, useOrganizations } from './organizations.api';
 
 const column = dataTableColumnHelper<OrganizationListRow>();
@@ -30,8 +33,10 @@ const COLUMNS = column.columns([
     cell: (info) => `${String(info.getValue())} of ${String(info.row.original.totalUsers)}`,
     meta: { align: 'end' },
   }),
+  // The last unpaid day: the sign-up trial's, or the free period's for an organization the team
+  // created (both stored as `trialEndsOn`).
   column.accessor('trialEndsOn', {
-    header: 'Trial ends',
+    header: 'Trial / free ends',
     cell: (info) => formatDate(info.getValue()),
   }),
   column.accessor('paidUntil', {
@@ -49,7 +54,8 @@ const COLUMNS = column.columns([
 
 /**
  * `/platform/organizations`: every organization on Small ERP with its subscription status, seats,
- * users and last login. Search by name; filter by status (`?status=grace`).
+ * users and last login. Search by name; filter by status (`?status=grace`). "Create organization"
+ * opens the free-organization form (CreateOrganizationPage).
  */
 export function OrganizationListPage() {
   const list = useListState(ORGANIZATION_LIST);
@@ -61,6 +67,14 @@ export function OrganizationListPage() {
       <PageHeader
         title="Organizations"
         description="Every organization on Small ERP. Counts only: their business records stay private."
+        actions={
+          <Button asChild>
+            <Link to={PLATFORM_PATHS.newOrganization}>
+              <Plus />
+              Create organization
+            </Link>
+          </Button>
+        }
       />
       <DataTable
         columns={COLUMNS}

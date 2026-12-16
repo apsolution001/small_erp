@@ -18,7 +18,8 @@ import { signInWithRole, signUpAdmin } from '../../modules/settings/users/test-s
 import { authUrl, Browser } from '../auth/test-support.js';
 import { isCrossSiteWrite } from '../http/origin-check.js';
 import { buildTestApp } from '../testing.js';
-import { assertRouteDeclaresAccess } from './access.plugin.js';
+import type { AuthContext } from '../auth/auth-context.js';
+import { assertRouteDeclaresAccess, checkAccess, checkSubscriptionWrite } from './access.plugin.js';
 
 describe('default deny at startup', () => {
   // Builds the whole app (every module's routes): far over the 5 s default on a busy machine.
@@ -58,6 +59,121 @@ describe('default deny at startup', () => {
     } finally {
       await app.close();
     }
+  });
+});
+
+describe('allowWhenReadOnly at startup', () => {
+  function declare(config: Record<string, unknown>, url = '/api/x'): void {
+    assertRouteDeclaresAccess({
+      method: 'POST',
+      url,
+      handler: () => undefined,
+      config,
+    });
+  }
+
+  it("is accepted on an 'authenticated' or { permission } route", () => {
+    expect(() => {
+      declare({ access: 'authenticated', allowWhenReadOnly: true });
+    }).not.toThrow();
+    expect(() => {
+      declare({ access: { permission: 'settings.users.edit' }, allowWhenReadOnly: true });
+    }).not.toThrow();
+  });
+
+  it('is refused on every other access and when not exactly true', () => {
+    const refused =
+      /allowWhenReadOnly must be true and only on an 'authenticated' or \{ permission \} route/;
+    expect(() => {
+      declare({ access: 'public', allowWhenReadOnly: true });
+    }).toThrow(refused);
+    expect(() => {
+      declare({ access: 'session', allowWhenReadOnly: true });
+    }).toThrow(refused);
+    expect(() => {
+      declare({ access: 'platform', allowWhenReadOnly: true }, '/api/platform/x');
+    }).toThrow(refused);
+    expect(() => {
+      declare({ access: 'platform-session', allowWhenReadOnly: true }, '/api/platform/x');
+    }).toThrow(refused);
+    expect(() => {
+      declare({ allowWhenReadOnly: true });
+    }).toThrow(refused);
+    expect(() => {
+      declare({ access: 'authenticated', allowWhenReadOnly: false });
+    }).toThrow(refused);
+    expect(() => {
+      declare({ access: 'authenticated', allowWhenReadOnly: 'yes' });
+    }).toThrow(refused);
+  });
+});
+
+describe('expired (read-only) and suspended organizations', () => {
+  /** Only the fields the two checks read; the rest of the session does not matter here. */
+  function authWith(access: 'full' | 'read_only' | 'none'): AuthContext {
+    return {
+      sessionId: 'session',
+      user: { mustChangePassword: false },
+      role: { isAdmin: true },
+      permissions: new Set(),
+      subscription: { access },
+    } as unknown as AuthContext;
+  }
+
+  it('read-only: refuses writes on authenticated and permission routes, allows reads', () => {
+    const auth = authWith('read_only');
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      expect(() => {
+        checkSubscriptionWrite('authenticated', auth, method);
+      }).toThrow(expect.objectContaining({ code: 'subscription_read_only' }));
+      expect(() => {
+        checkSubscriptionWrite({ permission: 'masters.uom.create' }, auth, method);
+      }).toThrow(expect.objectContaining({ code: 'subscription_read_only' }));
+    }
+    for (const method of ['GET', 'HEAD', 'OPTIONS', 'get']) {
+      expect(() => {
+        checkSubscriptionWrite('authenticated', auth, method);
+      }).not.toThrow();
+    }
+  });
+
+  it('read-only: a flagged route (banner close, deactivate) may write', () => {
+    const auth = authWith('read_only');
+    expect(() => {
+      checkSubscriptionWrite('authenticated', auth, 'POST', true);
+    }).not.toThrow();
+    expect(() => {
+      checkSubscriptionWrite({ permission: 'settings.users.deactivate' }, auth, 'POST', true);
+    }).not.toThrow();
+  });
+
+  it("read-only: 'public' and 'session' routes are never refused", () => {
+    const auth = authWith('read_only');
+    expect(() => {
+      checkSubscriptionWrite('public', auth, 'POST');
+    }).not.toThrow();
+    expect(() => {
+      checkSubscriptionWrite('session', auth, 'POST');
+    }).not.toThrow();
+  });
+
+  it('full access: writes pass', () => {
+    expect(() => {
+      checkSubscriptionWrite('authenticated', authWith('full'), 'POST');
+    }).not.toThrow();
+  });
+
+  it('suspended: refused before the read-only rule, so the flag never helps', () => {
+    const auth = authWith('none');
+    expect(() => checkAccess('authenticated', auth)).toThrow(
+      expect.objectContaining({ code: 'organization_suspended' }),
+    );
+    expect(() => checkAccess('session', auth)).toThrow(
+      expect.objectContaining({ code: 'organization_suspended' }),
+    );
+    expect(() => checkAccess({ permission: 'settings.users.deactivate' }, auth)).toThrow(
+      expect.objectContaining({ code: 'organization_suspended' }),
+    );
   });
 });
 

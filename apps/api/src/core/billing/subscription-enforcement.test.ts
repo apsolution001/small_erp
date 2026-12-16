@@ -4,10 +4,11 @@
  *
  * - suspended: login refused with 403 `organization_suspended` only AFTER a correct password, every
  *   request of an existing session refused, logout still works;
- * - expired (after grace, or after an unpaid trial): reads 200, writes 403 `subscription_read_only`,
- *   except deactivate and log-out-everywhere; a user without the permission still gets `forbidden`;
+ * - expired (after grace, or after an unpaid trial or free period): reads 200, writes 403
+ *   `subscription_read_only`, except deactivate and log-out-everywhere; a user without the
+ *   permission still gets `forbidden`; a free period extended after expiry writes again;
  * - seats: create / reactivate refused with 409 `seat_limit_reached` when every seat is used, with
- *   the trial or paid text; two parallel creates for the last seat give exactly one 201.
+ *   the trial, free plan or paid text; two parallel creates for the last seat give exactly one 201.
  *
  * Status is set by writing `company_subscriptions` directly (the facts the platform would store),
  * relative to today's India date, since the app uses the real clock.
@@ -276,6 +277,38 @@ describe.skipIf(testDatabaseUrl() === null)(
         expect(refused.statusCode).toBe(403);
         expect(errorOf(refused).code).toBe('subscription_read_only');
       });
+
+      it('a free period: full access on its last day, read-only the day after, full again once extended', async () => {
+        const freeAdmin = await signUpAdmin(app, 'Free Over Co');
+        const id = freeAdmin.session.company.id;
+        await setFacts(id, { trialKind: 'FREE', trialEndsOn: today(), seats: 3 });
+        const lastDay = sessionResponseSchema.parse(
+          (await freeAdmin.browser.get(authUrl('session'))).json(),
+        );
+        expect(lastDay.subscription).toMatchObject({
+          status: 'free',
+          access: 'full',
+          trialKind: 'FREE',
+        });
+        expect((await createUom(freeAdmin)).statusCode).toBe(201);
+
+        await setFacts(id, { trialEndsOn: addDaysIso(today(), -1) });
+        const after = sessionResponseSchema.parse(
+          (await freeAdmin.browser.get(authUrl('session'))).json(),
+        );
+        expect(after.subscription).toMatchObject({ status: 'expired', access: 'read_only' });
+        const refused = await createUom(freeAdmin);
+        expect(refused.statusCode).toBe(403);
+        expect(errorOf(refused).code).toBe('subscription_read_only');
+
+        // Never paid → the team may extend it after expiry; the organization can write again.
+        const extended = await team.browser.post(`/api/platform/organizations/${id}/extend`, {
+          until: addDaysIso(today(), 7),
+          reason: 'More time to decide',
+        });
+        expect(extended.statusCode, extended.body).toBe(200);
+        expect((await createUom(freeAdmin)).statusCode).toBe(201);
+      });
     });
 
     describe('seats', () => {
@@ -297,6 +330,21 @@ describe.skipIf(testDatabaseUrl() === null)(
           'The free trial allows 1 user. Contact Cipherverse to add more users.',
         );
         expect(error.details).toEqual({ seats: 1, seatsUsed: 1 });
+      });
+
+      it('a free organization gets the free plan text when its seats are used', async () => {
+        const admin = await signUpAdmin(app, 'Free Seats Co');
+        const id = admin.session.company.id;
+        await setFacts(id, { trialKind: 'FREE', trialEndsOn: addDaysIso(today(), 10), seats: 2 });
+        expect((await createUser(admin)).statusCode).toBe(201);
+        const refused = await createUser(admin);
+        expect(refused.statusCode).toBe(409);
+        const error = errorOf(refused);
+        expect(error.code).toBe('seat_limit_reached');
+        expect(error.message).toBe(
+          'Your free plan allows 2 users. Contact Cipherverse to add more users.',
+        );
+        expect(error.details).toEqual({ seats: 2, seatsUsed: 2 });
       });
 
       it('a paid organization gets the paid text, plural', async () => {

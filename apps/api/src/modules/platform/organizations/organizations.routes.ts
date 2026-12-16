@@ -3,16 +3,21 @@
  * `config.access: 'platform'`.
  *
  *   GET  /api/platform/organizations               list (search, status, paging, sort)
+ *   POST /api/platform/organizations               create with a free period (201, temp password once)
  *   GET  /api/platform/organizations/:id           detail
  *   POST /api/platform/organizations/:id/suspend   suspend (reason required)
  *   POST /api/platform/organizations/:id/unsuspend unsuspend
- *   POST /api/platform/organizations/:id/seats     free seat change (4 → 5 users only)
+ *   POST /api/platform/organizations/:id/seats     seats without a payment (free period; 4 → 5 paid)
+ *   POST /api/platform/organizations/:id/extend    extend a trial / free period (reason required)
  *   GET  /api/platform/organizations/:id/audit     platform audit trail of the organization
  */
 import {
   API_BASE_PATH,
   companySubscriptionSchema,
+  organizationCreateInputSchema,
+  organizationCreateResultSchema,
   organizationDetailSchema,
+  organizationExtendInputSchema,
   organizationListQuerySchema,
   organizationListResponseSchema,
   organizationParamsSchema,
@@ -28,8 +33,10 @@ import { platformContext } from '../platform-common/platform-context.js';
 import type { PlatformAdminRoutesOptions } from '../platform.routes.js';
 import { assertOrganizationExists } from '../platform-common/billing-snapshot.js';
 import { listOrganizationAudit } from './organization-audit.js';
+import { createFreeOrganization } from './organization-create.service.js';
 import {
   changeSeats,
+  extendPeriod,
   getOrganizationDetail,
   listOrganizationsPage,
   suspendOrganization,
@@ -66,6 +73,35 @@ export const platformOrganizationRoutes: FastifyPluginCallback<PlatformAdminRout
       schema: { params: organizationParamsSchema, response: { 200: organizationDetailSchema } },
     },
     (request) => getOrganizationDetail(platformContext(request, clock), request.params.id),
+  );
+
+  routes.post(
+    url(PLATFORM_ORGANIZATION_ROUTES.create),
+    {
+      config: ACCESS,
+      schema: {
+        body: organizationCreateInputSchema,
+        response: { 201: organizationCreateResultSchema },
+      },
+    },
+    async (request, reply) => {
+      const created = await createFreeOrganization(platformContext(request, clock), request.body);
+      // The temporary password is in this answer only: never cache it anywhere on the way.
+      return reply.code(201).header('cache-control', 'no-store').send(created);
+    },
+  );
+
+  routes.post(
+    url(PLATFORM_ORGANIZATION_ROUTES.extend),
+    {
+      config: ACCESS,
+      schema: {
+        params: organizationParamsSchema,
+        body: organizationExtendInputSchema,
+        response: { 200: companySubscriptionSchema },
+      },
+    },
+    (request) => extendPeriod(platformContext(request, clock), request.params.id, request.body),
   );
 
   routes.post(

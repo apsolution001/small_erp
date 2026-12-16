@@ -81,7 +81,7 @@ Versions: the latest stable version at build time, pinned in `package.json`.
 | Production | Daily Production Entry (FG + RM + Scrap, Copy to New) | React, Fastify API, PostgreSQL transactions |
 | Warehouse | Multiple Locations, Bins, Stock Transfer (stock only) | React, Fastify API, PostgreSQL |
 | Projects | Projects (basic) | React, Fastify API, PostgreSQL |
-| Notifications | Email only | BullMQ jobs. **ZeptoMail** (Zoho) through its official SDK `zeptomail`. No WhatsApp / SMS (owner, 2026-12-14) |
+| Notifications | Email only | BullMQ jobs. **SMTP through nodemailer**, one platform-level SMTP account set in the Cipherverse panel (Google, ZeptoMail or any provider). No WhatsApp / SMS (owner, 2026-12-14) |
 | Document printing | PDF templates with logo | Playwright, server disk |
 | Import / Export | Excel upload | exceljs, BullMQ |
 
@@ -135,7 +135,7 @@ Versions: the latest stable version at build time, pinned in `package.json`.
 
 ## Open questions
 
-1. ~~Email provider~~ Decided 2026-12-14: ZeptoMail (see change log).
+1. ~~Email provider~~ Decided 2026-12-14: ZeptoMail; changed 2026-12-16 to SMTP (nodemailer) with the provider chosen in the Cipherverse panel (see change log).
 2. ~~WhatsApp and SMS providers~~ Decided 2026-12-14: notifications are email only.
 3. How organizations pay for the app (subscription and per-user cost): decide later.
 
@@ -155,3 +155,4 @@ Versions: the latest stable version at build time, pinned in `package.json`.
 | 2026-12-14 | **Notifications are email only** (owner: no WhatsApp / SMS). Email now goes through ZeptoMail's **official SDK `zeptomail` (8.1.0, exact)**, as the owner asked, replacing the plain-`fetch` client. It brings `axios` as its only dependency; its postinstall (an advert) is denied in `pnpm-workspace.yaml`. Its .d.ts files don't resolve under `NodeNext`, so `core/email/zeptomail-sdk.ts` types the parts we use. `ZEPTOMAIL_API_URL` is replaced by `ZEPTOMAIL_URL` (a host such as `cpaas.zoho.com/`; required with a token). |
 | 2026-12-14 | **Deploy files** (owner: "only make the Docker files"; images on GHCR, owner deploys on own VPS). **GitHub Actions** (gate + image build) and **GHCR** (image registry, images only: no data leaves the VPS) added. Images: API on `node:24-bookworm-slim` + Playwright's Chromium headless shell + Noto fonts; web on `nginx:alpine` (SPA, gzip, proxies `/api`). Both non-root. `docker-compose.prod.yml` runs web, api, a one-shot `migrate`, PostgreSQL 17 and Redis 7. |
 | 2026-12-15 | **react-grid-layout** (^2.4.0) and **Recharts** (3.8.0, the version shadcn's Chart component installs, via `shadcn add chart`) added for the dashboard (REMAINING-WORK item 7), **approved by the owner 2026-12-15**. Predefined widgets (cards, charts, lists) that each user arranges by drag and drop and resize; layout saved per user on the server. Both load only with the dashboard (lazy chunk). |
+| 2026-12-16 | **nodemailer** (10.6.7, exact; ships its own types, so no `@types/nodemailer`), **owner approved, replaces the zeptomail SDK, one SMTP path for Google / ZeptoMail / any provider**. The SMTP settings (host, port, STARTTLS / SSL / none, username, password, from address and name) are ONE platform row (`platform_email_settings`) saved in the Cipherverse panel, not env vars; the password is encrypted with AES-256-GCM (`node:crypto`, key `SETTINGS_ENCRYPTION_KEY`, required at boot) and never returned by the API. The transporter is rebuilt when the settings change (no restart). Removed: the `zeptomail` package (and its `axios`), `ZEPTOMAIL_TOKEN`, `ZEPTOMAIL_URL`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`. Code: `apps/api/src/core/email/`, `apps/api/src/core/crypto/`, `apps/api/src/modules/platform/email-settings/`. |

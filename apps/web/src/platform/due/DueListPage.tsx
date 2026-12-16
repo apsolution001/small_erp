@@ -46,9 +46,9 @@ const COLUMNS = column.columns([
 ]);
 
 /**
- * `/platform/due`: organizations to call about money: trials ending in the next 7 days, paid
- * periods ending in the next 7 days, and organizations in grace (7 days after `paidUntil`, then
- * read-only). A row opens the organization, where the payment is recorded.
+ * `/platform/due`: organizations to call about money: trials and free periods ending in the next
+ * 7 days, paid periods ending in the next 7 days, and organizations in grace (7 days after
+ * `paidUntil`, then read-only). A row opens the organization, where the payment is recorded.
  */
 export function DueListPage() {
   const list = useListState(DUE_LIST);
@@ -59,7 +59,7 @@ export function DueListPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Due"
-        description="Trials and paid periods ending in the next 7 days, and organizations in grace."
+        description="Trials, free periods and paid periods ending in the next 7 days, and organizations in grace."
       />
       <DataTable
         columns={COLUMNS}

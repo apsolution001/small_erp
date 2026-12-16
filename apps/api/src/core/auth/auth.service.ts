@@ -6,42 +6,34 @@
  *
  *   auth.signup                company + roles + document prefixes + first Admin user created
  *   auth.login.success         a session was started
- *   auth.login.failed          wrong password, unknown email (SHA-256 of the email only),
- *                              locked email, switched-off account or suspended organization
- *   auth.lockout.engaged       this failure locked the email for 15 minutes
+ *   auth.login.failed          wrong password, unknown email, locked email, switched-off
+ *                              account or suspended organization (typed email + its SHA-256)
+ *   auth.lockout.engaged       this failure locked the email for 15 minutes (a login: the same
+ *                              changes as its failed row, anonymous for an unknown email; a
+ *                              password change: reason `password_change_failed`)
  *   auth.session_replaced      an older session ended by a newer login / password change
  *   auth.logout                the session was ended by its user
  *   auth.password.changed / auth.password.change_failed
  */
-import { indiaToday, type SessionResponse } from '@erp/shared';
+import { indiaToday, type LoginAuditReason, type SessionResponse } from '@erp/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db, Tx } from '../../db/client.js';
-import { isUniqueViolation } from '../../db/pg-errors.js';
-import { clientOf, emailFingerprint, writeAudit, type AuditActor } from '../audit/audit.js';
+import { clientOf, loginAttemptChanges, writeAudit, type AuditActor } from '../audit/audit.js';
 import { insertTrialSubscription, loadSubscriptionState } from '../billing/company-subscription.js';
 import { AppError } from '../http/app-error.js';
-import { createDefaultRoles } from '../permissions/default-roles.js';
-import {
-  enterTenant,
-  enterTenantOfUser,
-  withoutTenant,
-  withTenant,
-} from '../tenant/with-tenant.js';
+import { enterTenantOfUser, withoutTenant, withTenant } from '../tenant/with-tenant.js';
 import { toSessionResponse, type AuthContext } from './auth-context.js';
 import {
   findLoginCandidate,
   findPasswordHash,
-  insertCompany,
-  insertDefaultDocumentPrefixes,
-  insertUserWithCredential,
   loadSessionSubjectIn,
   setPassword,
-  USER_EMAIL_UNIQUE,
   type LoginCandidate,
 } from './auth.repo.js';
 import type { SmallErpAuth } from './better-auth.js';
 import { appendSetCookies, clientInfo, requestHeaders, setCookiesOf } from './http.js';
 import type { LoginThrottle } from './login-throttle.js';
+import { createOrganization, emailTakenError, isEmailTaken } from './organization-setup.js';
 import { hashPassword, passwordMatches } from './password.js';
 import { replaceOlderSessions, replaceOtherSessions } from './sessions.js';
 
@@ -61,6 +53,9 @@ export interface SignupInput {
   mobile: string | null;
   password: string;
 }
+
+/** `changes.reason` of a lockout engaged by wrong current passwords on "Change password". */
+const PASSWORD_CHANGE_LOCKOUT_REASON = 'password_change_failed' satisfies LoginAuditReason;
 
 function actorFor(ctx: FlowContext, companyId: string | null, userId: string | null): AuditActor {
   return { companyId, userId, client: clientOf(ctx.request) };
@@ -123,38 +118,31 @@ export async function signUp(ctx: FlowContext, input: SignupInput): Promise<Sess
   let userId: string;
   try {
     userId = await ctx.db.transaction(async (tx) => {
-      const companyId = await insertCompany(tx, input.companyName);
-      // The free trial starts with the company. Before the tenant switch: the tenant role may
-      // only read subscriptions (core/billing/company-subscription.ts).
-      await insertTrialSubscription(tx, companyId, indiaToday(new Date()));
-      // From here on the transaction runs as the tenant role, bound to the new company.
-      await enterTenant(tx, companyId);
-      const adminRoleId = await createDefaultRoles({ tx, companyId });
-      await insertDefaultDocumentPrefixes({ tx, companyId });
-      const createdId = await insertUserWithCredential(tx, {
-        companyId,
-        roleId: adminRoleId,
-        name: input.name,
-        email: input.email,
-        mobile: input.mobile,
-        passwordHash,
-        mustChangePassword: false,
+      // The one organization set-up path (organization-setup.ts), shared with the team's
+      // "Create organization". The free trial starts with the company, before the tenant switch:
+      // the tenant role may only read subscriptions (core/billing/company-subscription.ts).
+      const { companyId, adminUserId } = await createOrganization(tx, {
+        companyName: input.companyName,
+        admin: {
+          name: input.name,
+          email: input.email,
+          mobile: input.mobile,
+          passwordHash,
+          mustChangePassword: false,
+        },
+        beforeTenant: (id) => insertTrialSubscription(tx, id, indiaToday(new Date())),
       });
-      await writeAudit(tx, actorFor(ctx, companyId, createdId), {
+      // The transaction now runs as the tenant role, bound to the new company.
+      await writeAudit(tx, actorFor(ctx, companyId, adminUserId), {
         action: 'auth.signup',
         entityType: 'company',
         entityId: companyId,
         changes: { companyName: { to: input.companyName }, userEmail: { to: input.email } },
       });
-      return createdId;
+      return adminUserId;
     });
   } catch (error) {
-    // The unique key decides, so two sign-ups for one email at the same moment cannot both win.
-    if (isUniqueViolation(error, USER_EMAIL_UNIQUE)) {
-      throw new AppError('email_taken', undefined, {
-        fields: [{ path: 'email', message: 'An account with this email already exists.' }],
-      });
-    }
+    if (isEmailTaken(error)) throw emailTakenError();
     throw error;
   }
   return startSession(ctx, userId, 'signup');
@@ -162,7 +150,8 @@ export async function signUp(ctx: FlowContext, input: SignupInput): Promise<Sess
 
 /**
  * Audits a refused login. A known account's row goes to its company (the admin may see it); an
- * unknown email has no company and is recorded as a SHA-256, never as the raw address.
+ * unknown email has no company. Every row keeps the email as typed next to its SHA-256
+ * (`loginAttemptChanges`, owner decision 2026-12-16), so the master admin login audit can show it.
  */
 async function auditLoginRefused(
   ctx: FlowContext,
@@ -176,15 +165,16 @@ async function auditLoginRefused(
     | 'organization_suspended',
   lockEngaged = false,
 ): Promise<void> {
-  const changes = { reason, emailSha256: emailFingerprint(email) };
+  const changes = loginAttemptChanges(reason, email);
   if (!found) {
-    await withoutTenant(ctx.db, (tx) =>
-      writeAudit(tx, actorFor(ctx, null, null), {
-        action: 'auth.login.failed',
-        outcome: 'failed',
-        changes,
-      }),
-    );
+    // The lockout counts per typed email whether or not an account has it (login-throttle.ts), so
+    // brute force on a non-existent email engages it too: that lockout is audited, anonymous, in
+    // the same transaction as the failed attempt (as the team flow does, platform-auth.service.ts).
+    await withoutTenant(ctx.db, async (tx) => {
+      const actor = actorFor(ctx, null, null);
+      await writeAudit(tx, actor, { action: 'auth.login.failed', outcome: 'failed', changes });
+      if (lockEngaged) await writeAudit(tx, actor, { action: 'auth.lockout.engaged', changes });
+    });
     return;
   }
   await withTenant(ctx.db, found.companyId, async (t) => {
@@ -296,7 +286,15 @@ export async function changePassword(
         outcome: 'failed',
         ...target,
       });
-      if (lockEngaged) await writeAudit(t.tx, actor, { action: 'auth.lockout.engaged', ...target });
+      if (lockEngaged) {
+        // The reason tells the login audit this lockout came from "Change password", not from
+        // failed logins (none precede it). The user is known, so no typed email is kept.
+        await writeAudit(t.tx, actor, {
+          action: 'auth.lockout.engaged',
+          ...target,
+          changes: { reason: PASSWORD_CHANGE_LOCKOUT_REASON },
+        });
+      }
     });
     throw new AppError('invalid_credentials', 'Your current password is wrong. Try again.');
   }

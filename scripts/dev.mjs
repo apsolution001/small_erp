@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Starts the local development stack with one command:
- *   1. creates apps/api/.env from .env.example (with a random BETTER_AUTH_SECRET) if missing
+ *   1. creates apps/api/.env from .env.example (with a random BETTER_AUTH_SECRET and
+ *      SETTINGS_ENCRYPTION_KEY) if missing
  *   2. starts PostgreSQL + Redis with Docker Compose when Docker is available
  *   3. runs the web app (Vite) and the API (Fastify) together with prefixed, coloured logs
  *
@@ -42,7 +43,7 @@ function parseFlags(argv) {
   return { webOnly, useDocker: !webOnly && !argv.includes('--no-docker') };
 }
 
-/** Creates apps/api/.env from the example on first run, with a fresh random auth secret. */
+/** Creates apps/api/.env from the example on first run, with a fresh auth secret and settings key. */
 function ensureApiEnv() {
   if (existsSync(API_ENV)) return;
   if (!existsSync(API_ENV_EXAMPLE)) fail(`missing ${API_ENV_EXAMPLE}`);
@@ -52,8 +53,19 @@ function ensureApiEnv() {
   const content = readFileSync(API_ENV, 'utf8');
   const updated = content.replace(/^BETTER_AUTH_SECRET=.*$/m, `BETTER_AUTH_SECRET=${secret}`);
   if (updated === content) fail('BETTER_AUTH_SECRET line not found in apps/api/.env.example');
-  writeFileSync(API_ENV, updated);
-  console.log(styleText('green', 'Created apps/api/.env with a random BETTER_AUTH_SECRET.'));
+  const key = randomBytes(32).toString('base64'); // AES-256 key for secrets saved in settings
+  const withKey = updated.replace(
+    /^SETTINGS_ENCRYPTION_KEY=.*$/m,
+    `SETTINGS_ENCRYPTION_KEY=${key}`,
+  );
+  if (withKey === updated) fail('SETTINGS_ENCRYPTION_KEY line not found in apps/api/.env.example');
+  writeFileSync(API_ENV, withKey);
+  console.log(
+    styleText(
+      'green',
+      'Created apps/api/.env with a random BETTER_AUTH_SECRET and SETTINGS_ENCRYPTION_KEY.',
+    ),
+  );
 }
 
 function readApiPort() {

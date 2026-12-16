@@ -103,9 +103,35 @@ export function createdFields(after: object): Record<string, { to: unknown }> {
   return fields;
 }
 
-/** SHA-256 of a normalised email: recorded instead of an email that matches no account. */
+/**
+ * SHA-256 of a normalised email. Every refused login records it (`loginAttemptChanges`), so
+ * attempts on one address can be matched even on old rows, which kept only this fingerprint.
+ */
 export function emailFingerprint(email: string): string {
   return createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
+}
+
+/** Longest email kept on a refused-login row (RFC 5321 path limit; the login schema caps 254). */
+export const LOGIN_EMAIL_MAX = 320;
+
+/**
+ * `changes` of a refused login (organization `auth.login.failed` / `auth.lockout.engaged`, and the
+ * team's `platform.auth.*` equivalents): the reason, the email AS TYPED (trimmed, at most 320
+ * characters) and its SHA-256 fingerprint.
+ *
+ * Owner decision 2026-12-16 (master admin login audit shows the typed email, accepted risk): the
+ * typed text is kept even when it matches no account, so a password typed into the email box by
+ * mistake is stored too. Rows written before this change carry only `emailSha256`.
+ */
+export function loginAttemptChanges(
+  reason: string,
+  email: string,
+): { reason: string; email: string; emailSha256: string } {
+  return {
+    reason,
+    email: email.trim().slice(0, LOGIN_EMAIL_MAX),
+    emailSha256: emailFingerprint(email),
+  };
 }
 
 /** Inserts ONE audit row in `tx` (a tenant transaction for `actor.companyId`). */

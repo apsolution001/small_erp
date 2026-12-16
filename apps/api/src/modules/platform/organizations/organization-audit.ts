@@ -44,6 +44,16 @@ export function summarize(action: string, changes: Record<string, unknown> | nul
       return `Suspended: ${reason ?? ''}`.trim();
     case 'platform.organization.unsuspend':
       return 'Unsuspended';
+    case 'platform.organization.create': {
+      const seats = changed(changes, 'seats');
+      const users = seats === '1' ? '1 user' : `${seats ?? '?'} users`;
+      return `Created by Cipherverse: free until ${changed(changes, 'freeUntil') ?? '?'}, ${users}, admin ${changed(changes, 'adminEmail') ?? '?'}`;
+    }
+    case 'platform.organization.extend': {
+      const period = changed(changes, 'trialKind') === 'FREE' ? 'Free period' : 'Trial';
+      const range = `${period} extended from ${changed(changes, 'trialEndsOn', 'from') ?? '?'} to ${changed(changes, 'trialEndsOn') ?? '?'}`;
+      return reason === null ? range : `${range}: ${reason}`;
+    }
     case 'platform.organization.seats':
       return `Users changed from ${changed(changes, 'seats', 'from') ?? '?'} to ${changed(changes, 'seats') ?? '?'}`;
     case 'platform.payment.create': {

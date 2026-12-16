@@ -17,7 +17,7 @@ import { useOrganization } from './organizations.api';
 /**
  * `/platform/organizations/:id`: one organization as the platform may see it: details,
  * subscription, users, record COUNTS, payments (receipts, cancel) and the platform audit; actions
- * Record payment, Change seats, Suspend / Unsuspend.
+ * Record payment, Change seats, Extend (trial or free period), Suspend / Unsuspend.
  */
 export function OrganizationViewPage() {
   const id = useRecordId();

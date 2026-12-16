@@ -7,6 +7,9 @@ import {
   Building2,
   IndianRupee,
   LayoutDashboard,
+  LogIn,
+  Mail,
+  Megaphone,
   type LucideIcon,
 } from 'lucide-react';
 import { PLATFORM_HOME, PLATFORM_PATHS } from '../platform-paths';
@@ -28,6 +31,14 @@ export const PLATFORM_MENU: readonly PlatformMenuItem[] = [
   },
   { id: 'payments', label: 'Payments', path: PLATFORM_PATHS.payments, icon: IndianRupee },
   { id: 'due', label: 'Due', path: PLATFORM_PATHS.due, icon: CalendarClock },
+  { id: 'login-audit', label: 'Login audit', path: PLATFORM_PATHS.loginAudit, icon: LogIn },
+  {
+    id: 'announcements',
+    label: 'Announcements',
+    path: PLATFORM_PATHS.announcements,
+    icon: Megaphone,
+  },
+  { id: 'email-settings', label: 'Email settings', path: PLATFORM_PATHS.emailSettings, icon: Mail },
 ];
 
 /**

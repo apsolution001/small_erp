@@ -1,7 +1,7 @@
 /**
  * Typed client of the master admin API (`/api/platform/*`), on the shared contract in
  * `@erp/shared` (platform/platform-auth.ts, organizations.ts, platform-payments.ts,
- * platform-dashboard.ts). Every call names its response schema, so answers are typed and, in dev
+ * platform-dashboard.ts, platform-login-audit.ts). Every call names its response schema, so answers are typed and, in dev
  * and tests, checked against the contract. Screens never call these directly: each feature wraps
  * them in TanStack Query hooks (`<feature>.api.ts`), inside the platform's own QueryClient
  * (`platform-query-client.ts`).
@@ -19,6 +19,8 @@
  *   GET  /platform/payments?page&pageSize&q&sort&dir&status&mode&kind&dateFrom&dateTo
  *   GET  /platform/payments/due?page&pageSize&q&sort&dir&status
  *   GET  /platform/payments/:paymentId/receipt.pdf
+ *   GET  /platform/login-audit?page&pageSize&from&to&companyId&result&search&ip&source
+ *   GET  /platform/login-audit/summary?source
  */
 import {
   companySubscriptionSchema,
@@ -26,17 +28,21 @@ import {
   organizationListResponseSchema,
   PLATFORM_AUTH_ROUTES,
   PLATFORM_DASHBOARD_ROUTES,
+  PLATFORM_LOGIN_AUDIT_ROUTES,
   PLATFORM_ORGANIZATION_ROUTES,
   PLATFORM_PAYMENT_ROUTES,
   platformAuditListResponseSchema,
   platformDashboardSchema,
   platformDueListResponseSchema,
+  platformLoginAuditListResponseSchema,
+  platformLoginAuditSummarySchema,
   platformPaymentListResponseSchema,
   platformPaymentQuoteSchema,
   platformSessionResponseSchema,
   subscriptionPaymentSchema,
   type OrganizationSeatsInput,
   type OrganizationSuspendInput,
+  type LoginAuditSourceFilter,
   type PlatformChangePasswordRequest,
   type PlatformLoginRequest,
   type PlatformSessionResponse,
@@ -149,6 +155,19 @@ export function createPlatformApi(client: ApiClient = api) {
     /** The receipt PDF of one payment (`SUB-MMYY-NNNN.pdf`). */
     receiptPdf: (paymentId: string, fallbackName: string): Promise<DownloadedFile> =>
       client.download(fill(PLATFORM_PAYMENT_ROUTES.receipt, { paymentId }), fallbackName),
+
+    /* ---------------------------------------------------------- login audit */
+
+    loginAudit: (query: PlatformListQuery, signal?: AbortSignal) =>
+      client.get(PLATFORM_LOGIN_AUDIT_ROUTES.list, platformLoginAuditListResponseSchema, {
+        query,
+        signal,
+      }),
+    loginAuditSummary: (source: LoginAuditSourceFilter, signal?: AbortSignal) =>
+      client.get(PLATFORM_LOGIN_AUDIT_ROUTES.summary, platformLoginAuditSummarySchema, {
+        query: { source },
+        signal,
+      }),
   };
 }
 

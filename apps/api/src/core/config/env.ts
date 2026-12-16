@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { decodeSecretKey } from '../crypto/secret-box.js';
 
 /**
  * A comma-separated list of browser origins (`scheme://host[:port]`, no path) allowed to call
@@ -85,75 +86,45 @@ const trustProxySchema = z
   });
 
 /**
- * The ZeptoMail SDK's `url`: a host with an optional path, optionally with https:// (never
- * http://). Empty = not set. A trailing "/" is added, because the SDK appends `v1.1/email` to it.
+ * Key of the secrets stored in settings tables (the SMTP password), AES-256-GCM
+ * (core/crypto/secret-box.ts): 32 random bytes as base64, e.g. `openssl rand -base64 32`.
+ * Required, so a missing or short key stops the boot instead of breaking email later.
  */
-const zeptoMailUrlSchema = z
-  .string()
+const settingsEncryptionKeySchema = z
+  .string({ error: 'is required (generate one with: openssl rand -base64 32)' })
   .trim()
-  .default('')
-  .transform((value, ctx) => {
-    if (value === '') return value;
-    if (!/^(https:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/[a-z0-9._/-]*)?$/i.test(value)) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'must be a host like cpaas.zoho.com/ or api.zeptomail.in/',
-      });
-      return z.NEVER;
-    }
-    return value.endsWith('/') ? value : `${value}/`;
+  .refine((value) => decodeSecretKey(value) !== null, {
+    error: 'must be 32 random bytes in base64 (generate one with: openssl rand -base64 32)',
   });
 
 /**
  * Environment variables the API needs. Parsed once at startup; the process exits
  * with a readable message when anything is missing or invalid (fail fast).
  */
-const envSchema = z
-  .object({
-    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    HOST: z.string().min(1).default('127.0.0.1'),
-    PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
-    LOG_LEVEL: z
-      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
-      .default('info'),
-    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-    REDIS_URL: z.url({ protocol: /^rediss?$/ }),
-    BETTER_AUTH_SECRET: z.string().min(32, 'must be at least 32 characters'),
-    APP_URL: originSchema,
-    FILE_STORAGE_DIR: z.string().min(1),
-    /** Document PDFs rendered at the same time by this process (headless Chromium pages). */
-    PDF_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
-    WEB_ORIGIN: originListSchema,
-    TRUST_PROXY: trustProxySchema,
-    /** Requests one client (IP) may make per window, across all routes without their own limit. */
-    RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1_000_000).default(300),
-    RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1_000).max(86_400_000).default(60_000),
-    /**
-     * ZeptoMail (Zoho) Send Mail token, from Mail Agents → SMTP/API. Empty = email is not sent
-     * (each email is logged as skipped), so development needs no account.
-     */
-    ZEPTOMAIL_TOKEN: z.string().trim().default(''),
-    /**
-     * ZeptoMail host for the SDK, as ZeptoMail shows it (e.g. `cpaas.zoho.com/`,
-     * `api.zeptomail.in/`). The SDK adds https:// and `v1.1/email`. Required with a token.
-     */
-    ZEPTOMAIL_URL: zeptoMailUrlSchema,
-    /** Sender address on the domain verified in ZeptoMail (SPF + DKIM). Required with a token. */
-    MAIL_FROM_ADDRESS: z.union([z.literal(''), z.email()]).default(''),
-    MAIL_FROM_NAME: z.string().trim().min(1).max(100).default('Small ERP'),
-  })
-  .superRefine((env, ctx) => {
-    if (env.ZEPTOMAIL_TOKEN === '') return;
-    for (const key of ['ZEPTOMAIL_URL', 'MAIL_FROM_ADDRESS'] as const) {
-      if (env[key] === '') {
-        ctx.addIssue({
-          code: 'custom',
-          path: [key],
-          message: 'is required when ZEPTOMAIL_TOKEN is set',
-        });
-      }
-    }
-  });
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  HOST: z.string().min(1).default('127.0.0.1'),
+  PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  BETTER_AUTH_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  APP_URL: originSchema,
+  FILE_STORAGE_DIR: z.string().min(1),
+  /** Document PDFs rendered at the same time by this process (headless Chromium pages). */
+  PDF_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
+  WEB_ORIGIN: originListSchema,
+  TRUST_PROXY: trustProxySchema,
+  /** Requests one client (IP) may make per window, across all routes without their own limit. */
+  RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1_000_000).default(300),
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1_000).max(86_400_000).default(60_000),
+  /**
+   * Encrypts the secrets saved in settings tables (the SMTP password of the email settings,
+   * saved in the Cipherverse panel). Changing it makes the saved SMTP password unreadable: email
+   * then fails until the password is saved again.
+   */
+  SETTINGS_ENCRYPTION_KEY: settingsEncryptionKeySchema,
+});
 
 export type AppConfig = z.infer<typeof envSchema>;
 

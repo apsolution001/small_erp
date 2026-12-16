@@ -1,7 +1,8 @@
 /**
  * What the app sends as email, independent of the provider. `app.email` (email.plugin.ts) is the
- * process's one `EmailSender`: ZeptoMail when configured (zeptomail.ts), else a sender that only
- * logs that the email was skipped. Tests inject a recording fake.
+ * process's one `EmailSender`: SMTP through the settings saved in the Cipherverse panel
+ * (settings-email-sender.ts → smtp.ts). Without saved settings every send rejects with
+ * `EmailNotConfiguredError`. Tests inject a recording fake.
  */
 
 export interface EmailAddress {
@@ -34,20 +35,33 @@ export interface EmailSender {
 }
 
 /**
- * A failed send. `retryable` = trying again later may work (network, timeout, provider busy or
- * down); not retryable = the request itself is wrong (bad token, unverified sender, bad address),
- * so a retry would fail the same way.
+ * A failed send. `retryable` = trying again later may work (network, timeout, server busy or
+ * down); not retryable = the request itself is wrong (bad login, refused sender, bad address,
+ * email not set up), so a retry would fail the same way. `message` is safe to show to the
+ * Cipherverse team: it never holds a password or a stack.
  */
 export class EmailError extends Error {
-  override readonly name = 'EmailError';
+  override readonly name: string = 'EmailError';
 
   constructor(
     message: string,
     readonly retryable: boolean,
-    /** The provider's error code, when it sent one (e.g. ZeptoMail `TM_3201`). */
+    /** The provider's error code, when there is one (nodemailer `EAUTH`, `ETIMEDOUT`, …). */
     readonly providerCode: string | null = null,
   ) {
     super(message);
+  }
+}
+
+/** No SMTP settings are saved yet: nothing can be sent until the team saves them. */
+export class EmailNotConfiguredError extends EmailError {
+  override readonly name = 'EmailNotConfiguredError';
+
+  constructor() {
+    super(
+      'Email is not set up yet. Save the SMTP settings in the Cipherverse panel (Email settings).',
+      false,
+    );
   }
 }
 

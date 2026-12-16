@@ -1,6 +1,6 @@
 /**
- * The subscription banner, rendered to HTML (no DOM library): trial warning only in the last 3
- * days, payment-due in grace, read-only when expired, nothing when active; the link to Settings →
+ * The subscription banner, rendered to HTML (no DOM library): trial / free plan warning only in the
+ * last 3 days, payment-due in grace, read-only when expired, nothing when active; the link to Settings →
  * Subscription only for users who may view company settings. Dates are relative to today's India
  * date, as the banner judges by the real clock.
  */
@@ -26,6 +26,7 @@ function subscription(overrides: Partial<CompanySubscription>): CompanySubscript
     status: 'trial',
     access: 'full',
     trialEndsOn: addDaysIso(today, 10),
+    trialKind: 'TRIAL',
     paidUntil: null,
     graceEndsOn: null,
     billingAnchorDay: null,
@@ -98,6 +99,46 @@ describe('SubscriptionBanner', () => {
       expect(html, String(offset)).toContain(`Free trial ends on ${formatDate(ends)}`);
       expect(html).toContain('href="/settings/subscription"');
     }
+  });
+
+  it('warns in the last 3 days of a free period with the free plan wording', () => {
+    const free = { status: 'free', trialKind: 'FREE', seats: 5 } as const;
+    expect(render(subscription({ ...free, trialEndsOn: addDaysIso(today, 3) }))).not.toContain(
+      'role="alert"',
+    );
+    for (const offset of [0, 1, 2]) {
+      const ends = addDaysIso(today, offset);
+      const html = render(subscription({ ...free, trialEndsOn: ends }));
+      expect(html, String(offset)).toContain(`Free plan ends on ${formatDate(ends)}`);
+      expect(html).not.toContain('Free trial');
+      expect(html).toContain('href="/settings/subscription"');
+    }
+  });
+
+  it('shows read-only the day after a free period ended unpaid', () => {
+    const html = render(
+      subscription({
+        status: 'expired',
+        access: 'read_only',
+        trialKind: 'FREE',
+        trialEndsOn: addDaysIso(today, -1),
+      }),
+    );
+    expect(html).toContain('Subscription expired. The app is read-only');
+    expect(html).not.toContain('Free plan ends');
+  });
+
+  it('shows nothing for a free organization that paid (a paid period beats the free period)', () => {
+    const html = render(
+      subscription({
+        status: 'active',
+        trialKind: 'FREE',
+        trialEndsOn: addDaysIso(today, 1),
+        paidUntil: addDaysIso(today, 20),
+        graceEndsOn: addDaysIso(today, 27),
+      }),
+    );
+    expect(html).not.toContain('role="alert"');
   });
 
   it('shows payment due with the read-only date during grace', () => {

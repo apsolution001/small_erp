@@ -21,6 +21,7 @@ export const platformDashboardSchema = z.object({
     /** One count per derived subscription status (`subscriptionStatus`). */
     byStatus: z.object({
       trial: countSchema,
+      free: countSchema,
       active: countSchema,
       grace: countSchema,
       expired: countSchema,
@@ -38,7 +39,9 @@ export const platformDashboardSchema = z.object({
   }),
   /** Paid organizations whose `paidUntil` falls in the next 7 days, plus those in grace. */
   dueInSevenDays: countSchema,
-  /** Organizations in trial whose `trialEndsOn` falls in the next 7 days. */
+  /** Organizations in a sign-up trial (`trial`) whose `trialEndsOn` falls in the next 7 days. */
   trialsEndingInSevenDays: countSchema,
+  /** Organizations in a free period (`free`) whose `trialEndsOn` falls in the next 7 days. */
+  freeEndingInSevenDays: countSchema,
 });
 export type PlatformDashboard = z.infer<typeof platformDashboardSchema>;

@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { AuthLayout } from '@/core/auth/AuthLayout';
 import type { RouteHandle } from '@/core/layout/breadcrumbs';
+import { announcementRoutes } from './announcements/announcements.routes';
 import { PlatformGuestOnly } from './auth/PlatformGuestOnly';
 import {
   RequirePlatformSession,
@@ -82,6 +83,15 @@ export const platformRoutes: RouteObject = {
                   },
                 },
                 {
+                  path: 'new',
+                  handle: { breadcrumb: 'Create' } satisfies RouteHandle,
+                  lazy: {
+                    Component: async () =>
+                      (await import('./organizations/CreateOrganizationPage'))
+                        .CreateOrganizationPage,
+                  },
+                },
+                {
                   path: ':id',
                   handle: { breadcrumb: 'Details' } satisfies RouteHandle,
                   children: [
@@ -117,6 +127,23 @@ export const platformRoutes: RouteObject = {
               handle: { breadcrumb: 'Due' } satisfies RouteHandle,
               lazy: {
                 Component: async () => (await import('./due/DueListPage')).DueListPage,
+              },
+            },
+            {
+              path: 'login-audit',
+              handle: { breadcrumb: 'Login audit' } satisfies RouteHandle,
+              lazy: {
+                Component: async () =>
+                  (await import('./login-audit/LoginAuditPage')).LoginAuditPage,
+              },
+            },
+            announcementRoutes,
+            {
+              path: 'email-settings',
+              handle: { breadcrumb: 'Email settings' } satisfies RouteHandle,
+              lazy: {
+                Component: async () =>
+                  (await import('./email-settings/EmailSettingsPage')).EmailSettingsPage,
               },
             },
             {

@@ -1,6 +1,7 @@
 /**
  * Master admin organization flows: list, detail (details, subscription, users, record counts,
- * recent payments), suspend / unsuspend, and the one free seat change.
+ * recent payments), suspend / unsuspend, seat changes without a payment, and extending a trial or
+ * free period. Creating an organization: organization-create.service.ts.
  *
  * Reads combine the owner connection (companies, subscriptions, payments) with ONE read-only tenant
  * transaction per page or organization for what sits behind FORCE RLS (roles, last logins, record
@@ -12,7 +13,6 @@
  */
 import {
   ORGANIZATION_DETAIL_PAYMENTS,
-  subscriptionStatus,
   type CompanySubscription,
   type OrganizationDetail,
   type OrganizationListResponse,
@@ -23,6 +23,7 @@ import type { z } from 'zod';
 import {
   countActiveUsers,
   loadSubscriptionState,
+  subscriptionStateOf,
   toCompanySubscription,
 } from '../../../core/billing/company-subscription.js';
 import { AppError } from '../../../core/http/app-error.js';
@@ -40,6 +41,7 @@ import {
 } from '../platform-common/billing-snapshot.js';
 import { planSeatChange } from '../platform-common/payment-plan.js';
 import { findRecentPayments } from '../platform-common/payment-rows.js';
+import { planExtension } from './organization-extend.js';
 import { countRecords, findOrganizationUsers } from './organization-tenant.repo.js';
 import { findOrganization, listOrganizations } from './organizations.repo.js';
 
@@ -55,23 +57,22 @@ export async function listOrganizationsPage(
     rows.map((row) => row.id),
   );
   return {
-    items: rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      createdAt: row.createdAt.toISOString(),
-      status: subscriptionStatus({
-        now: ctx.now,
+    items: rows.map((row) => {
+      const state = subscriptionStateOf(row.facts, ctx.now);
+      return {
+        id: row.id,
+        name: row.name,
+        createdAt: row.createdAt.toISOString(),
+        status: state.status,
+        seats: row.facts.seats,
+        activeUsers: row.activeUsers,
+        totalUsers: row.totalUsers,
+        trialKind: state.trialKind,
         trialEndsOn: row.facts.trialEndsOn,
         paidUntil: row.facts.paidUntil,
-        suspended: row.facts.suspendedAt !== null,
-      }),
-      seats: row.facts.seats,
-      activeUsers: row.activeUsers,
-      totalUsers: row.totalUsers,
-      trialEndsOn: row.facts.trialEndsOn,
-      paidUntil: row.facts.paidUntil,
-      lastLoginAt: isoOrNull(logins.get(row.id)),
-    })),
+        lastLoginAt: isoOrNull(logins.get(row.id)),
+      };
+    }),
     total,
     page: query.page,
     pageSize: query.pageSize,
@@ -167,7 +168,10 @@ export function unsuspendOrganization(
   });
 }
 
-/** More users at the same monthly price (4 → 5), without a payment (payment-plan.ts). */
+/**
+ * Seats without a payment (payment-plan.ts `planSeatChange`): any number during a FREE period,
+ * otherwise only more users at the same monthly price (4 → 5) during a paid period.
+ */
 export function changeSeats(
   ctx: PlatformServiceContext,
   id: string,
@@ -180,6 +184,7 @@ export function changeSeats(
       posted: snapshot.posted,
       today: ctx.today,
       seats,
+      inFreePeriod: snapshot.state.status === 'free',
     });
     await updateBillingFacts(tx, id, after);
     await writePlatformAudit(tx, ctx.actor, {
@@ -190,5 +195,48 @@ export function changeSeats(
       changes: { seats: { from: snapshot.facts.seats, to: after.seats } },
     });
     return subscriptionAfter(tx, ctx, id);
+  });
+}
+
+/**
+ * Moves the last day of a sign-up trial or FREE period to `until` (organization-extend.ts): while it
+ * runs, or after it ended for an organization that never paid. The reason goes in the platform
+ * audit row `platform.organization.extend`, with the status before and after (an expired
+ * organization gets full access again).
+ */
+export function extendPeriod(
+  ctx: PlatformServiceContext,
+  id: string,
+  input: { until: string; reason: string },
+): Promise<CompanySubscription> {
+  return ctx.db.transaction(async (tx) => {
+    const { state } = await loadBillingSnapshot(tx, ctx.now, id, true);
+    const { trialKind } = state;
+    const extension = planExtension({
+      status: state.status,
+      trialKind,
+      trialEndsOn: state.facts.trialEndsOn,
+      paidUntil: state.facts.paidUntil,
+      today: ctx.today,
+      until: input.until,
+    });
+    await tx
+      .update(companySubscriptions)
+      .set({ trialEndsOn: extension.to })
+      .where(eq(companySubscriptions.companyId, id));
+    const after = await subscriptionAfter(tx, ctx, id);
+    await writePlatformAudit(tx, ctx.actor, {
+      action: 'platform.organization.extend',
+      companyId: id,
+      entityType: 'company',
+      entityId: id,
+      changes: {
+        trialEndsOn: { from: extension.from, to: extension.to },
+        trialKind: { to: trialKind },
+        status: { from: state.status, to: after.status },
+        reason: { to: input.reason },
+      },
+    });
+    return after;
   });
 }

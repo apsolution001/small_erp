@@ -6,7 +6,11 @@ import { formatDateTime } from '@/core/page/format';
 import { SubscriptionStatusBadge } from '../../components/SubscriptionStatusBadge';
 import { formatRupees } from '../../platform-format';
 
-/** The organization's subscription now: status, plan, seats, price and its key dates. */
+/**
+ * The organization's subscription now: status, plan, seats, price and its key dates. For an
+ * organization the team created (`trialKind` FREE) the unpaid period's last day reads "Free until",
+ * also after it ended (the status is then `expired`).
+ */
 export function SubscriptionSummaryCard({ subscription }: { subscription: CompanySubscription }) {
   return (
     <Card>
@@ -23,7 +27,9 @@ export function SubscriptionSummaryCard({ subscription }: { subscription: Compan
             {`${String(subscription.seatsUsed)} of ${String(subscription.seats)}`}
           </DetailItem>
           <DetailItem label="Price per month">{formatRupees(subscription.monthlyPrice)}</DetailItem>
-          <DetailItem label="Trial ends">{formatDate(subscription.trialEndsOn)}</DetailItem>
+          <DetailItem label={subscription.trialKind === 'FREE' ? 'Free until' : 'Trial ends'}>
+            {formatDate(subscription.trialEndsOn)}
+          </DetailItem>
           <DetailItem label="Paid until">
             {formatDate(subscription.paidUntil) || 'Never paid'}
           </DetailItem>

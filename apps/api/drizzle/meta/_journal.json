@@ -267,6 +267,55 @@
       "when": 1797356805974,
       "tag": "0037_dashboard_layouts_security",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797437274981,
+      "tag": "0038_login_audit_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797437280898,
+      "tag": "0039_login_audit_platform_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797438893916,
+      "tag": "0040_company_subscription_trial_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797438988068,
+      "tag": "0041_announcements_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797438989181,
+      "tag": "0042_announcements_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797439587212,
+      "tag": "0043_platform_email_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797439588574,
+      "tag": "0044_platform_email_settings_security",
+      "breakpoints": true
     }
   ]
 }

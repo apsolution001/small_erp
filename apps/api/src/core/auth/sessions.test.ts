@@ -129,7 +129,8 @@ describe.skipIf(testDatabaseUrl() === null)(
       expect(left.length).toBeGreaterThanOrEqual(1);
     });
 
-    it('failed logins are audited; an unknown email is stored only as a SHA-256', async () => {
+    it('failed logins are audited; an unknown email is kept as typed plus its SHA-256', async () => {
+      // Owner decision 2026-12-16: the master admin login audit shows the typed email.
       const unknown = nextEmail('ghost');
       expect(
         (
@@ -145,7 +146,13 @@ describe.skipIf(testDatabaseUrl() === null)(
           (r.changes as { emailSha256?: string } | null)?.emailSha256 === emailFingerprint(unknown),
       );
       expect(ghost).toMatchObject({ companyId: null, userId: null, outcome: 'failed' });
-      expect(JSON.stringify(rows)).not.toContain(unknown);
+      expect(ghost?.changes).toEqual({
+        reason: 'unknown_email',
+        email: unknown,
+        emailSha256: emailFingerprint(unknown),
+      });
+      // Never the password.
+      expect(JSON.stringify(ghost)).not.toContain('Wrong-pass-1');
     });
 
     it('the lockout is audited once it engages, on the account’s company', async () => {

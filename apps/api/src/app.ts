@@ -53,7 +53,7 @@ export interface AppDependencies {
   logStream?: LogStream;
   /** Document PDF renderer; defaults to headless Chromium (launched on the first print). */
   pdf?: PdfRenderer;
-  /** Email sender; defaults to ZeptoMail (or a logging no-op without ZEPTOMAIL_TOKEN). */
+  /** Email sender; defaults to SMTP with the settings saved in the Cipherverse panel. */
   email?: EmailSender;
 }
 
@@ -103,7 +103,7 @@ export async function buildApp(
     await app.register(fileStoragePlugin, { root: config.FILE_STORAGE_DIR });
     // Document PDFs (`app.pdf`); the print routes render through it.
     await app.register(pdfPlugin, { renderer: deps.pdf, maxConcurrent: config.PDF_CONCURRENCY });
-    // Email (`app.email`): ZeptoMail when configured.
+    // Email (`app.email`): SMTP via the saved platform email settings.
     await app.register(emailPlugin, { sender: deps.email, config });
     await app.register(moduleRoutes);
     // Cipherverse master admin (platform session only, never withTenant).

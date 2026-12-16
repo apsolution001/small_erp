@@ -1,0 +1,2 @@
+ALTER TABLE "company_subscriptions" ADD COLUMN "trial_kind" text DEFAULT 'TRIAL' NOT NULL;--> statement-breakpoint
+ALTER TABLE "company_subscriptions" ADD CONSTRAINT "company_subscriptions_trial_kind_ck" CHECK ("company_subscriptions"."trial_kind" in ('TRIAL', 'FREE'));

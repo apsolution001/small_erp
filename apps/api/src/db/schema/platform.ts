@@ -16,7 +16,9 @@
  * - `platform_sessions`: an opaque random token in an HTTP-only cookie; only its SHA-256 is stored,
  *   so a database leak does not hand out live sessions. Absolute expiry, no sliding.
  * - `platform_audit_log`: write-only (trigger, like `audit_log`). `company_id` here is the TARGET
- *   organization of a platform action (null for login / logout), not a tenant.
+ *   organization of a platform action (null for login / logout), not a tenant. A refused team
+ *   login stores the email as typed plus its SHA-256 (owner decision 2026-12-16, same as
+ *   `audit_log`).
  * - `platform_document_series`: counter per series + month, same rules as `document_series`
  *   (first number 0000, monthly reset, blocked at 9999), but not per company.
  */

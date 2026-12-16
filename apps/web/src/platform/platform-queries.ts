@@ -2,6 +2,7 @@
  * Query keys of the master admin area (all under `['platform', …]`, in the platform QueryClient)
  * and the one refresh every change uses.
  */
+import type { LoginAuditSourceFilter } from '@erp/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import { platformSessionQueryHash } from './auth/platform-session';
 import type { PaymentQuoteQuery, PlatformListQuery } from './platform.api';
@@ -20,6 +21,11 @@ export const platformKeys = {
     ['platform', 'organizations', 'payments', id, query] as const,
   payments: (query: PlatformListQuery) => ['platform', 'payments', query] as const,
   due: (query: PlatformListQuery) => ['platform', 'due', query] as const,
+  /** Organization picker of filters (search + the chosen id). */
+  organizationOptions: ['platform', 'organizations', 'options'] as const,
+  loginAudit: (query: PlatformListQuery) => ['platform', 'login-audit', 'list', query] as const,
+  loginAuditSummary: (source: LoginAuditSourceFilter) =>
+    ['platform', 'login-audit', 'summary', source] as const,
 };
 
 /**
