@@ -19,7 +19,7 @@ import {
 import { user } from './auth.js';
 import { auditTimestamps, idColumn } from './columns.js';
 import { companies } from './companies.js';
-import { customers } from './masters.js';
+import { customers, suppliers } from './masters.js';
 
 function crmColumns() {
   return {
@@ -73,13 +73,19 @@ export const leads = pgTable(
   ],
 );
 
+/**
+ * A contact person of exactly ONE owner: a customer, a supplier or a lead (owner, 2026-12-20:
+ * people are typed once, inside the owner's own form; converting a lead moves its people to the
+ * new customer). At most one primary per customer and per supplier; a lead's own person is its
+ * main person, so a lead's contact persons are never primary.
+ */
 export const contacts = pgTable(
   'contacts',
   {
     ...crmColumns(),
-    customerId: uuid('customer_id')
-      .notNull()
-      .references(() => customers.id),
+    customerId: uuid('customer_id').references(() => customers.id),
+    supplierId: uuid('supplier_id').references(() => suppliers.id),
+    leadId: uuid('lead_id').references(() => leads.id),
     name: text('name').notNull(),
     designation: text('designation'),
     mobile: text('mobile'),
@@ -89,10 +95,20 @@ export const contacts = pgTable(
   },
   (t) => [
     index('contacts_company_customer_idx').on(t.companyId, t.customerId),
+    index('contacts_company_supplier_idx').on(t.companyId, t.supplierId),
+    index('contacts_company_lead_idx').on(t.companyId, t.leadId),
     index('contacts_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
-    // At most one primary contact per customer.
+    check(
+      'contacts_one_owner_ck',
+      sql`num_nonnulls(${t.customerId}, ${t.supplierId}, ${t.leadId}) = 1`,
+    ),
+    check('contacts_lead_not_primary_ck', sql`${t.leadId} is null or not ${t.isPrimary}`),
+    // At most one primary contact per customer / per supplier (NULL owners never clash).
     uniqueIndex('contacts_one_primary_uq')
       .on(t.customerId)
+      .where(sql`${t.isPrimary}`),
+    uniqueIndex('contacts_supplier_one_primary_uq')
+      .on(t.supplierId)
       .where(sql`${t.isPrimary}`),
   ],
 );

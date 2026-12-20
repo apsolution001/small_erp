@@ -10,7 +10,12 @@ import {
   optionalMobileSchema,
   optionalText,
 } from '../masters/common.js';
-import { customerInputSchema, customerSchema } from '../masters/parties.js';
+import { customerDetailSchema, customerInputSchema } from '../masters/parties.js';
+import {
+  contactOwnerTypeSchema,
+  contactPersonSchema,
+  leadContactPersonsInputSchema,
+} from './contact-persons.js';
 
 const userRefSchema = z.object({ id: z.uuid(), name: z.string() });
 const customerRefSchema = z.object({ id: z.uuid(), code: z.string(), name: z.string() });
@@ -68,6 +73,8 @@ export const leadInputSchema = z.object({
   status: editableLeadStatusSchema.prefault('NEW'),
   assignedToId: z.uuid().nullable().prefault(null),
   notes: optionalText(2000),
+  /** Other people of the lead (its own person is the main one); moved to the customer on convert. */
+  contactPersons: leadContactPersonsInputSchema,
 });
 export type LeadInput = z.input<typeof leadInputSchema>;
 
@@ -86,6 +93,12 @@ export const leadSchema = z.object({
 });
 export type Lead = z.infer<typeof leadSchema>;
 
+/** One lead with its other (active) contact persons: GET /:id, create, update. */
+export const leadDetailSchema = leadSchema.extend({
+  contactPersons: z.array(contactPersonSchema),
+});
+export type LeadDetail = z.infer<typeof leadDetailSchema>;
+
 export const leadListQuerySchema = pageQuerySchema([
   'personName',
   'companyName',
@@ -101,29 +114,45 @@ export const leadListResponseSchema = listResponseSchema(leadSchema);
 /**
  * `POST /api/crm/leads/:id/convert`: creates the customer from the form (prefilled from the lead
  * on screen) and marks the lead CONVERTED, in one transaction. A lead converts only once.
+ * `contactPersons` is prefilled on screen with the lead's own person (primary, new line) plus the
+ * lead's other people (lines WITH their ids): those are MOVED to the new customer, not copied.
  */
 export const convertLeadInputSchema = customerInputSchema;
 export const convertLeadResponseSchema = z.object({
   lead: leadSchema,
-  customer: customerSchema,
+  customer: customerDetailSchema,
 });
 
-// ---------- contacts ----------
+// ---------- contact persons (CRM → Contact Persons) ----------
 
+/**
+ * One contact person, created or edited on CRM → Contact Persons. It belongs to exactly one owner
+ * (customer, supplier or lead, `contact-persons.ts`). Only a customer's or supplier's person can
+ * be primary (one per owner: saving a new primary clears the old one).
+ */
 export const contactInputSchema = z.object({
-  customerId: z.uuid('Choose a customer.'),
+  ownerType: contactOwnerTypeSchema,
+  ownerId: z.uuid('Choose who this person belongs to.'),
   name: requiredName('Enter the name.', 100),
   designation: optionalText(100),
   mobile: optionalMobileSchema,
   email: optionalEmailSchema,
-  /** One primary contact per customer: saving a new primary clears the old one. */
   isPrimary: z.boolean().prefault(false),
 });
 export type ContactInput = z.input<typeof contactInputSchema>;
 
+/** The owner as a list row shows it: a customer's / supplier's code, a lead has none. */
+export const contactOwnerSchema = z.object({
+  type: contactOwnerTypeSchema,
+  id: z.uuid(),
+  code: z.string().nullable(),
+  name: z.string(),
+});
+export type ContactOwner = z.infer<typeof contactOwnerSchema>;
+
 export const contactSchema = z.object({
   id: z.uuid(),
-  customer: customerRefSchema,
+  owner: contactOwnerSchema,
   name: z.string(),
   designation: z.string().nullable(),
   mobile: z.string().nullable(),
@@ -134,8 +163,9 @@ export const contactSchema = z.object({
 });
 export type Contact = z.infer<typeof contactSchema>;
 
-export const contactListQuerySchema = listQuerySchema(['name', 'customer']).extend({
-  customerId: z.uuid().optional(),
+export const contactListQuerySchema = listQuerySchema(['name', 'owner']).extend({
+  ownerType: contactOwnerTypeSchema.optional(),
+  ownerId: z.uuid().optional(),
 });
 export const contactListResponseSchema = listResponseSchema(contactSchema);
 

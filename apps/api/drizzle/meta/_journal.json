@@ -316,6 +316,27 @@
       "when": 1797439588574,
       "tag": "0044_platform_email_settings_security",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797782459596,
+      "tag": "0045_contacts_owners",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797782468221,
+      "tag": "0046_contact_person_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797782491065,
+      "tag": "0047_drop_party_contact_person",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@
  * carries its TDS % (deducted on payments, on the bills' taxable value).
  */
 import { z } from 'zod';
+import { contactPersonSchema, partyContactPersonsInputSchema } from '../crm/contact-persons.js';
 import { optionalDateSchema, percentSchema } from '../core/documents.js';
 import { gstinSchema } from '../core/india.js';
 import { listQuerySchema, listResponseSchema } from '../core/list.js';
@@ -18,14 +19,14 @@ import {
   moneySchema,
   optionalEmailSchema,
   optionalMobileSchema,
-  optionalText,
   recordMetaSchema,
 } from './common.js';
 
 const partyBaseInput = {
   code: masterCodeSchema,
   name: masterNameSchema,
-  contactPerson: optionalText(100),
+  /** The party's contact persons, typed here once (see `crm/contact-persons.ts`). */
+  contactPersons: partyContactPersonsInputSchema,
   mobile: optionalMobileSchema,
   email: optionalEmailSchema,
   gstin: gstinSchema.prefault(''),
@@ -63,7 +64,8 @@ const partyBase = {
   id: z.uuid(),
   code: z.string(),
   name: z.string(),
-  contactPerson: z.string().nullable(),
+  /** Name of the active primary contact person, or null (lists and dropdown labels). */
+  primaryContact: z.string().nullable(),
   mobile: z.string().nullable(),
   email: z.string().nullable(),
   gstin: z.string().nullable(),
@@ -94,6 +96,12 @@ export const customerSchema = z.object({
 });
 export type Customer = z.infer<typeof customerSchema>;
 
+/** One customer with its active contact persons (GET /:id, create, update, lead conversion). */
+export const customerDetailSchema = customerSchema.extend({
+  contactPersons: z.array(contactPersonSchema),
+});
+export type CustomerDetail = z.infer<typeof customerDetailSchema>;
+
 export const customerListQuerySchema = listQuerySchema(['code', 'name', 'city']);
 export const customerListResponseSchema = listResponseSchema(customerSchema);
 
@@ -115,6 +123,12 @@ export const supplierSchema = z.object({
   tdsPct: z.string().default('0.00'),
 });
 export type Supplier = z.infer<typeof supplierSchema>;
+
+/** One supplier with its active contact persons (GET /:id, create, update). */
+export const supplierDetailSchema = supplierSchema.extend({
+  contactPersons: z.array(contactPersonSchema),
+});
+export type SupplierDetail = z.infer<typeof supplierDetailSchema>;
 
 export const supplierListQuerySchema = listQuerySchema(['code', 'name', 'city']);
 export const supplierListResponseSchema = listResponseSchema(supplierSchema);
