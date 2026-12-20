@@ -2,7 +2,7 @@
  * Smoke test of the customer screens without a browser (same style as the UOM reference): pages
  * rendered to HTML with react-dom/server, the query cache pre-filled.
  */
-import type { Customer, PermissionKey, SessionResponse } from '@erp/shared';
+import type { CustomerDetail, PermissionKey, SessionResponse } from '@erp/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToString } from 'react-dom/server';
 import { createMemoryRouter, type RouteObject } from 'react-router';
@@ -15,11 +15,12 @@ import { CustomerCreatePage, CustomerEditPage } from './CustomerFormPage';
 import { CustomerListPage } from './CustomerListPage';
 import { CustomerViewPage } from './CustomerViewPage';
 
-const SHREE: Customer = {
+const SHREE: CustomerDetail = {
   id: '0b9a4c8e-6c2f-4f7e-9d43-0f6a3c1d2e5b',
   code: 'CUS-0001',
   name: 'Shree Traders',
-  contactPerson: 'Amit Shah',
+  primaryContact: null,
+  contactPersons: [],
   mobile: '9876543210',
   email: 'amit@shree.in',
   gstin: '27AAAPL1234C1Z5',
@@ -33,7 +34,7 @@ const SHREE: Customer = {
   createdAt: '2026-12-09T10:00:00.000Z',
   updatedAt: '2026-12-09T10:00:00.000Z',
 };
-const GANESH: Customer = {
+const GANESH: CustomerDetail = {
   ...SHREE,
   id: '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a',
   code: 'CUS-0002',
@@ -125,7 +126,7 @@ describe('customer list page', () => {
 
 describe('customer view page', () => {
   const routes: RouteObject[] = [{ path: '/masters/customers/:id', element: <CustomerViewPage /> }];
-  const withRecord = (customer: Customer) => (client: QueryClient) => {
+  const withRecord = (customer: CustomerDetail) => (client: QueryClient) => {
     client.setQueryData(customerApi.keys.detail(customer.id), customer);
   };
 

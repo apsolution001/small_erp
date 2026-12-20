@@ -1,17 +1,21 @@
 /**
- * CRM Contacts: API hooks, list config, the customer filter and page paths (contract
- * `crm/crm.ts`). Contacts have the master shape (active / inactive, options, export), so they use
+ * CRM → Contact Persons: API hooks, list config, the owner filter and page paths (contract
+ * `crm/crm.ts`). A contact person belongs to one customer, supplier or lead (its owner) and is
+ * usually typed in the owner's own form; this screen lists everyone and can add or edit one too.
+ * Contact persons have the master shape (active / inactive, options, export), so they use
  * `createMasterApi`:
  *
- *   GET   /crm/contacts?page&pageSize&q&sort&dir&status&customerId   list   → useList
- *   GET   /crm/contacts/options?q&include                            dropdown → options
- *   GET   /crm/contacts/:id                                          one    → useRecord
- *   POST  /crm/contacts | PATCH /crm/contacts/:id                    save   → useCreate / useUpdate
- *   POST  /crm/contacts/:id/deactivate | activate                    status → useSetActive
- *   GET   /crm/contacts/export?…                                     CSV    → useExport
+ *   GET   /crm/contacts?page&pageSize&q&sort&dir&status&ownerType&ownerId   list   → useList
+ *   GET   /crm/contacts/options?q&include                                  dropdown → options
+ *   GET   /crm/contacts/:id                                                one    → useRecord
+ *   POST  /crm/contacts | PATCH /crm/contacts/:id                          save   → useCreate / useUpdate
+ *   POST  /crm/contacts/:id/deactivate | activate                          status → useSetActive
+ *   GET   /crm/contacts/export?…                                           CSV    → useExport
  *
- * Saving a primary contact clears the old primary of that customer on the server, so after a
- * primary save every cached contact is refreshed (not only the saved one).
+ * Saving a primary person clears the old primary of that owner on the server, so after a primary
+ * save every cached contact person is refreshed (not only the saved one). Every change also
+ * refreshes the owners' records and lists: they show their people and primary contact (and an
+ * edit may have moved the person to another owner).
  */
 import {
   contactListQuerySchema,
@@ -19,32 +23,45 @@ import {
   contactSchema,
   type Contact,
   type ContactInput,
+  type ContactOwnerType,
 } from '@erp/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { CONTACT_PERSONS_QUERY_KEY } from '@/components/contact-persons/contact-persons-keys';
 import type { ListConfig, ListQueryParams } from '@/components/data-table/list-state';
 import { api } from '@/core/api/client';
 import { parseRecordId } from '@/core/page/record-id';
+import { customerApi } from '@/modules/masters/customer/customer.api';
 import { createMasterApi } from '@/modules/masters/master-api';
+import { supplierApi } from '@/modules/masters/supplier/supplier.api';
+import { leadApi } from '../lead/lead.api';
+import { isContactOwnerType } from './contact-owners';
 
 const PATH = '/crm/contacts';
 
 /**
- * The create / edit body (PATCH sends the full input): what the user typed. A customer not yet
- * chosen travels as `''` and the backend answers "Choose a customer.".
+ * The create / edit body (PATCH sends the full input): what the user typed. An owner type or owner
+ * not yet chosen travels as `''` and the backend answers "Choose who this person belongs to.".
  */
-export type ContactRequest = ContactInput;
+export type ContactRequest = Omit<ContactInput, 'ownerType'> & { ownerType: string };
 
 const masterApi = createMasterApi<Contact, ContactRequest>({
   path: PATH,
-  key: ['crm', 'contact'],
+  key: CONTACT_PERSONS_QUERY_KEY,
   recordSchema: contactSchema,
   listSchema: contactListResponseSchema,
-  exportFileName: 'contacts.csv',
+  exportFileName: 'contact-persons.csv',
 });
 
+/** The owners show their people: refresh every customer, supplier and lead query. */
+function invalidateOwners(queryClient: QueryClient): void {
+  for (const queryKey of [customerApi.keys.all, supplierApi.keys.all, leadApi.keys.all]) {
+    void queryClient.invalidateQueries({ queryKey });
+  }
+}
+
 /**
- * After a save: cache the saved contact; refresh lists and dropdowns. A primary save may have
- * cleared another contact's primary flag, so every cached contact is marked stale too.
+ * After a save: cache the saved person; refresh lists, dropdowns and the owners. A primary save
+ * may have cleared another person's primary flag, so every cached person is marked stale too.
  */
 function useAfterContactSave() {
   const queryClient = useQueryClient();
@@ -52,6 +69,7 @@ function useAfterContactSave() {
     queryClient.setQueryData(masterApi.keys.detail(contact.id), contact);
     void queryClient.invalidateQueries({ queryKey: masterApi.keys.lists });
     void queryClient.invalidateQueries({ queryKey: masterApi.keys.options });
+    invalidateOwners(queryClient);
     if (contact.isPrimary) {
       void queryClient.invalidateQueries({
         queryKey: [...masterApi.keys.all, 'detail'],
@@ -79,6 +97,16 @@ export const contactApi = {
       onSuccess: afterSave,
     });
   },
+
+  /** `mutateAsync(false)` deactivates: the person leaves its owner's list of people. */
+  useSetActive(id: string) {
+    const afterSave = useAfterContactSave();
+    return useMutation({
+      mutationFn: (active: boolean) =>
+        api.post(`${PATH}/${id}/${active ? 'activate' : 'deactivate'}`, contactSchema),
+      onSuccess: afterSave,
+    });
+  },
 };
 
 type ContactSort = NonNullable<ReturnType<typeof contactListQuerySchema.parse>['sort']>;
@@ -88,43 +116,59 @@ export const CONTACT_LIST: ListConfig<ContactSort> = {
   sortable: contactListQuerySchema.shape.sort.unwrap().options,
 };
 
-/** URL param of the customer filter (`?customerId=<uuid>`); also prefills the New form. */
-export const CUSTOMER_PARAM = 'customerId';
+/** URL params of the owner filter (`?ownerType=CUSTOMER&ownerId=<uuid>`); also prefill New. */
+export const OWNER_TYPE_PARAM = 'ownerType';
+export const OWNER_ID_PARAM = 'ownerId';
 
-/** The customer id of the URL when it is a valid id, else `null` (a hand-edited URL is ignored). */
-export function readCustomerParam(params: URLSearchParams): string | null {
-  return parseRecordId(params.get(CUSTOMER_PARAM) ?? undefined);
+export interface ContactOwnerFilter {
+  readonly ownerType: ContactOwnerType | null;
+  /** Only with an owner type: the owner is chosen from that type's dropdown. */
+  readonly ownerId: string | null;
 }
 
 /**
- * Sets (or clears, `null`) the customer filter. Other params are kept; the page goes back to 1,
+ * The owner filter of the URL. A malformed type or id is ignored (a hand-edited URL), and so is an
+ * id without a type (it can't be shown).
+ */
+export function readOwnerParams(params: URLSearchParams): ContactOwnerFilter {
+  const type = params.get(OWNER_TYPE_PARAM) ?? '';
+  if (!isContactOwnerType(type)) return { ownerType: null, ownerId: null };
+  return { ownerType: type, ownerId: parseRecordId(params.get(OWNER_ID_PARAM) ?? undefined) };
+}
+
+/**
+ * Sets (or clears, `null`) the owner filter. Other params are kept; the page goes back to 1,
  * because the old page number means nothing for the new result.
  */
-export function withCustomerParam(
+export function withOwnerParams(
   params: URLSearchParams,
-  customerId: string | null,
+  filter: ContactOwnerFilter,
 ): URLSearchParams {
   const next = new URLSearchParams(params);
-  if (customerId === null) next.delete(CUSTOMER_PARAM);
-  else next.set(CUSTOMER_PARAM, customerId);
+  if (filter.ownerType === null) next.delete(OWNER_TYPE_PARAM);
+  else next.set(OWNER_TYPE_PARAM, filter.ownerType);
+  if (filter.ownerType === null || filter.ownerId === null) next.delete(OWNER_ID_PARAM);
+  else next.set(OWNER_ID_PARAM, filter.ownerId);
   next.delete('page');
   return next;
 }
 
-/** The list (or export) query plus the customer filter. */
-export function withCustomerQuery(
+/** The list (or export) query plus the owner filter. */
+export function withOwnerQuery(
   query: ListQueryParams,
-  customerId: string | null,
+  filter: ContactOwnerFilter,
 ): ListQueryParams {
-  return customerId === null ? query : { ...query, customerId };
+  if (filter.ownerType === null) return query;
+  const withType = { ...query, ownerType: filter.ownerType };
+  return filter.ownerId === null ? withType : { ...withType, ownerId: filter.ownerId };
 }
 
 export const contactPaths = {
   list: '/crm/contacts',
   create: '/crm/contacts/new',
-  /** New contact with the customer already chosen (e.g. from a customer's page). */
-  createFor: (customerId: string) =>
-    `/crm/contacts/new?${new URLSearchParams({ [CUSTOMER_PARAM]: customerId }).toString()}`,
+  /** New contact person with the owner already chosen (e.g. from a customer's page). */
+  createFor: (ownerType: ContactOwnerType, ownerId: string | null) =>
+    `/crm/contacts/new?${withOwnerParams(new URLSearchParams(), { ownerType, ownerId }).toString()}`,
   view: (id: string) => `/crm/contacts/${id}`,
   edit: (id: string) => `/crm/contacts/${id}/edit`,
 };

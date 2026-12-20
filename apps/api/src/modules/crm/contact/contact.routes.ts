@@ -1,9 +1,9 @@
 /**
- * CRM contact routes (contract `crm/crm.ts`, permissions `crm.contact.*`). Copied from the
- * customer master: each route declares its access, validates with the shared Zod schemas and
- * calls the service.
+ * CRM → Contact Persons routes (contract `crm/crm.ts`, permissions `crm.contact.*`). Copied from
+ * the customer master: each route declares its access, validates with the shared Zod schemas and
+ * calls the service. A person belongs to ONE owner: a customer, a supplier or a lead.
  *
- *   GET   /api/crm/contacts                 list (paged, search, sort, status, customerId) crm.contact.view
+ *   GET   /api/crm/contacts                 list (paged, search, sort, status, ownerType, ownerId) crm.contact.view
  *   GET   /api/crm/contacts/options         dropdown (active, include)                     signed in
  *   GET   /api/crm/contacts/export          CSV of all pages of the filters               crm.contact.export
  *   GET   /api/crm/contacts/:id             one contact                                   crm.contact.view
@@ -11,9 +11,12 @@
  *   PATCH /api/crm/contacts/:id             update (full input)                           crm.contact.edit
  *   POST  /api/crm/contacts/:id/deactivate  deactivate (clears primary)                   crm.contact.deactivate
  *   POST  /api/crm/contacts/:id/activate    activate                                      crm.contact.deactivate
+ *
+ * The owners' own forms (customer, supplier, lead) also save their people: `contact-persons.ts`.
  */
 import {
   API_BASE_PATH,
+  CONTACT_OWNER_TYPES,
   contactInputSchema,
   contactListQuerySchema,
   contactListResponseSchema,
@@ -28,6 +31,7 @@ import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { ContactRow } from './contact.repo.js';
 import {
+  contactOwnerOf,
   createContact,
   exportContacts,
   getContact,
@@ -42,8 +46,9 @@ const BASE = `${API_BASE_PATH}/crm/contacts`;
 const CSV_COLUMNS: readonly CsvColumn<ContactRow>[] = [
   { header: 'Name', value: (row) => row.name },
   { header: 'Designation', value: (row) => row.designation },
-  { header: 'Customer code', value: (row) => row.customerCode },
-  { header: 'Customer', value: (row) => row.customerName },
+  { header: 'Belongs to', value: (row) => CONTACT_OWNER_TYPES[contactOwnerOf(row).type] },
+  { header: 'Owner code', value: (row) => contactOwnerOf(row).code },
+  { header: 'Owner', value: (row) => contactOwnerOf(row).name },
   { header: 'Mobile', value: (row) => row.mobile },
   { header: 'Email', value: (row) => row.email },
   { header: 'Primary', value: (row) => row.isPrimary },

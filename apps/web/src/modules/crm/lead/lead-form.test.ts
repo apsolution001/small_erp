@@ -1,4 +1,4 @@
-import { customerInputSchema, leadInputSchema, type Lead } from '@erp/shared';
+import { customerInputSchema, leadInputSchema, type LeadDetail } from '@erp/shared';
 import { describe, expect, it } from 'vitest';
 import { toCustomerRequest } from '@/modules/masters/customer/customer-form';
 import {
@@ -8,7 +8,7 @@ import {
   toLeadRequest,
 } from './lead-form';
 
-const LEAD: Lead = {
+const LEAD: LeadDetail = {
   id: '0b9a4c8e-6c2f-4f7e-9d43-0f6a3c1d2e5b',
   personName: 'Amit Shah',
   companyName: 'Shree Traders',
@@ -19,6 +19,7 @@ const LEAD: Lead = {
   assignedTo: { id: '2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d', name: 'Ravi Kumar' },
   notes: null,
   convertedCustomer: null,
+  contactPersons: [],
   createdAt: '2026-12-09T10:00:00.000Z',
   updatedAt: '2026-12-09T10:00:00.000Z',
 };

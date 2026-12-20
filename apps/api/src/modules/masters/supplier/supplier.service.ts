@@ -11,12 +11,17 @@
  * - TDS % (0–100) and the opening balance (+ its date when above 0) are optional; once posted
  *   payments settle part of the opening balance, it can't drop below what they settled nor be
  *   dated after the first of them (`assertOpeningBalanceCovered`, under the supplier row lock);
+ * - the supplier's contact persons are typed in its own form and saved with it, in the same
+ *   transaction (`syncContactPersons`: full list, at most one primary, never deleted); a save that
+ *   changes only the people still saves them. GET / create / update answer the supplier WITH its
+ *   active people (`supplierDetailSchema`); lists carry the primary person's name only;
  * - another company's id is simply "not found" (404).
  */
 import {
   INDIAN_STATES,
   type OptionsResponse,
   type Supplier,
+  type SupplierDetail,
   type supplierInputSchema,
 } from '@erp/shared';
 import type { z } from 'zod';
@@ -29,6 +34,7 @@ import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { isUniqueViolation } from '../../../db/pg-errors.js';
 import { assertOpeningBalanceCovered } from '../../accounts/payment/payment-guards.js';
+import { loadContactPersons, syncContactPersons } from '../../crm/contact/contact-persons.js';
 import { openingBalanceValues, toMoneyScale } from '../opening-balance.js';
 import {
   allSuppliers,
@@ -65,7 +71,7 @@ export function toSupplier(row: SupplierRow): Supplier {
     id: row.id,
     code: row.code,
     name: row.name,
-    contactPerson: row.contactPerson,
+    primaryContact: row.primaryContact,
     mobile: row.mobile,
     email: row.email,
     gstin: row.gstin,
@@ -93,7 +99,6 @@ export function toSupplierValues(input: SupplierInputData): SupplierValues {
   return {
     code: input.code,
     name: input.name,
-    contactPerson: input.contactPerson,
     mobile: input.mobile,
     email: input.email,
     gstin: input.gstin,
@@ -194,53 +199,74 @@ export async function nextSupplierCode(ctx: ServiceContext): Promise<{ code: str
   return { code };
 }
 
-export async function getSupplier(ctx: ServiceContext, id: string): Promise<Supplier> {
-  const row = await withTenant(ctx.db, ctx.scope.companyId, (t) => findSupplier(t, id));
-  if (!row) throw new AppError('not_found', NOT_FOUND);
-  return toSupplier(row);
+/** The supplier (re-read: the primary person may have just changed) with its active people. */
+async function detailOf(t: TenantTx, id: string): Promise<SupplierDetail> {
+  const row = await findSupplier(t, id);
+  if (!row) throw new Error(`Supplier ${id} vanished inside its own transaction`);
+  const contactPersons = await loadContactPersons(t, { type: 'SUPPLIER', id });
+  return { ...toSupplier(row), contactPersons };
 }
 
-export function createSupplier(ctx: ServiceContext, input: SupplierInputData): Promise<Supplier> {
+export function getSupplier(ctx: ServiceContext, id: string): Promise<SupplierDetail> {
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+    const row = await findSupplier(t, id);
+    if (!row) throw new AppError('not_found', NOT_FOUND);
+    const contactPersons = await loadContactPersons(t, { type: 'SUPPLIER', id });
+    return { ...toSupplier(row), contactPersons };
+  });
+}
+
+export function createSupplier(
+  ctx: ServiceContext,
+  input: SupplierInputData,
+): Promise<SupplierDetail> {
   const values = toSupplierValues(input);
   assertGstinMatchesState(values);
   return savingCode(values.code, () =>
     withTenant(ctx.db, ctx.scope.companyId, async (t) => {
       await checkPaymentTerm(t, values.paymentTermId, null);
-      const row = await insertSupplier(t, values, ctx.scope.userId);
+      const id = await insertSupplier(t, values, ctx.scope.userId);
       await writeAudit(t.tx, ctx.scope, {
         action: 'masters.supplier.create',
         entityType: ENTITY,
-        entityId: row.id,
+        entityId: id,
         changes: createdFields(values),
       });
-      return toSupplier(row);
+      const owner = { type: 'SUPPLIER', id } as const;
+      await syncContactPersons(t, ctx.scope, owner, input.contactPersons);
+      return detailOf(t, id);
     }),
   );
 }
 
-/** Full update (the body is the whole record). Audits only the changed fields. */
+/**
+ * Full update (the body is the whole record, people included). Audits only the changed fields;
+ * the supplier row is written only when one of its own fields changed, the people either way.
+ */
 export function updateSupplierRecord(
   ctx: ServiceContext,
   id: string,
   input: SupplierInputData,
-): Promise<Supplier> {
+): Promise<SupplierDetail> {
   const values = toSupplierValues(input);
   assertGstinMatchesState(values);
   return savingCode(values.code, () =>
     withTenant(ctx.db, ctx.scope.companyId, async (t) => {
       const before = await existing(t, id);
       const changes = changedFields(before, values);
-      if (!changes) return toSupplier(before);
-      await checkPaymentTerm(t, values.paymentTermId, before.paymentTermId);
-      await assertOpeningBalanceCovered(t, id, values);
-      const row = await updateSupplier(t, id, values, ctx.scope.userId);
-      await writeAudit(t.tx, ctx.scope, {
-        action: 'masters.supplier.update',
-        entityType: ENTITY,
-        entityId: id,
-        changes,
-      });
-      return toSupplier(row);
+      if (changes) {
+        await checkPaymentTerm(t, values.paymentTermId, before.paymentTermId);
+        await assertOpeningBalanceCovered(t, id, values);
+        await updateSupplier(t, id, values, ctx.scope.userId);
+        await writeAudit(t.tx, ctx.scope, {
+          action: 'masters.supplier.update',
+          entityType: ENTITY,
+          entityId: id,
+          changes,
+        });
+      }
+      await syncContactPersons(t, ctx.scope, { type: 'SUPPLIER', id }, input.contactPersons);
+      return detailOf(t, id);
     }),
   );
 }

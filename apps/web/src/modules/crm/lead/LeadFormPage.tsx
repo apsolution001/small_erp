@@ -1,8 +1,14 @@
-import { LEAD_SOURCES, editableLeadStatusSchema, LEAD_STATUSES, type Lead } from '@erp/shared';
+import {
+  LEAD_SOURCES,
+  editableLeadStatusSchema,
+  LEAD_STATUSES,
+  type LeadDetail,
+} from '@erp/shared';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { ContactPersonsEditor } from '@/components/contact-persons/ContactPersonsEditor';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { useAuthenticatedSession } from '@/core/auth/session-context';
 import { useAppForm } from '@/core/forms/app-form';
@@ -67,7 +73,7 @@ export function LeadEditPage() {
 }
 
 /** Create + edit form. After saving, the lead's View page opens. */
-function LeadForm({ lead }: { lead: Lead | null }) {
+function LeadForm({ lead }: { lead: LeadDetail | null }) {
   const navigate = useNavigate();
   const session = useAuthenticatedSession();
   const create = leadApi.useCreate();
@@ -80,7 +86,7 @@ function LeadForm({ lead }: { lead: Lead | null }) {
   const form = useAppForm({
     defaultValues,
     onSubmit: async ({ value, formApi }) => {
-      let saved: Lead;
+      let saved: LeadDetail;
       try {
         saved = await save.mutateAsync(toLeadRequest(value));
       } catch (error) {
@@ -151,6 +157,19 @@ function LeadForm({ lead }: { lead: Lead | null }) {
                     {(field) => <field.TextareaField label="Notes" />}
                   </form.AppField>
                 </FieldGroup>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Other contact persons</CardTitle>
+                <CardDescription>
+                  More people at this lead. The person above is the main one.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form.AppField name="contactPersons" mode="array">
+                  {() => <ContactPersonsEditor withPrimary={false} />}
+                </form.AppField>
               </CardContent>
             </Card>
             <form.FormActions cancelTo={lead === null ? leadPaths.list : leadPaths.view(lead.id)} />

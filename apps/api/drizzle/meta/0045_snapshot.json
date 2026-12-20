@@ -163,12 +163,8 @@
           "name": "audit_log_company_id_companies_id_fk",
           "tableFrom": "audit_log",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -176,12 +172,8 @@
           "name": "audit_log_user_id_user_id_fk",
           "tableFrom": "audit_log",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -326,12 +318,8 @@
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -420,12 +408,8 @@
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -435,9 +419,7 @@
         "session_token_unique": {
           "name": "session_token_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token"
-          ]
+          "columns": ["token"]
         }
       },
       "policies": {},
@@ -596,12 +578,8 @@
           "name": "user_company_id_companies_id_fk",
           "tableFrom": "user",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -609,12 +587,8 @@
           "name": "user_role_id_roles_id_fk",
           "tableFrom": "user",
           "tableTo": "roles",
-          "columnsFrom": [
-            "role_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["role_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -624,9 +598,7 @@
         "user_email_unique": {
           "name": "user_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -977,12 +949,8 @@
           "name": "bins_company_id_companies_id_fk",
           "tableFrom": "bins",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -990,12 +958,8 @@
           "name": "bins_created_by_user_id_fk",
           "tableFrom": "bins",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1003,12 +967,8 @@
           "name": "bins_updated_by_user_id_fk",
           "tableFrom": "bins",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1016,12 +976,8 @@
           "name": "bins_warehouse_id_warehouses_id_fk",
           "tableFrom": "bins",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1031,10 +987,7 @@
         "bins_id_warehouse_uq": {
           "name": "bins_id_warehouse_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "warehouse_id"
-          ]
+          "columns": ["id", "warehouse_id"]
         }
       },
       "policies": {},
@@ -1308,12 +1261,8 @@
           "name": "customers_company_id_companies_id_fk",
           "tableFrom": "customers",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1321,12 +1270,8 @@
           "name": "customers_created_by_user_id_fk",
           "tableFrom": "customers",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1334,12 +1279,8 @@
           "name": "customers_updated_by_user_id_fk",
           "tableFrom": "customers",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1347,12 +1288,8 @@
           "name": "customers_payment_term_id_payment_terms_id_fk",
           "tableFrom": "customers",
           "tableTo": "payment_terms",
-          "columnsFrom": [
-            "payment_term_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["payment_term_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1471,12 +1408,8 @@
           "name": "document_prefixes_company_id_companies_id_fk",
           "tableFrom": "document_prefixes",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1484,12 +1417,8 @@
           "name": "document_prefixes_updated_by_user_id_fk",
           "tableFrom": "document_prefixes",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1730,12 +1659,8 @@
           "name": "items_company_id_companies_id_fk",
           "tableFrom": "items",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1743,12 +1668,8 @@
           "name": "items_created_by_user_id_fk",
           "tableFrom": "items",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1756,12 +1677,8 @@
           "name": "items_updated_by_user_id_fk",
           "tableFrom": "items",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1769,12 +1686,8 @@
           "name": "items_uom_id_uoms_id_fk",
           "tableFrom": "items",
           "tableTo": "uoms",
-          "columnsFrom": [
-            "uom_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["uom_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1920,12 +1833,8 @@
           "name": "payment_terms_company_id_companies_id_fk",
           "tableFrom": "payment_terms",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1933,12 +1842,8 @@
           "name": "payment_terms_created_by_user_id_fk",
           "tableFrom": "payment_terms",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1946,12 +1851,8 @@
           "name": "payment_terms_updated_by_user_id_fk",
           "tableFrom": "payment_terms",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2210,12 +2111,8 @@
           "name": "suppliers_company_id_companies_id_fk",
           "tableFrom": "suppliers",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2223,12 +2120,8 @@
           "name": "suppliers_created_by_user_id_fk",
           "tableFrom": "suppliers",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2236,12 +2129,8 @@
           "name": "suppliers_updated_by_user_id_fk",
           "tableFrom": "suppliers",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2249,12 +2138,8 @@
           "name": "suppliers_payment_term_id_payment_terms_id_fk",
           "tableFrom": "suppliers",
           "tableTo": "payment_terms",
-          "columnsFrom": [
-            "payment_term_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["payment_term_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2418,12 +2303,8 @@
           "name": "uoms_company_id_companies_id_fk",
           "tableFrom": "uoms",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2431,12 +2312,8 @@
           "name": "uoms_created_by_user_id_fk",
           "tableFrom": "uoms",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2444,12 +2321,8 @@
           "name": "uoms_updated_by_user_id_fk",
           "tableFrom": "uoms",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2616,12 +2489,8 @@
           "name": "warehouses_company_id_companies_id_fk",
           "tableFrom": "warehouses",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2629,12 +2498,8 @@
           "name": "warehouses_created_by_user_id_fk",
           "tableFrom": "warehouses",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2642,12 +2507,8 @@
           "name": "warehouses_updated_by_user_id_fk",
           "tableFrom": "warehouses",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2681,12 +2542,8 @@
           "name": "role_permissions_role_id_roles_id_fk",
           "tableFrom": "role_permissions",
           "tableTo": "roles",
-          "columnsFrom": [
-            "role_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["role_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2694,10 +2551,7 @@
       "compositePrimaryKeys": {
         "role_permissions_pk": {
           "name": "role_permissions_pk",
-          "columns": [
-            "role_id",
-            "permission"
-          ]
+          "columns": ["role_id", "permission"]
         }
       },
       "uniqueConstraints": {},
@@ -2839,12 +2693,8 @@
           "name": "roles_company_id_companies_id_fk",
           "tableFrom": "roles",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3073,12 +2923,8 @@
           "name": "contacts_company_id_companies_id_fk",
           "tableFrom": "contacts",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3086,12 +2932,8 @@
           "name": "contacts_created_by_user_id_fk",
           "tableFrom": "contacts",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3099,12 +2941,8 @@
           "name": "contacts_updated_by_user_id_fk",
           "tableFrom": "contacts",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3112,12 +2950,8 @@
           "name": "contacts_customer_id_customers_id_fk",
           "tableFrom": "contacts",
           "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["customer_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3125,12 +2959,8 @@
           "name": "contacts_supplier_id_suppliers_id_fk",
           "tableFrom": "contacts",
           "tableTo": "suppliers",
-          "columnsFrom": [
-            "supplier_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["supplier_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3138,12 +2968,8 @@
           "name": "contacts_lead_id_leads_id_fk",
           "tableFrom": "contacts",
           "tableTo": "leads",
-          "columnsFrom": [
-            "lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lead_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3341,12 +3167,8 @@
           "name": "follow_ups_company_id_companies_id_fk",
           "tableFrom": "follow_ups",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3354,12 +3176,8 @@
           "name": "follow_ups_created_by_user_id_fk",
           "tableFrom": "follow_ups",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3367,12 +3185,8 @@
           "name": "follow_ups_updated_by_user_id_fk",
           "tableFrom": "follow_ups",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3380,12 +3194,8 @@
           "name": "follow_ups_lead_id_leads_id_fk",
           "tableFrom": "follow_ups",
           "tableTo": "leads",
-          "columnsFrom": [
-            "lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lead_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3393,12 +3203,8 @@
           "name": "follow_ups_customer_id_customers_id_fk",
           "tableFrom": "follow_ups",
           "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["customer_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3406,12 +3212,8 @@
           "name": "follow_ups_assigned_to_user_id_fk",
           "tableFrom": "follow_ups",
           "tableTo": "user",
-          "columnsFrom": [
-            "assigned_to"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["assigned_to"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3625,12 +3427,8 @@
           "name": "leads_company_id_companies_id_fk",
           "tableFrom": "leads",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3638,12 +3436,8 @@
           "name": "leads_created_by_user_id_fk",
           "tableFrom": "leads",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3651,12 +3445,8 @@
           "name": "leads_updated_by_user_id_fk",
           "tableFrom": "leads",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3664,12 +3454,8 @@
           "name": "leads_assigned_to_user_id_fk",
           "tableFrom": "leads",
           "tableTo": "user",
-          "columnsFrom": [
-            "assigned_to"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["assigned_to"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3677,12 +3463,8 @@
           "name": "leads_converted_customer_id_customers_id_fk",
           "tableFrom": "leads",
           "tableTo": "customers",
-          "columnsFrom": [
-            "converted_customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["converted_customer_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3895,12 +3677,8 @@
           "name": "opportunities_company_id_companies_id_fk",
           "tableFrom": "opportunities",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3908,12 +3686,8 @@
           "name": "opportunities_created_by_user_id_fk",
           "tableFrom": "opportunities",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3921,12 +3695,8 @@
           "name": "opportunities_updated_by_user_id_fk",
           "tableFrom": "opportunities",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3934,12 +3704,8 @@
           "name": "opportunities_lead_id_leads_id_fk",
           "tableFrom": "opportunities",
           "tableTo": "leads",
-          "columnsFrom": [
-            "lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lead_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3947,12 +3713,8 @@
           "name": "opportunities_customer_id_customers_id_fk",
           "tableFrom": "opportunities",
           "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["customer_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3960,12 +3722,8 @@
           "name": "opportunities_owner_id_user_id_fk",
           "tableFrom": "opportunities",
           "tableTo": "user",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4024,12 +3782,8 @@
           "name": "document_series_company_id_companies_id_fk",
           "tableFrom": "document_series",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4037,11 +3791,7 @@
       "compositePrimaryKeys": {
         "document_series_company_id_document_type_period_mmyy_pk": {
           "name": "document_series_company_id_document_type_period_mmyy_pk",
-          "columns": [
-            "company_id",
-            "document_type",
-            "period_mmyy"
-          ]
+          "columns": ["company_id", "document_type", "period_mmyy"]
         }
       },
       "uniqueConstraints": {},
@@ -4144,12 +3894,8 @@
           "name": "stock_balances_company_id_companies_id_fk",
           "tableFrom": "stock_balances",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4157,12 +3903,8 @@
           "name": "stock_balances_item_id_items_id_fk",
           "tableFrom": "stock_balances",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4170,12 +3912,8 @@
           "name": "stock_balances_warehouse_id_warehouses_id_fk",
           "tableFrom": "stock_balances",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4183,12 +3921,8 @@
           "name": "stock_balances_bin_id_bins_id_fk",
           "tableFrom": "stock_balances",
           "tableTo": "bins",
-          "columnsFrom": [
-            "bin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["bin_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4196,14 +3930,8 @@
           "name": "stock_balances_bin_warehouse_fk",
           "tableFrom": "stock_balances",
           "tableTo": "bins",
-          "columnsFrom": [
-            "bin_id",
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id",
-            "warehouse_id"
-          ],
+          "columnsFrom": ["bin_id", "warehouse_id"],
+          "columnsTo": ["id", "warehouse_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4213,12 +3941,7 @@
         "stock_balances_key_uq": {
           "name": "stock_balances_key_uq",
           "nullsNotDistinct": true,
-          "columns": [
-            "company_id",
-            "item_id",
-            "warehouse_id",
-            "bin_id"
-          ]
+          "columns": ["company_id", "item_id", "warehouse_id", "bin_id"]
         }
       },
       "policies": {},
@@ -4414,12 +4137,8 @@
           "name": "stock_ledger_company_id_companies_id_fk",
           "tableFrom": "stock_ledger",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4427,12 +4146,8 @@
           "name": "stock_ledger_item_id_items_id_fk",
           "tableFrom": "stock_ledger",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4440,12 +4155,8 @@
           "name": "stock_ledger_warehouse_id_warehouses_id_fk",
           "tableFrom": "stock_ledger",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4453,12 +4164,8 @@
           "name": "stock_ledger_bin_id_bins_id_fk",
           "tableFrom": "stock_ledger",
           "tableTo": "bins",
-          "columnsFrom": [
-            "bin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["bin_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4466,12 +4173,8 @@
           "name": "stock_ledger_created_by_user_id_fk",
           "tableFrom": "stock_ledger",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4479,14 +4182,8 @@
           "name": "stock_ledger_bin_warehouse_fk",
           "tableFrom": "stock_ledger",
           "tableTo": "bins",
-          "columnsFrom": [
-            "bin_id",
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id",
-            "warehouse_id"
-          ],
+          "columnsFrom": ["bin_id", "warehouse_id"],
+          "columnsTo": ["id", "warehouse_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4578,12 +4275,8 @@
           "name": "opening_stock_lines_company_id_companies_id_fk",
           "tableFrom": "opening_stock_lines",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4591,12 +4284,8 @@
           "name": "opening_stock_lines_document_id_opening_stocks_id_fk",
           "tableFrom": "opening_stock_lines",
           "tableTo": "opening_stocks",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["document_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4604,12 +4293,8 @@
           "name": "opening_stock_lines_item_id_items_id_fk",
           "tableFrom": "opening_stock_lines",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4617,12 +4302,8 @@
           "name": "opening_stock_lines_bin_id_bins_id_fk",
           "tableFrom": "opening_stock_lines",
           "tableTo": "bins",
-          "columnsFrom": [
-            "bin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["bin_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4786,12 +4467,8 @@
           "name": "opening_stocks_company_id_companies_id_fk",
           "tableFrom": "opening_stocks",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4799,12 +4476,8 @@
           "name": "opening_stocks_created_by_user_id_fk",
           "tableFrom": "opening_stocks",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4812,12 +4485,8 @@
           "name": "opening_stocks_updated_by_user_id_fk",
           "tableFrom": "opening_stocks",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4825,12 +4494,8 @@
           "name": "opening_stocks_posted_by_user_id_fk",
           "tableFrom": "opening_stocks",
           "tableTo": "user",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["posted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4838,12 +4503,8 @@
           "name": "opening_stocks_cancelled_by_user_id_fk",
           "tableFrom": "opening_stocks",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4851,12 +4512,8 @@
           "name": "opening_stocks_warehouse_id_warehouses_id_fk",
           "tableFrom": "opening_stocks",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4954,12 +4611,8 @@
           "name": "stock_adjustment_lines_company_id_companies_id_fk",
           "tableFrom": "stock_adjustment_lines",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4967,12 +4620,8 @@
           "name": "stock_adjustment_lines_document_id_stock_adjustments_id_fk",
           "tableFrom": "stock_adjustment_lines",
           "tableTo": "stock_adjustments",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["document_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4980,12 +4629,8 @@
           "name": "stock_adjustment_lines_item_id_items_id_fk",
           "tableFrom": "stock_adjustment_lines",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4993,12 +4638,8 @@
           "name": "stock_adjustment_lines_bin_id_bins_id_fk",
           "tableFrom": "stock_adjustment_lines",
           "tableTo": "bins",
-          "columnsFrom": [
-            "bin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["bin_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5172,12 +4813,8 @@
           "name": "stock_adjustments_company_id_companies_id_fk",
           "tableFrom": "stock_adjustments",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5185,12 +4822,8 @@
           "name": "stock_adjustments_created_by_user_id_fk",
           "tableFrom": "stock_adjustments",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5198,12 +4831,8 @@
           "name": "stock_adjustments_updated_by_user_id_fk",
           "tableFrom": "stock_adjustments",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5211,12 +4840,8 @@
           "name": "stock_adjustments_posted_by_user_id_fk",
           "tableFrom": "stock_adjustments",
           "tableTo": "user",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["posted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5224,12 +4849,8 @@
           "name": "stock_adjustments_cancelled_by_user_id_fk",
           "tableFrom": "stock_adjustments",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5237,12 +4858,8 @@
           "name": "stock_adjustments_warehouse_id_warehouses_id_fk",
           "tableFrom": "stock_adjustments",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5344,12 +4961,8 @@
           "name": "stock_transfer_lines_company_id_companies_id_fk",
           "tableFrom": "stock_transfer_lines",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5357,12 +4970,8 @@
           "name": "stock_transfer_lines_document_id_stock_transfers_id_fk",
           "tableFrom": "stock_transfer_lines",
           "tableTo": "stock_transfers",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["document_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5370,12 +4979,8 @@
           "name": "stock_transfer_lines_item_id_items_id_fk",
           "tableFrom": "stock_transfer_lines",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5383,12 +4988,8 @@
           "name": "stock_transfer_lines_from_bin_id_bins_id_fk",
           "tableFrom": "stock_transfer_lines",
           "tableTo": "bins",
-          "columnsFrom": [
-            "from_bin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["from_bin_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5396,12 +4997,8 @@
           "name": "stock_transfer_lines_to_bin_id_bins_id_fk",
           "tableFrom": "stock_transfer_lines",
           "tableTo": "bins",
-          "columnsFrom": [
-            "to_bin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["to_bin_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5575,12 +5172,8 @@
           "name": "stock_transfers_company_id_companies_id_fk",
           "tableFrom": "stock_transfers",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5588,12 +5181,8 @@
           "name": "stock_transfers_created_by_user_id_fk",
           "tableFrom": "stock_transfers",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5601,12 +5190,8 @@
           "name": "stock_transfers_updated_by_user_id_fk",
           "tableFrom": "stock_transfers",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5614,12 +5199,8 @@
           "name": "stock_transfers_posted_by_user_id_fk",
           "tableFrom": "stock_transfers",
           "tableTo": "user",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["posted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5627,12 +5208,8 @@
           "name": "stock_transfers_cancelled_by_user_id_fk",
           "tableFrom": "stock_transfers",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5640,12 +5217,8 @@
           "name": "stock_transfers_from_warehouse_id_warehouses_id_fk",
           "tableFrom": "stock_transfers",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "from_warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["from_warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5653,12 +5226,8 @@
           "name": "stock_transfers_to_warehouse_id_warehouses_id_fk",
           "tableFrom": "stock_transfers",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "to_warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["to_warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5778,12 +5347,8 @@
           "name": "goods_receipt_lines_company_id_companies_id_fk",
           "tableFrom": "goods_receipt_lines",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5791,12 +5356,8 @@
           "name": "goods_receipt_lines_document_id_goods_receipts_id_fk",
           "tableFrom": "goods_receipt_lines",
           "tableTo": "goods_receipts",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["document_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5804,12 +5365,8 @@
           "name": "goods_receipt_lines_item_id_items_id_fk",
           "tableFrom": "goods_receipt_lines",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5817,12 +5374,8 @@
           "name": "goods_receipt_lines_bin_id_bins_id_fk",
           "tableFrom": "goods_receipt_lines",
           "tableTo": "bins",
-          "columnsFrom": [
-            "bin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["bin_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5830,12 +5383,8 @@
           "name": "goods_receipt_lines_purchase_order_line_id_purchase_order_lines_id_fk",
           "tableFrom": "goods_receipt_lines",
           "tableTo": "purchase_order_lines",
-          "columnsFrom": [
-            "purchase_order_line_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["purchase_order_line_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6067,12 +5616,8 @@
           "name": "goods_receipts_company_id_companies_id_fk",
           "tableFrom": "goods_receipts",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6080,12 +5625,8 @@
           "name": "goods_receipts_created_by_user_id_fk",
           "tableFrom": "goods_receipts",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6093,12 +5634,8 @@
           "name": "goods_receipts_updated_by_user_id_fk",
           "tableFrom": "goods_receipts",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6106,12 +5643,8 @@
           "name": "goods_receipts_posted_by_user_id_fk",
           "tableFrom": "goods_receipts",
           "tableTo": "user",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["posted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6119,12 +5652,8 @@
           "name": "goods_receipts_cancelled_by_user_id_fk",
           "tableFrom": "goods_receipts",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6132,12 +5661,8 @@
           "name": "goods_receipts_supplier_id_suppliers_id_fk",
           "tableFrom": "goods_receipts",
           "tableTo": "suppliers",
-          "columnsFrom": [
-            "supplier_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["supplier_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6145,12 +5670,8 @@
           "name": "goods_receipts_purchase_order_id_purchase_orders_id_fk",
           "tableFrom": "goods_receipts",
           "tableTo": "purchase_orders",
-          "columnsFrom": [
-            "purchase_order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["purchase_order_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6158,12 +5679,8 @@
           "name": "goods_receipts_warehouse_id_warehouses_id_fk",
           "tableFrom": "goods_receipts",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6208,12 +5725,8 @@
           "name": "purchase_bill_goods_receipts_company_id_companies_id_fk",
           "tableFrom": "purchase_bill_goods_receipts",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6221,12 +5734,8 @@
           "name": "purchase_bill_goods_receipts_purchase_bill_id_purchase_bills_id_fk",
           "tableFrom": "purchase_bill_goods_receipts",
           "tableTo": "purchase_bills",
-          "columnsFrom": [
-            "purchase_bill_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["purchase_bill_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6234,12 +5743,8 @@
           "name": "purchase_bill_goods_receipts_goods_receipt_id_goods_receipts_id_fk",
           "tableFrom": "purchase_bill_goods_receipts",
           "tableTo": "goods_receipts",
-          "columnsFrom": [
-            "goods_receipt_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["goods_receipt_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6247,10 +5752,7 @@
       "compositePrimaryKeys": {
         "purchase_bill_goods_receipts_purchase_bill_id_goods_receipt_id_pk": {
           "name": "purchase_bill_goods_receipts_purchase_bill_id_goods_receipt_id_pk",
-          "columns": [
-            "purchase_bill_id",
-            "goods_receipt_id"
-          ]
+          "columns": ["purchase_bill_id", "goods_receipt_id"]
         }
       },
       "uniqueConstraints": {},
@@ -6386,12 +5888,8 @@
           "name": "purchase_bill_lines_company_id_companies_id_fk",
           "tableFrom": "purchase_bill_lines",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6399,12 +5897,8 @@
           "name": "purchase_bill_lines_document_id_purchase_bills_id_fk",
           "tableFrom": "purchase_bill_lines",
           "tableTo": "purchase_bills",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["document_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6412,12 +5906,8 @@
           "name": "purchase_bill_lines_item_id_items_id_fk",
           "tableFrom": "purchase_bill_lines",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6425,12 +5915,8 @@
           "name": "purchase_bill_lines_goods_receipt_line_id_goods_receipt_lines_id_fk",
           "tableFrom": "purchase_bill_lines",
           "tableTo": "goods_receipt_lines",
-          "columnsFrom": [
-            "goods_receipt_line_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["goods_receipt_line_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6703,12 +6189,8 @@
           "name": "purchase_bills_company_id_companies_id_fk",
           "tableFrom": "purchase_bills",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6716,12 +6198,8 @@
           "name": "purchase_bills_created_by_user_id_fk",
           "tableFrom": "purchase_bills",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6729,12 +6207,8 @@
           "name": "purchase_bills_updated_by_user_id_fk",
           "tableFrom": "purchase_bills",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6742,12 +6216,8 @@
           "name": "purchase_bills_posted_by_user_id_fk",
           "tableFrom": "purchase_bills",
           "tableTo": "user",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["posted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6755,12 +6225,8 @@
           "name": "purchase_bills_cancelled_by_user_id_fk",
           "tableFrom": "purchase_bills",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6768,12 +6234,8 @@
           "name": "purchase_bills_supplier_id_suppliers_id_fk",
           "tableFrom": "purchase_bills",
           "tableTo": "suppliers",
-          "columnsFrom": [
-            "supplier_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["supplier_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6781,12 +6243,8 @@
           "name": "purchase_bills_purchase_order_id_purchase_orders_id_fk",
           "tableFrom": "purchase_bills",
           "tableTo": "purchase_orders",
-          "columnsFrom": [
-            "purchase_order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["purchase_order_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6794,12 +6252,8 @@
           "name": "purchase_bills_payment_term_id_payment_terms_id_fk",
           "tableFrom": "purchase_bills",
           "tableTo": "payment_terms",
-          "columnsFrom": [
-            "payment_term_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["payment_term_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6973,12 +6427,8 @@
           "name": "purchase_order_lines_company_id_companies_id_fk",
           "tableFrom": "purchase_order_lines",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6986,12 +6436,8 @@
           "name": "purchase_order_lines_document_id_purchase_orders_id_fk",
           "tableFrom": "purchase_order_lines",
           "tableTo": "purchase_orders",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["document_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6999,12 +6445,8 @@
           "name": "purchase_order_lines_item_id_items_id_fk",
           "tableFrom": "purchase_order_lines",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -7256,12 +6698,8 @@
           "name": "purchase_orders_company_id_companies_id_fk",
           "tableFrom": "purchase_orders",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7269,12 +6707,8 @@
           "name": "purchase_orders_created_by_user_id_fk",
           "tableFrom": "purchase_orders",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7282,12 +6716,8 @@
           "name": "purchase_orders_updated_by_user_id_fk",
           "tableFrom": "purchase_orders",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7295,12 +6725,8 @@
           "name": "purchase_orders_posted_by_user_id_fk",
           "tableFrom": "purchase_orders",
           "tableTo": "user",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["posted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7308,12 +6734,8 @@
           "name": "purchase_orders_cancelled_by_user_id_fk",
           "tableFrom": "purchase_orders",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7321,12 +6743,8 @@
           "name": "purchase_orders_supplier_id_suppliers_id_fk",
           "tableFrom": "purchase_orders",
           "tableTo": "suppliers",
-          "columnsFrom": [
-            "supplier_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["supplier_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7334,12 +6752,8 @@
           "name": "purchase_orders_payment_term_id_payment_terms_id_fk",
           "tableFrom": "purchase_orders",
           "tableTo": "payment_terms",
-          "columnsFrom": [
-            "payment_term_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["payment_term_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -7441,12 +6855,8 @@
           "name": "purchase_return_lines_company_id_companies_id_fk",
           "tableFrom": "purchase_return_lines",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7454,12 +6864,8 @@
           "name": "purchase_return_lines_document_id_purchase_returns_id_fk",
           "tableFrom": "purchase_return_lines",
           "tableTo": "purchase_returns",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["document_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -7467,12 +6873,8 @@
           "name": "purchase_return_lines_item_id_items_id_fk",
           "tableFrom": "purchase_return_lines",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7480,12 +6882,8 @@
           "name": "purchase_return_lines_bin_id_bins_id_fk",
           "tableFrom": "purchase_return_lines",
           "tableTo": "bins",
-          "columnsFrom": [
-            "bin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["bin_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7493,12 +6891,8 @@
           "name": "purchase_return_lines_goods_receipt_line_id_goods_receipt_lines_id_fk",
           "tableFrom": "purchase_return_lines",
           "tableTo": "goods_receipt_lines",
-          "columnsFrom": [
-            "goods_receipt_line_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["goods_receipt_line_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -7695,12 +7089,8 @@
           "name": "purchase_returns_company_id_companies_id_fk",
           "tableFrom": "purchase_returns",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7708,12 +7098,8 @@
           "name": "purchase_returns_created_by_user_id_fk",
           "tableFrom": "purchase_returns",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7721,12 +7107,8 @@
           "name": "purchase_returns_updated_by_user_id_fk",
           "tableFrom": "purchase_returns",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7734,12 +7116,8 @@
           "name": "purchase_returns_posted_by_user_id_fk",
           "tableFrom": "purchase_returns",
           "tableTo": "user",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["posted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7747,12 +7125,8 @@
           "name": "purchase_returns_cancelled_by_user_id_fk",
           "tableFrom": "purchase_returns",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7760,12 +7134,8 @@
           "name": "purchase_returns_supplier_id_suppliers_id_fk",
           "tableFrom": "purchase_returns",
           "tableTo": "suppliers",
-          "columnsFrom": [
-            "supplier_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["supplier_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7773,12 +7143,8 @@
           "name": "purchase_returns_goods_receipt_id_goods_receipts_id_fk",
           "tableFrom": "purchase_returns",
           "tableTo": "goods_receipts",
-          "columnsFrom": [
-            "goods_receipt_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["goods_receipt_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7786,12 +7152,8 @@
           "name": "purchase_returns_warehouse_id_warehouses_id_fk",
           "tableFrom": "purchase_returns",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -7967,12 +7329,8 @@
           "name": "production_entries_company_id_companies_id_fk",
           "tableFrom": "production_entries",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7980,12 +7338,8 @@
           "name": "production_entries_created_by_user_id_fk",
           "tableFrom": "production_entries",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7993,12 +7347,8 @@
           "name": "production_entries_updated_by_user_id_fk",
           "tableFrom": "production_entries",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8006,12 +7356,8 @@
           "name": "production_entries_posted_by_user_id_fk",
           "tableFrom": "production_entries",
           "tableTo": "user",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["posted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8019,12 +7365,8 @@
           "name": "production_entries_cancelled_by_user_id_fk",
           "tableFrom": "production_entries",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8032,12 +7374,8 @@
           "name": "production_entries_rm_warehouse_id_warehouses_id_fk",
           "tableFrom": "production_entries",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "rm_warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["rm_warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8045,12 +7383,8 @@
           "name": "production_entries_fg_warehouse_id_warehouses_id_fk",
           "tableFrom": "production_entries",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "fg_warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["fg_warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -8175,12 +7509,8 @@
           "name": "production_entry_lines_company_id_companies_id_fk",
           "tableFrom": "production_entry_lines",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8188,12 +7518,8 @@
           "name": "production_entry_lines_document_id_production_entries_id_fk",
           "tableFrom": "production_entry_lines",
           "tableTo": "production_entries",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["document_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8201,12 +7527,8 @@
           "name": "production_entry_lines_item_id_items_id_fk",
           "tableFrom": "production_entry_lines",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8214,12 +7536,8 @@
           "name": "production_entry_lines_bin_id_bins_id_fk",
           "tableFrom": "production_entry_lines",
           "tableTo": "bins",
-          "columnsFrom": [
-            "bin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["bin_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -8343,12 +7661,8 @@
           "name": "delivery_challan_lines_company_id_companies_id_fk",
           "tableFrom": "delivery_challan_lines",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8356,12 +7670,8 @@
           "name": "delivery_challan_lines_document_id_delivery_challans_id_fk",
           "tableFrom": "delivery_challan_lines",
           "tableTo": "delivery_challans",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["document_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8369,12 +7679,8 @@
           "name": "delivery_challan_lines_item_id_items_id_fk",
           "tableFrom": "delivery_challan_lines",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8382,12 +7688,8 @@
           "name": "delivery_challan_lines_bin_id_bins_id_fk",
           "tableFrom": "delivery_challan_lines",
           "tableTo": "bins",
-          "columnsFrom": [
-            "bin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["bin_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8395,12 +7697,8 @@
           "name": "delivery_challan_lines_sales_order_line_id_sales_order_lines_id_fk",
           "tableFrom": "delivery_challan_lines",
           "tableTo": "sales_order_lines",
-          "columnsFrom": [
-            "sales_order_line_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sales_order_line_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -8638,12 +7936,8 @@
           "name": "delivery_challans_company_id_companies_id_fk",
           "tableFrom": "delivery_challans",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8651,12 +7945,8 @@
           "name": "delivery_challans_created_by_user_id_fk",
           "tableFrom": "delivery_challans",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8664,12 +7954,8 @@
           "name": "delivery_challans_updated_by_user_id_fk",
           "tableFrom": "delivery_challans",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8677,12 +7963,8 @@
           "name": "delivery_challans_posted_by_user_id_fk",
           "tableFrom": "delivery_challans",
           "tableTo": "user",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["posted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8690,12 +7972,8 @@
           "name": "delivery_challans_cancelled_by_user_id_fk",
           "tableFrom": "delivery_challans",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8703,12 +7981,8 @@
           "name": "delivery_challans_customer_id_customers_id_fk",
           "tableFrom": "delivery_challans",
           "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["customer_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8716,12 +7990,8 @@
           "name": "delivery_challans_sales_order_id_sales_orders_id_fk",
           "tableFrom": "delivery_challans",
           "tableTo": "sales_orders",
-          "columnsFrom": [
-            "sales_order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sales_order_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8729,12 +7999,8 @@
           "name": "delivery_challans_warehouse_id_warehouses_id_fk",
           "tableFrom": "delivery_challans",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -8893,12 +8159,8 @@
           "name": "quotation_lines_company_id_companies_id_fk",
           "tableFrom": "quotation_lines",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8906,12 +8168,8 @@
           "name": "quotation_lines_document_id_quotations_id_fk",
           "tableFrom": "quotation_lines",
           "tableTo": "quotations",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["document_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8919,12 +8177,8 @@
           "name": "quotation_lines_item_id_items_id_fk",
           "tableFrom": "quotation_lines",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -9193,12 +8447,8 @@
           "name": "quotations_company_id_companies_id_fk",
           "tableFrom": "quotations",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9206,12 +8456,8 @@
           "name": "quotations_created_by_user_id_fk",
           "tableFrom": "quotations",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9219,12 +8465,8 @@
           "name": "quotations_updated_by_user_id_fk",
           "tableFrom": "quotations",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9232,12 +8474,8 @@
           "name": "quotations_posted_by_user_id_fk",
           "tableFrom": "quotations",
           "tableTo": "user",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["posted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9245,12 +8483,8 @@
           "name": "quotations_cancelled_by_user_id_fk",
           "tableFrom": "quotations",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9258,12 +8492,8 @@
           "name": "quotations_customer_id_customers_id_fk",
           "tableFrom": "quotations",
           "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["customer_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9271,12 +8501,8 @@
           "name": "quotations_payment_term_id_payment_terms_id_fk",
           "tableFrom": "quotations",
           "tableTo": "payment_terms",
-          "columnsFrom": [
-            "payment_term_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["payment_term_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9284,12 +8510,8 @@
           "name": "quotations_opportunity_id_opportunities_id_fk",
           "tableFrom": "quotations",
           "tableTo": "opportunities",
-          "columnsFrom": [
-            "opportunity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["opportunity_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -9354,12 +8576,8 @@
           "name": "sales_invoice_delivery_challans_company_id_companies_id_fk",
           "tableFrom": "sales_invoice_delivery_challans",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9367,12 +8585,8 @@
           "name": "sales_invoice_delivery_challans_sales_invoice_id_sales_invoices_id_fk",
           "tableFrom": "sales_invoice_delivery_challans",
           "tableTo": "sales_invoices",
-          "columnsFrom": [
-            "sales_invoice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sales_invoice_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -9380,12 +8594,8 @@
           "name": "sales_invoice_delivery_challans_delivery_challan_id_delivery_challans_id_fk",
           "tableFrom": "sales_invoice_delivery_challans",
           "tableTo": "delivery_challans",
-          "columnsFrom": [
-            "delivery_challan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["delivery_challan_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -9393,10 +8603,7 @@
       "compositePrimaryKeys": {
         "sales_invoice_delivery_challans_sales_invoice_id_delivery_challan_id_pk": {
           "name": "sales_invoice_delivery_challans_sales_invoice_id_delivery_challan_id_pk",
-          "columns": [
-            "sales_invoice_id",
-            "delivery_challan_id"
-          ]
+          "columns": ["sales_invoice_id", "delivery_challan_id"]
         }
       },
       "uniqueConstraints": {},
@@ -9547,12 +8754,8 @@
           "name": "sales_invoice_lines_company_id_companies_id_fk",
           "tableFrom": "sales_invoice_lines",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9560,12 +8763,8 @@
           "name": "sales_invoice_lines_document_id_sales_invoices_id_fk",
           "tableFrom": "sales_invoice_lines",
           "tableTo": "sales_invoices",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["document_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -9573,12 +8772,8 @@
           "name": "sales_invoice_lines_item_id_items_id_fk",
           "tableFrom": "sales_invoice_lines",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9586,12 +8781,8 @@
           "name": "sales_invoice_lines_delivery_challan_line_id_delivery_challan_lines_id_fk",
           "tableFrom": "sales_invoice_lines",
           "tableTo": "delivery_challan_lines",
-          "columnsFrom": [
-            "delivery_challan_line_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["delivery_challan_line_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -9867,12 +9058,8 @@
           "name": "sales_invoices_company_id_companies_id_fk",
           "tableFrom": "sales_invoices",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9880,12 +9067,8 @@
           "name": "sales_invoices_created_by_user_id_fk",
           "tableFrom": "sales_invoices",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9893,12 +9076,8 @@
           "name": "sales_invoices_updated_by_user_id_fk",
           "tableFrom": "sales_invoices",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9906,12 +9085,8 @@
           "name": "sales_invoices_posted_by_user_id_fk",
           "tableFrom": "sales_invoices",
           "tableTo": "user",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["posted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9919,12 +9094,8 @@
           "name": "sales_invoices_cancelled_by_user_id_fk",
           "tableFrom": "sales_invoices",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9932,12 +9103,8 @@
           "name": "sales_invoices_customer_id_customers_id_fk",
           "tableFrom": "sales_invoices",
           "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["customer_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9945,12 +9112,8 @@
           "name": "sales_invoices_sales_order_id_sales_orders_id_fk",
           "tableFrom": "sales_invoices",
           "tableTo": "sales_orders",
-          "columnsFrom": [
-            "sales_order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sales_order_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -9958,12 +9121,8 @@
           "name": "sales_invoices_payment_term_id_payment_terms_id_fk",
           "tableFrom": "sales_invoices",
           "tableTo": "payment_terms",
-          "columnsFrom": [
-            "payment_term_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["payment_term_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -10158,12 +9317,8 @@
           "name": "sales_order_lines_company_id_companies_id_fk",
           "tableFrom": "sales_order_lines",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -10171,12 +9326,8 @@
           "name": "sales_order_lines_document_id_sales_orders_id_fk",
           "tableFrom": "sales_order_lines",
           "tableTo": "sales_orders",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["document_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -10184,12 +9335,8 @@
           "name": "sales_order_lines_item_id_items_id_fk",
           "tableFrom": "sales_order_lines",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -10197,12 +9344,8 @@
           "name": "sales_order_lines_quotation_line_id_quotation_lines_id_fk",
           "tableFrom": "sales_order_lines",
           "tableTo": "quotation_lines",
-          "columnsFrom": [
-            "quotation_line_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["quotation_line_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -10487,12 +9630,8 @@
           "name": "sales_orders_company_id_companies_id_fk",
           "tableFrom": "sales_orders",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -10500,12 +9639,8 @@
           "name": "sales_orders_created_by_user_id_fk",
           "tableFrom": "sales_orders",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -10513,12 +9648,8 @@
           "name": "sales_orders_updated_by_user_id_fk",
           "tableFrom": "sales_orders",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -10526,12 +9657,8 @@
           "name": "sales_orders_posted_by_user_id_fk",
           "tableFrom": "sales_orders",
           "tableTo": "user",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["posted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -10539,12 +9666,8 @@
           "name": "sales_orders_cancelled_by_user_id_fk",
           "tableFrom": "sales_orders",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -10552,12 +9675,8 @@
           "name": "sales_orders_customer_id_customers_id_fk",
           "tableFrom": "sales_orders",
           "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["customer_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -10565,12 +9684,8 @@
           "name": "sales_orders_quotation_id_quotations_id_fk",
           "tableFrom": "sales_orders",
           "tableTo": "quotations",
-          "columnsFrom": [
-            "quotation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["quotation_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -10578,12 +9693,8 @@
           "name": "sales_orders_payment_term_id_payment_terms_id_fk",
           "tableFrom": "sales_orders",
           "tableTo": "payment_terms",
-          "columnsFrom": [
-            "payment_term_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["payment_term_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -10700,12 +9811,8 @@
           "name": "sales_return_lines_company_id_companies_id_fk",
           "tableFrom": "sales_return_lines",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -10713,12 +9820,8 @@
           "name": "sales_return_lines_document_id_sales_returns_id_fk",
           "tableFrom": "sales_return_lines",
           "tableTo": "sales_returns",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["document_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -10726,12 +9829,8 @@
           "name": "sales_return_lines_item_id_items_id_fk",
           "tableFrom": "sales_return_lines",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -10739,12 +9838,8 @@
           "name": "sales_return_lines_bin_id_bins_id_fk",
           "tableFrom": "sales_return_lines",
           "tableTo": "bins",
-          "columnsFrom": [
-            "bin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["bin_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -10752,12 +9847,8 @@
           "name": "sales_return_lines_delivery_challan_line_id_delivery_challan_lines_id_fk",
           "tableFrom": "sales_return_lines",
           "tableTo": "delivery_challan_lines",
-          "columnsFrom": [
-            "delivery_challan_line_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["delivery_challan_line_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -10985,12 +10076,8 @@
           "name": "sales_returns_company_id_companies_id_fk",
           "tableFrom": "sales_returns",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -10998,12 +10085,8 @@
           "name": "sales_returns_created_by_user_id_fk",
           "tableFrom": "sales_returns",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -11011,12 +10094,8 @@
           "name": "sales_returns_updated_by_user_id_fk",
           "tableFrom": "sales_returns",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -11024,12 +10103,8 @@
           "name": "sales_returns_posted_by_user_id_fk",
           "tableFrom": "sales_returns",
           "tableTo": "user",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["posted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -11037,12 +10112,8 @@
           "name": "sales_returns_cancelled_by_user_id_fk",
           "tableFrom": "sales_returns",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -11050,12 +10121,8 @@
           "name": "sales_returns_customer_id_customers_id_fk",
           "tableFrom": "sales_returns",
           "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["customer_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -11063,12 +10130,8 @@
           "name": "sales_returns_delivery_challan_id_delivery_challans_id_fk",
           "tableFrom": "sales_returns",
           "tableTo": "delivery_challans",
-          "columnsFrom": [
-            "delivery_challan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["delivery_challan_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -11076,12 +10139,8 @@
           "name": "sales_returns_warehouse_id_warehouses_id_fk",
           "tableFrom": "sales_returns",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -11215,12 +10274,8 @@
           "name": "project_tasks_company_id_companies_id_fk",
           "tableFrom": "project_tasks",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -11228,12 +10283,8 @@
           "name": "project_tasks_created_by_user_id_fk",
           "tableFrom": "project_tasks",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -11241,12 +10292,8 @@
           "name": "project_tasks_updated_by_user_id_fk",
           "tableFrom": "project_tasks",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -11254,12 +10301,8 @@
           "name": "project_tasks_project_id_projects_id_fk",
           "tableFrom": "project_tasks",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -11267,12 +10310,8 @@
           "name": "project_tasks_assignee_id_user_id_fk",
           "tableFrom": "project_tasks",
           "tableTo": "user",
-          "columnsFrom": [
-            "assignee_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["assignee_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -11511,12 +10550,8 @@
           "name": "projects_company_id_companies_id_fk",
           "tableFrom": "projects",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -11524,12 +10559,8 @@
           "name": "projects_created_by_user_id_fk",
           "tableFrom": "projects",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -11537,12 +10568,8 @@
           "name": "projects_updated_by_user_id_fk",
           "tableFrom": "projects",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -11550,12 +10577,8 @@
           "name": "projects_customer_id_customers_id_fk",
           "tableFrom": "projects",
           "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["customer_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -11563,12 +10586,8 @@
           "name": "projects_owner_id_user_id_fk",
           "tableFrom": "projects",
           "tableTo": "user",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -11720,12 +10739,8 @@
           "name": "payment_allocations_company_id_companies_id_fk",
           "tableFrom": "payment_allocations",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -11733,12 +10748,8 @@
           "name": "payment_allocations_payment_id_payments_id_fk",
           "tableFrom": "payment_allocations",
           "tableTo": "payments",
-          "columnsFrom": [
-            "payment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["payment_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -11746,12 +10757,8 @@
           "name": "payment_allocations_purchase_bill_id_purchase_bills_id_fk",
           "tableFrom": "payment_allocations",
           "tableTo": "purchase_bills",
-          "columnsFrom": [
-            "purchase_bill_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["purchase_bill_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -12021,12 +11028,8 @@
           "name": "payments_company_id_companies_id_fk",
           "tableFrom": "payments",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -12034,12 +11037,8 @@
           "name": "payments_created_by_user_id_fk",
           "tableFrom": "payments",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -12047,12 +11046,8 @@
           "name": "payments_updated_by_user_id_fk",
           "tableFrom": "payments",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -12060,12 +11055,8 @@
           "name": "payments_posted_by_user_id_fk",
           "tableFrom": "payments",
           "tableTo": "user",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["posted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -12073,12 +11064,8 @@
           "name": "payments_cancelled_by_user_id_fk",
           "tableFrom": "payments",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -12086,12 +11073,8 @@
           "name": "payments_supplier_id_suppliers_id_fk",
           "tableFrom": "payments",
           "tableTo": "suppliers",
-          "columnsFrom": [
-            "supplier_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["supplier_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -12243,12 +11226,8 @@
           "name": "receipt_allocations_company_id_companies_id_fk",
           "tableFrom": "receipt_allocations",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -12256,12 +11235,8 @@
           "name": "receipt_allocations_receipt_id_receipts_id_fk",
           "tableFrom": "receipt_allocations",
           "tableTo": "receipts",
-          "columnsFrom": [
-            "receipt_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["receipt_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -12269,12 +11244,8 @@
           "name": "receipt_allocations_sales_invoice_id_sales_invoices_id_fk",
           "tableFrom": "receipt_allocations",
           "tableTo": "sales_invoices",
-          "columnsFrom": [
-            "sales_invoice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sales_invoice_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -12544,12 +11515,8 @@
           "name": "receipts_company_id_companies_id_fk",
           "tableFrom": "receipts",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -12557,12 +11524,8 @@
           "name": "receipts_created_by_user_id_fk",
           "tableFrom": "receipts",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -12570,12 +11533,8 @@
           "name": "receipts_updated_by_user_id_fk",
           "tableFrom": "receipts",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -12583,12 +11542,8 @@
           "name": "receipts_posted_by_user_id_fk",
           "tableFrom": "receipts",
           "tableTo": "user",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["posted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -12596,12 +11551,8 @@
           "name": "receipts_cancelled_by_user_id_fk",
           "tableFrom": "receipts",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -12609,12 +11560,8 @@
           "name": "receipts_customer_id_customers_id_fk",
           "tableFrom": "receipts",
           "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["customer_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -12731,12 +11678,8 @@
           "name": "user_dashboard_layouts_company_id_companies_id_fk",
           "tableFrom": "user_dashboard_layouts",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -12744,12 +11687,8 @@
           "name": "user_dashboard_layouts_user_id_user_id_fk",
           "tableFrom": "user_dashboard_layouts",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -12927,12 +11866,8 @@
           "name": "platform_audit_log_platform_user_id_platform_users_id_fk",
           "tableFrom": "platform_audit_log",
           "tableTo": "platform_users",
-          "columnsFrom": [
-            "platform_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["platform_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -12940,12 +11875,8 @@
           "name": "platform_audit_log_company_id_companies_id_fk",
           "tableFrom": "platform_audit_log",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -12989,10 +11920,7 @@
       "compositePrimaryKeys": {
         "platform_document_series_series_period_mmyy_pk": {
           "name": "platform_document_series_series_period_mmyy_pk",
-          "columns": [
-            "series",
-            "period_mmyy"
-          ]
+          "columns": ["series", "period_mmyy"]
         }
       },
       "uniqueConstraints": {},
@@ -13099,12 +12027,8 @@
           "name": "platform_sessions_platform_user_id_platform_users_id_fk",
           "tableFrom": "platform_sessions",
           "tableTo": "platform_users",
-          "columnsFrom": [
-            "platform_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["platform_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -13114,9 +12038,7 @@
         "platform_sessions_token_hash_unique": {
           "name": "platform_sessions_token_hash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -13328,12 +12250,8 @@
           "name": "company_subscriptions_company_id_companies_id_fk",
           "tableFrom": "company_subscriptions",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -13341,12 +12259,8 @@
           "name": "company_subscriptions_suspended_by_platform_users_id_fk",
           "tableFrom": "company_subscriptions",
           "tableTo": "platform_users",
-          "columnsFrom": [
-            "suspended_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["suspended_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -13598,12 +12512,8 @@
           "name": "subscription_payments_company_id_companies_id_fk",
           "tableFrom": "subscription_payments",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -13611,12 +12521,8 @@
           "name": "subscription_payments_cancelled_by_platform_users_id_fk",
           "tableFrom": "subscription_payments",
           "tableTo": "platform_users",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -13624,12 +12530,8 @@
           "name": "subscription_payments_created_by_platform_users_id_fk",
           "tableFrom": "subscription_payments",
           "tableTo": "platform_users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -13782,12 +12684,8 @@
           "name": "announcement_dismissals_company_id_companies_id_fk",
           "tableFrom": "announcement_dismissals",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -13795,12 +12693,8 @@
           "name": "announcement_dismissals_user_id_user_id_fk",
           "tableFrom": "announcement_dismissals",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -13808,12 +12702,8 @@
           "name": "announcement_dismissals_announcement_id_announcements_id_fk",
           "tableFrom": "announcement_dismissals",
           "tableTo": "announcements",
-          "columnsFrom": [
-            "announcement_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["announcement_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -13863,12 +12753,8 @@
           "name": "announcement_organizations_announcement_id_announcements_id_fk",
           "tableFrom": "announcement_organizations",
           "tableTo": "announcements",
-          "columnsFrom": [
-            "announcement_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["announcement_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -13876,12 +12762,8 @@
           "name": "announcement_organizations_company_id_companies_id_fk",
           "tableFrom": "announcement_organizations",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -13889,10 +12771,7 @@
       "compositePrimaryKeys": {
         "announcement_organizations_announcement_id_company_id_pk": {
           "name": "announcement_organizations_announcement_id_company_id_pk",
-          "columns": [
-            "announcement_id",
-            "company_id"
-          ]
+          "columns": ["announcement_id", "company_id"]
         }
       },
       "uniqueConstraints": {},
@@ -13996,12 +12875,8 @@
           "name": "announcements_created_by_platform_users_id_fk",
           "tableFrom": "announcements",
           "tableTo": "platform_users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -14009,12 +12884,8 @@
           "name": "announcements_updated_by_platform_users_id_fk",
           "tableFrom": "announcements",
           "tableTo": "platform_users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -14119,12 +12990,8 @@
           "name": "platform_email_settings_updated_by_platform_users_id_fk",
           "tableFrom": "platform_email_settings",
           "tableTo": "platform_users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }

@@ -9,11 +9,16 @@
  * - a duplicate code (any case) is a field error on `code`;
  * - the opening balance may not drop below what posted receipts already settled of it, nor be
  *   dated after the first of them (`assertCustomerOpeningBalanceCovered`, under the row lock);
+ * - the customer's contact persons are typed in its own form and saved with it, in the same
+ *   transaction (`syncContactPersons`: full list, at most one primary, never deleted); a save that
+ *   changes only the people still saves them. GET / create / update answer the customer WITH its
+ *   active people (`customerDetailSchema`); lists carry the primary person's name only;
  * - every change is audited in the same transaction; another company's id is "not found" (404).
  */
 import {
   INDIAN_STATES,
   type Customer,
+  type CustomerDetail,
   type customerInputSchema,
   type OptionsResponse,
 } from '@erp/shared';
@@ -26,6 +31,12 @@ import type { RequestScope, ServiceContext } from '../../../core/tenant/request-
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { isUniqueViolation } from '../../../db/pg-errors.js';
 import { assertCustomerOpeningBalanceCovered } from '../../accounts/receipt/receipt-guards.js';
+import {
+  loadContactPersons,
+  syncContactPersons,
+  type ContactPersonLine,
+  type SyncContactPersonsOptions,
+} from '../../crm/contact/contact-persons.js';
 import { openingBalanceValues } from '../opening-balance.js';
 import { findPaymentTermReference } from '../payment-term/payment-term.repo.js';
 import {
@@ -70,7 +81,7 @@ export function toCustomer(row: CustomerRow): Customer {
     id: row.id,
     code: row.code,
     name: row.name,
-    contactPerson: row.contactPerson,
+    primaryContact: row.primaryContact,
     mobile: row.mobile,
     email: row.email,
     gstin: row.gstin,
@@ -123,7 +134,6 @@ export function toValues(input: CustomerData): CustomerValues {
   return {
     code: input.code,
     name: input.name,
-    contactPerson: input.contactPerson,
     mobile: input.mobile,
     email: input.email,
     gstin: input.gstin,
@@ -219,22 +229,35 @@ export async function suggestCustomerCode(ctx: ServiceContext): Promise<{ code: 
   return { code };
 }
 
-export async function getCustomer(ctx: ServiceContext, id: string): Promise<Customer> {
-  const row = await withTenant(ctx.db, ctx.scope.companyId, (t) => findCustomer(t, id));
-  if (!row) throw new AppError('not_found', NOT_FOUND);
-  return toCustomer(row);
+/** The customer (re-read: the primary person may have just changed) with its active people. */
+async function detailOf(t: TenantTx, id: string): Promise<CustomerDetail> {
+  const row = await reread(t, id);
+  const contactPersons = await loadContactPersons(t, { type: 'CUSTOMER', id });
+  return { ...toCustomer(row), contactPersons };
+}
+
+export function getCustomer(ctx: ServiceContext, id: string): Promise<CustomerDetail> {
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+    const row = await findCustomer(t, id);
+    if (!row) throw new AppError('not_found', NOT_FOUND);
+    const contactPersons = await loadContactPersons(t, { type: 'CUSTOMER', id });
+    return { ...toCustomer(row), contactPersons };
+  });
 }
 
 /**
  * Creates a customer INSIDE an existing tenant transaction (the Customer API, and a lead's
- * "Convert to customer"): payment term check, insert, audit `masters.customer.create`. `values`
- * come from `validCustomerValues`; wrap the transaction in `savingCustomerCode`.
+ * "Convert to customer"): payment term check, insert, audit `masters.customer.create`, then its
+ * contact persons (`syncContactPersons`; `options.adoptFromLeadId` moves a converted lead's
+ * people). `values` come from `validCustomerValues`; wrap the transaction in `savingCustomerCode`.
  */
 export async function insertCustomerRecord(
   t: TenantTx,
   scope: RequestScope,
   values: CustomerValues,
-): Promise<Customer> {
+  contactPersons: readonly ContactPersonLine[],
+  options: SyncContactPersonsOptions = {},
+): Promise<CustomerDetail> {
   await assertPaymentTerm(t, values.paymentTermId);
   const id = await insertCustomer(t, values, scope.userId);
   await writeAudit(t.tx, scope, {
@@ -243,37 +266,46 @@ export async function insertCustomerRecord(
     entityId: id,
     changes: createdFields(values),
   });
-  return toCustomer(await reread(t, id));
+  await syncContactPersons(t, scope, { type: 'CUSTOMER', id }, contactPersons, options);
+  return detailOf(t, id);
 }
 
-export function createCustomer(ctx: ServiceContext, input: CustomerData): Promise<Customer> {
+export function createCustomer(ctx: ServiceContext, input: CustomerData): Promise<CustomerDetail> {
   const values = validCustomerValues(input);
   return savingCustomerCode(values.code, () =>
-    withTenant(ctx.db, ctx.scope.companyId, (t) => insertCustomerRecord(t, ctx.scope, values)),
+    withTenant(ctx.db, ctx.scope.companyId, (t) =>
+      insertCustomerRecord(t, ctx.scope, values, input.contactPersons),
+    ),
   );
 }
 
+/**
+ * Full update (the body is the whole record, people included). The customer row is written and
+ * audited only when one of its own fields changed; the people are saved either way.
+ */
 export function updateCustomerRecord(
   ctx: ServiceContext,
   id: string,
   input: CustomerData,
-): Promise<Customer> {
+): Promise<CustomerDetail> {
   const values = validCustomerValues(input);
   return savingCustomerCode(values.code, () =>
     withTenant(ctx.db, ctx.scope.companyId, async (t) => {
       const before = await existing(t, id);
       await assertPaymentTerm(t, values.paymentTermId, before.paymentTermId);
       const changes = changedFields(before, values);
-      if (!changes) return toCustomer(before);
-      await assertCustomerOpeningBalanceCovered(t, id, values);
-      await updateCustomer(t, id, values, ctx.scope.userId);
-      await writeAudit(t.tx, ctx.scope, {
-        action: 'masters.customer.update',
-        entityType: ENTITY,
-        entityId: id,
-        changes,
-      });
-      return toCustomer(await reread(t, id));
+      if (changes) {
+        await assertCustomerOpeningBalanceCovered(t, id, values);
+        await updateCustomer(t, id, values, ctx.scope.userId);
+        await writeAudit(t.tx, ctx.scope, {
+          action: 'masters.customer.update',
+          entityType: ENTITY,
+          entityId: id,
+          changes,
+        });
+      }
+      await syncContactPersons(t, ctx.scope, { type: 'CUSTOMER', id }, input.contactPersons);
+      return detailOf(t, id);
     }),
   );
 }

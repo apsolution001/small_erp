@@ -2,7 +2,13 @@
  * Customer form values ⇄ the saved record and the request body. Pure, unit-tested. The values are
  * what the user typed; the backend trims, upper-cases and validates (no client validation).
  */
-import type { Address, Customer } from '@erp/shared';
+import type { Address, CustomerDetail } from '@erp/shared';
+import {
+  isContactPersonsErrorField,
+  toContactPersonValues,
+  toPartyContactPersonsRequest,
+  type ContactPersonValues,
+} from '@/components/contact-persons/contact-persons-form';
 import type { ServerFormErrorOptions } from '@/core/forms/server-errors';
 import type { CustomerAddressRequest, CustomerRequest } from './customer.api';
 
@@ -17,7 +23,8 @@ export interface AddressFormValues {
 export interface CustomerFormValues {
   code: string;
   name: string;
-  contactPerson: string;
+  /** The customer's people (optional: a new customer starts with none). */
+  contactPersons: ContactPersonValues[];
   mobile: string;
   email: string;
   gstin: string;
@@ -38,7 +45,7 @@ export function emptyCustomerValues(code: string): CustomerFormValues {
   return {
     code,
     name: '',
-    contactPerson: '',
+    contactPersons: [],
     mobile: '',
     email: '',
     gstin: '',
@@ -61,11 +68,11 @@ function toAddressValues(address: Address | null): AddressFormValues {
   };
 }
 
-export function toCustomerFormValues(customer: Customer): CustomerFormValues {
+export function toCustomerFormValues(customer: CustomerDetail): CustomerFormValues {
   return {
     code: customer.code,
     name: customer.name,
-    contactPerson: customer.contactPerson ?? '',
+    contactPersons: customer.contactPersons.map(toContactPersonValues),
     mobile: customer.mobile ?? '',
     email: customer.email ?? '',
     gstin: customer.gstin ?? '',
@@ -90,7 +97,7 @@ export function toCustomerRequest(values: CustomerFormValues): CustomerRequest {
   return {
     code: values.code,
     name: values.name,
-    contactPerson: values.contactPerson,
+    contactPersons: toPartyContactPersonsRequest(values.contactPersons),
     mobile: values.mobile,
     email: values.email,
     gstin: values.gstin,
@@ -105,23 +112,26 @@ export function toCustomerRequest(values: CustomerFormValues): CustomerRequest {
 
 const ADDRESS_FIELDS = ['address', 'city', 'stateCode', 'pincode'] as const;
 
+const CUSTOMER_FIELDS: readonly string[] = [
+  'code',
+  'name',
+  'mobile',
+  'email',
+  'gstin',
+  ...ADDRESS_FIELDS.map((field) => `billing.${field}`),
+  'shippingSameAsBilling',
+  ...ADDRESS_FIELDS.map((field) => `shipping.${field}`),
+  'paymentTermId',
+  'openingBalance',
+  'openingBalanceDate',
+];
+
 /**
  * Server error paths that belong to a field (TanStack nested names, e.g. `billing.stateCode`,
- * `shipping.city`). Anything else (e.g. `shipping` as a whole) goes to the Alert above the form.
+ * `shipping.city`, `contactPersons[2].name`). Anything else (e.g. `shipping` as a whole) goes to
+ * the Alert above the form.
  */
 export const CUSTOMER_FORM_ERRORS: ServerFormErrorOptions = {
-  fields: [
-    'code',
-    'name',
-    'contactPerson',
-    'mobile',
-    'email',
-    'gstin',
-    ...ADDRESS_FIELDS.map((field) => `billing.${field}`),
-    'shippingSameAsBilling',
-    ...ADDRESS_FIELDS.map((field) => `shipping.${field}`),
-    'paymentTermId',
-    'openingBalance',
-    'openingBalanceDate',
-  ],
+  fields: (name) =>
+    CUSTOMER_FIELDS.includes(name) || isContactPersonsErrorField(name, { withPrimary: true }),
 };

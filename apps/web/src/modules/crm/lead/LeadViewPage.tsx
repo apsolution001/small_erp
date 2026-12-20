@@ -1,5 +1,6 @@
 import { Pencil, UserCheck } from 'lucide-react';
 import { Link } from 'react-router';
+import { ContactPersonsCard } from '@/components/contact-persons/ContactPersonsCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
@@ -10,6 +11,7 @@ import { useRecordId } from '@/core/page/record-id';
 import { Can } from '@/core/permissions/Can';
 import { usePermission } from '@/core/permissions/use-permission';
 import { customerPaths } from '@/modules/masters/customer/customer.api';
+import { contactPaths } from '../contact/contact.api';
 import { PartyFollowUps } from '../follow-up/PartyFollowUps';
 import { leadApi, leadPaths, leadSourceLabel } from './lead.api';
 import { LeadStatusBadge } from './LeadStatusBadge';
@@ -99,6 +101,14 @@ export function LeadViewPage() {
           </DetailList>
         </CardContent>
       </Card>
+      <ContactPersonsCard
+        title="Other contact persons"
+        persons={lead.contactPersons}
+        withPrimary={false}
+        personHref={contactPaths.view}
+        // A converted lead's people moved to its customer: add new ones there.
+        addHref={converted === null ? contactPaths.createFor('LEAD', lead.id) : null}
+      />
       <Can permission="crm.followUp.view">
         <PartyFollowUps leadId={lead.id} />
       </Can>

@@ -1,16 +1,23 @@
 /**
- * Contact business rules (CRM; copied from the customer master service, plus):
- * - the customer, when NEWLY selected, must be an active customer of the same company
- *   (`assertActiveReferences`; keeping the saved one is always allowed, so old contacts of a
- *   deactivated customer stay editable);
- * - at most one primary contact per customer: saving a contact as primary clears the customer's
- *   previous primary in the same transaction (audited on that contact), serialised per customer
- *   by a lock on the customer row;
- * - an inactive contact cannot be made primary (field error on `isPrimary`), and deactivating a
- *   primary contact clears its primary flag; activating does not restore it;
+ * Contact person business rules (CRM → Contact Persons; copied from the customer master service,
+ * plus). A person belongs to exactly ONE owner: a customer, a supplier or a lead (owner,
+ * 2026-12-20). The owners' own forms save their people through `contact-persons.ts`; this screen
+ * lists everyone and may add or edit one person at a time:
+ * - the owner, when NEWLY chosen, must be an active customer / supplier of the same company
+ *   (`assertActiveReferences`) or a lead of the same company that is not converted; keeping the
+ *   saved owner is always allowed, so old people of a deactivated customer (or of a converted
+ *   lead) stay editable;
+ * - a lead's person can never be primary (the lead's own person is its main person): field error
+ *   on `isPrimary`;
+ * - at most one primary per customer / supplier: saving a person as primary clears the owner's
+ *   previous primary in the same transaction (audited on that person). Every save locks the owner
+ *   row first (`lockContactOwner`), which serialises primaries per owner and a person added to a
+ *   lead against that lead's conversion;
+ * - an inactive person cannot be made primary (field error on `isPrimary`), and deactivating a
+ *   primary person clears its primary flag; activating does not restore it;
  * - every change is audited in the same transaction; another company's id is "not found" (404).
  */
-import type { Contact, contactInputSchema, OptionsResponse } from '@erp/shared';
+import type { Contact, ContactOwner, contactInputSchema, OptionsResponse } from '@erp/shared';
 import type { z } from 'zod';
 import { changedFields, createdFields, writeAudit } from '../../../core/audit/audit.js';
 import { AppError, fieldErrors } from '../../../core/http/app-error.js';
@@ -20,18 +27,23 @@ import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { isUniqueViolation } from '../../../db/pg-errors.js';
 import { findCustomerReference } from '../../masters/customer/customer.repo.js';
+import { findSupplierReference } from '../../masters/supplier/supplier.repo.js';
+import { findLeadReference } from '../lead/lead.repo.js';
 import {
   allContacts,
   clearPrimaryContact,
-  CONTACT_PRIMARY_UNIQUE,
+  CONTACT_PRIMARY_UNIQUES,
   contactOptions,
   findContact,
   insertContact,
   listContacts,
-  lockCustomerForPrimary,
+  lockContactOwner,
+  ownerColumns,
+  ownerRefOf,
   updateContact,
   type ContactExportQuery,
   type ContactListQuery,
+  type ContactOwnerRef,
   type ContactRow,
   type ContactValues,
 } from './contact.repo.js';
@@ -42,10 +54,22 @@ const NOT_FOUND = 'This contact was not found. It may have been removed.';
 /** A parsed (validated) contact body. */
 export type ContactData = z.output<typeof contactInputSchema>;
 
+/** The owner as a row shows it: a customer's / supplier's code and name, a lead's person name. */
+export function contactOwnerOf(row: ContactRow): ContactOwner {
+  const owner = ownerRefOf(row);
+  if (owner.type === 'CUSTOMER') {
+    return { ...owner, code: row.customerCode, name: row.customerName ?? '' };
+  }
+  if (owner.type === 'SUPPLIER') {
+    return { ...owner, code: row.supplierCode, name: row.supplierName ?? '' };
+  }
+  return { ...owner, code: null, name: row.leadName ?? '' };
+}
+
 export function toContact(row: ContactRow): Contact {
   return {
     id: row.id,
-    customer: { id: row.customerId, code: row.customerCode, name: row.customerName },
+    owner: contactOwnerOf(row),
     name: row.name,
     designation: row.designation,
     mobile: row.mobile,
@@ -57,9 +81,13 @@ export function toContact(row: ContactRow): Contact {
   };
 }
 
+export function ownerOfInput(input: ContactData): ContactOwnerRef {
+  return { type: input.ownerType, id: input.ownerId };
+}
+
 export function toValues(input: ContactData): ContactValues {
   return {
-    customerId: input.customerId,
+    ...ownerColumns(ownerOfInput(input)),
     name: input.name,
     designation: input.designation,
     mobile: input.mobile,
@@ -69,19 +97,19 @@ export function toValues(input: ContactData): ContactValues {
 }
 
 /**
- * Runs a write; a clash on the one-primary index becomes a field error. The customer lock makes
- * this unreachable in normal use; it stays so a clash can never surface as a generic conflict.
+ * Runs a write; a clash on a one-primary index becomes a field error. The owner lock makes this
+ * unreachable in normal use; it stays so a clash can never surface as a generic conflict.
  */
 async function savingPrimary<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    if (isUniqueViolation(error, CONTACT_PRIMARY_UNIQUE)) {
+    if (CONTACT_PRIMARY_UNIQUES.some((index) => isUniqueViolation(error, index))) {
       throw fieldErrors([
         {
           path: 'isPrimary',
           code: 'primary_conflict',
-          message: 'Another primary contact was just saved for this customer. Try again.',
+          message: 'Another primary contact was just saved for this owner. Try again.',
         },
       ]);
     }
@@ -101,30 +129,88 @@ async function reread(t: TenantTx, id: string): Promise<ContactRow> {
   return row;
 }
 
-function assertCustomer(t: TenantTx, customerId: string, savedId?: string): Promise<void> {
-  return assertActiveReferences([
+const sameOwner = (a: ContactOwnerRef, b: ContactOwnerRef | null) =>
+  b !== null && a.type === b.type && a.id === b.id;
+
+/** A NEWLY chosen lead: of this company and not converted (field errors on `ownerId`). */
+async function assertOpenLead(t: TenantTx, leadId: string): Promise<void> {
+  const lead = await findLeadReference(t, leadId);
+  if (!lead) {
+    throw fieldErrors([
+      {
+        path: 'ownerId',
+        code: 'reference_not_found',
+        message: 'Lead not found. Choose one from the list.',
+      },
+    ]);
+  }
+  if (lead.status === 'CONVERTED') {
+    throw fieldErrors([
+      {
+        path: 'ownerId',
+        code: 'reference_inactive',
+        message: `Lead ${lead.personName} was converted to a customer. Choose the customer instead.`,
+      },
+    ]);
+  }
+}
+
+/** The owner, when NEWLY chosen, must be usable for new work (rules in the header). */
+async function assertOwner(
+  t: TenantTx,
+  owner: ContactOwnerRef,
+  saved: ContactOwnerRef | null,
+): Promise<void> {
+  if (sameOwner(owner, saved)) return;
+  if (owner.type === 'LEAD') {
+    await assertOpenLead(t, owner.id);
+    return;
+  }
+  const isCustomer = owner.type === 'CUSTOMER';
+  await assertActiveReferences([
     {
-      path: 'customerId',
-      label: 'Customer',
-      id: customerId,
-      savedId,
-      load: (id) => findCustomerReference(t, id),
+      path: 'ownerId',
+      label: isCustomer ? 'Customer' : 'Supplier',
+      id: owner.id,
+      load: (id) => (isCustomer ? findCustomerReference(t, id) : findSupplierReference(t, id)),
     },
   ]);
 }
 
+/** The primary rules the shared schema cannot express (they depend on the owner / the row). */
+function assertPrimaryAllowed(values: ContactValues, isActive: boolean): void {
+  if (!values.isPrimary) return;
+  if (values.leadId !== null) {
+    throw fieldErrors([
+      {
+        path: 'isPrimary',
+        code: 'lead_primary',
+        message: 'A lead’s contact person can’t be primary: the lead’s own person is its main one.',
+      },
+    ]);
+  }
+  if (!isActive) {
+    throw fieldErrors([
+      {
+        path: 'isPrimary',
+        code: 'inactive_primary',
+        message: 'An inactive contact cannot be the primary contact. Activate it first.',
+      },
+    ]);
+  }
+}
+
 /**
- * Makes room for a new primary contact of `customerId`: locks the customer, clears its current
- * primary (except `selfId`) and audits each cleared contact.
+ * Makes room for a new primary person of `owner` (already locked): clears its current primary
+ * (except `selfId`) and audits each cleared person.
  */
 async function takePrimary(
   t: TenantTx,
   ctx: ServiceContext,
-  customerId: string,
+  owner: ContactOwnerRef,
   selfId: string | null,
 ): Promise<void> {
-  await lockCustomerForPrimary(t, customerId);
-  const cleared = await clearPrimaryContact(t, customerId, selfId, ctx.scope.userId);
+  const cleared = await clearPrimaryContact(t, owner, selfId, ctx.scope.userId);
   for (const id of cleared) {
     await writeAudit(t.tx, ctx.scope, {
       action: 'crm.contact.update',
@@ -157,11 +243,14 @@ export async function getContact(ctx: ServiceContext, id: string): Promise<Conta
 }
 
 export function createContact(ctx: ServiceContext, input: ContactData): Promise<Contact> {
+  const owner = ownerOfInput(input);
   const values = toValues(input);
+  assertPrimaryAllowed(values, true);
   return savingPrimary(() =>
     withTenant(ctx.db, ctx.scope.companyId, async (t) => {
-      await assertCustomer(t, values.customerId);
-      if (values.isPrimary) await takePrimary(t, ctx, values.customerId, null);
+      await lockContactOwner(t, owner);
+      await assertOwner(t, owner, null);
+      if (values.isPrimary) await takePrimary(t, ctx, owner, null);
       const id = await insertContact(t, values, ctx.scope.userId);
       await writeAudit(t.tx, ctx.scope, {
         action: 'crm.contact.create',
@@ -179,28 +268,22 @@ export function updateContactRecord(
   id: string,
   input: ContactData,
 ): Promise<Contact> {
+  const owner = ownerOfInput(input);
   const values = toValues(input);
   return savingPrimary(() =>
     withTenant(ctx.db, ctx.scope.companyId, async (t) => {
-      // Lock order is always customer → contact (also in create / clear), so two saves never
-      // wait on each other in a cycle.
-      if (values.isPrimary) await lockCustomerForPrimary(t, values.customerId);
+      // Lock order is always owner → contact (also in create and in the owners' forms), so two
+      // saves never wait on each other in a cycle.
+      await lockContactOwner(t, owner);
       const before = await existing(t, id);
-      await assertCustomer(t, values.customerId, before.customerId);
-      if (values.isPrimary && !before.isActive) {
-        throw fieldErrors([
-          {
-            path: 'isPrimary',
-            code: 'inactive_primary',
-            message: 'An inactive contact cannot be the primary contact. Activate it first.',
-          },
-        ]);
-      }
+      const savedOwner = ownerRefOf(before);
+      await assertOwner(t, owner, savedOwner);
+      assertPrimaryAllowed(values, before.isActive);
       const changes = changedFields(before, values);
       if (!changes) return toContact(before);
       const becomesPrimary =
-        values.isPrimary && (!before.isPrimary || before.customerId !== values.customerId);
-      if (becomesPrimary) await takePrimary(t, ctx, values.customerId, id);
+        values.isPrimary && (!before.isPrimary || !sameOwner(owner, savedOwner));
+      if (becomesPrimary) await takePrimary(t, ctx, owner, id);
       await updateContact(t, id, values, ctx.scope.userId);
       await writeAudit(t.tx, ctx.scope, {
         action: 'crm.contact.update',
@@ -215,7 +298,7 @@ export function updateContactRecord(
 
 /**
  * Deactivate / activate. Already in that state: no change, no audit row. Deactivating a primary
- * contact also clears its primary flag (the customer then has no primary until one is chosen).
+ * person also clears its primary flag (the owner then has no primary until one is chosen).
  */
 export function setContactActive(
   ctx: ServiceContext,
@@ -259,7 +342,8 @@ export function exportContacts(
         filters: {
           q: query.q ?? null,
           status: query.status,
-          customerId: query.customerId ?? null,
+          ownerType: query.ownerType ?? null,
+          ownerId: query.ownerId ?? null,
           sort: query.sort ?? null,
           dir: query.dir,
         },

@@ -93,7 +93,8 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
   describe('create, read, update', () => {
     it('creates with normalised fields and the customer embedded, audited', async () => {
       const created = await create(admin, {
-        customerId: acme,
+        ownerType: 'CUSTOMER',
+        ownerId: acme,
         name: ' Ravi Kumar ',
         designation: ' Purchase Head ',
         mobile: '+91 98765-43210',
@@ -136,9 +137,14 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
     });
 
     it('updates with the full input and audits only changed fields', async () => {
-      const created = await create(admin, { customerId: acme, name: 'Upd One' });
+      const created = await create(admin, {
+        ownerType: 'CUSTOMER',
+        ownerId: acme,
+        name: 'Upd One',
+      });
       const response = await patch(admin, created.id, {
-        customerId: acme,
+        ownerType: 'CUSTOMER',
+        ownerId: acme,
         name: 'Upd One',
         designation: 'Accounts',
       });
@@ -146,7 +152,8 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
       expect(contactSchema.parse(response.json()).designation).toBe('Accounts');
       // Same values again: no second audit row.
       await patch(admin, created.id, {
-        customerId: acme,
+        ownerType: 'CUSTOMER',
+        ownerId: acme,
         name: 'Upd One',
         designation: 'Accounts',
       });
@@ -158,9 +165,10 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
     it('an unknown or malformed id is 404', async () => {
       expect((await admin.browser.get(`${BASE}/not-a-uuid`)).statusCode).toBe(404);
       expect((await admin.browser.get(`${BASE}/${UNKNOWN_ID}`)).statusCode).toBe(404);
-      expect((await patch(admin, UNKNOWN_ID, { customerId: acme, name: 'X' })).statusCode).toBe(
-        404,
-      );
+      expect(
+        (await patch(admin, UNKNOWN_ID, { ownerType: 'CUSTOMER', ownerId: acme, name: 'X' }))
+          .statusCode,
+      ).toBe(404);
       expect((await admin.browser.post(`${BASE}/${UNKNOWN_ID}/deactivate`)).statusCode).toBe(404);
     });
   });
@@ -198,14 +206,26 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
 
     it('keeps a saved customer that became inactive; refuses moving to an inactive one', async () => {
       const later = await customer(admin, 'LATER', 'Later Closed');
-      const created = await create(admin, { customerId: later, name: 'Keeps Customer' });
+      const created = await create(admin, {
+        ownerType: 'CUSTOMER',
+        ownerId: later,
+        name: 'Keeps Customer',
+      });
       await admin.browser.post(`${CUSTOMERS}/${later}/deactivate`);
-      const kept = await patch(admin, created.id, { customerId: later, name: 'Renamed' });
+      const kept = await patch(admin, created.id, {
+        ownerType: 'CUSTOMER',
+        ownerId: later,
+        name: 'Renamed',
+      });
       expect(kept.statusCode, kept.body).toBe(200);
 
       const other = await customer(admin, 'OTHERX', 'Other Closed');
       await admin.browser.post(`${CUSTOMERS}/${other}/deactivate`);
-      const moved = await patch(admin, created.id, { customerId: other, name: 'Renamed' });
+      const moved = await patch(admin, created.id, {
+        ownerType: 'CUSTOMER',
+        ownerId: other,
+        name: 'Renamed',
+      });
       expect(moved.statusCode).toBe(400);
       expect(fieldsOf(moved).map((f) => f.path)).toEqual(['customerId']);
     });
@@ -214,8 +234,18 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
   describe('primary contact', () => {
     it('a new primary clears the customer’s previous primary, audited on both', async () => {
       const owner = await customer(admin, 'PRIM1', 'Primary One');
-      const first = await create(admin, { customerId: owner, name: 'First', isPrimary: true });
-      const second = await create(admin, { customerId: owner, name: 'Second', isPrimary: true });
+      const first = await create(admin, {
+        ownerType: 'CUSTOMER',
+        ownerId: owner,
+        name: 'First',
+        isPrimary: true,
+      });
+      const second = await create(admin, {
+        ownerType: 'CUSTOMER',
+        ownerId: owner,
+        name: 'Second',
+        isPrimary: true,
+      });
       expect(second.isPrimary).toBe(true);
       expect((await get(admin, first.id)).isPrimary).toBe(false);
       const [cleared] = await auditsOf('crm.contact.update', first.id);
@@ -223,7 +253,8 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
 
       // Editing the first back to primary clears the second.
       const back = await patch(admin, first.id, {
-        customerId: owner,
+        ownerType: 'CUSTOMER',
+        ownerId: owner,
         name: 'First',
         isPrimary: true,
       });
@@ -231,20 +262,35 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
       expect((await get(admin, second.id)).isPrimary).toBe(false);
 
       // A non-primary contact never touches the existing primary.
-      await create(admin, { customerId: owner, name: 'Third' });
+      await create(admin, { ownerType: 'CUSTOMER', ownerId: owner, name: 'Third' });
       expect((await get(admin, first.id)).isPrimary).toBe(true);
     });
 
     it('each customer keeps its own primary', async () => {
       const a = await customer(admin, 'PRIMA', 'Primary A');
       const b = await customer(admin, 'PRIMB', 'Primary B');
-      const ofA = await create(admin, { customerId: a, name: 'Of A', isPrimary: true });
-      const ofB = await create(admin, { customerId: b, name: 'Of B', isPrimary: true });
+      const ofA = await create(admin, {
+        ownerType: 'CUSTOMER',
+        ownerId: a,
+        name: 'Of A',
+        isPrimary: true,
+      });
+      const ofB = await create(admin, {
+        ownerType: 'CUSTOMER',
+        ownerId: b,
+        name: 'Of B',
+        isPrimary: true,
+      });
       expect((await get(admin, ofA.id)).isPrimary).toBe(true);
       expect(ofB.isPrimary).toBe(true);
 
       // Moving A's primary to customer B as primary: B's old primary is cleared, A has none.
-      const moved = await patch(admin, ofA.id, { customerId: b, name: 'Of A', isPrimary: true });
+      const moved = await patch(admin, ofA.id, {
+        ownerType: 'CUSTOMER',
+        ownerId: b,
+        name: 'Of A',
+        isPrimary: true,
+      });
       expect(moved.statusCode, moved.body).toBe(200);
       expect((await get(admin, ofB.id)).isPrimary).toBe(false);
       const list = contactListResponseSchema.parse(
@@ -255,7 +301,12 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
 
     it('deactivating a primary clears the flag; an inactive contact cannot be made primary', async () => {
       const owner = await customer(admin, 'PRIMD', 'Primary D');
-      const created = await create(admin, { customerId: owner, name: 'Leaving', isPrimary: true });
+      const created = await create(admin, {
+        ownerType: 'CUSTOMER',
+        ownerId: owner,
+        name: 'Leaving',
+        isPrimary: true,
+      });
       const off = await admin.browser.post(`${BASE}/${created.id}/deactivate`);
       expect(contactSchema.parse(off.json())).toMatchObject({ isActive: false, isPrimary: false });
       const [audit] = await auditsOf('crm.contact.deactivate', created.id);
@@ -265,7 +316,8 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
       });
 
       const refused = await patch(admin, created.id, {
-        customerId: owner,
+        ownerType: 'CUSTOMER',
+        ownerId: owner,
         name: 'Leaving',
         isPrimary: true,
       });
@@ -281,7 +333,12 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
       // Activating does not restore the primary flag; another contact may now be primary.
       const on = await admin.browser.post(`${BASE}/${created.id}/activate`);
       expect(contactSchema.parse(on.json())).toMatchObject({ isActive: true, isPrimary: false });
-      await create(admin, { customerId: owner, name: 'New Primary', isPrimary: true });
+      await create(admin, {
+        ownerType: 'CUSTOMER',
+        ownerId: owner,
+        name: 'New Primary',
+        isPrimary: true,
+      });
     });
 
     it('concurrent primary saves for one customer leave exactly one primary', async () => {
@@ -306,7 +363,11 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
 
   describe('active / inactive', () => {
     it('deactivate hides it from options (unless included) and the default list; once audited', async () => {
-      const gone = await create(admin, { customerId: acme, name: 'Zzgone Person' });
+      const gone = await create(admin, {
+        ownerType: 'CUSTOMER',
+        ownerId: acme,
+        name: 'Zzgone Person',
+      });
       await admin.browser.post(`${BASE}/${gone.id}/deactivate`);
       await admin.browser.post(`${BASE}/${gone.id}/deactivate`);
       expect(await auditsOf('crm.contact.deactivate', gone.id)).toHaveLength(1);
@@ -343,10 +404,15 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
       north = await customer(lister, 'NORTH', 'Northern Mills');
       south = await customer(lister, 'SOUTH', 'Southern Steel');
       for (let i = 1; i <= 12; i += 1) {
-        await create(lister, { customerId: north, name: `Bulk ${String(i).padStart(2, '0')}` });
+        await create(lister, {
+          ownerType: 'CUSTOMER',
+          ownerId: north,
+          name: `Bulk ${String(i).padStart(2, '0')}`,
+        });
       }
       await create(lister, {
-        customerId: south,
+        ownerType: 'CUSTOMER',
+        ownerId: south,
         name: 'Anita Shah',
         designation: '=Boss',
         mobile: '9123456780',
@@ -374,7 +440,7 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
         (await lister.browser.get(`${BASE}?customerId=${south}`)).json(),
       );
       expect(ofSouth.total).toBe(1);
-      expect(ofSouth.items[0]?.customer).toEqual({
+      expect(ofSouth.items[0]?.owner).toEqual({
         id: south,
         code: 'SOUTH',
         name: 'Southern Steel',
@@ -401,12 +467,12 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
       const asc = contactListResponseSchema.parse(
         (await lister.browser.get(`${BASE}?sort=customer&pageSize=200`)).json(),
       );
-      expect(asc.items[0]?.customer.code).toBe('NORTH');
-      expect(asc.items.at(-1)?.customer.code).toBe('SOUTH');
+      expect(asc.items[0]?.owner.code).toBe('NORTH');
+      expect(asc.items.at(-1)?.owner.code).toBe('SOUTH');
       const desc = contactListResponseSchema.parse(
         (await lister.browser.get(`${BASE}?sort=customer&dir=desc&pageSize=200`)).json(),
       );
-      expect(desc.items[0]?.customer.code).toBe('SOUTH');
+      expect(desc.items[0]?.owner.code).toBe('SOUTH');
     });
 
     it('options search active contacts, also by customer name', async () => {
@@ -460,11 +526,18 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
 
   describe('isolation and permissions', () => {
     it('company B cannot see, change or deactivate company A’s contact', async () => {
-      const a = await create(admin, { customerId: acme, name: 'Secret Person' });
+      const a = await create(admin, {
+        ownerType: 'CUSTOMER',
+        ownerId: acme,
+        name: 'Secret Person',
+      });
       const b = await signUpAdmin(app, 'Intruder Contacts Co');
       const bCustomer = await customer(b, 'BCUST', 'B Customer');
       expect((await b.browser.get(`${BASE}/${a.id}`)).statusCode).toBe(404);
-      expect((await patch(b, a.id, { customerId: bCustomer, name: 'Mine' })).statusCode).toBe(404);
+      expect(
+        (await patch(b, a.id, { ownerType: 'CUSTOMER', ownerId: bCustomer, name: 'Mine' }))
+          .statusCode,
+      ).toBe(404);
       expect((await b.browser.post(`${BASE}/${a.id}/deactivate`)).statusCode).toBe(404);
       expect((await b.browser.post(`${BASE}/${a.id}/activate`)).statusCode).toBe(404);
       const options = optionsResponseSchema.parse(
@@ -483,7 +556,8 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
       const b = await signUpAdmin(app, 'Sneaky Contacts Co');
       const bCustomer = await customer(b, 'SNEAKC', 'Sneak Customer');
       const created = await create(b, {
-        customerId: bCustomer,
+        ownerType: 'CUSTOMER',
+        ownerId: bCustomer,
         name: 'Sneak',
         ...{ companyId: admin.session.company.id, company_id: admin.session.company.id },
       });
@@ -493,13 +567,20 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
 
     it('Staff (no CRM permissions) is refused everywhere except the dropdown', async () => {
       const staff = await signInWithRole(app, admin, 'Staff');
-      const target = await create(admin, { customerId: acme, name: 'Staff Target' });
+      const target = await create(admin, {
+        ownerType: 'CUSTOMER',
+        ownerId: acme,
+        name: 'Staff Target',
+      });
       expect((await staff.browser.get(BASE)).statusCode).toBe(403);
       expect((await staff.browser.get(`${BASE}/${target.id}`)).statusCode).toBe(403);
       expect((await staff.browser.post(BASE, { customerId: acme, name: 'X' })).statusCode).toBe(
         403,
       );
-      expect((await patch(staff, target.id, { customerId: acme, name: 'X' })).statusCode).toBe(403);
+      expect(
+        (await patch(staff, target.id, { ownerType: 'CUSTOMER', ownerId: acme, name: 'X' }))
+          .statusCode,
+      ).toBe(403);
       expect((await staff.browser.post(`${BASE}/${target.id}/deactivate`)).statusCode).toBe(403);
       expect((await staff.browser.get(`${BASE}/export`)).statusCode).toBe(403);
       expect((await staff.browser.get(`${BASE}/options`)).statusCode).toBe(200);
@@ -514,18 +595,24 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contacts (needs the test databa
       });
       expect(role.statusCode, role.body).toBe(201);
       const clerk = await signInWithRole(app, admin, 'Contact Clerk');
-      const created = await create(clerk, { customerId: acme, name: 'Clerk Made' });
+      const created = await create(clerk, {
+        ownerType: 'CUSTOMER',
+        ownerId: acme,
+        name: 'Clerk Made',
+      });
       expect((await clerk.browser.get(`${BASE}/${created.id}`)).statusCode).toBe(200);
-      expect((await patch(clerk, created.id, { customerId: acme, name: 'X' })).statusCode).toBe(
-        403,
-      );
+      expect(
+        (await patch(clerk, created.id, { ownerType: 'CUSTOMER', ownerId: acme, name: 'X' }))
+          .statusCode,
+      ).toBe(403);
       expect((await clerk.browser.post(`${BASE}/${created.id}/deactivate`)).statusCode).toBe(403);
       expect((await clerk.browser.get(`${BASE}/export`)).statusCode).toBe(403);
 
       const manager = await signInWithRole(app, admin, 'Manager');
-      expect((await patch(manager, created.id, { customerId: acme, name: 'Y' })).statusCode).toBe(
-        200,
-      );
+      expect(
+        (await patch(manager, created.id, { ownerType: 'CUSTOMER', ownerId: acme, name: 'Y' }))
+          .statusCode,
+      ).toBe(200);
       expect((await manager.browser.post(`${BASE}/${created.id}/deactivate`)).statusCode).toBe(200);
       expect((await manager.browser.get(`${BASE}/export`)).statusCode).toBe(200);
     });

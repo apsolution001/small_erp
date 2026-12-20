@@ -6,11 +6,17 @@
  * - Sales documents: the customer, `GET /masters/customers/:id` (its BILLING state,
  *   `billing.stateCode`; owner decision 2026-12-11).
  *
- * Each is read from its master route, sharing that master screen's cache. The route needs
+ * Each is read from its master route, sharing that master screen's cache (so it is parsed with the
+ * same detail schema the screen uses: one record, with its contact persons). The route needs
  * `masters.supplier.view` / `masters.customer.view`; without it nothing is requested: no prefill,
  * and the preview shows one "GST" figure. The server sets the real tax mode on save either way.
  */
-import { customerSchema, supplierSchema, type Customer, type Supplier } from '@erp/shared';
+import {
+  customerDetailSchema,
+  supplierDetailSchema,
+  type Customer,
+  type Supplier,
+} from '@erp/shared';
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { api } from '@/core/api/client';
 import { usePermission } from '@/core/permissions/use-permission';
@@ -29,7 +35,7 @@ function supplierQuery(id: string) {
   return {
     queryKey: supplierApi.keys.detail(id),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get(`${SUPPLIERS_PATH}/${id}`, supplierSchema, { signal }),
+      api.get(`${SUPPLIERS_PATH}/${id}`, supplierDetailSchema, { signal }),
   };
 }
 
@@ -58,7 +64,7 @@ function customerQuery(id: string) {
   return {
     queryKey: customerApi.keys.detail(id),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get(`${CUSTOMERS_PATH}/${id}`, customerSchema, { signal }),
+      api.get(`${CUSTOMERS_PATH}/${id}`, customerDetailSchema, { signal }),
   };
 }
 

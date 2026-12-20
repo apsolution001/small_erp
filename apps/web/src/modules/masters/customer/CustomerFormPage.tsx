@@ -1,7 +1,8 @@
-import { INDIAN_STATES, type Customer } from '@erp/shared';
+import { INDIAN_STATES, type CustomerDetail } from '@erp/shared';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ContactPersonsEditor } from '@/components/contact-persons/ContactPersonsEditor';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { useAppForm } from '@/core/forms/app-form';
 import { applyServerFieldErrors } from '@/core/forms/field-errors';
@@ -68,7 +69,7 @@ function CustomerForm({
   suggestedCode = '',
   codeSuggestionFailed = false,
 }: {
-  customer: Customer | null;
+  customer: CustomerDetail | null;
   suggestedCode?: string;
   codeSuggestionFailed?: boolean;
 }) {
@@ -83,7 +84,7 @@ function CustomerForm({
   const form = useAppForm({
     defaultValues,
     onSubmit: async ({ value, formApi }) => {
-      let saved: Customer;
+      let saved: CustomerDetail;
       try {
         saved = await save.mutateAsync(toCustomerRequest(value));
       } catch (error) {
@@ -126,9 +127,6 @@ function CustomerForm({
                   <form.AppField name="name">
                     {(field) => <field.TextField label="Name" required />}
                   </form.AppField>
-                  <form.AppField name="contactPerson">
-                    {(field) => <field.TextField label="Contact person" />}
-                  </form.AppField>
                   <form.AppField name="mobile">
                     {(field) => <field.TextField label="Mobile" type="tel" />}
                   </form.AppField>
@@ -139,6 +137,20 @@ function CustomerForm({
                     {(field) => <field.TextField label="GSTIN" />}
                   </form.AppField>
                 </FieldGroup>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Contact persons</CardTitle>
+                <CardDescription>
+                  The people you deal with at this customer. Turn on Primary for the main one.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form.AppField name="contactPersons" mode="array">
+                  {() => <ContactPersonsEditor withPrimary />}
+                </form.AppField>
               </CardContent>
             </Card>
 

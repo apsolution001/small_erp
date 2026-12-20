@@ -1,4 +1,4 @@
-import { customerInputSchema, type Customer } from '@erp/shared';
+import { customerInputSchema, type CustomerDetail } from '@erp/shared';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/core/api/api-error';
 import { serverFormErrors } from '@/core/forms/server-errors';
@@ -9,11 +9,12 @@ import {
   toCustomerRequest,
 } from './customer-form';
 
-const CUSTOMER: Customer = {
+const CUSTOMER: CustomerDetail = {
   id: '0b9a4c8e-6c2f-4f7e-9d43-0f6a3c1d2e5b',
   code: 'CUS-0001',
   name: 'Shree Traders',
-  contactPerson: null,
+  primaryContact: null,
+  contactPersons: [],
   mobile: '9876543210',
   email: null,
   gstin: '27AAAPL1234C1Z5',
@@ -39,7 +40,7 @@ describe('customer form values', () => {
 
   it('turns a saved customer into text values (null → empty)', () => {
     const values = toCustomerFormValues(CUSTOMER);
-    expect(values.contactPerson).toBe('');
+    expect(values.contactPersons).toEqual([]);
     expect(values.email).toBe('');
     expect(values.shipping).toEqual({ address: '', city: 'Nashik', stateCode: '27', pincode: '' });
     expect(values.paymentTermId).toBe(CUSTOMER.paymentTerm?.id);

@@ -11,10 +11,13 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
 import { Can } from '@/core/permissions/Can';
-import { customerPaths } from '@/modules/masters/customer/customer.api';
 import { contactApi, contactPaths } from './contact.api';
+import { CONTACT_OWNER_KINDS, ownerLabel, ownerTypeLabel } from './contact-owners';
 
-/** `/crm/contacts/:id`: one contact, with Edit and Deactivate / Activate per permission. */
+/**
+ * `/crm/contacts/:id`: one contact person and who it belongs to (linked to the owner's page), with
+ * Edit and Deactivate / Activate per permission.
+ */
 export function ContactViewPage() {
   const id = useRecordId();
   const query = contactApi.useRecord(id);
@@ -25,18 +28,20 @@ export function ContactViewPage() {
       <PageQueryState
         query={id === null ? null : query}
         backTo={contactPaths.list}
-        backLabel="All contacts"
+        backLabel="All contact persons"
       />
     );
   }
   const contact = query.data;
-  const customerLabel = `${contact.customer.code} — ${contact.customer.name}`;
+  const owner = contact.owner;
+  const ownerKind = CONTACT_OWNER_KINDS[owner.type];
+  const ownerText = ownerLabel(owner);
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       <PageHeader
         title={contact.name}
-        description={contact.customer.name}
+        description={`${ownerTypeLabel(owner.type)}: ${owner.name}`}
         badges={
           <>
             {contact.isPrimary && <Badge variant="outline">Primary</Badge>}
@@ -47,7 +52,7 @@ export function ContactViewPage() {
           <>
             <Can permission="crm.contact.deactivate">
               <ActiveToggleButton
-                entity="contact"
+                entity="contact person"
                 recordName={contact.name}
                 isActive={contact.isActive}
                 onConfirm={(active) => setActive.mutateAsync(active)}
@@ -67,10 +72,10 @@ export function ContactViewPage() {
       <Card>
         <CardContent>
           <DetailList>
-            <DetailItem label="Customer">
-              <Can permission="masters.customer.view" fallback={customerLabel}>
-                <Link className="underline" to={customerPaths.view(contact.customer.id)}>
-                  {customerLabel}
+            <DetailItem label={`Belongs to (${ownerTypeLabel(owner.type)})`}>
+              <Can permission={ownerKind.viewPermission} fallback={ownerText}>
+                <Link className="underline" to={ownerKind.view(owner.id)}>
+                  {ownerText}
                 </Link>
               </Can>
             </DetailItem>
@@ -78,7 +83,11 @@ export function ContactViewPage() {
             <DetailItem label="Designation">{contact.designation}</DetailItem>
             <DetailItem label="Mobile">{contact.mobile}</DetailItem>
             <DetailItem label="Email">{contact.email}</DetailItem>
-            <DetailItem label="Primary contact">{contact.isPrimary ? 'Yes' : 'No'}</DetailItem>
+            {owner.type !== 'LEAD' && (
+              <DetailItem label="Primary contact person">
+                {contact.isPrimary ? 'Yes' : 'No'}
+              </DetailItem>
+            )}
             <DetailItem label="Status">
               <ActiveBadge isActive={contact.isActive} />
             </DetailItem>

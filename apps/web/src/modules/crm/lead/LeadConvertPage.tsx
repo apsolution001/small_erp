@@ -1,8 +1,9 @@
-import { INDIAN_STATES, type Lead } from '@erp/shared';
+import { INDIAN_STATES, type LeadDetail } from '@erp/shared';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { ContactPersonsEditor } from '@/components/contact-persons/ContactPersonsEditor';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { useAppForm } from '@/core/forms/app-form';
 import { applyServerFieldErrors } from '@/core/forms/field-errors';
@@ -75,14 +76,14 @@ export function LeadConvertPage() {
 
 /**
  * The customer form (same fields as the customer master). Saving creates the customer, marks the
- * lead Converted and opens the new customer.
+ * lead Converted, moves the lead's people to the customer and opens the new customer.
  */
 function ConvertForm({
   lead,
   suggestedCode,
   codeSuggestionFailed,
 }: {
-  lead: Lead;
+  lead: LeadDetail;
   suggestedCode: string;
   codeSuggestionFailed: boolean;
 }) {
@@ -141,9 +142,6 @@ function ConvertForm({
                   <form.AppField name="name">
                     {(field) => <field.TextField label="Name" required />}
                   </form.AppField>
-                  <form.AppField name="contactPerson">
-                    {(field) => <field.TextField label="Contact person" />}
-                  </form.AppField>
                   <form.AppField name="mobile">
                     {(field) => <field.TextField label="Mobile" type="tel" />}
                   </form.AppField>
@@ -154,6 +152,20 @@ function ConvertForm({
                     {(field) => <field.TextField label="GSTIN" />}
                   </form.AppField>
                 </FieldGroup>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Contact persons</CardTitle>
+                <CardDescription>
+                  These people move from the lead to the new customer.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form.AppField name="contactPersons" mode="array">
+                  {() => <ContactPersonsEditor withPrimary />}
+                </form.AppField>
               </CardContent>
             </Card>
 

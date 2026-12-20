@@ -3,7 +3,8 @@
  * takes and is checked with `customerInputSchema` plus the service's cross-field rules
  * (`customerRuleIssues`: GSTIN ↔ billing state, shipping address). The payment term is referred
  * to by NAME and must be an active term of the session's company. Codes must be new in the
- * company and appear once in the file.
+ * company and appear once in the file. A filled "Contact person" becomes the customer's PRIMARY
+ * contact person (with the row's mobile and email), in the same transaction (`party-import.ts`).
  */
 import { customerInputSchema } from '@erp/shared';
 import type { SheetColumn } from '../../../core/excel/sheet-columns.js';
@@ -18,13 +19,18 @@ import {
 } from '../../../core/import/row-checks.js';
 import { customers } from '../../../db/schema/index.js';
 import {
+  CONTACT_PERSON_COLUMNS,
+  contactPersonsCell,
+  insertPrimaryPersons,
   loadPaymentTerms,
   PARTY_COLUMNS,
   PAYMENT_TERM_COLUMN,
   paymentTermIdOf,
   stateCodeOf,
+  primaryPersonOf,
   stateColumn,
   type PartyKey,
+  type PreparedParty,
 } from '../party-import.js';
 import type { CustomerValues } from './customer.repo.js';
 import { customerRuleIssues, toValues } from './customer.service.js';
@@ -95,9 +101,9 @@ const COLUMNS: readonly SheetColumn<Key>[] = [
 ];
 
 const columnOf = columnMap({
+  ...CONTACT_PERSON_COLUMNS,
   code: 'code',
   name: 'name',
-  contactPerson: 'contactPerson',
   mobile: 'mobile',
   email: 'email',
   gstin: 'gstin',
@@ -123,7 +129,7 @@ function customerBody(
   return {
     code: v.code,
     name: v.name,
-    contactPerson: v.contactPerson,
+    contactPersons: contactPersonsCell(v),
     mobile: v.mobile,
     email: v.email,
     gstin: v.gstin,
@@ -147,7 +153,7 @@ function customerBody(
   };
 }
 
-export const customerImporter: Importer<Key, CustomerValues> = {
+export const customerImporter: Importer<Key, PreparedParty<CustomerValues>> = {
   target: 'customer',
   sheetName: 'Customers',
   columns: COLUMNS,
@@ -162,7 +168,7 @@ export const customerImporter: Importer<Key, CustomerValues> = {
       keyColumn: 'code',
       what: 'Code',
       label: 'customers',
-      keyOf: (values) => values.code,
+      keyOf: (party) => party.values.code,
       prepare: async (tx, all) => {
         const terms = await loadPaymentTerms(tx, all);
         return ({ rowNumber, values: v }, issues) => {
@@ -187,22 +193,32 @@ export const customerImporter: Importer<Key, CustomerValues> = {
             issues.push(...rowIssues);
             return null;
           }
-          return toValues(parsed.data);
+          return {
+            values: toValues(parsed.data),
+            person: primaryPersonOf(parsed.data.contactPersons),
+          };
         };
       },
     }),
 
   async write(t, prepared, { scope }) {
+    const ids = new Map<string, string>();
     for (const batch of batches(prepared)) {
-      await t.tx.insert(customers).values(
-        batch.map((values) => ({
-          ...values,
-          companyId: t.companyId,
-          createdBy: scope.userId,
-          updatedBy: scope.userId,
-        })),
-      );
+      const inserted = await t.tx
+        .insert(customers)
+        .values(
+          batch.map(({ values }) => ({
+            ...values,
+            companyId: t.companyId,
+            createdBy: scope.userId,
+            updatedBy: scope.userId,
+          })),
+        )
+        .returning({ id: customers.id, code: customers.code });
+      for (const row of inserted) ids.set(row.code, row.id);
     }
-    return { imported: prepared.length, records: prepared.map((v) => v.code), documents: [] };
+    await insertPrimaryPersons(t, 'CUSTOMER', prepared, ids, scope.userId);
+    const records = prepared.map((party) => party.values.code);
+    return { imported: prepared.length, records, documents: [] };
   },
 };

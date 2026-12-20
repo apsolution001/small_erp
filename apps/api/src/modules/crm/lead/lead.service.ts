@@ -7,10 +7,22 @@
  *   saved one is always allowed, as for every reference: `assertActiveReferences`);
  * - "Convert to customer" creates the customer with the Customer API's own rules (code unique,
  *   GSTIN vs billing state, active payment term) and marks the lead CONVERTED with the new
- *   customer, in ONE transaction: if the customer is refused, the lead stays as it was;
+ *   customer, in ONE transaction: if the customer is refused, the lead stays as it was. The
+ *   customer's `contactPersons` (prefilled on screen with the lead's own person as a new primary
+ *   line plus the lead's other people WITH their ids) are saved in that transaction: the lead's
+ *   people listed are MOVED to the customer; the ones the user removed stay on the (read-only) lead;
+ * - the lead's other contact persons are typed in its own form and saved with it
+ *   (`syncContactPersons`, owner LEAD: never primary, never deleted); a save that changes only the
+ *   people still saves them. GET / create / update answer `leadDetailSchema`;
  * - every change is audited in its own transaction; another company's id is "not found" (404).
  */
-import type { Customer, Lead, leadInputSchema, OptionsResponse } from '@erp/shared';
+import type {
+  CustomerDetail,
+  Lead,
+  LeadDetail,
+  leadInputSchema,
+  OptionsResponse,
+} from '@erp/shared';
 import type { z } from 'zod';
 import { changedFields, createdFields, writeAudit } from '../../../core/audit/audit.js';
 import { AppError } from '../../../core/http/app-error.js';
@@ -25,6 +37,7 @@ import {
   type CustomerData,
 } from '../../masters/customer/customer.service.js';
 import { findUserReference } from '../../settings/users/users.repo.js';
+import { loadContactPersons, syncContactPersons } from '../contact/contact-persons.js';
 import {
   allLeads,
   findLead,
@@ -46,7 +59,7 @@ export type LeadData = z.output<typeof leadInputSchema>;
 
 export interface ConvertedLead {
   lead: Lead;
-  customer: Customer;
+  customer: CustomerDetail;
 }
 
 export function toLead(row: LeadRow): Lead {
@@ -150,13 +163,21 @@ export function listLeadOptions(
   return withTenant(ctx.db, ctx.scope.companyId, (t) => leadOptions(t, query));
 }
 
-export async function getLead(ctx: ServiceContext, id: string): Promise<Lead> {
-  const row = await withTenant(ctx.db, ctx.scope.companyId, (t) => findLead(t, id));
-  if (!row) throw new AppError('not_found', NOT_FOUND);
-  return toLead(row);
+/** A lead row with its other (active) contact persons. */
+async function withPeople(t: TenantTx, row: LeadRow): Promise<LeadDetail> {
+  const contactPersons = await loadContactPersons(t, { type: 'LEAD', id: row.id });
+  return { ...toLead(row), contactPersons };
 }
 
-export function createLead(ctx: ServiceContext, input: LeadData): Promise<Lead> {
+export function getLead(ctx: ServiceContext, id: string): Promise<LeadDetail> {
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+    const row = await findLead(t, id);
+    if (!row) throw new AppError('not_found', NOT_FOUND);
+    return withPeople(t, row);
+  });
+}
+
+export function createLead(ctx: ServiceContext, input: LeadData): Promise<LeadDetail> {
   const values = toLeadValues(input);
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     await assertAssignee(t, values.assignedTo);
@@ -167,34 +188,46 @@ export function createLead(ctx: ServiceContext, input: LeadData): Promise<Lead> 
       entityId: id,
       changes: createdFields(values),
     });
-    return toLead(await reread(t, id));
+    await syncContactPersons(t, ctx.scope, { type: 'LEAD', id }, input.contactPersons);
+    return withPeople(t, await reread(t, id));
   });
 }
 
-export function updateLeadRecord(ctx: ServiceContext, id: string, input: LeadData): Promise<Lead> {
+/**
+ * Full update (the body is the whole lead, people included). The lead row is written and audited
+ * only when one of its own fields changed; the people are saved either way.
+ */
+export function updateLeadRecord(
+  ctx: ServiceContext,
+  id: string,
+  input: LeadData,
+): Promise<LeadDetail> {
   const values = toLeadValues(input);
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await existing(t, id);
     assertNotConverted(before, 'edit');
     await assertAssignee(t, values.assignedTo, before.assignedTo);
     const changes = changedFields(before, values);
-    if (!changes) return toLead(before);
-    await updateLead(t, id, values, ctx.scope.userId);
-    await writeAudit(t.tx, ctx.scope, {
-      action: 'crm.lead.update',
-      entityType: ENTITY,
-      entityId: id,
-      changes,
-    });
-    return toLead(await reread(t, id));
+    if (changes) {
+      await updateLead(t, id, values, ctx.scope.userId);
+      await writeAudit(t.tx, ctx.scope, {
+        action: 'crm.lead.update',
+        entityType: ENTITY,
+        entityId: id,
+        changes,
+      });
+    }
+    await syncContactPersons(t, ctx.scope, { type: 'LEAD', id }, input.contactPersons);
+    return withPeople(t, changes ? await reread(t, id) : before);
   });
 }
 
 /**
  * "Convert to customer": the customer (Customer API rules, audited `masters.customer.create`)
  * and the lead's CONVERTED status (audited `crm.lead.convert`) commit or roll back together. The
- * lead row is locked first, so two conversions of one lead cannot both succeed. The caller has
- * checked both `crm.lead.edit` and `masters.customer.create`.
+ * lead row is locked first, so two conversions of one lead cannot both succeed. The customer's
+ * people listed WITH a lead person's id are moved from the lead (`adoptFromLeadId`). The caller
+ * has checked both `crm.lead.edit` and `masters.customer.create`.
  */
 export function convertLead(
   ctx: ServiceContext,
@@ -206,7 +239,9 @@ export function convertLead(
     withTenant(ctx.db, ctx.scope.companyId, async (t) => {
       const before = await existing(t, id);
       assertNotConverted(before, 'convert');
-      const customer = await insertCustomerRecord(t, ctx.scope, values);
+      const customer = await insertCustomerRecord(t, ctx.scope, values, input.contactPersons, {
+        adoptFromLeadId: id,
+      });
       await updateLead(
         t,
         id,

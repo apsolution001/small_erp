@@ -4,7 +4,7 @@
  * columns, the nested address and payment term, the next-code prefill and the permission-gated
  * buttons work at runtime.
  */
-import type { PermissionKey, SessionResponse, Supplier } from '@erp/shared';
+import type { PermissionKey, SessionResponse, SupplierDetail } from '@erp/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToString } from 'react-dom/server';
 import { createMemoryRouter, type RouteObject } from 'react-router';
@@ -21,11 +21,12 @@ import { SupplierViewPage } from './SupplierViewPage';
 
 const NET_30 = { id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f', name: 'Net 30' };
 
-const STEEL: Supplier = {
+const STEEL: SupplierDetail = {
   id: '0b9a4c8e-6c2f-4f7e-9d43-0f6a3c1d2e5b',
   code: 'SUPP-0001',
   name: 'Shree Steel Traders',
-  contactPerson: 'Anil Shah',
+  primaryContact: null,
+  contactPersons: [],
   mobile: '9876543210',
   email: 'anil@shreesteel.in',
   gstin: '27AAPFU0939F1ZV',
@@ -43,12 +44,11 @@ const STEEL: Supplier = {
   createdAt: '2026-12-09T10:00:00.000Z',
   updatedAt: '2026-12-09T10:00:00.000Z',
 };
-const BOLTS: Supplier = {
+const BOLTS: SupplierDetail = {
   ...STEEL,
   id: '5f1d3a2b-8c4e-4d6f-a1b2-c3d4e5f60718',
   code: 'SUPP-0002',
   name: 'Bharat Bolts',
-  contactPerson: null,
   mobile: null,
   email: null,
   gstin: null,
@@ -109,7 +109,7 @@ const withList = (client: QueryClient) => {
   });
 };
 
-const withRecord = (supplier: Supplier) => (client: QueryClient) => {
+const withRecord = (supplier: SupplierDetail) => (client: QueryClient) => {
   client.setQueryData(supplierApi.keys.detail(supplier.id), supplier);
 };
 

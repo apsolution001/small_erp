@@ -1,6 +1,7 @@
 import { INDIAN_STATES, type Address } from '@erp/shared';
 import { Pencil } from 'lucide-react';
 import { Link } from 'react-router';
+import { ContactPersonsCard } from '@/components/contact-persons/ContactPersonsCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ActiveBadge } from '@/core/active-status/ActiveBadge';
@@ -11,6 +12,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
 import { Can } from '@/core/permissions/Can';
+import { contactPaths } from '@/modules/crm/contact/contact.api';
 import { openingBalanceText } from '../opening-balance';
 import { customerApi, customerPaths } from './customer.api';
 
@@ -87,7 +89,6 @@ export function CustomerViewPage() {
           <DetailList>
             <DetailItem label="Code">{customer.code}</DetailItem>
             <DetailItem label="Name">{customer.name}</DetailItem>
-            <DetailItem label="Contact person">{customer.contactPerson}</DetailItem>
             <DetailItem label="Mobile">{customer.mobile}</DetailItem>
             <DetailItem label="Email">{customer.email}</DetailItem>
             <DetailItem label="GSTIN">{customer.gstin}</DetailItem>
@@ -102,6 +103,13 @@ export function CustomerViewPage() {
           </DetailList>
         </CardContent>
       </Card>
+      <ContactPersonsCard
+        title="Contact persons"
+        persons={customer.contactPersons}
+        withPrimary
+        personHref={contactPaths.view}
+        addHref={contactPaths.createFor('CUSTOMER', customer.id)}
+      />
       <Card>
         <CardHeader>
           <CardTitle>Billing address</CardTitle>

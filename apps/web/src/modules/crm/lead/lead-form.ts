@@ -3,7 +3,13 @@
  * "Convert to customer". Pure, unit-tested. Values are what the user typed; the backend trims and
  * validates (no client validation).
  */
-import type { Lead } from '@erp/shared';
+import type { LeadDetail } from '@erp/shared';
+import {
+  isContactPersonsErrorField,
+  toContactPersonValues,
+  toLeadContactPersonsRequest,
+  type ContactPersonValues,
+} from '@/components/contact-persons/contact-persons-form';
 import type { ServerFormErrorOptions } from '@/core/forms/server-errors';
 import {
   emptyCustomerValues,
@@ -22,6 +28,8 @@ export interface LeadFormValues {
   /** User id; `''` when nobody is assigned. */
   assignedToId: string;
   notes: string;
+  /** The lead's other people (its own person is the main one): no primary. */
+  contactPersons: ContactPersonValues[];
 }
 
 /**
@@ -38,10 +46,11 @@ export function emptyLeadValues(currentUserId: string): LeadFormValues {
     status: 'NEW',
     assignedToId: currentUserId,
     notes: '',
+    contactPersons: [],
   };
 }
 
-export function toLeadFormValues(lead: Lead): LeadFormValues {
+export function toLeadFormValues(lead: LeadDetail): LeadFormValues {
   return {
     personName: lead.personName,
     companyName: lead.companyName ?? '',
@@ -51,6 +60,7 @@ export function toLeadFormValues(lead: Lead): LeadFormValues {
     status: lead.status,
     assignedToId: lead.assignedTo?.id ?? '',
     notes: lead.notes ?? '',
+    contactPersons: lead.contactPersons.map(toContactPersonValues),
   };
 }
 
@@ -65,32 +75,63 @@ export function toLeadRequest(values: LeadFormValues): LeadRequest {
     status: values.status,
     assignedToId: values.assignedToId === '' ? null : values.assignedToId,
     notes: values.notes,
+    contactPersons: toLeadContactPersonsRequest(values.contactPersons),
   };
 }
 
+const LEAD_FIELDS: readonly string[] = [
+  'personName',
+  'companyName',
+  'mobile',
+  'email',
+  'source',
+  'status',
+  'assignedToId',
+  'notes',
+];
+
+/** Server error paths that belong to a field (`contactPersons[2].name` → that person's cell). */
 export const LEAD_FORM_ERRORS: ServerFormErrorOptions = {
-  fields: [
-    'personName',
-    'companyName',
-    'mobile',
-    'email',
-    'source',
-    'status',
-    'assignedToId',
-    'notes',
-  ],
+  fields: (name) =>
+    LEAD_FIELDS.includes(name) || isContactPersonsErrorField(name, { withPrimary: false }),
 };
 
 /**
- * The customer form of "Convert to customer", prefilled from the lead: name = company name (or the
- * person's name when there is no company), mobile and email; the code is the suggested next
- * customer code. Everything else (billing state …) is filled in by the user.
+ * The customer's contact persons on "Convert to customer": the lead's own person as a NEW primary
+ * person, then the lead's other people WITH their ids (so the server moves them to the customer
+ * instead of copying them), none primary.
  */
-export function toConvertCustomerValues(lead: Lead, suggestedCode: string): CustomerFormValues {
+function toConvertContactPersons(lead: LeadDetail): ContactPersonValues[] {
+  const own: ContactPersonValues = {
+    id: null,
+    name: lead.personName,
+    designation: '',
+    mobile: lead.mobile ?? '',
+    email: lead.email ?? '',
+    isPrimary: true,
+  };
+  const others = lead.contactPersons.map((person) => ({
+    ...toContactPersonValues(person),
+    isPrimary: false,
+  }));
+  return [own, ...others];
+}
+
+/**
+ * The customer form of "Convert to customer", prefilled from the lead: name = company name (or the
+ * person's name when there is no company), mobile, email and the lead's people (see
+ * `toConvertContactPersons`); the code is the suggested next customer code. Everything else
+ * (billing state …) is filled in by the user.
+ */
+export function toConvertCustomerValues(
+  lead: LeadDetail,
+  suggestedCode: string,
+): CustomerFormValues {
   return {
     ...emptyCustomerValues(suggestedCode),
     name: lead.companyName ?? lead.personName,
     mobile: lead.mobile ?? '',
     email: lead.email ?? '',
+    contactPersons: toConvertContactPersons(lead),
   };
 }

@@ -7,11 +7,14 @@
  *   GET   /api/masters/suppliers/options         dropdown (active, include)          signed in*
  *   GET   /api/masters/suppliers/next-code       suggested code (SUPP-0001 …)        masters.supplier.create
  *   GET   /api/masters/suppliers/export          CSV of all pages of the filters     masters.supplier.export
- *   GET   /api/masters/suppliers/:id             one supplier                        masters.supplier.view
+ *   GET   /api/masters/suppliers/:id             one supplier + its people          masters.supplier.view
  *   POST  /api/masters/suppliers                 create                              masters.supplier.create
  *   PATCH /api/masters/suppliers/:id             update (full record)                masters.supplier.edit
  *   POST  /api/masters/suppliers/:id/deactivate  deactivate                          masters.supplier.deactivate
  *   POST  /api/masters/suppliers/:id/activate    activate                            masters.supplier.deactivate
+ *
+ * GET /:id, POST and PATCH answer the supplier WITH its active contact persons (detail schema);
+ * the body carries the full list of people (`contactPersons`).
  *
  * Bulk import (`masters.supplier.import`) comes with the Excel import feature.
  */
@@ -24,6 +27,7 @@ import {
   supplierInputSchema,
   supplierListQuerySchema,
   supplierListResponseSchema,
+  supplierDetailSchema,
   supplierSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
@@ -48,7 +52,7 @@ const BASE = `${API_BASE_PATH}/masters/suppliers`;
 const CSV_COLUMNS: readonly CsvColumn<SupplierRow>[] = [
   { header: 'Code', value: (row) => row.code },
   { header: 'Name', value: (row) => row.name },
-  { header: 'Contact person', value: (row) => row.contactPerson },
+  { header: 'Primary contact', value: (row) => row.primaryContact },
   { header: 'Mobile', value: (row) => row.mobile },
   { header: 'Email', value: (row) => row.email },
   { header: 'GSTIN', value: (row) => row.gstin },
@@ -114,7 +118,7 @@ export const supplierRoutes: FastifyPluginCallback = (app, _options, done) => {
     `${BASE}/:id`,
     {
       config: { access: { permission: 'masters.supplier.view' } },
-      schema: { params: idParamsSchema, response: { 200: supplierSchema } },
+      schema: { params: idParamsSchema, response: { 200: supplierDetailSchema } },
     },
     (request) => getSupplier(serviceContext(request), request.params.id),
   );
@@ -123,7 +127,7 @@ export const supplierRoutes: FastifyPluginCallback = (app, _options, done) => {
     BASE,
     {
       config: { access: { permission: 'masters.supplier.create' } },
-      schema: { body: supplierInputSchema, response: { 201: supplierSchema } },
+      schema: { body: supplierInputSchema, response: { 201: supplierDetailSchema } },
     },
     async (request, reply) => {
       const created = await createSupplier(serviceContext(request), request.body);
@@ -138,7 +142,7 @@ export const supplierRoutes: FastifyPluginCallback = (app, _options, done) => {
       schema: {
         params: idParamsSchema,
         body: supplierInputSchema,
-        response: { 200: supplierSchema },
+        response: { 200: supplierDetailSchema },
       },
     },
     (request) => updateSupplierRecord(serviceContext(request), request.params.id, request.body),

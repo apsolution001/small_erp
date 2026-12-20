@@ -13,6 +13,10 @@
  *                                                                          + masters.customer.create
  *
  * * Any signed-in user may pick a lead (follow-ups, opportunities) without the Leads screen.
+ *
+ * GET /:id, POST and PATCH answer the lead WITH its other active contact persons
+ * (`leadDetailSchema`); converting answers the customer with its people (the lead's listed people
+ * are moved to it).
  */
 import {
   API_BASE_PATH,
@@ -21,10 +25,10 @@ import {
   idParamsSchema,
   LEAD_SOURCES,
   LEAD_STATUSES,
+  leadDetailSchema,
   leadInputSchema,
   leadListQuerySchema,
   leadListResponseSchema,
-  leadSchema,
   optionsQuerySchema,
   optionsResponseSchema,
   type PermissionKey,
@@ -103,7 +107,7 @@ export const leadRoutes: FastifyPluginCallback = (app, _options, done) => {
     `${BASE}/:id`,
     {
       config: { access: { permission: 'crm.lead.view' } },
-      schema: { params: idParamsSchema, response: { 200: leadSchema } },
+      schema: { params: idParamsSchema, response: { 200: leadDetailSchema } },
     },
     (request) => getLead(serviceContext(request), request.params.id),
   );
@@ -112,7 +116,7 @@ export const leadRoutes: FastifyPluginCallback = (app, _options, done) => {
     BASE,
     {
       config: { access: { permission: 'crm.lead.create' } },
-      schema: { body: leadInputSchema, response: { 201: leadSchema } },
+      schema: { body: leadInputSchema, response: { 201: leadDetailSchema } },
     },
     async (request, reply) => {
       const created = await createLead(serviceContext(request), request.body);
@@ -124,7 +128,11 @@ export const leadRoutes: FastifyPluginCallback = (app, _options, done) => {
     `${BASE}/:id`,
     {
       config: { access: { permission: 'crm.lead.edit' } },
-      schema: { params: idParamsSchema, body: leadInputSchema, response: { 200: leadSchema } },
+      schema: {
+        params: idParamsSchema,
+        body: leadInputSchema,
+        response: { 200: leadDetailSchema },
+      },
     },
     (request) => updateLeadRecord(serviceContext(request), request.params.id, request.body),
   );

@@ -1,18 +1,23 @@
 /**
  * Customers: API hooks, list config and page paths (copied from the UOM reference, see
  * `docs/FOLDER_STRUCTURE.md` → "Building a master screen"). Customers have an auto-suggested,
- * editable code (`GET …/next-code`) and reference a payment term.
+ * editable code (`GET …/next-code`) and reference a payment term. One customer (View page, form)
+ * comes with its contact persons (`customerDetailSchema`); saving it refreshes CRM → Contact
+ * Persons too.
  */
 import {
+  customerDetailSchema,
   customerListQuerySchema,
   customerListResponseSchema,
   customerSchema,
   nextCodeResponseSchema,
   type AddressInput,
   type Customer,
+  type CustomerDetail,
   type CustomerInput,
 } from '@erp/shared';
 import { useQuery } from '@tanstack/react-query';
+import { CONTACT_PERSONS_QUERY_KEY } from '@/components/contact-persons/contact-persons-keys';
 import type { ListConfig } from '@/components/data-table/list-state';
 import { api } from '@/core/api/client';
 import { createOptionsSource } from '@/core/options/options';
@@ -32,10 +37,12 @@ export type CustomerRequest = Omit<CustomerInput, 'billing' | 'shipping'> & {
   shipping: CustomerAddressRequest | null;
 };
 
-const masterApi = createMasterApi<Customer, CustomerRequest>({
+const masterApi = createMasterApi<Customer, CustomerRequest, CustomerDetail>({
   path: CUSTOMERS_PATH,
   key: ['masters', 'customer'],
   recordSchema: customerSchema,
+  detailSchema: customerDetailSchema,
+  relatedKeys: [CONTACT_PERSONS_QUERY_KEY],
   listSchema: customerListResponseSchema,
   exportFileName: 'customers.csv',
 });

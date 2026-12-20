@@ -4,14 +4,13 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { Card, CardContent } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { useAppForm } from '@/core/forms/app-form';
-import { applyServerFieldErrors } from '@/core/forms/field-errors';
+import { applyServerFieldErrors, setFieldFromCode } from '@/core/forms/field-errors';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { serverFormErrors } from '@/core/forms/server-errors';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
-import { customerApi } from '@/modules/masters/customer/customer.api';
-import { contactApi, contactPaths, readCustomerParam } from './contact.api';
+import { contactApi, contactPaths, readOwnerParams, type ContactOwnerFilter } from './contact.api';
 import {
   CONTACT_FORM_ERRORS,
   emptyContactValues,
@@ -19,14 +18,22 @@ import {
   toContactRequest,
   type ContactFormValues,
 } from './contact-form';
+import {
+  CONTACT_OWNER_KINDS,
+  isContactOwnerType,
+  OWNER_TYPE_OPTIONS,
+  ownerTypeLabel,
+} from './contact-owners';
 
-/** `/crm/contacts/new` (`?customerId=…` chooses the customer). */
+const NO_OWNER: ContactOwnerFilter = { ownerType: null, ownerId: null };
+
+/** `/crm/contacts/new` (`?ownerType=CUSTOMER&ownerId=…` chooses the owner). */
 export function ContactCreatePage() {
   const [params] = useSearchParams();
-  return <ContactForm contact={null} customerId={readCustomerParam(params)} />;
+  return <ContactForm contact={null} owner={readOwnerParams(params)} />;
 }
 
-/** `/crm/contacts/:id/edit`: loads the contact, then the same form. */
+/** `/crm/contacts/:id/edit`: loads the contact person, then the same form. */
 export function ContactEditPage() {
   const id = useRecordId();
   const query = contactApi.useRecord(id);
@@ -36,29 +43,27 @@ export function ContactEditPage() {
       <PageQueryState
         query={id === null ? null : query}
         backTo={contactPaths.list}
-        backLabel="All contacts"
+        backLabel="All contact persons"
       />
     );
   }
   // Keyed by id: the form starts from this record's values and is not reset by refetches.
-  return <ContactForm key={query.data.id} contact={query.data} customerId={null} />;
+  return <ContactForm key={query.data.id} contact={query.data} owner={NO_OWNER} />;
 }
 
-/** Create + edit form. After saving, the contact's View page opens. */
-function ContactForm({
-  contact,
-  customerId,
-}: {
-  contact: Contact | null;
-  customerId: string | null;
-}) {
+/**
+ * Create + edit form. "Belongs to" picks the owner type, then the owner from that type's dropdown
+ * (another type clears the owner). Only a customer's or supplier's person can be primary. After
+ * saving, the person's View page opens.
+ */
+function ContactForm({ contact, owner }: { contact: Contact | null; owner: ContactOwnerFilter }) {
   const navigate = useNavigate();
   const create = contactApi.useCreate();
   const update = contactApi.useUpdate(contact?.id ?? '');
   const save = contact === null ? create : update;
   // Fixed at mount: later refetches of the record never overwrite typing.
   const [defaultValues] = useState<ContactFormValues>(() =>
-    contact === null ? emptyContactValues(customerId) : toContactFormValues(contact),
+    contact === null ? emptyContactValues(owner) : toContactFormValues(contact),
   );
   const form = useAppForm({
     defaultValues,
@@ -75,9 +80,15 @@ function ContactForm({
   });
   const formError = save.isError ? serverFormErrors(save.error, CONTACT_FORM_ERRORS).form : null;
 
+  /** Another owner type: the chosen owner (of the old type) no longer applies; a lead has no primary. */
+  const onOwnerTypeChange = (ownerType: string) => {
+    setFieldFromCode(form, 'ownerId', '');
+    if (ownerType === 'LEAD') setFieldFromCode(form, 'isPrimary', false);
+  };
+
   return (
     <div className="flex max-w-2xl flex-col gap-4">
-      <PageHeader title={contact === null ? 'New contact' : `Edit ${contact.name}`} />
+      <PageHeader title={contact === null ? 'New contact person' : `Edit ${contact.name}`} />
       <form.AppForm>
         <form.Form>
           <div className="flex flex-col gap-4">
@@ -85,15 +96,39 @@ function ContactForm({
             <Card>
               <CardContent>
                 <FieldGroup>
-                  <form.AppField name="customerId">
+                  <form.AppField
+                    name="ownerType"
+                    listeners={{
+                      onChange: ({ value }) => {
+                        onOwnerTypeChange(value);
+                      },
+                    }}
+                  >
                     {(field) => (
-                      <field.ComboboxField
-                        label="Customer"
-                        source={customerApi.options}
-                        placeholder="Choose a customer"
+                      <field.SelectField
+                        label="Belongs to"
+                        options={OWNER_TYPE_OPTIONS}
+                        placeholder="Customer, supplier or lead"
+                        required
                       />
                     )}
                   </form.AppField>
+                  <form.Subscribe selector={(state) => state.values.ownerType}>
+                    {(ownerType) =>
+                      isContactOwnerType(ownerType) && (
+                        // Keyed by type: the dropdown starts afresh on the new type's records.
+                        <form.AppField key={ownerType} name="ownerId">
+                          {(field) => (
+                            <field.ComboboxField
+                              label={ownerTypeLabel(ownerType)}
+                              source={CONTACT_OWNER_KINDS[ownerType].source}
+                              placeholder={CONTACT_OWNER_KINDS[ownerType].placeholder}
+                            />
+                          )}
+                        </form.AppField>
+                      )
+                    }
+                  </form.Subscribe>
                   <form.AppField name="name">
                     {(field) => <field.TextField label="Name" required />}
                   </form.AppField>
@@ -106,14 +141,20 @@ function ContactForm({
                   <form.AppField name="email">
                     {(field) => <field.TextField label="Email" type="email" />}
                   </form.AppField>
-                  <form.AppField name="isPrimary">
-                    {(field) => (
-                      <field.SwitchField
-                        label="Primary contact"
-                        description="Saving makes this the customer's only primary contact."
-                      />
-                    )}
-                  </form.AppField>
+                  <form.Subscribe selector={(state) => state.values.ownerType}>
+                    {(ownerType) =>
+                      ownerType !== 'LEAD' && (
+                        <form.AppField name="isPrimary">
+                          {(field) => (
+                            <field.SwitchField
+                              label="Primary contact person"
+                              description="Saving makes this the only primary contact person of its customer or supplier."
+                            />
+                          )}
+                        </form.AppField>
+                      )
+                    }
+                  </form.Subscribe>
                 </FieldGroup>
               </CardContent>
             </Card>

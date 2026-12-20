@@ -10,24 +10,33 @@ import { useListState } from '@/components/data-table/use-list-state';
 import { ActiveBadge } from '@/core/active-status/ActiveBadge';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { serverFormErrors } from '@/core/forms/server-errors';
-import { OptionsCombobox } from '@/core/options/OptionsCombobox';
 import { PageHeader } from '@/core/page/PageHeader';
 import { Can } from '@/core/permissions/Can';
-import { customerApi } from '@/modules/masters/customer/customer.api';
 import {
   CONTACT_LIST,
   contactApi,
   contactPaths,
-  readCustomerParam,
-  withCustomerParam,
-  withCustomerQuery,
+  readOwnerParams,
+  withOwnerParams,
+  withOwnerQuery,
 } from './contact.api';
+import { ownerLabel, ownerTypeLabel } from './contact-owners';
+import { ContactOwnerFilters } from './ContactOwnerFilters';
 
 const column = dataTableColumnHelper<Contact>();
-// Column ids are the server's sort names: `customer` sorts by the customer's name.
+// Column ids are the server's sort names: `owner` sorts by the owner's name.
 const COLUMNS = column.columns([
   column.accessor('name', { header: 'Name' }),
-  column.accessor((contact) => contact.customer.name, { id: 'customer', header: 'Customer' }),
+  column.accessor((contact) => ownerLabel(contact.owner), {
+    id: 'owner',
+    header: 'Belongs to',
+    cell: (info) => (
+      <div className="flex items-center gap-2">
+        <Badge variant="outline">{ownerTypeLabel(info.row.original.owner.type)}</Badge>
+        {info.getValue()}
+      </div>
+    ),
+  }),
   column.accessor('designation', { header: 'Designation' }),
   column.accessor('mobile', { header: 'Mobile' }),
   column.accessor('email', { header: 'Email' }),
@@ -41,19 +50,22 @@ const COLUMNS = column.columns([
   }),
 ]);
 
-/** `/crm/contacts`: contact people of customers, searched, filtered, sorted and paged on the server. */
+/**
+ * `/crm/contacts`: the contact persons of every customer, supplier and lead (typed in their
+ * owner's form), searched, filtered, sorted and paged on the server.
+ */
 export function ContactListPage() {
   const list = useListState(CONTACT_LIST);
   const [params, setParams] = useSearchParams();
-  const customerId = readCustomerParam(params);
-  const query = contactApi.useList(withCustomerQuery(toListQuery(list.state), customerId));
+  const owner = readOwnerParams(params);
+  const query = contactApi.useList(withOwnerQuery(toListQuery(list.state), owner));
   const exportCsv = contactApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Contacts"
-        description="The people you deal with at each customer."
+        title="Contact persons"
+        description="The people you deal with at your customers, suppliers and leads."
         actions={
           <>
             <Can permission="crm.contact.export">
@@ -62,7 +74,7 @@ export function ContactListPage() {
                 disabled={exportCsv.isPending}
                 onClick={() => {
                   exportCsv.mutate(
-                    withCustomerQuery(toListQuery(list.state, { paging: false }), customerId),
+                    withOwnerQuery(toListQuery(list.state, { paging: false }), owner),
                   );
                 }}
               >
@@ -74,11 +86,13 @@ export function ContactListPage() {
               <Button asChild>
                 <Link
                   to={
-                    customerId === null ? contactPaths.create : contactPaths.createFor(customerId)
+                    owner.ownerType === null
+                      ? contactPaths.create
+                      : contactPaths.createFor(owner.ownerType, owner.ownerId)
                   }
                 >
                   <Plus />
-                  New contact
+                  New contact person
                 </Link>
               </Button>
             </Can>
@@ -93,21 +107,20 @@ export function ContactListPage() {
         list={list}
         query={query}
         rowHref={(contact) => contactPaths.view(contact.id)}
-        searchPlaceholder="Search name, mobile, email or customer…"
+        searchPlaceholder="Search name, mobile, email or who they belong to…"
         filters={
-          <div className="w-64">
-            <OptionsCombobox
-              source={customerApi.options}
-              value={customerId}
-              placeholder="All customers"
-              clearable
-              onChange={(id) => {
-                setParams((current) => withCustomerParam(current, id));
-              }}
-            />
-          </div>
+          <ContactOwnerFilters
+            filter={owner}
+            onChange={(next) => {
+              setParams((current) => withOwnerParams(current, next));
+            }}
+          />
         }
-        emptyMessage={customerId === null ? 'No contacts yet.' : 'No contacts for this customer.'}
+        emptyMessage={
+          owner.ownerType === null
+            ? 'No contact persons yet.'
+            : 'No contact persons match the filter.'
+        }
       />
     </div>
   );

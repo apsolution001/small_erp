@@ -47,6 +47,23 @@ export function clearServerFieldError(field: ServerErrorField): void {
   }));
 }
 
+/**
+ * Sets a field from code (a prefill, a dependent field cleared) and drops its server message: that
+ * message was about the value the code just replaced.
+ */
+export function setFieldFromCode(
+  form: Pick<AnyFormApi, 'setFieldValue' | 'getFieldMeta' | 'setFieldMeta'>,
+  name: string,
+  value: unknown,
+): void {
+  form.setFieldValue(name, value);
+  if (form.getFieldMeta(name)?.errorMap.onServer === undefined) return;
+  form.setFieldMeta(name, (prev) => ({
+    ...prev,
+    errorMap: { ...prev.errorMap, onServer: undefined },
+  }));
+}
+
 /** Removes every server message, so the server judges the next submit afresh. */
 export function clearServerErrors(form: ServerErrorForm): void {
   for (const name of Object.keys(form.state.fieldMeta)) {

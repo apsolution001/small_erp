@@ -101,7 +101,7 @@ describe.skipIf(testDatabaseUrl() === null)('Customer master (needs the test dat
         admin,
         input(' cust-a1 ', {
           name: ' Acme Traders ',
-          contactPerson: ' Ravi ',
+          contactPersons: [{ name: ' Ravi ', isPrimary: true }],
           mobile: '+91 98765-43210',
           email: ' Sales@Acme.IN ',
           gstin: GSTIN_MH.toLowerCase(),
@@ -111,7 +111,7 @@ describe.skipIf(testDatabaseUrl() === null)('Customer master (needs the test dat
       expect(created).toMatchObject({
         code: 'CUST-A1',
         name: 'Acme Traders',
-        contactPerson: 'Ravi',
+        primaryContact: 'Ravi',
         mobile: '9876543210',
         email: 'sales@acme.in',
         gstin: GSTIN_MH,
@@ -151,7 +151,7 @@ describe.skipIf(testDatabaseUrl() === null)('Customer master (needs the test dat
         billing: { stateCode: '07' },
       });
       expect(created).toMatchObject({
-        contactPerson: null,
+        primaryContact: null,
         mobile: null,
         email: null,
         gstin: null,

@@ -16,9 +16,9 @@ import { customerApi } from '@/modules/masters/customer/customer.api';
 import {
   contactApi,
   contactPaths,
-  readCustomerParam,
-  withCustomerParam,
-  withCustomerQuery,
+  readOwnerParams,
+  withOwnerParams,
+  withOwnerQuery,
 } from './contact.api';
 import { emptyContactValues, toContactFormValues, toContactRequest } from './contact-form';
 import { ContactCreatePage, ContactEditPage } from './ContactFormPage';
@@ -31,9 +31,12 @@ const ACME = {
   name: 'Acme Traders',
 };
 
+const ACME_OWNER = { type: 'CUSTOMER', ...ACME } as const;
+const ACME_FILTER = { ownerType: 'CUSTOMER', ownerId: ACME.id } as const;
+
 const PRIYA: Contact = {
   id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f',
-  customer: ACME,
+  owner: ACME_OWNER,
   name: 'Priya Shah',
   designation: 'Purchase manager',
   mobile: '9876543210',
@@ -135,7 +138,7 @@ describe('Contact list page', () => {
     const url = `/crm/contacts?customerId=${ACME.id}`;
     const html = render(url, session([], true), routes, (client) => {
       client.setQueryData(
-        contactApi.keys.list(withCustomerQuery(toListQuery(defaultListState()), ACME.id)),
+        contactApi.keys.list(withOwnerQuery(toListQuery(defaultListState()), ACME_FILTER)),
         { items: [PRIYA], total: 1, page: 1, pageSize: 50 },
       );
       withAcmeOption(client);
@@ -239,42 +242,50 @@ describe('Contact form page', () => {
   });
 });
 
-describe('customer filter helpers', () => {
-  it('reads only a valid id from the URL', () => {
-    expect(readCustomerParam(new URLSearchParams(`customerId=${ACME.id}`))).toBe(ACME.id);
-    expect(readCustomerParam(new URLSearchParams('customerId=abc'))).toBeNull();
-    expect(readCustomerParam(new URLSearchParams())).toBeNull();
+const NO_FILTER = { ownerType: null, ownerId: null };
+
+describe('owner filter helpers', () => {
+  it('reads only a valid type and id from the URL', () => {
+    const url = `ownerType=CUSTOMER&ownerId=${ACME.id}`;
+    expect(readOwnerParams(new URLSearchParams(url))).toEqual(ACME_FILTER);
+    expect(
+      readOwnerParams(new URLSearchParams('ownerType=CUSTOMER&ownerId=abc')).ownerId,
+    ).toBeNull();
+    expect(readOwnerParams(new URLSearchParams())).toEqual(NO_FILTER);
   });
 
   it('sets and clears the filter, keeps other params and goes back to page 1', () => {
-    const set = withCustomerParam(new URLSearchParams('page=3&q=pri'), ACME.id);
-    expect(set.get('customerId')).toBe(ACME.id);
+    const set = withOwnerParams(new URLSearchParams('page=3&q=pri'), ACME_FILTER);
+    expect(set.get('ownerId')).toBe(ACME.id);
     expect(set.get('q')).toBe('pri');
     expect(set.has('page')).toBe(false);
-    expect(withCustomerParam(set, null).has('customerId')).toBe(false);
+    expect(withOwnerParams(set, NO_FILTER).has('ownerId')).toBe(false);
   });
 
-  it('adds the customer to the API query only when filtered', () => {
-    expect(withCustomerQuery({ page: 1 }, null)).toEqual({ page: 1 });
-    expect(withCustomerQuery({ page: 1 }, ACME.id)).toEqual({ page: 1, customerId: ACME.id });
+  it('adds the owner to the API query only when filtered', () => {
+    expect(withOwnerQuery({ page: 1 }, NO_FILTER)).toEqual({ page: 1 });
+    expect(withOwnerQuery({ page: 1 }, ACME_FILTER)).toEqual({ page: 1, ...ACME_FILTER });
   });
 
-  it('builds the New link with the customer chosen', () => {
-    expect(contactPaths.createFor(ACME.id)).toBe(`/crm/contacts/new?customerId=${ACME.id}`);
+  it('builds the New link with the owner chosen', () => {
+    expect(contactPaths.createFor('CUSTOMER', ACME.id)).toBe(
+      `/crm/contacts/new?ownerType=CUSTOMER&ownerId=${ACME.id}`,
+    );
   });
 });
 
 describe('contact form values', () => {
-  it('starts empty, with the given customer', () => {
-    expect(emptyContactValues(null).customerId).toBe('');
-    expect(emptyContactValues(ACME.id).customerId).toBe(ACME.id);
-    expect(emptyContactValues(null).isPrimary).toBe(false);
+  it('starts empty, with the given owner', () => {
+    expect(emptyContactValues(NO_FILTER).ownerId).toBe('');
+    expect(emptyContactValues(ACME_FILTER).ownerId).toBe(ACME.id);
+    expect(emptyContactValues(NO_FILTER).isPrimary).toBe(false);
   });
 
   it('round-trips a saved contact, nulls as empty text', () => {
     const values = toContactFormValues(AMIT);
     expect(values).toEqual({
-      customerId: ACME.id,
+      ownerType: 'CUSTOMER',
+      ownerId: ACME.id,
       name: 'Amit Rao',
       designation: '',
       mobile: '',

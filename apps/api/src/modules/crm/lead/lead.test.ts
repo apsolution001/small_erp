@@ -223,7 +223,7 @@ describe.skipIf(testDatabaseUrl() === null)('CRM leads (needs the test database)
         created.id,
         customerInput(' cv-1 ', {
           name: 'Convert Co',
-          contactPerson: 'Convert Me',
+          contactPersons: [{ name: 'Convert Me', isPrimary: true }],
           gstin: GSTIN_MH,
         }),
       );

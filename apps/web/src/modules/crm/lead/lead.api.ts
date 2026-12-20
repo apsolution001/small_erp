@@ -10,24 +10,26 @@
  *   GET   /crm/leads/export?<list filters>                                 CSV      → useExport
  *
  * Leads have no active state, so this is not a `createMasterApi` master; the hooks follow the same
- * shape. Saving a lead also refreshes follow-ups (they show the lead's name); converting refreshes
- * the customer lists and dropdowns too.
+ * shape. One lead (GET /:id, create, update) comes with its other contact persons
+ * (`leadDetailSchema`). Saving a lead also refreshes follow-ups (they show the lead's name) and
+ * CRM → Contact Persons (its people); converting refreshes the customer lists and dropdowns too.
  */
 import {
   LEAD_SOURCES,
   LEAD_STATUSES,
   convertLeadResponseSchema,
   leadListQuerySchema,
+  leadDetailSchema,
   leadListResponseSchema,
-  leadSchema,
   leadSourceSchema,
   leadStatusSchema,
-  type Lead,
+  type LeadDetail,
   type LeadInput,
   type LeadSource,
   type LeadStatus,
 } from '@erp/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CONTACT_PERSONS_QUERY_KEY } from '@/components/contact-persons/contact-persons-keys';
 import type { ListConfig, ListQueryParams } from '@/components/data-table/list-state';
 import { api } from '@/core/api/client';
 import { saveFile } from '@/core/api/save-file';
@@ -55,14 +57,24 @@ export type LeadRequest = Omit<LeadInput, 'source' | 'status'> & { source: strin
 /** `POST /crm/leads/:id/convert` takes the customer form's body (`convertLeadInputSchema`). */
 export type ConvertLeadRequest = CustomerRequest;
 
-/** After a lead changes: cache it, refresh lead lists and dropdowns, and follow-ups (lead name). */
-function useAfterLeadSave() {
+/** After a lead changes: refresh lead lists and dropdowns, follow-ups (lead name), its people. */
+function useAfterLeadChange() {
   const queryClient = useQueryClient();
-  return (lead: Lead) => {
-    queryClient.setQueryData(keys.detail(lead.id), lead);
+  return () => {
     void queryClient.invalidateQueries({ queryKey: keys.lists });
     void queryClient.invalidateQueries({ queryKey: keys.options });
     void queryClient.invalidateQueries({ queryKey: followUpApi.keys.all });
+    void queryClient.invalidateQueries({ queryKey: CONTACT_PERSONS_QUERY_KEY });
+  };
+}
+
+/** After a save: cache the saved lead (with its people), then refresh what shows it. */
+function useAfterLeadSave() {
+  const queryClient = useQueryClient();
+  const afterChange = useAfterLeadChange();
+  return (lead: LeadDetail) => {
+    queryClient.setQueryData(keys.detail(lead.id), lead);
+    afterChange();
   };
 }
 
@@ -85,7 +97,7 @@ export const leadApi = {
   useRecord(id: string | null) {
     return useQuery({
       queryKey: keys.detail(id ?? ''),
-      queryFn: ({ signal }) => api.get(`${PATH}/${id ?? ''}`, leadSchema, { signal }),
+      queryFn: ({ signal }) => api.get(`${PATH}/${id ?? ''}`, leadDetailSchema, { signal }),
       enabled: id !== null,
     });
   },
@@ -93,7 +105,7 @@ export const leadApi = {
   useCreate() {
     const afterSave = useAfterLeadSave();
     return useMutation({
-      mutationFn: (input: LeadRequest) => api.post(PATH, leadSchema, input),
+      mutationFn: (input: LeadRequest) => api.post(PATH, leadDetailSchema, input),
       onSuccess: afterSave,
     });
   },
@@ -101,23 +113,26 @@ export const leadApi = {
   useUpdate(id: string) {
     const afterSave = useAfterLeadSave();
     return useMutation({
-      mutationFn: (input: LeadRequest) => api.patch(`${PATH}/${id}`, leadSchema, input),
+      mutationFn: (input: LeadRequest) => api.patch(`${PATH}/${id}`, leadDetailSchema, input),
       onSuccess: afterSave,
     });
   },
 
   /**
-   * Creates the customer and marks the lead CONVERTED (one transaction on the server). Both saved
-   * records go into the cache; customer lists and dropdowns are refreshed.
+   * Creates the customer and marks the lead CONVERTED (one transaction on the server); the lead's
+   * people move to the customer. The customer (with its people) goes into the cache; the lead is
+   * answered without its people, so its cached record is refetched instead. Customer lists and
+   * dropdowns are refreshed.
    */
   useConvert(id: string) {
-    const afterLeadSave = useAfterLeadSave();
+    const afterLeadChange = useAfterLeadChange();
     const queryClient = useQueryClient();
     return useMutation({
       mutationFn: (input: ConvertLeadRequest) =>
         api.post(`${PATH}/${id}/convert`, convertLeadResponseSchema, input),
       onSuccess: ({ lead, customer }) => {
-        afterLeadSave(lead);
+        void queryClient.invalidateQueries({ queryKey: keys.detail(lead.id) });
+        afterLeadChange();
         queryClient.setQueryData(customerApi.keys.detail(customer.id), customer);
         void queryClient.invalidateQueries({ queryKey: customerApi.keys.lists });
         void queryClient.invalidateQueries({ queryKey: customerApi.keys.options });

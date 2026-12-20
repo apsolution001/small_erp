@@ -19,7 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { clearServerFieldError, errorMessages } from '@/core/forms/field-errors';
+import { clearServerFieldError, errorMessages, setFieldFromCode } from '@/core/forms/field-errors';
 import type { OptionsSource } from '@/core/options/options';
 import { useFieldContext } from '@/core/forms/form-context';
 import { listOptions, recordOptions } from '@/core/forms/select-options';
@@ -79,17 +79,6 @@ export interface DocumentLinesEditorProps<TLine extends DocumentLineValues> {
   readonly fixedLines?: boolean;
   /** The item picker's source; default every item. E.g. only FG items (`itemOptionsByType.FG`). */
   readonly itemSource?: OptionsSource;
-}
-
-/** Sets a line field from code (prefill) and drops its stale server message. */
-function setLineValue(form: AnyFormApi, name: string, value: string): void {
-  form.setFieldValue(name, value);
-  const meta = form.getFieldMeta(name);
-  if (meta?.errorMap.onServer === undefined) return;
-  form.setFieldMeta(name, (prev) => ({
-    ...prev,
-    errorMap: { ...prev.errorMap, onServer: undefined },
-  }));
 }
 
 /** Focus a cell once it is on the screen (the id of a cell is its field name). */
@@ -274,9 +263,9 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
     }
     // The user may have picked another item (or removed the line) meanwhile.
     if (form.getFieldValue(`${base}.itemId`) !== chosenId) return;
-    setLineValue(form, `${base}.gstRate`, String(record.gstRate));
+    setFieldFromCode(form, `${base}.gstRate`, String(record.gstRate));
     if (prefillRate !== undefined && form.getFieldValue(`${base}.rate`) === '') {
-      setLineValue(form, `${base}.rate`, record[prefillRate]);
+      setFieldFromCode(form, `${base}.rate`, record[prefillRate]);
     }
   };
 

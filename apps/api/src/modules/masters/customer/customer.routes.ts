@@ -7,11 +7,14 @@
  *   GET   /api/masters/customers/options         dropdown (active, include)          signed in*
  *   GET   /api/masters/customers/next-code       suggested code CUST-0001 …          masters.customer.create
  *   GET   /api/masters/customers/export          CSV of all pages of the filters    masters.customer.export
- *   GET   /api/masters/customers/:id             one customer                       masters.customer.view
+ *   GET   /api/masters/customers/:id             one customer + its people         masters.customer.view
  *   POST  /api/masters/customers                 create                             masters.customer.create
  *   PATCH /api/masters/customers/:id             update (full input)                masters.customer.edit
  *   POST  /api/masters/customers/:id/deactivate  deactivate                         masters.customer.deactivate
  *   POST  /api/masters/customers/:id/activate    activate                           masters.customer.deactivate
+ *
+ * GET /:id, POST and PATCH answer the customer WITH its active contact persons (detail schema);
+ * the body carries the full list of people (`contactPersons`).
  *
  * Bulk import (`masters.customer.import`) comes with the Excel import feature.
  */
@@ -20,6 +23,7 @@ import {
   customerInputSchema,
   customerListQuerySchema,
   customerListResponseSchema,
+  customerDetailSchema,
   customerSchema,
   idParamsSchema,
   nextCodeResponseSchema,
@@ -52,7 +56,7 @@ const shippingCell = (row: CustomerRow, value: string | null) =>
 const CSV_COLUMNS: readonly CsvColumn<CustomerRow>[] = [
   { header: 'Code', value: (row) => row.code },
   { header: 'Name', value: (row) => row.name },
-  { header: 'Contact person', value: (row) => row.contactPerson },
+  { header: 'Primary contact', value: (row) => row.primaryContact },
   { header: 'Mobile', value: (row) => row.mobile },
   { header: 'Email', value: (row) => row.email },
   { header: 'GSTIN', value: (row) => row.gstin },
@@ -125,7 +129,7 @@ export const customerRoutes: FastifyPluginCallback = (app, _options, done) => {
     `${BASE}/:id`,
     {
       config: { access: { permission: 'masters.customer.view' } },
-      schema: { params: idParamsSchema, response: { 200: customerSchema } },
+      schema: { params: idParamsSchema, response: { 200: customerDetailSchema } },
     },
     (request) => getCustomer(serviceContext(request), request.params.id),
   );
@@ -134,7 +138,7 @@ export const customerRoutes: FastifyPluginCallback = (app, _options, done) => {
     BASE,
     {
       config: { access: { permission: 'masters.customer.create' } },
-      schema: { body: customerInputSchema, response: { 201: customerSchema } },
+      schema: { body: customerInputSchema, response: { 201: customerDetailSchema } },
     },
     async (request, reply) => {
       const created = await createCustomer(serviceContext(request), request.body);
@@ -149,7 +153,7 @@ export const customerRoutes: FastifyPluginCallback = (app, _options, done) => {
       schema: {
         params: idParamsSchema,
         body: customerInputSchema,
-        response: { 200: customerSchema },
+        response: { 200: customerDetailSchema },
       },
     },
     (request) => updateCustomerRecord(serviceContext(request), request.params.id, request.body),

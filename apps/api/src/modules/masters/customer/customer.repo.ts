@@ -2,12 +2,14 @@
  * Customer queries. Every function takes a `TenantTx`, so it only runs inside a transaction bound
  * to the session's company, and every query ALSO filters by `t.companyId` (RLS is the second net).
  *
- * The payment term is joined with a plain LEFT JOIN (no correlated subquery) and the join is
- * limited to the same company, so a row can never show another company's term name.
+ * The payment term and the PRIMARY contact person are joined with plain LEFT JOINs (no correlated
+ * subqueries), each limited to the same company, so a row can never show another company's term
+ * or person. The primary join matches at most one row (the `contacts_one_primary_uq` partial
+ * unique index), so it never repeats a customer.
  */
 import type { OptionsResponse } from '@erp/shared';
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { customers, paymentTerms } from '../../../db/schema/index.js';
+import { contacts, customers, paymentTerms } from '../../../db/schema/index.js';
 import {
   allRows,
   listOrderBy,
@@ -30,7 +32,6 @@ export const CUSTOMER_CODE_UNIQUE = 'customers_company_code_uq';
 export interface CustomerValues {
   code: string;
   name: string;
-  contactPerson: string | null;
   mobile: string | null;
   email: string | null;
   gstin: string | null;
@@ -53,6 +54,8 @@ export interface CustomerRow extends CustomerValues {
   id: string;
   /** Name of the linked payment term (null when none). */
   paymentTermName: string | null;
+  /** Name of the active primary contact person (null when none). */
+  primaryContact: string | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -62,7 +65,7 @@ const columns = {
   id: customers.id,
   code: customers.code,
   name: customers.name,
-  contactPerson: customers.contactPerson,
+  primaryContact: contacts.name,
   mobile: customers.mobile,
   email: customers.email,
   gstin: customers.gstin,
@@ -106,7 +109,7 @@ const spec = listSpec<CustomerSort>({
 
 const inCompany = (t: TenantTx) => eq(customers.companyId, t.companyId);
 
-/** `customers LEFT JOIN payment_terms` of the same company. */
+/** `customers LEFT JOIN payment_terms LEFT JOIN contacts` (the primary person), same company. */
 function selectCustomers(t: TenantTx) {
   return t.tx
     .select(columns)
@@ -114,6 +117,15 @@ function selectCustomers(t: TenantTx) {
     .leftJoin(
       paymentTerms,
       and(eq(paymentTerms.id, customers.paymentTermId), eq(paymentTerms.companyId, t.companyId)),
+    )
+    .leftJoin(
+      contacts,
+      and(
+        eq(contacts.customerId, customers.id),
+        eq(contacts.companyId, t.companyId),
+        eq(contacts.isPrimary, true),
+        eq(contacts.isActive, true),
+      ),
     );
 }
 
@@ -181,7 +193,7 @@ export function customerOptions(
 
 /**
  * One customer of the company, or null. `forUpdate` locks the customer row (only that table:
- * `FOR UPDATE OF customers`, so the joined payment term is never locked).
+ * `FOR UPDATE OF customers`, so the joined payment term and person are never locked).
  */
 export async function findCustomer(
   t: TenantTx,

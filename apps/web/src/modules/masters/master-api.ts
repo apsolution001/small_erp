@@ -12,6 +12,10 @@
  *
  * Saving or (de)activating refreshes the master's lists and dropdown options and puts the saved
  * record straight into the cache, so its View page shows it without another request.
+ *
+ * A master whose one record carries more than its list row (a customer with its contact persons)
+ * sets `detailSchema`: GET /:id, create and update answer with it. (De)activate still answers the
+ * list-row shape, so that answer is merged into the cached record instead of replacing it.
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
@@ -42,12 +46,30 @@ export interface MasterApiConfig<TRecord extends MasterRecord> {
   readonly listSchema: z.ZodType<MasterListPage<TRecord>>;
   /** File name of the CSV export when the server sends none, e.g. `units.csv`. */
   readonly exportFileName: string;
+  /**
+   * Query-key prefixes of other screens that show what a save of this master writes (a
+   * customer's contact persons on CRM → Contact Persons): refreshed after every save.
+   */
+  readonly relatedKeys?: readonly (readonly unknown[])[];
 }
 
-export function createMasterApi<TRecord extends MasterRecord, TInput>(
-  config: MasterApiConfig<TRecord>,
-) {
-  const { path, recordSchema, listSchema } = config;
+/**
+ * `detailSchema` is required exactly when the record type is richer than the list row (`TDetail`
+ * given), and may be left out otherwise (then the record is the list row).
+ */
+export type MasterDetailConfig<TRecord, TDetail> = [TRecord] extends [TDetail]
+  ? { readonly detailSchema?: z.ZodType<TDetail> }
+  : { readonly detailSchema: z.ZodType<TDetail> };
+
+export function createMasterApi<
+  TRecord extends MasterRecord,
+  TInput,
+  TDetail extends TRecord = TRecord,
+>(config: MasterApiConfig<TRecord> & MasterDetailConfig<TRecord, TDetail>) {
+  const { path, recordSchema, listSchema, relatedKeys = [] } = config;
+  // Sound by `MasterDetailConfig`: without a detail schema, `TDetail` is `TRecord`.
+  const detailSchema = (config.detailSchema ?? recordSchema) as z.ZodType<TDetail>;
+  const hasDetail = config.detailSchema !== undefined;
   const keys = {
     all: config.key,
     lists: [...config.key, 'list'] as const,
@@ -57,11 +79,32 @@ export function createMasterApi<TRecord extends MasterRecord, TInput>(
   };
   const options: OptionsSource = createOptionsSource(path, keys.options);
 
-  /** After a save: refresh lists and dropdowns, cache the saved record. */
+  /** After a save: refresh lists, dropdowns and related screens, cache the saved record. */
   function useAfterSave() {
     const queryClient = useQueryClient();
-    return (record: TRecord) => {
+    return (record: TDetail) => {
       queryClient.setQueryData(keys.detail(record.id), record);
+      void queryClient.invalidateQueries({ queryKey: keys.lists });
+      void queryClient.invalidateQueries({ queryKey: keys.options });
+      for (const queryKey of relatedKeys) void queryClient.invalidateQueries({ queryKey });
+    };
+  }
+
+  /**
+   * After (de)activating: refresh lists and dropdowns. The answer is the list row: it replaces the
+   * cached record of a plain master, and is merged into the cached detail of a richer one (its
+   * extra parts, e.g. contact persons, do not change with the status).
+   */
+  function useAfterStatusChange() {
+    const queryClient = useQueryClient();
+    return (record: TRecord) => {
+      if (hasDetail) {
+        queryClient.setQueryData<TDetail>(keys.detail(record.id), (cached) =>
+          cached === undefined ? undefined : { ...cached, ...record },
+        );
+      } else {
+        queryClient.setQueryData(keys.detail(record.id), record);
+      }
       void queryClient.invalidateQueries({ queryKey: keys.lists });
       void queryClient.invalidateQueries({ queryKey: keys.options });
     };
@@ -85,7 +128,7 @@ export function createMasterApi<TRecord extends MasterRecord, TInput>(
     useRecord(id: string | null) {
       return useQuery({
         queryKey: keys.detail(id ?? ''),
-        queryFn: ({ signal }) => api.get(`${path}/${id ?? ''}`, recordSchema, { signal }),
+        queryFn: ({ signal }) => api.get(`${path}/${id ?? ''}`, detailSchema, { signal }),
         enabled: id !== null,
       });
     },
@@ -93,7 +136,7 @@ export function createMasterApi<TRecord extends MasterRecord, TInput>(
     useCreate() {
       const afterSave = useAfterSave();
       return useMutation({
-        mutationFn: (input: TInput) => api.post(path, recordSchema, input),
+        mutationFn: (input: TInput) => api.post(path, detailSchema, input),
         onSuccess: afterSave,
       });
     },
@@ -101,18 +144,18 @@ export function createMasterApi<TRecord extends MasterRecord, TInput>(
     useUpdate(id: string) {
       const afterSave = useAfterSave();
       return useMutation({
-        mutationFn: (input: TInput) => api.patch(`${path}/${id}`, recordSchema, input),
+        mutationFn: (input: TInput) => api.patch(`${path}/${id}`, detailSchema, input),
         onSuccess: afterSave,
       });
     },
 
     /** `mutateAsync(false)` deactivates, `mutateAsync(true)` activates. */
     useSetActive(id: string) {
-      const afterSave = useAfterSave();
+      const afterStatusChange = useAfterStatusChange();
       return useMutation({
         mutationFn: (active: boolean) =>
           api.post(`${path}/${id}/${active ? 'activate' : 'deactivate'}`, recordSchema),
-        onSuccess: afterSave,
+        onSuccess: afterStatusChange,
       });
     },
 

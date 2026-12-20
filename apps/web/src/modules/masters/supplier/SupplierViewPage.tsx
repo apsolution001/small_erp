@@ -1,6 +1,7 @@
 import { INDIAN_STATES } from '@erp/shared';
 import { Pencil } from 'lucide-react';
 import { Link } from 'react-router';
+import { ContactPersonsCard } from '@/components/contact-persons/ContactPersonsCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ActiveBadge } from '@/core/active-status/ActiveBadge';
@@ -11,6 +12,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
 import { Can } from '@/core/permissions/Can';
+import { contactPaths } from '@/modules/crm/contact/contact.api';
 import { openingBalanceText } from '../opening-balance';
 import { supplierApi, supplierPaths } from './supplier.api';
 
@@ -72,7 +74,6 @@ export function SupplierViewPage() {
           <DetailList>
             <DetailItem label="Code">{supplier.code}</DetailItem>
             <DetailItem label="Name">{supplier.name}</DetailItem>
-            <DetailItem label="Contact person">{supplier.contactPerson}</DetailItem>
             <DetailItem label="Mobile">{supplier.mobile}</DetailItem>
             <DetailItem label="Email">{supplier.email}</DetailItem>
             <DetailItem label="GSTIN">{supplier.gstin}</DetailItem>
@@ -88,6 +89,13 @@ export function SupplierViewPage() {
           </DetailList>
         </CardContent>
       </Card>
+      <ContactPersonsCard
+        title="Contact persons"
+        persons={supplier.contactPersons}
+        withPrimary
+        personHref={contactPaths.view}
+        addHref={contactPaths.createFor('SUPPLIER', supplier.id)}
+      />
       <Card>
         <CardHeader>
           <CardTitle>Address</CardTitle>

@@ -1,18 +1,23 @@
 /**
  * Suppliers: API hooks, list config and page paths (copied from the UOM reference, see
  * `docs/FOLDER_STRUCTURE.md` → "Building a master screen"). Suppliers have an auto-suggested,
- * editable code (`GET …/next-code`) and reference a payment term.
+ * editable code (`GET …/next-code`) and reference a payment term. One supplier (View page, form)
+ * comes with its contact persons (`supplierDetailSchema`); saving it refreshes CRM → Contact
+ * Persons too.
  */
 import {
   nextCodeResponseSchema,
+  supplierDetailSchema,
   supplierListQuerySchema,
   supplierListResponseSchema,
   supplierSchema,
   type AddressInput,
   type Supplier,
+  type SupplierDetail,
   type SupplierInput,
 } from '@erp/shared';
 import { useQuery } from '@tanstack/react-query';
+import { CONTACT_PERSONS_QUERY_KEY } from '@/components/contact-persons/contact-persons-keys';
 import type { ListConfig } from '@/components/data-table/list-state';
 import { api } from '@/core/api/client';
 import { createMasterApi } from '../master-api';
@@ -28,10 +33,12 @@ export type SupplierRequest = Omit<SupplierInput, 'address'> & {
   address: Omit<AddressInput, 'stateCode'> & { stateCode: string };
 };
 
-const masterApi = createMasterApi<Supplier, SupplierRequest>({
+const masterApi = createMasterApi<Supplier, SupplierRequest, SupplierDetail>({
   path: SUPPLIERS_PATH,
   key: ['masters', 'supplier'],
   recordSchema: supplierSchema,
+  detailSchema: supplierDetailSchema,
+  relatedKeys: [CONTACT_PERSONS_QUERY_KEY],
   listSchema: supplierListResponseSchema,
   exportFileName: 'suppliers.csv',
 });

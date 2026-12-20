@@ -1,6 +1,14 @@
-import { INDIAN_STATES, type Supplier } from '@erp/shared';
+import { INDIAN_STATES, type SupplierDetail } from '@erp/shared';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  isContactPersonsErrorField,
+  toContactPersonValues,
+  toPartyContactPersonsRequest,
+  type ContactPersonValues,
+} from '@/components/contact-persons/contact-persons-form';
+import { ContactPersonsEditor } from '@/components/contact-persons/ContactPersonsEditor';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { useAppForm } from '@/core/forms/app-form';
 import { applyServerFieldErrors } from '@/core/forms/field-errors';
@@ -15,13 +23,15 @@ import { supplierApi, supplierPaths, type SupplierRequest } from './supplier.api
 
 /**
  * Form values: the text the user typed (the backend trims, upper-cases and validates). The address
- * is nested like the API body, so a server error on `address.stateCode` lands on that field.
- * `paymentTermId` is `''` when none is chosen.
+ * is nested like the API body, so a server error on `address.stateCode` lands on that field (and
+ * one on `contactPersons.2.name` on that person's cell). `paymentTermId` is `''` when none is
+ * chosen.
  */
 interface SupplierFormValues {
   code: string;
   name: string;
-  contactPerson: string;
+  /** The supplier's people (optional: a new supplier starts with none). */
+  contactPersons: ContactPersonValues[];
   mobile: string;
   email: string;
   gstin: string;
@@ -34,23 +44,25 @@ interface SupplierFormValues {
   openingBalanceDate: string;
 }
 
+const SUPPLIER_FIELDS: readonly string[] = [
+  'code',
+  'name',
+  'mobile',
+  'email',
+  'gstin',
+  'address.address',
+  'address.city',
+  'address.stateCode',
+  'address.pincode',
+  'paymentTermId',
+  'tdsPct',
+  'openingBalance',
+  'openingBalanceDate',
+];
+
 const ERRORS: ServerFormErrorOptions = {
-  fields: [
-    'code',
-    'name',
-    'contactPerson',
-    'mobile',
-    'email',
-    'gstin',
-    'address.address',
-    'address.city',
-    'address.stateCode',
-    'address.pincode',
-    'paymentTermId',
-    'tdsPct',
-    'openingBalance',
-    'openingBalanceDate',
-  ],
+  fields: (name) =>
+    SUPPLIER_FIELDS.includes(name) || isContactPersonsErrorField(name, { withPrimary: true }),
 };
 
 /** States / union territories from the backend's fixed list, e.g. "27 — Maharashtra". */
@@ -60,7 +72,7 @@ function emptyValues(code: string): SupplierFormValues {
   return {
     code,
     name: '',
-    contactPerson: '',
+    contactPersons: [],
     mobile: '',
     email: '',
     gstin: '',
@@ -72,11 +84,11 @@ function emptyValues(code: string): SupplierFormValues {
   };
 }
 
-function toFormValues(supplier: Supplier): SupplierFormValues {
+function toFormValues(supplier: SupplierDetail): SupplierFormValues {
   return {
     code: supplier.code,
     name: supplier.name,
-    contactPerson: supplier.contactPerson ?? '',
+    contactPersons: supplier.contactPersons.map(toContactPersonValues),
     mobile: supplier.mobile ?? '',
     email: supplier.email ?? '',
     gstin: supplier.gstin ?? '',
@@ -100,6 +112,7 @@ function toFormValues(supplier: Supplier): SupplierFormValues {
 function toRequest(values: SupplierFormValues): SupplierRequest {
   return {
     ...values,
+    contactPersons: toPartyContactPersonsRequest(values.contactPersons),
     paymentTermId: values.paymentTermId === '' ? null : values.paymentTermId,
     tdsPct: values.tdsPct.trim() === '' ? '0' : values.tdsPct,
   };
@@ -143,17 +156,21 @@ function SupplierForm({
   supplier,
   suggestedCode,
 }: {
-  supplier: Supplier | null;
+  supplier: SupplierDetail | null;
   suggestedCode: string;
 }) {
   const navigate = useNavigate();
   const create = supplierApi.useCreate();
   const update = supplierApi.useUpdate(supplier?.id ?? '');
   const save = supplier === null ? create : update;
+  // Fixed at mount: later refetches of the record never overwrite typing (or added people).
+  const [defaultValues] = useState<SupplierFormValues>(() =>
+    supplier === null ? emptyValues(suggestedCode) : toFormValues(supplier),
+  );
   const form = useAppForm({
-    defaultValues: supplier === null ? emptyValues(suggestedCode) : toFormValues(supplier),
+    defaultValues,
     onSubmit: async ({ value, formApi }) => {
-      let saved: Supplier;
+      let saved: SupplierDetail;
       try {
         saved = await save.mutateAsync(toRequest(value));
       } catch (error) {
@@ -190,9 +207,6 @@ function SupplierForm({
                   <form.AppField name="name">
                     {(field) => <field.TextField label="Name" required />}
                   </form.AppField>
-                  <form.AppField name="contactPerson">
-                    {(field) => <field.TextField label="Contact person" />}
-                  </form.AppField>
                   <form.AppField name="mobile">
                     {(field) => <field.TextField label="Mobile" type="tel" />}
                   </form.AppField>
@@ -203,6 +217,19 @@ function SupplierForm({
                     {(field) => <field.TextField label="GSTIN" />}
                   </form.AppField>
                 </FieldGroup>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Contact persons</CardTitle>
+                <CardDescription>
+                  The people you deal with at this supplier. Turn on Primary for the main one.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form.AppField name="contactPersons" mode="array">
+                  {() => <ContactPersonsEditor withPrimary />}
+                </form.AppField>
               </CardContent>
             </Card>
             <Card>

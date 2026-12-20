@@ -4,11 +4,13 @@
  *
  * The record embeds its payment term's name through a LEFT JOIN (never a correlated subquery: a
  * Drizzle column inside a subquery can render as a bare, ambiguous column name). The join also
- * filters the payment term by the company, so another company's term can never leak a name.
+ * filters the payment term by the company, so another company's term can never leak a name. The
+ * PRIMARY contact person is joined the same way (same company, active, primary: at most one row by
+ * the `contacts_supplier_one_primary_uq` partial unique index, so a supplier is never repeated).
  */
 import type { OptionsResponse } from '@erp/shared';
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { paymentTerms, suppliers } from '../../../db/schema/index.js';
+import { contacts, paymentTerms, suppliers } from '../../../db/schema/index.js';
 import {
   allRows,
   listOrderBy,
@@ -38,7 +40,7 @@ const columns = {
   id: suppliers.id,
   code: suppliers.code,
   name: suppliers.name,
-  contactPerson: suppliers.contactPerson,
+  primaryContact: contacts.name,
   mobile: suppliers.mobile,
   email: suppliers.email,
   gstin: suppliers.gstin,
@@ -60,7 +62,6 @@ const columns = {
 export interface SupplierValues {
   code: string;
   name: string;
-  contactPerson: string | null;
   mobile: string | null;
   email: string | null;
   gstin: string | null;
@@ -80,6 +81,8 @@ export interface SupplierRow extends SupplierValues {
   id: string;
   /** Name of the payment term (null when none is set). */
   paymentTermName: string | null;
+  /** Name of the active primary contact person (null when none). */
+  primaryContact: string | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -101,7 +104,7 @@ const spec = listSpec<SupplierSort>({
 
 const inCompany = (t: TenantTx) => eq(suppliers.companyId, t.companyId);
 
-/** SELECT … FROM suppliers LEFT JOIN payment_terms (same company), ready for a WHERE. */
+/** SELECT … FROM suppliers LEFT JOIN payment_terms, contacts (primary; same company). */
 function selectSuppliers(t: TenantTx) {
   return t.tx
     .select(columns)
@@ -109,6 +112,15 @@ function selectSuppliers(t: TenantTx) {
     .leftJoin(
       paymentTerms,
       and(eq(paymentTerms.id, suppliers.paymentTermId), eq(paymentTerms.companyId, t.companyId)),
+    )
+    .leftJoin(
+      contacts,
+      and(
+        eq(contacts.supplierId, suppliers.id),
+        eq(contacts.companyId, t.companyId),
+        eq(contacts.isPrimary, true),
+        eq(contacts.isActive, true),
+      ),
     );
 }
 
@@ -176,7 +188,7 @@ export function supplierOptions(
 
 /**
  * One supplier of the company, or null. `forUpdate` locks the supplier row (only; the payment
- * term row is not locked) until the transaction ends.
+ * term and contact rows are not locked) until the transaction ends.
  */
 export async function findSupplier(
   t: TenantTx,
@@ -219,17 +231,21 @@ async function reload(t: TenantTx, id: string): Promise<SupplierRow> {
   return row;
 }
 
+/**
+ * Inserts and returns the new id. Callers re-read with `findSupplier` once the supplier's contact
+ * persons are saved too (the row embeds the primary person's name).
+ */
 export async function insertSupplier(
   t: TenantTx,
   values: SupplierValues,
   userId: string,
-): Promise<SupplierRow> {
+): Promise<string> {
   const [row] = await t.tx
     .insert(suppliers)
     .values({ ...values, companyId: t.companyId, createdBy: userId, updatedBy: userId })
     .returning({ id: suppliers.id });
   if (!row) throw new Error('Supplier insert returned no row');
-  return reload(t, row.id);
+  return row.id;
 }
 
 export async function updateSupplier(

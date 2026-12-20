@@ -104,7 +104,7 @@ describe.skipIf(testDatabaseUrl() === null)('Supplier master (needs the test dat
         admin,
         body(' supp-a1 ', {
           name: 'Acme Metals',
-          contactPerson: 'Ravi',
+          contactPersons: [{ name: 'Ravi', isPrimary: true }],
           mobile: '+91 98765 43210',
           email: 'Sales@Acme.example',
           gstin: gstinFor('27').toLowerCase(),
@@ -114,7 +114,7 @@ describe.skipIf(testDatabaseUrl() === null)('Supplier master (needs the test dat
       expect(created).toMatchObject({
         code: 'SUPP-A1',
         name: 'Acme Metals',
-        contactPerson: 'Ravi',
+        primaryContact: 'Ravi',
         mobile: '9876543210',
         email: 'sales@acme.example',
         gstin: gstinFor('27'),
@@ -157,7 +157,7 @@ describe.skipIf(testDatabaseUrl() === null)('Supplier master (needs the test dat
         address: { stateCode: '07' },
       });
       expect(bare).toMatchObject({
-        contactPerson: null,
+        primaryContact: null,
         mobile: null,
         email: null,
         gstin: null,

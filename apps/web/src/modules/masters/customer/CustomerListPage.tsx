@@ -19,6 +19,7 @@ const column = dataTableColumnHelper<Customer>();
 const COLUMNS = column.columns([
   column.accessor('code', { header: 'Code' }),
   column.accessor('name', { header: 'Name' }),
+  column.accessor('primaryContact', { header: 'Primary contact' }),
   column.accessor((customer) => customer.billing.city, { id: 'city', header: 'City' }),
   column.accessor('mobile', { header: 'Mobile' }),
   column.accessor('gstin', { header: 'GSTIN' }),
