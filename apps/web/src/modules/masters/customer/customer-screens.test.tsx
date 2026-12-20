@@ -9,18 +9,36 @@ import { createMemoryRouter, type RouteObject } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { describe, expect, it } from 'vitest';
 import { defaultListState, toListQuery } from '@/components/data-table/list-state';
+import { personCell, primarySwitch } from '@/components/contact-persons/contact-persons-test-utils';
 import { SessionContext } from '@/core/auth/session-context';
 import { customerApi } from './customer.api';
 import { CustomerCreatePage, CustomerEditPage } from './CustomerFormPage';
 import { CustomerListPage } from './CustomerListPage';
 import { CustomerViewPage } from './CustomerViewPage';
 
+const AMIT_SHAH = {
+  id: '6b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d9e',
+  name: 'Amit Shah',
+  designation: 'Owner',
+  mobile: '9876543210',
+  email: 'amit@shree.in',
+  isPrimary: true,
+};
+const NEHA_JOSHI = {
+  id: '8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a',
+  name: 'Neha Joshi',
+  designation: null,
+  mobile: null,
+  email: null,
+  isPrimary: false,
+};
+
 const SHREE: CustomerDetail = {
   id: '0b9a4c8e-6c2f-4f7e-9d43-0f6a3c1d2e5b',
   code: 'CUS-0001',
   name: 'Shree Traders',
-  primaryContact: null,
-  contactPersons: [],
+  primaryContact: 'Amit Shah',
+  contactPersons: [AMIT_SHAH, NEHA_JOSHI],
   mobile: '9876543210',
   email: 'amit@shree.in',
   gstin: '27AAAPL1234C1Z5',
@@ -39,6 +57,8 @@ const GANESH: CustomerDetail = {
   id: '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a',
   code: 'CUS-0002',
   name: 'Ganesh Steels',
+  primaryContact: null,
+  contactPersons: [],
   gstin: null,
   billing: { address: null, city: 'Surat', stateCode: '24', pincode: null },
   shippingSameAsBilling: false,
@@ -103,10 +123,20 @@ describe('customer list page', () => {
 
   it('renders the columns and rows from the server answer', () => {
     const html = render('/masters/customers', session([], true), routes, withList);
-    for (const header of ['Code', 'Name', 'City', 'Mobile', 'GSTIN', 'Payment term', 'Status']) {
+    for (const header of [
+      'Code',
+      'Name',
+      'Primary contact',
+      'City',
+      'Mobile',
+      'GSTIN',
+      'Payment term',
+      'Status',
+    ]) {
       expect(html).toContain(header);
     }
     expect(html).toContain('Shree Traders');
+    expect(html).toContain('Amit Shah');
     expect(html).toContain('Pune');
     expect(html).toContain('27AAAPL1234C1Z5');
     expect(html).toContain('Net 30');
@@ -138,12 +168,42 @@ describe('customer view page', () => {
       withRecord(SHREE),
     );
     expect(html).toContain('Shree Traders');
-    expect(html).toContain('Amit Shah');
     expect(html).toContain('27 — Maharashtra');
     expect(html).toContain('Same as billing address');
     expect(html).toContain('Net 30');
     expect(html).toContain('Deactivate');
     expect(html).toContain(`href="/masters/customers/${SHREE.id}/edit"`);
+    // The people card, read-only: names as text without the contact permissions, Primary marked.
+    expect(html).toContain('Contact persons');
+    expect(html).toContain('Amit Shah');
+    expect(html).toContain('Owner');
+    expect(html).toContain('Neha Joshi');
+    expect(html).toContain('>Primary<');
+    expect(html).not.toContain(`href="/crm/contacts/${AMIT_SHAH.id}"`);
+    expect(html).not.toContain('Add contact person');
+  });
+
+  it('links each person and offers Add contact person with the contact permissions', () => {
+    const html = render(
+      `/masters/customers/${SHREE.id}`,
+      session(['masters.customer.view', 'crm.contact.view', 'crm.contact.create']),
+      routes,
+      withRecord(SHREE),
+    );
+    expect(html).toContain(`href="/crm/contacts/${AMIT_SHAH.id}"`);
+    expect(html).toContain(`href="/crm/contacts/${NEHA_JOSHI.id}"`);
+    expect(html).toContain('Add contact person');
+    expect(html).toContain(`href="/crm/contacts/new?ownerType=CUSTOMER&amp;ownerId=${SHREE.id}"`);
+  });
+
+  it('says so when the customer has no contact persons', () => {
+    const html = render(
+      `/masters/customers/${GANESH.id}`,
+      session(['masters.customer.view']),
+      routes,
+      withRecord(GANESH),
+    );
+    expect(html).toContain('No contact persons.');
   });
 
   it('shows a separate shipping address, and neither action to a view-only user', () => {
@@ -181,9 +241,15 @@ describe('customer form page', () => {
     });
     expect(html).toContain('New customer');
     expect(html).toContain('value="CUS-0003"');
-    for (const id of ['code', 'name', 'contactPerson', 'mobile', 'email', 'gstin']) {
+    for (const id of ['code', 'name', 'mobile', 'email', 'gstin']) {
       expect(html).toContain(`id="${id}"`);
     }
+    // The old single "Contact person" text field is gone: people are typed in the table.
+    expect(html).not.toContain('id="contactPerson"');
+    expect(html).toContain('Contact persons');
+    expect(html).toContain('No contact persons yet.');
+    expect(html).toContain('Add contact person');
+    expect(personCell(html, 0, 'name')).toBe('');
     expect(html).toContain('id="billing.city"');
     expect(html).toContain('id="billing.stateCode"');
     expect(html).toContain('Same as billing');
@@ -211,5 +277,32 @@ describe('customer form page', () => {
     expect(html).toContain('id="shipping.city"');
     expect(html).toContain('value="Vapi"');
     expect(html).toContain(`href="/masters/customers/${GANESH.id}"`);
+  });
+
+  it('opens the edit form with one table row per saved person, the primary switched on', () => {
+    const routes: RouteObject[] = [
+      { path: '/masters/customers/:id/edit', element: <CustomerEditPage /> },
+    ];
+    const html = render(
+      `/masters/customers/${SHREE.id}/edit`,
+      session([], true),
+      routes,
+      (client) => {
+        client.setQueryData(customerApi.keys.detail(SHREE.id), SHREE);
+      },
+    );
+    expect(personCell(html, 0, 'name')).toContain('value="Amit Shah"');
+    expect(personCell(html, 0, 'designation')).toContain('value="Owner"');
+    expect(personCell(html, 0, 'mobile')).toContain('value="9876543210"');
+    expect(personCell(html, 0, 'email')).toContain('value="amit@shree.in"');
+    expect(personCell(html, 1, 'name')).toContain('value="Neha Joshi"');
+    expect(personCell(html, 1, 'designation')).toContain('value=""');
+    expect(personCell(html, 2, 'name')).toBe('');
+    expect(primarySwitch(html, 1)).toContain('aria-checked="true"');
+    expect(primarySwitch(html, 2)).toContain('aria-checked="false"');
+    expect(html).toContain('aria-label="Remove person 1"');
+    expect(html).toContain('aria-label="Remove person 2"');
+    expect(html).not.toContain('No contact persons yet.');
+    expect(html).toContain('Add contact person');
   });
 });

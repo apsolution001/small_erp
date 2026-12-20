@@ -2,12 +2,13 @@
  * Smoke test of the lead screens without a browser (same style as the master screens): pages
  * rendered to HTML with react-dom/server, the query cache pre-filled.
  */
-import type { FollowUp, Lead, PermissionKey, SessionResponse } from '@erp/shared';
+import type { FollowUp, LeadDetail, PermissionKey, SessionResponse } from '@erp/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToString } from 'react-dom/server';
 import { createMemoryRouter, type RouteObject } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { describe, expect, it } from 'vitest';
+import { personCell, primarySwitch } from '@/components/contact-persons/contact-persons-test-utils';
 import { defaultListState } from '@/components/data-table/list-state';
 import { SessionContext } from '@/core/auth/session-context';
 import { customerApi } from '@/modules/masters/customer/customer.api';
@@ -20,7 +21,15 @@ import { LeadViewPage } from './LeadViewPage';
 import { toWorkListQuery } from './work-list';
 
 const ME = '2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d';
-const AMIT: Lead = {
+const SEEMA = {
+  id: '6b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d9e',
+  name: 'Seema Shah',
+  designation: 'Accounts',
+  mobile: '9123456780',
+  email: 'seema@shree.in',
+  isPrimary: false,
+};
+const AMIT: LeadDetail = {
   id: '0b9a4c8e-6c2f-4f7e-9d43-0f6a3c1d2e5b',
   personName: 'Amit Shah',
   companyName: 'Shree Traders',
@@ -31,11 +40,13 @@ const AMIT: Lead = {
   assignedTo: { id: ME, name: 'Ravi Kumar' },
   notes: 'Wants 2 tonnes a month',
   convertedCustomer: null,
+  contactPersons: [SEEMA],
   createdAt: '2026-12-09T10:00:00.000Z',
   updatedAt: '2026-12-09T10:00:00.000Z',
 };
-const NEHA: Lead = {
+const NEHA: LeadDetail = {
   ...AMIT,
+  contactPersons: [],
   id: '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a',
   personName: 'Neha Patel',
   companyName: null,
@@ -149,7 +160,7 @@ describe('lead list page', () => {
 
 describe('lead view page', () => {
   const routes: RouteObject[] = [{ path: '/crm/leads/:id', element: <LeadViewPage /> }];
-  const withLead = (lead: Lead) => (client: QueryClient) => {
+  const withLead = (lead: LeadDetail) => (client: QueryClient) => {
     client.setQueryData(leadApi.keys.detail(lead.id), lead);
     client.setQueryData(
       followUpApi.keys.list(toWorkListQuery(defaultListState(), { leadId: lead.id })),
@@ -166,6 +177,17 @@ describe('lead view page', () => {
     expect(html).toContain('Follow-ups');
     expect(html).toContain('10 Dec 2026, 10:30');
     expect(html).toContain(`href="/crm/follow-ups/new?leadId=${AMIT.id}"`);
+  });
+
+  it('shows the other contact persons (no Primary badge) with Add contact person for the lead', () => {
+    const html = render(`/crm/leads/${AMIT.id}`, session([], true), routes, withLead(AMIT));
+    expect(html).toContain('Other contact persons');
+    expect(html).toContain('Seema Shah');
+    expect(html).toContain('Accounts');
+    expect(html).toContain('seema@shree.in');
+    expect(html).toContain(`href="/crm/contacts/${SEEMA.id}"`);
+    expect(html).not.toContain('>Primary<');
+    expect(html).toContain(`href="/crm/contacts/new?ownerType=LEAD&amp;ownerId=${AMIT.id}"`);
   });
 
   it('needs customer create too for Convert; hides follow-ups without their permission', () => {
@@ -187,6 +209,9 @@ describe('lead view page', () => {
     expect(html).toContain(`href="/masters/customers/${NEHA.convertedCustomer?.id ?? ''}"`);
     expect(html).not.toContain('/edit');
     expect(html).not.toContain('/convert');
+    // Its people moved to the customer: new ones are added there, not on the lead.
+    expect(html).toContain('No contact persons.');
+    expect(html).not.toContain('Add contact person');
   });
 
   it('shows "not found" for a malformed id without calling the API', () => {
@@ -211,6 +236,9 @@ describe('lead form pages', () => {
     ]) {
       expect(html).toContain(`id="${id}"`);
     }
+    expect(html).toContain('Other contact persons');
+    expect(html).toContain('No contact persons yet.');
+    expect(html).toContain('Add contact person');
     expect(html).toContain('href="/crm/leads"');
   });
 
@@ -223,6 +251,13 @@ describe('lead form pages', () => {
     const html = render(`/crm/leads/${AMIT.id}/edit`, session([], true), routes, fill);
     expect(html).toContain('Edit Amit Shah');
     expect(html).toContain('value="Shree Traders"');
+    // The lead's other people as rows, without a Primary column.
+    expect(personCell(html, 0, 'name')).toContain('value="Seema Shah"');
+    expect(personCell(html, 0, 'designation')).toContain('value="Accounts"');
+    expect(personCell(html, 0, 'email')).toContain('value="seema@shree.in"');
+    expect(personCell(html, 1, 'name')).toBe('');
+    expect(primarySwitch(html, 1)).toBe('');
+    expect(html).toContain('aria-label="Remove person 1"');
 
     const converted = render(`/crm/leads/${NEHA.id}/edit`, session([], true), routes, fill);
     expect(converted).toContain('Lead converted');
@@ -245,6 +280,16 @@ describe('convert to customer page', () => {
     expect(html).toContain('value="amit@shree.in"');
     expect(html).toContain('id="billing.stateCode"');
     expect(html).toContain(`href="/crm/leads/${AMIT.id}"`);
+    // Contact persons: the lead's own person as the new primary, then its other people.
+    expect(html).toContain('These people move from the lead to the new customer.');
+    expect(personCell(html, 0, 'name')).toContain('value="Amit Shah"');
+    expect(personCell(html, 0, 'mobile')).toContain('value="9876543210"');
+    expect(personCell(html, 0, 'email')).toContain('value="amit@shree.in"');
+    expect(primarySwitch(html, 1)).toContain('aria-checked="true"');
+    expect(personCell(html, 1, 'name')).toContain('value="Seema Shah"');
+    expect(personCell(html, 1, 'designation')).toContain('value="Accounts"');
+    expect(primarySwitch(html, 2)).toContain('aria-checked="false"');
+    expect(personCell(html, 2, 'name')).toBe('');
   });
 
   it('points an already converted lead to its customer instead of a form', () => {

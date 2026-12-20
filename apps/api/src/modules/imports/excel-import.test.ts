@@ -6,6 +6,7 @@
  */
 import {
   apiErrorBodySchema,
+  customerDetailSchema,
   IMPORT_MAX_FILE_BYTES,
   IMPORT_TARGET_DEFINITIONS,
   importPreviewSchema,
@@ -23,6 +24,7 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   auditLog,
+  contacts,
   customers,
   documentSeries,
   openingStocks,
@@ -418,6 +420,136 @@ describe.skipIf(testDatabaseUrl() === null)('Excel import (needs the test databa
         .where(eq(suppliers.companyId, companyOf(admin)));
       expect(row?.state).toBe('29');
       expect(row?.term).not.toBeNull();
+    });
+
+    /** The active contact persons of one party (by its code), straight from the table. */
+    async function peopleOf(owner: 'customer' | 'supplier', code: string) {
+      const table = owner === 'customer' ? customers : suppliers;
+      const [party] = await tdb.db
+        .select({ id: table.id })
+        .from(table)
+        .where(and(eq(table.companyId, companyOf(admin)), eq(table.code, code)));
+      if (!party) throw new Error(`${owner} ${code} was not imported`);
+      const ownerColumn = owner === 'customer' ? contacts.customerId : contacts.supplierId;
+      const people = await tdb.db
+        .select({
+          companyId: contacts.companyId,
+          customerId: contacts.customerId,
+          supplierId: contacts.supplierId,
+          leadId: contacts.leadId,
+          name: contacts.name,
+          designation: contacts.designation,
+          mobile: contacts.mobile,
+          email: contacts.email,
+          isPrimary: contacts.isPrimary,
+          isActive: contacts.isActive,
+        })
+        .from(contacts)
+        .where(eq(ownerColumn, party.id));
+      return { id: party.id, people };
+    }
+
+    it('a customer row’s Contact person becomes its primary contact person (row mobile, email)', async () => {
+      const bytes = await xlsx('Customers', [
+        ['Code', 'Name', 'Billing state', 'Contact person', 'Mobile', 'Email'],
+        [
+          'C-P1',
+          'People Traders',
+          'Maharashtra',
+          ' Ramesh Patil ',
+          '+91 98765 43211',
+          'Ramesh@People.IN',
+        ],
+        ['C-P2', 'Nobody Traders', 'Maharashtra', '', '9876543213', ''],
+      ]);
+      expect((await imported(admin, 'customers', bytes)).imported).toBe(2);
+
+      const withPerson = await peopleOf('customer', 'C-P1');
+      expect(withPerson.people).toEqual([
+        {
+          companyId: companyOf(admin),
+          customerId: withPerson.id,
+          supplierId: null,
+          leadId: null,
+          name: 'Ramesh Patil',
+          designation: null,
+          mobile: '9876543211',
+          email: 'ramesh@people.in',
+          isPrimary: true,
+          isActive: true,
+        },
+      ]);
+      expect((await peopleOf('customer', 'C-P2')).people).toEqual([]);
+
+      // The API shows the person on the customer and its list row.
+      const detail = await admin.browser.get(`/api/masters/customers/${withPerson.id}`);
+      expect(detail.statusCode, detail.body).toBe(200);
+      expect(customerDetailSchema.parse(detail.json())).toMatchObject({
+        primaryContact: 'Ramesh Patil',
+        contactPersons: [{ name: 'Ramesh Patil', isPrimary: true, mobile: '9876543211' }],
+      });
+
+      // One import audit row covers the parties and their people (no per-person rows).
+      const personAudits = await tdb.db
+        .select({ id: auditLog.id })
+        .from(auditLog)
+        .where(and(eq(auditLog.companyId, companyOf(admin)), eq(auditLog.entityType, 'contact')));
+      expect(personAudits).toEqual([]);
+    });
+
+    it('a too long Contact person is a row error on that column, and nothing is imported', async () => {
+      const bytes = await xlsx('Customers', [
+        ['Code', 'Name', 'Billing state', 'Contact person'],
+        ['C-P3', 'Long Name Co', 'Maharashtra', 'x'.repeat(101)],
+      ]);
+      const result = await refused(admin, 'customers', bytes);
+      expect(result.errors).toEqual([
+        expect.objectContaining({ row: 2, column: 'Contact person' }),
+      ]);
+      const [row] = await tdb.db
+        .select({ id: customers.id })
+        .from(customers)
+        .where(and(eq(customers.companyId, companyOf(admin)), eq(customers.code, 'C-P3')));
+      expect(row).toBeUndefined();
+    });
+
+    it('a supplier row’s Contact person becomes its primary contact person', async () => {
+      const bytes = await xlsx('Suppliers', [
+        ['Code', 'Name', 'State', 'Contact person', 'Mobile', 'Email'],
+        ['S-P1', 'Bolt House', 'Gujarat', 'Kiran Desai', '9876543212', 'kiran@bolt.in'],
+        ['S-P2', 'Nut House', 'Gujarat', '', '', ''],
+      ]);
+      expect((await imported(admin, 'suppliers', bytes)).imported).toBe(2);
+      const withPerson = await peopleOf('supplier', 'S-P1');
+      expect(withPerson.people).toEqual([
+        expect.objectContaining({
+          supplierId: withPerson.id,
+          customerId: null,
+          leadId: null,
+          name: 'Kiran Desai',
+          mobile: '9876543212',
+          email: 'kiran@bolt.in',
+          isPrimary: true,
+        }),
+      ]);
+      expect((await peopleOf('supplier', 'S-P2')).people).toEqual([]);
+    });
+
+    it('imported people stay in the importing company', async () => {
+      const bytes = await xlsx('Customers', [
+        ['Code', 'Name', 'Billing state', 'Contact person'],
+        ['C-P1', 'Same Code Other Co', 'Maharashtra', 'Other Person'],
+      ]);
+      expect((await imported(other, 'customers', bytes)).imported).toBe(1);
+      // Admin's C-P1 still has only its own person; the other company's person is theirs.
+      expect((await peopleOf('customer', 'C-P1')).people.map((p) => p.name)).toEqual([
+        'Ramesh Patil',
+      ]);
+      const theirs = await tdb.db
+        .select({ companyId: contacts.companyId })
+        .from(contacts)
+        .where(eq(contacts.name, 'Other Person'));
+      expect(theirs).toEqual([{ companyId: companyOf(other) }]);
     });
   });
 

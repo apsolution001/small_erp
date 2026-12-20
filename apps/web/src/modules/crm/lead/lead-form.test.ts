@@ -26,6 +26,24 @@ const LEAD: LeadDetail = {
 
 const CREATOR_ID = '7d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6';
 
+const SEEMA = {
+  id: '6b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d9e',
+  name: 'Seema Shah',
+  designation: 'Accounts',
+  mobile: null,
+  email: 'seema@shree.in',
+  isPrimary: false,
+};
+const RAJ = {
+  id: '8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a',
+  name: 'Raj Mehta',
+  designation: null,
+  mobile: '9123456780',
+  email: null,
+  isPrimary: false,
+};
+const WITH_PEOPLE: LeadDetail = { ...LEAD, contactPersons: [SEEMA, RAJ] };
+
 describe('lead form values', () => {
   it('starts a new lead as New, with no source, assigned to the user who creates it', () => {
     const values = emptyLeadValues(CREATOR_ID);
@@ -54,6 +72,26 @@ describe('lead form values', () => {
     });
   });
 
+  it('keeps the lead’s other contact persons with their ids, and never sends a primary', () => {
+    const values = toLeadFormValues(WITH_PEOPLE);
+    expect(values.contactPersons.map((p) => p.id)).toEqual([SEEMA.id, RAJ.id]);
+    const [first] = values.contactPersons;
+    if (first === undefined) throw new Error('no person');
+    // A copy typed as a new line, with Primary on (a lead line has no primary: not sent).
+    const body = toLeadRequest({
+      ...values,
+      contactPersons: [...values.contactPersons, { ...first, id: null, isPrimary: true }],
+    });
+    expect(body.contactPersons?.map((p) => p.id)).toEqual([SEEMA.id, RAJ.id, null]);
+    for (const line of body.contactPersons ?? []) expect(line).not.toHaveProperty('isPrimary');
+    const parsed = leadInputSchema.parse(body);
+    expect(parsed.contactPersons.map((p) => [p.name, p.designation, p.mobile])).toEqual([
+      ['Seema Shah', 'Accounts', null],
+      ['Raj Mehta', null, '9123456780'],
+      ['Seema Shah', 'Accounts', null],
+    ]);
+  });
+
   it('sends a source not yet chosen as typed, for the backend to refuse', () => {
     expect(leadInputSchema.safeParse(toLeadRequest(emptyLeadValues(CREATOR_ID))).success).toBe(
       false,
@@ -72,6 +110,57 @@ describe('convert to customer prefill', () => {
       shippingSameAsBilling: true,
     });
     expect(values.billing.stateCode).toBe('');
+  });
+
+  it('lists the lead’s own person as a NEW primary line, then its people WITH their ids', () => {
+    const { contactPersons } = toConvertCustomerValues(WITH_PEOPLE, 'CUS-0007');
+    expect(contactPersons).toEqual([
+      {
+        id: null,
+        name: 'Amit Shah',
+        designation: '',
+        mobile: '9876543210',
+        email: 'amit@shree.in',
+        isPrimary: true,
+      },
+      {
+        id: SEEMA.id,
+        name: 'Seema Shah',
+        designation: 'Accounts',
+        mobile: '',
+        email: 'seema@shree.in',
+        isPrimary: false,
+      },
+      {
+        id: RAJ.id,
+        name: 'Raj Mehta',
+        designation: '',
+        mobile: '9123456780',
+        email: '',
+        isPrimary: false,
+      },
+    ]);
+  });
+
+  it('a lead without people converts with only its own person as the primary', () => {
+    const { contactPersons } = toConvertCustomerValues({ ...LEAD, mobile: null, email: null }, '');
+    expect(contactPersons).toEqual([
+      { id: null, name: 'Amit Shah', designation: '', mobile: '', email: '', isPrimary: true },
+    ]);
+  });
+
+  it('sends the prefilled people (one primary, ids kept) in a body the contract accepts', () => {
+    const values = toConvertCustomerValues(WITH_PEOPLE, 'CUS-0007');
+    const body = toCustomerRequest({
+      ...values,
+      billing: { ...values.billing, stateCode: '27' },
+    });
+    const parsed = customerInputSchema.parse(body);
+    expect(parsed.contactPersons.map((p) => [p.id, p.isPrimary])).toEqual([
+      [null, true],
+      [SEEMA.id, false],
+      [RAJ.id, false],
+    ]);
   });
 
   it("uses the person's name when the lead has no company", () => {

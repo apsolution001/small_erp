@@ -11,6 +11,7 @@ import { createMemoryRouter, type RouteObject } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { describe, expect, it } from 'vitest';
 import { defaultListState, toListQuery } from '@/components/data-table/list-state';
+import { personCell, primarySwitch } from '@/components/contact-persons/contact-persons-test-utils';
 import { SessionContext } from '@/core/auth/session-context';
 import { optionsQuery } from '@/core/options/options';
 import { paymentTermApi } from '../payment-term/payment-term.api';
@@ -21,12 +22,29 @@ import { SupplierViewPage } from './SupplierViewPage';
 
 const NET_30 = { id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f', name: 'Net 30' };
 
+const ANIL = {
+  id: '6b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d9e',
+  name: 'Anil Shah',
+  designation: 'Sales',
+  mobile: '9876543210',
+  email: 'anil@shreesteel.in',
+  isPrimary: true,
+};
+const SUNIL = {
+  id: '8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a',
+  name: 'Sunil Rane',
+  designation: null,
+  mobile: null,
+  email: null,
+  isPrimary: false,
+};
+
 const STEEL: SupplierDetail = {
   id: '0b9a4c8e-6c2f-4f7e-9d43-0f6a3c1d2e5b',
   code: 'SUPP-0001',
   name: 'Shree Steel Traders',
-  primaryContact: null,
-  contactPersons: [],
+  primaryContact: 'Anil Shah',
+  contactPersons: [ANIL, SUNIL],
   mobile: '9876543210',
   email: 'anil@shreesteel.in',
   gstin: '27AAPFU0939F1ZV',
@@ -49,6 +67,8 @@ const BOLTS: SupplierDetail = {
   id: '5f1d3a2b-8c4e-4d6f-a1b2-c3d4e5f60718',
   code: 'SUPP-0002',
   name: 'Bharat Bolts',
+  primaryContact: null,
+  contactPersons: [],
   mobile: null,
   email: null,
   gstin: null,
@@ -174,6 +194,21 @@ describe('Supplier view page', () => {
     expect(html).toContain('Net 30');
     expect(html).toContain('Deactivate');
     expect(html).toContain(`href="/masters/suppliers/${STEEL.id}/edit"`);
+    expect(html).toContain('Contact persons');
+    expect(html).toContain('Sunil Rane');
+    expect(html).toContain('>Primary<');
+    expect(html).not.toContain('Add contact person');
+  });
+
+  it('links the people and offers Add contact person with the contact permissions', () => {
+    const html = render(
+      `/masters/suppliers/${STEEL.id}`,
+      session(['masters.supplier.view', 'crm.contact.view', 'crm.contact.create']),
+      routes,
+      withRecord(STEEL),
+    );
+    expect(html).toContain(`href="/crm/contacts/${ANIL.id}"`);
+    expect(html).toContain(`href="/crm/contacts/new?ownerType=SUPPLIER&amp;ownerId=${STEEL.id}"`);
   });
 
   it('shows "—" for empty optional fields and neither action to a view-only user', () => {
@@ -206,13 +241,12 @@ describe('Supplier form page', () => {
     });
     expect(html).toContain('New supplier');
     expect(html).toContain('value="SUPP-0003"');
-    for (const section of ['Details', 'Address', 'Payment term']) {
+    for (const section of ['Details', 'Contact persons', 'Address', 'Payment term']) {
       expect(html).toContain(section);
     }
     for (const id of [
       'code',
       'name',
-      'contactPerson',
       'mobile',
       'email',
       'gstin',
@@ -224,6 +258,10 @@ describe('Supplier form page', () => {
     ]) {
       expect(html).toContain(`id="${id}"`);
     }
+    // People are typed in the Contact persons table, not in one text field.
+    expect(html).not.toContain('id="contactPerson"');
+    expect(html).toContain('No contact persons yet.');
+    expect(html).toContain('Add contact person');
     expect(html).toContain('Choose a state');
     expect(stateTrigger(html)).toContain(' data-placeholder=""');
     expect(html).toContain('Choose a payment term');
@@ -263,5 +301,13 @@ describe('Supplier form page', () => {
     expect(stateTrigger(html)).not.toContain(' data-placeholder=""');
     expect(html).toContain('Net 30');
     expect(html).toContain(`href="/masters/suppliers/${STEEL.id}"`);
+    // One row per saved person, the primary switched on.
+    expect(personCell(html, 0, 'name')).toContain('value="Anil Shah"');
+    expect(personCell(html, 0, 'designation')).toContain('value="Sales"');
+    expect(personCell(html, 1, 'name')).toContain('value="Sunil Rane"');
+    expect(personCell(html, 2, 'name')).toBe('');
+    expect(primarySwitch(html, 1)).toContain('aria-checked="true"');
+    expect(primarySwitch(html, 2)).toContain('aria-checked="false"');
+    expect(html).toContain('aria-label="Remove person 2"');
   });
 });
