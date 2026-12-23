@@ -15,9 +15,10 @@ import { contactPaths } from '../contact/contact.api';
 import { PartyFollowUps } from '../follow-up/PartyFollowUps';
 import { leadApi, leadPaths, leadSourceLabel } from './lead.api';
 import { LeadStatusBadge } from './LeadStatusBadge';
+import { LeadTimelineCard } from './LeadTimelineCard';
 
 /**
- * `/crm/leads/:id`: one lead, its follow-ups, and Edit / Convert to customer per permission (not
+ * `/crm/leads/:id`: one lead, its follow-ups, its timeline (history), and Edit / Convert to customer per permission (not
  * once converted: then it links to its customer).
  */
 export function LeadViewPage() {
@@ -112,6 +113,7 @@ export function LeadViewPage() {
       <Can permission="crm.followUp.view">
         <PartyFollowUps leadId={lead.id} />
       </Can>
+      <LeadTimelineCard leadId={lead.id} />
     </div>
   );
 }
