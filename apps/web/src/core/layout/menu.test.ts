@@ -141,7 +141,7 @@ describe('the menu config', () => {
         '/projects',
       ]),
     );
-    expect(paths).toHaveLength(37);
+    expect(paths).toHaveLength(36);
   });
 
   it('uses the label override for a second page of a screen, sharing its view permission', () => {
