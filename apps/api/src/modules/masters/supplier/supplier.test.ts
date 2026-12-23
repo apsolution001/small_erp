@@ -1,7 +1,7 @@
 /**
  * Supplier master (copies uom.test.ts): CRUD, duplicate code (any case), GSTIN ↔ state rule,
  * payment term reference (active, same company, embedded name), active / inactive, list paging /
- * search / sort / status, options, CSV export (audited), next code, cross-company isolation and
+ * search / sort / status, options, Excel export (audited), next code, cross-company isolation and
  * permission denials.
  */
 import {
@@ -24,6 +24,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { Browser } from '../../../core/auth/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import {
   signInWithRole,
@@ -500,20 +501,46 @@ describe.skipIf(testDatabaseUrl() === null)('Supplier master (needs the test dat
       expect(all.truncated).toBe(false);
     });
 
-    it('exports every page of the current filters as CSV with the state name, audited', async () => {
+    it('exports every page of the current filters as Excel with the state name, audited', async () => {
       const response = await lister.browser.get(`${BASE}/export?q=Surat&sort=code`);
       expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toMatch(/text\/csv/);
-      expect(response.headers['content-disposition']).toMatch(/attachment; filename="suppliers-/);
-      expect(response.body.codePointAt(0)).toBe(0xfeff); // UTF-8 byte-order mark for Excel
-      const lines = response.body.slice(1).trim().split('\r\n');
-      expect(lines[0]).toBe(
-        'Code,Name,Contact person,Mobile,Email,GSTIN,Address,City,State,State code,Pincode,Payment term,Status',
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(
+        /attachment; filename="suppliers-\d{4}-\d{2}-\d{2}\.xlsx"/,
       );
-      expect(lines).toHaveLength(1 + 6);
-      expect(lines[1]).toBe(
-        `GSTX,Gujarat Steel,,,,${gstinFor('24', 'GJSTL1234Q')},"Plot 4, ""GIDC""",Surat,Gujarat,24,,Net 60,Active`,
-      );
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual([
+        'Code',
+        'Name',
+        'Primary contact',
+        'Mobile',
+        'Email',
+        'GSTIN',
+        'Address',
+        'City',
+        'State',
+        'State code',
+        'Pincode',
+        'Payment term',
+        'Status',
+      ]);
+      expect(rows).toHaveLength(1 + 6);
+      // The state code stays text ('24', never the number 24 shown without its zero padding).
+      expect(rows[1]).toEqual([
+        'GSTX',
+        'Gujarat Steel',
+        '',
+        '',
+        '',
+        gstinFor('24', 'GJSTL1234Q'),
+        'Plot 4, "GIDC"',
+        'Surat',
+        'Gujarat',
+        '24',
+        '',
+        'Net 60',
+        'Active',
+      ]);
       const [audit] = await tdb.db
         .select()
         .from(auditLog)
@@ -559,9 +586,8 @@ describe.skipIf(testDatabaseUrl() === null)('Supplier master (needs the test dat
         (await b.browser.get(`${BASE}?status=all`)).json(),
       );
       expect(list.total).toBe(0);
-      const csv = await b.browser.get(`${BASE}/export?status=all`);
-      expect(csv.body.codePointAt(0)).toBe(0xfeff);
-      expect(csv.body.slice(1).trim().split('\r\n')).toHaveLength(1);
+      const exported = await b.browser.get(`${BASE}/export?status=all`);
+      expect(await readXlsxRows(exported.rawPayload)).toHaveLength(1);
       expect(
         nextCodeResponseSchema.parse((await b.browser.get(`${BASE}/next-code`)).json()).code,
       ).toBe('SUPP-0001');

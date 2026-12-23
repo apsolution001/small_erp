@@ -9,6 +9,7 @@ import { openingStockListResponseSchema, openingStockSchema, type OpeningStock }
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { balanceDrift } from '../../../core/stock/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { auditLog, stockBalances, stockLedger } from '../../../db/schema/index.js';
@@ -443,13 +444,16 @@ describe.skipIf(testDatabaseUrl() === null)('opening stock (needs the test datab
       expect(fieldsOf(reversed).map((f) => f.path)).toEqual(['dateTo']);
     });
 
-    it('exports every row of the filters as CSV, audited', async () => {
+    it('exports every row of the filters as Excel, audited', async () => {
       const response = await admin.browser.get(`${BASE}/export?status=POSTED`);
       expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toContain('text/csv');
-      const lines = response.body.trim().split('\r\n');
-      expect(lines[0]).toContain('Number,Date,Warehouse,Status,Notes');
-      expect(lines.slice(1).every((line) => line.includes('Posted'))).toBe(true);
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(
+        /attachment; filename="opening-stock-\d{4}-\d{2}-\d{2}\.xlsx"/,
+      );
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual(['Number', 'Date', 'Warehouse', 'Status', 'Notes']);
+      expect(rows.slice(1).every((row) => row[3] === 'Posted')).toBe(true);
       const exports = await tdb.db
         .select()
         .from(auditLog)

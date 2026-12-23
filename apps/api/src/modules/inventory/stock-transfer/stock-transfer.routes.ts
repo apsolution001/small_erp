@@ -4,7 +4,7 @@
  * schemas and calls the service.
  *
  *   GET    /api/inventory/stock-transfers              list (paged, filters)           .view
- *   GET    /api/inventory/stock-transfers/export       CSV of all pages of the filters .export
+ *   GET    /api/inventory/stock-transfers/export       Excel (.xlsx) of all pages of the filters .export
  *   GET    /api/inventory/stock-transfers/:id          one document with its lines     .view
  *   POST   /api/inventory/stock-transfers              create a draft                  .create
  *   PATCH  /api/inventory/stock-transfers/:id          replace a draft (full input)    .edit
@@ -24,7 +24,7 @@ import {
   stockTransferSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { TransferHeaderRow } from './stock-transfer.repo.js';
@@ -41,7 +41,7 @@ import {
 
 const BASE = `${API_BASE_PATH}/inventory/stock-transfers`;
 
-const CSV_COLUMNS: readonly CsvColumn<TransferHeaderRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<TransferHeaderRow>[] = [
   { header: 'Number', value: (row) => row.number },
   { header: 'Date', value: (row) => row.documentDate },
   { header: 'From warehouse', value: (row) => `${row.fromWarehouseCode} ${row.fromWarehouseName}` },
@@ -73,7 +73,11 @@ export const stockTransferRoutes: FastifyPluginCallback = (app, _options, done) 
     },
     async (request, reply) => {
       const rows = await exportTransfers(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('stock-transfers'), toCsv(CSV_COLUMNS, rows));
+      return sendXlsx(
+        reply,
+        xlsxFileName('stock-transfers'),
+        await toXlsx(EXPORT_COLUMNS, rows, 'Stock transfers'),
+      );
     },
   );
 

@@ -5,7 +5,7 @@
  *
  *   GET   /api/masters/payment-terms                 list (paged, search, sort, status)  .view
  *   GET   /api/masters/payment-terms/options         dropdown (active, include)          signed in*
- *   GET   /api/masters/payment-terms/export          CSV of all pages of the filters     .export
+ *   GET   /api/masters/payment-terms/export          Excel (.xlsx) of all pages of the filters     .export
  *   GET   /api/masters/payment-terms/:id             one term                            .view
  *   POST  /api/masters/payment-terms                 create                              .create
  *   PATCH /api/masters/payment-terms/:id             update                              .edit
@@ -25,7 +25,7 @@ import {
   paymentTermSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { PaymentTermRow } from './payment-term.repo.js';
@@ -41,9 +41,9 @@ import {
 
 const BASE = `${API_BASE_PATH}/masters/payment-terms`;
 
-const CSV_COLUMNS: readonly CsvColumn<PaymentTermRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<PaymentTermRow>[] = [
   { header: 'Name', value: (row) => row.name },
-  { header: 'Days', value: (row) => row.days },
+  { header: 'Days', value: (row) => row.days, numeric: true },
   { header: 'Status', value: (row) => (row.isActive ? 'Active' : 'Inactive') },
 ];
 
@@ -82,7 +82,11 @@ export const paymentTermRoutes: FastifyPluginCallback = (app, _options, done) =>
     },
     async (request, reply) => {
       const rows = await exportPaymentTerms(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('payment-terms'), toCsv(CSV_COLUMNS, rows));
+      return sendXlsx(
+        reply,
+        xlsxFileName('payment-terms'),
+        await toXlsx(EXPORT_COLUMNS, rows, 'Payment terms'),
+      );
     },
   );
 

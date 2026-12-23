@@ -5,7 +5,7 @@
  *
  *   GET   /api/crm/contacts                 list (paged, search, sort, status, ownerType, ownerId) crm.contact.view
  *   GET   /api/crm/contacts/options         dropdown (active, include)                     signed in
- *   GET   /api/crm/contacts/export          CSV of all pages of the filters               crm.contact.export
+ *   GET   /api/crm/contacts/export          Excel (.xlsx) of all pages of the filters      crm.contact.export
  *   GET   /api/crm/contacts/:id             one contact                                   crm.contact.view
  *   POST  /api/crm/contacts                 create                                        crm.contact.create
  *   PATCH /api/crm/contacts/:id             update (full input)                           crm.contact.edit
@@ -26,7 +26,7 @@ import {
   optionsResponseSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { ContactRow } from './contact.repo.js';
@@ -43,7 +43,7 @@ import {
 
 const BASE = `${API_BASE_PATH}/crm/contacts`;
 
-const CSV_COLUMNS: readonly CsvColumn<ContactRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<ContactRow>[] = [
   { header: 'Name', value: (row) => row.name },
   { header: 'Designation', value: (row) => row.designation },
   { header: 'Belongs to', value: (row) => CONTACT_OWNER_TYPES[contactOwnerOf(row).type] },
@@ -90,7 +90,11 @@ export const contactRoutes: FastifyPluginCallback = (app, _options, done) => {
     },
     async (request, reply) => {
       const rows = await exportContacts(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('contacts'), toCsv(CSV_COLUMNS, rows));
+      return sendXlsx(
+        reply,
+        xlsxFileName('contacts'),
+        await toXlsx(EXPORT_COLUMNS, rows, 'Contacts'),
+      );
     },
   );
 

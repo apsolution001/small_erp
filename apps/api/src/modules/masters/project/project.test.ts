@@ -2,7 +2,7 @@
  * Projects: CRUD with the auto, editable code; validation (dates, money, status); references
  * (unknown / other company / inactive customer and owner, kept when unchanged); activate /
  * deactivate; list filters (active status, project status, customer, owner, overdue), search,
- * sort and paging; CSV export; isolation and permissions (Admin + Manager full, Staff view only).
+ * sort and paging; Excel export; isolation and permissions (Admin + Manager full, Staff view only).
  * The pure helpers (`calendarDay`, `percentComplete`, `isOverdue`, `normaliseMoney`) are unit
  * tested without a database. Tasks are in `project-task.test.ts`.
  */
@@ -26,6 +26,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { Browser } from '../../../core/auth/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import {
   signInWithRole,
@@ -454,28 +455,74 @@ describe.skipIf(testDatabaseUrl() === null)('Projects (needs the test database)'
       expect((await lister.browser.get(`${BASE}?sort=owner`)).statusCode).toBe(400);
     });
 
-    it('exports every row of the filters as CSV with labels, audited', async () => {
+    it('exports every row of the filters as Excel with labels, audited', async () => {
       const response = await lister.browser.get(`${BASE}/export?status=all`);
       expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toMatch(/text\/csv/);
-      expect(response.headers['content-disposition']).toMatch(/attachment; filename="projects-/);
-      const lines = response.body
-        .replace(/^\uFEFF/, '')
-        .trim()
-        .split('\r\n');
-      expect(lines[0]).toBe(
-        'Code,Name,Customer code,Customer,Status,Start date,Target end date,Actual end date,Overdue,Owner,Value,Tasks,Tasks done,% complete,Description,Active',
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(
+        /attachment; filename="projects-\d{4}-\d{2}-\d{2}\.xlsx"/,
       );
-      expect(lines).toHaveLength(1 + 5);
-      expect(lines[1]).toBe(
-        `P-1,Alpha plant,NORTH,Northern Mills,Active,,${PAST},,Yes,${lister.session.user.name},,0,0,0,,Active`,
-      );
-      expect(lines[3]).toBe(
-        `P-3,"'=Gamma, ""big""",NORTH,Northern Mills,Completed,,2020-02-15,,No,Meera Projects,99.50,0,0,0,,Active`,
-      );
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual([
+        'Code',
+        'Name',
+        'Customer code',
+        'Customer',
+        'Status',
+        'Start date',
+        'Target end date',
+        'Actual end date',
+        'Overdue',
+        'Owner',
+        'Value',
+        'Tasks',
+        'Tasks done',
+        '% complete',
+        'Description',
+        'Active',
+      ]);
+      expect(rows).toHaveLength(1 + 5);
+      expect(rows[1]).toEqual([
+        'P-1',
+        'Alpha plant',
+        'NORTH',
+        'Northern Mills',
+        'Active',
+        '',
+        PAST,
+        '',
+        'Yes',
+        lister.session.user.name,
+        '',
+        '0',
+        '0',
+        '0',
+        '',
+        'Active',
+      ]);
+      // A formula-looking name is plain text (cells are never written as formulas); the value is a
+      // number cell ('99.50' reads back as 99.5).
+      expect(rows[3]).toEqual([
+        'P-3',
+        '=Gamma, "big"',
+        'NORTH',
+        'Northern Mills',
+        'Completed',
+        '',
+        '2020-02-15',
+        '',
+        'No',
+        'Meera Projects',
+        '99.5',
+        '0',
+        '0',
+        '0',
+        '',
+        'Active',
+      ]);
 
       const overdue = await lister.browser.get(`${BASE}/export?overdue=true`);
-      expect(overdue.body.trim().split('\r\n')).toHaveLength(3);
+      expect(await readXlsxRows(overdue.rawPayload)).toHaveLength(3);
       const audits = await tdb.db
         .select()
         .from(auditLog)
@@ -513,8 +560,10 @@ describe.skipIf(testDatabaseUrl() === null)('Projects (needs the test database)'
         (await b.browser.get(`${BASE}?status=all&ownerId=${ownerId}`)).json(),
       );
       expect(list.total).toBe(0);
-      const csv = await b.browser.get(`${BASE}/export?status=all`);
-      expect(csv.body).not.toContain('Secret build');
+      const exported = await b.browser.get(`${BASE}/export?status=all`);
+      const exportedRows = await readXlsxRows(exported.rawPayload);
+      expect(exportedRows).toHaveLength(1);
+      expect(exportedRows.flat()).not.toContain('Secret build');
       // The same code is free in another company.
       expect((await b.browser.post(BASE, { ...bInput, code: 'PRJ-SECRET' })).statusCode).toBe(201);
     });

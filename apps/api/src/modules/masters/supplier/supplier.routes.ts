@@ -6,7 +6,7 @@
  *   GET   /api/masters/suppliers                 list (paged, search, sort, status)  masters.supplier.view
  *   GET   /api/masters/suppliers/options         dropdown (active, include)          signed in*
  *   GET   /api/masters/suppliers/next-code       suggested code (SUPP-0001 …)        masters.supplier.create
- *   GET   /api/masters/suppliers/export          CSV of all pages of the filters     masters.supplier.export
+ *   GET   /api/masters/suppliers/export          Excel (.xlsx) of all pages of the filters     masters.supplier.export
  *   GET   /api/masters/suppliers/:id             one supplier + its people          masters.supplier.view
  *   POST  /api/masters/suppliers                 create                              masters.supplier.create
  *   PATCH /api/masters/suppliers/:id             update (full record)                masters.supplier.edit
@@ -31,7 +31,7 @@ import {
   supplierSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { SupplierRow } from './supplier.repo.js';
@@ -49,7 +49,7 @@ import {
 
 const BASE = `${API_BASE_PATH}/masters/suppliers`;
 
-const CSV_COLUMNS: readonly CsvColumn<SupplierRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<SupplierRow>[] = [
   { header: 'Code', value: (row) => row.code },
   { header: 'Name', value: (row) => row.name },
   { header: 'Primary contact', value: (row) => row.primaryContact },
@@ -110,7 +110,11 @@ export const supplierRoutes: FastifyPluginCallback = (app, _options, done) => {
     },
     async (request, reply) => {
       const rows = await exportSuppliers(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('suppliers'), toCsv(CSV_COLUMNS, rows));
+      return sendXlsx(
+        reply,
+        xlsxFileName('suppliers'),
+        await toXlsx(EXPORT_COLUMNS, rows, 'Suppliers'),
+      );
     },
   );
 

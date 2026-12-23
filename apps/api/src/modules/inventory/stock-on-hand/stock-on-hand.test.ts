@@ -1,12 +1,13 @@
 /**
  * Stock on Hand report: item × warehouse rows from the balances, zero rows hidden, filters (item
  * type, warehouse, below reorder level on the item's total across warehouses, search), sorting,
- * CSV export (audited), isolation and permissions.
+ * Excel export (audited), isolation and permissions.
  */
 import { stockOnHandResponseSchema } from '@erp/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { auditLog } from '../../../db/schema/index.js';
 import {
@@ -114,15 +115,28 @@ describe.skipIf(testDatabaseUrl() === null)(
       expect(page.items.map((row) => row.qty)).toEqual(['1.000']);
     });
 
-    it('exports every row of the filters as CSV, audited', async () => {
-      const csv = await admin.browser.get(`${BASE}/export?belowReorder=true`);
-      expect(csv.statusCode).toBe(200);
-      const lines = csv.body.trim().split('\r\n');
-      expect(lines[0]).toBe(
-        'Item code,Item name,Item type,Warehouse,Bin,Quantity,Unit,Reorder level,Below reorder level',
+    it('exports every row of the filters as Excel, audited', async () => {
+      const response = await admin.browser.get(`${BASE}/export?belowReorder=true`);
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(
+        /attachment; filename="stock-on-hand-\d{4}-\d{2}-\d{2}\.xlsx"/,
       );
-      expect(lines).toHaveLength(3);
-      expect(lines[1]).toContain('Raw material');
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual([
+        'Item code',
+        'Item name',
+        'Item type',
+        'Warehouse',
+        'Bin',
+        'Quantity',
+        'Unit',
+        'Reorder level',
+        'Below reorder level',
+      ]);
+      expect(rows).toHaveLength(3);
+      expect(rows[1]?.[2]).toBe('Raw material');
+      expect(rows[1]?.[8]).toBe('Yes');
       const [audit] = await tdb.db
         .select()
         .from(auditLog)
@@ -134,7 +148,7 @@ describe.skipIf(testDatabaseUrl() === null)(
       expect(await onHand('', other)).toMatchObject({ total: 0, items: [] });
     });
 
-    it('needs inventory.stockOnHand.view (and .export for the CSV)', async () => {
+    it('needs inventory.stockOnHand.view (and .export for the Excel file)', async () => {
       await addRole(admin, 'On Hand Viewer', ['inventory.stockOnHand.view']);
       await addRole(admin, 'No On Hand', ['inventory.lowStock.view']);
       const viewer = await signInWithRole(app, admin, 'On Hand Viewer');

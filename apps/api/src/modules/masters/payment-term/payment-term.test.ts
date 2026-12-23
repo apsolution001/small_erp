@@ -1,7 +1,7 @@
 /**
  * Payment term master (copy of the UOM reference test): CRUD, duplicate NAME (any case) as a
  * field error, days 0–365, active / inactive, list paging / search / sort / status, options
- * (`code` null, `include`, `truncated`), CSV export (audited), cross-company isolation and
+ * (`code` null, `include`, `truncated`), Excel export (audited), cross-company isolation and
  * permission denials.
  */
 import {
@@ -23,6 +23,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { Browser } from '../../../core/auth/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import {
   signInWithRole,
@@ -34,14 +35,6 @@ const BASE = '/api/masters/payment-terms';
 
 function errorOf(response: LightMyRequestResponse) {
   return apiErrorBodySchema.parse(response.json()).error;
-}
-
-const UTF8_BOM = 0xfeff;
-
-/** CSV body lines, after checking and removing the UTF-8 byte-order mark Excel needs. */
-function csvLines(body: string): string[] {
-  expect(body.charCodeAt(0)).toBe(UTF8_BOM);
-  return body.slice(1).trim().split('\r\n');
 }
 
 describe.skipIf(testDatabaseUrl() === null)('Payment term master (needs the test database)', () => {
@@ -305,17 +298,17 @@ describe.skipIf(testDatabaseUrl() === null)('Payment term master (needs the test
       });
     });
 
-    it('exports every page of the current filters as CSV, audited', async () => {
+    it('exports every page of the current filters as Excel, audited', async () => {
       const response = await lister.browser.get(`${BASE}/export?q=Term&sort=days`);
       expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toMatch(/text\/csv/);
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
       expect(response.headers['content-disposition']).toMatch(
-        /attachment; filename="payment-terms-/,
+        /attachment; filename="payment-terms-\d{4}-\d{2}-\d{2}\.xlsx"/,
       );
-      const lines = csvLines(response.body);
-      expect(lines[0]).toBe('Name,Days,Status');
-      expect(lines[1]).toBe('Term 001,1,Active');
-      expect(lines).toHaveLength(1 + OPTIONS_LIMIT + 5);
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual(['Name', 'Days', 'Status']);
+      expect(rows[1]).toEqual(['Term 001', '1', 'Active']);
+      expect(rows).toHaveLength(1 + OPTIONS_LIMIT + 5);
       const [audit] = await tdb.db
         .select()
         .from(auditLog)
@@ -353,8 +346,10 @@ describe.skipIf(testDatabaseUrl() === null)('Payment term master (needs the test
         (await b.browser.get(`${BASE}?status=all`)).json(),
       );
       expect(list.total).toBe(0);
-      const csv = await b.browser.get(`${BASE}/export?status=all`);
-      expect(csv.body).not.toContain('Net 90');
+      const exported = await b.browser.get(`${BASE}/export?status=all`);
+      const exportedRows = await readXlsxRows(exported.rawPayload);
+      expect(exportedRows).toHaveLength(1);
+      expect(exportedRows.flat()).not.toContain('Net 90');
       const [row] = await tdb.db.select().from(paymentTerms).where(eq(paymentTerms.id, a.id));
       expect(row).toMatchObject({ name: 'Net 90', days: 90, isActive: true });
     });

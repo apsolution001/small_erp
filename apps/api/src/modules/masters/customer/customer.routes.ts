@@ -6,7 +6,7 @@
  *   GET   /api/masters/customers                 list (paged, search, sort, status) masters.customer.view
  *   GET   /api/masters/customers/options         dropdown (active, include)          signed in*
  *   GET   /api/masters/customers/next-code       suggested code CUST-0001 …          masters.customer.create
- *   GET   /api/masters/customers/export          CSV of all pages of the filters    masters.customer.export
+ *   GET   /api/masters/customers/export          Excel (.xlsx) of all pages of the filters    masters.customer.export
  *   GET   /api/masters/customers/:id             one customer + its people         masters.customer.view
  *   POST  /api/masters/customers                 create                             masters.customer.create
  *   PATCH /api/masters/customers/:id             update (full input)                masters.customer.edit
@@ -31,7 +31,7 @@ import {
   optionsResponseSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { CustomerRow } from './customer.repo.js';
@@ -53,7 +53,7 @@ const BASE = `${API_BASE_PATH}/masters/customers`;
 const shippingCell = (row: CustomerRow, value: string | null) =>
   row.shippingSameAsBilling ? null : value;
 
-const CSV_COLUMNS: readonly CsvColumn<CustomerRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<CustomerRow>[] = [
   { header: 'Code', value: (row) => row.code },
   { header: 'Name', value: (row) => row.name },
   { header: 'Primary contact', value: (row) => row.primaryContact },
@@ -121,7 +121,11 @@ export const customerRoutes: FastifyPluginCallback = (app, _options, done) => {
     },
     async (request, reply) => {
       const rows = await exportCustomers(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('customers'), toCsv(CSV_COLUMNS, rows));
+      return sendXlsx(
+        reply,
+        xlsxFileName('customers'),
+        await toXlsx(EXPORT_COLUMNS, rows, 'Customers'),
+      );
     },
   );
 

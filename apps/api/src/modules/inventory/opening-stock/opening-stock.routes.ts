@@ -3,7 +3,7 @@
  * Each route declares its access, validates with the shared Zod schemas and calls the service.
  *
  *   GET    /api/inventory/opening-stock              list (paged, filters)           .view
- *   GET    /api/inventory/opening-stock/export       CSV of all pages of the filters .export
+ *   GET    /api/inventory/opening-stock/export       Excel (.xlsx) of all pages of the filters .export
  *   GET    /api/inventory/opening-stock/:id          one document with its lines     .view
  *   POST   /api/inventory/opening-stock              create a draft                  .create
  *   PATCH  /api/inventory/opening-stock/:id          replace a draft (full input)    .edit
@@ -24,7 +24,7 @@ import {
   openingStockSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { OpeningStockHeaderRow } from './opening-stock.repo.js';
@@ -41,7 +41,7 @@ import {
 
 const BASE = `${API_BASE_PATH}/inventory/opening-stock`;
 
-const CSV_COLUMNS: readonly CsvColumn<OpeningStockHeaderRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<OpeningStockHeaderRow>[] = [
   { header: 'Number', value: (row) => row.number },
   { header: 'Date', value: (row) => row.documentDate },
   { header: 'Warehouse', value: (row) => `${row.warehouseCode} ${row.warehouseName}` },
@@ -72,7 +72,11 @@ export const openingStockRoutes: FastifyPluginCallback = (app, _options, done) =
     },
     async (request, reply) => {
       const rows = await exportOpeningStocks(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('opening-stock'), toCsv(CSV_COLUMNS, rows));
+      return sendXlsx(
+        reply,
+        xlsxFileName('opening-stock'),
+        await toXlsx(EXPORT_COLUMNS, rows, 'Opening stock'),
+      );
     },
   );
 

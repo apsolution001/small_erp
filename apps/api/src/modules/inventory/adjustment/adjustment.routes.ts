@@ -3,7 +3,7 @@
  * Each route declares its access, validates with the shared Zod schemas and calls the service.
  *
  *   GET    /api/inventory/adjustments              list (paged, filters)           .view
- *   GET    /api/inventory/adjustments/export       CSV of all pages of the filters .export
+ *   GET    /api/inventory/adjustments/export       Excel (.xlsx) of all pages of the filters .export
  *   GET    /api/inventory/adjustments/:id          one document with its lines     .view
  *   POST   /api/inventory/adjustments              create a draft                  .create
  *   PATCH  /api/inventory/adjustments/:id          replace a draft (full input)    .edit
@@ -24,7 +24,7 @@ import {
   stockAdjustmentSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { AdjustmentHeaderRow } from './adjustment.repo.js';
@@ -41,7 +41,7 @@ import {
 
 const BASE = `${API_BASE_PATH}/inventory/adjustments`;
 
-const CSV_COLUMNS: readonly CsvColumn<AdjustmentHeaderRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<AdjustmentHeaderRow>[] = [
   { header: 'Number', value: (row) => row.number },
   { header: 'Date', value: (row) => row.documentDate },
   { header: 'Warehouse', value: (row) => `${row.warehouseCode} ${row.warehouseName}` },
@@ -73,7 +73,11 @@ export const stockAdjustmentRoutes: FastifyPluginCallback = (app, _options, done
     },
     async (request, reply) => {
       const rows = await exportAdjustments(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('stock-adjustments'), toCsv(CSV_COLUMNS, rows));
+      return sendXlsx(
+        reply,
+        xlsxFileName('stock-adjustments'),
+        await toXlsx(EXPORT_COLUMNS, rows, 'Stock adjustments'),
+      );
     },
   );
 

@@ -1,12 +1,13 @@
 /**
  * Low Stock report: active items with a reorder level above 0 whose total across all warehouses
  * is below it (exactly at the level is not low; no stock at all counts as 0), shortage math,
- * sorting, search, the badge count, CSV export (audited), isolation and permissions.
+ * sorting, search, the badge count, Excel export (audited), isolation and permissions.
  */
 import { lowStockCountSchema, lowStockResponseSchema } from '@erp/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { auditLog } from '../../../db/schema/index.js';
 import {
@@ -111,14 +112,26 @@ describe.skipIf(testDatabaseUrl() === null)('low stock report (needs the test da
     expect((await lowStock()).items.map((row) => row.item.id)).toEqual([split]);
   });
 
-  it('exports every row as CSV, audited', async () => {
-    const csv = await admin.browser.get(`${BASE}/export`);
-    expect(csv.statusCode).toBe(200);
-    const lines = csv.body.trim().split('\r\n');
-    expect(lines[0]).toBe('Item code,Item name,Unit,Total stock,Reorder level,Shortage');
-    expect(lines).toHaveLength(2);
-    expect(lines[1]).toContain('Split Stock');
-    expect(lines[1]).toContain('7.500');
+  it('exports every row as Excel, audited', async () => {
+    const response = await admin.browser.get(`${BASE}/export`);
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+    expect(response.headers['content-disposition']).toMatch(
+      /attachment; filename="low-stock-\d{4}-\d{2}-\d{2}\.xlsx"/,
+    );
+    const rows = await readXlsxRows(response.rawPayload);
+    expect(rows[0]).toEqual([
+      'Item code',
+      'Item name',
+      'Unit',
+      'Total stock',
+      'Reorder level',
+      'Shortage',
+    ]);
+    expect(rows).toHaveLength(2);
+    expect(rows[1]?.[1]).toBe('Split Stock');
+    // Total stock, reorder level and shortage are number cells ('12.500' reads back as 12.5).
+    expect(rows[1]?.slice(3)).toEqual(['12.5', '20', '7.5']);
     const audits = await tdb.db
       .select()
       .from(auditLog)

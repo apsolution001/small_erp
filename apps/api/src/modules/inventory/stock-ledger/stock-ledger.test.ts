@@ -2,13 +2,14 @@
  * Stock Ledger report: rows oldest first with running balance, the opening balance before a date
  * range, warehouse and date filters, document number + type per row (a cancelled document's
  * reversal shows its number), paging and descending order keep each row's balance, item /
- * warehouse / date validation, CSV export (opening balance row, audited), isolation and
+ * warehouse / date validation, Excel export (opening balance row, audited), isolation and
  * permissions.
  */
 import { stockLedgerResponseSchema } from '@erp/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { auditLog } from '../../../db/schema/index.js';
 import {
@@ -163,14 +164,28 @@ describe.skipIf(testDatabaseUrl() === null)('stock ledger report (needs the test
     expect(fieldsOf(reversed).map((f) => f.path)).toEqual(['dateTo']);
   });
 
-  it('exports the opening balance and every row as CSV, audited', async () => {
-    const csv = await admin.browser.get(`${BASE}/export?itemId=${rod}&dateFrom=2026-11-15`);
-    expect(csv.statusCode).toBe(200);
-    const lines = csv.body.trim().split('\r\n');
-    expect(lines[0]).toBe('Date,Document,Number,Warehouse,Bin,In,Out,Balance');
-    expect(lines[1]).toBe('2026-11-15,Opening balance,,,,,,7.000');
-    expect(lines).toHaveLength(5);
-    expect(lines[2]).toContain(`Stock Adjustment,${yardNumber}`);
+  it('exports the opening balance and every row as Excel, audited', async () => {
+    const response = await admin.browser.get(`${BASE}/export?itemId=${rod}&dateFrom=2026-11-15`);
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+    expect(response.headers['content-disposition']).toMatch(
+      /attachment; filename="stock-ledger-.+-\d{4}-\d{2}-\d{2}\.xlsx"/,
+    );
+    const rows = await readXlsxRows(response.rawPayload);
+    expect(rows[0]).toEqual([
+      'Date',
+      'Document',
+      'Number',
+      'Warehouse',
+      'Bin',
+      'In',
+      'Out',
+      'Balance',
+    ]);
+    // The balance is a number cell ('7.000' reads back as 7); the blank In / Out stay empty.
+    expect(rows[1]).toEqual(['2026-11-15', 'Opening balance', '', '', '', '', '', '7']);
+    expect(rows).toHaveLength(5);
+    expect(rows[2]?.slice(1, 3)).toEqual(['Stock Adjustment', yardNumber]);
     const [audit] = await tdb.db
       .select()
       .from(auditLog)
@@ -190,7 +205,7 @@ describe.skipIf(testDatabaseUrl() === null)('stock ledger report (needs the test
     });
   });
 
-  it('needs inventory.stockLedger.view (and .export for the CSV)', async () => {
+  it('needs inventory.stockLedger.view (and .export for the Excel file)', async () => {
     await addRole(admin, 'Ledger Viewer', ['inventory.stockLedger.view']);
     await addRole(admin, 'No Ledger', ['inventory.stockOnHand.view']);
     const viewer = await signInWithRole(app, admin, 'Ledger Viewer');

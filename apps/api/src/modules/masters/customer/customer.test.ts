@@ -1,7 +1,7 @@
 /**
  * Customer master: CRUD, shipping "same as billing" rules, GSTIN vs billing state, the payment
  * term reference (inactive / other company refused, kept when unchanged), duplicate code, list
- * paging / search / sort / status, options, CSV export, next-code, isolation and permissions.
+ * paging / search / sort / status, options, Excel export, next-code, isolation and permissions.
  */
 import {
   apiErrorBodySchema,
@@ -26,6 +26,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { Browser } from '../../../core/auth/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
 import { buildTestApp } from '../../../core/testing.js';
 import {
@@ -543,27 +544,73 @@ describe.skipIf(testDatabaseUrl() === null)('Customer master (needs the test dat
       });
     });
 
-    it('exports every page of the current filters as CSV with state names, audited', async () => {
+    it('exports every page of the current filters as Excel with state names, audited', async () => {
       const response = await lister.browser.get(`${BASE}/export?sort=code&status=all`);
       expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toMatch(/text\/csv/);
-      expect(response.headers['content-disposition']).toMatch(/attachment; filename="customers-/);
-      const lines = response.body
-        .replace(/^\uFEFF/, '')
-        .trim()
-        .split('\r\n');
-      expect(lines[0]).toBe(
-        'Code,Name,Primary contact,Mobile,Email,GSTIN,Billing address,Billing city,Billing state,' +
-          'Billing pincode,Shipping same as billing,Shipping address,Shipping city,Shipping state,' +
-          'Shipping pincode,Payment term,Status',
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(
+        /attachment; filename="customers-\d{4}-\d{2}-\d{2}\.xlsx"/,
       );
-      expect(lines).toHaveLength(1 + 27);
-      expect(lines[1]).toBe(
-        `ALPHA,alpha stores,,9123456780,,${GSTIN_MH},,Aurangabad,Maharashtra,,Yes,,,,,Net 7,Active`,
-      );
-      expect(lines.at(-1)).toBe(
-        'ZETA,"Zeta, ""Quoted"" Ltd",,,,,,Surat,Gujarat,,No,,Vapi,Gujarat,,,Active',
-      );
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual([
+        'Code',
+        'Name',
+        'Primary contact',
+        'Mobile',
+        'Email',
+        'GSTIN',
+        'Billing address',
+        'Billing city',
+        'Billing state',
+        'Billing pincode',
+        'Shipping same as billing',
+        'Shipping address',
+        'Shipping city',
+        'Shipping state',
+        'Shipping pincode',
+        'Payment term',
+        'Status',
+      ]);
+      expect(rows).toHaveLength(1 + 27);
+      // Mobile and GSTIN stay text (no number conversion, leading digits kept).
+      expect(rows[1]).toEqual([
+        'ALPHA',
+        'alpha stores',
+        '',
+        '9123456780',
+        '',
+        GSTIN_MH,
+        '',
+        'Aurangabad',
+        'Maharashtra',
+        '',
+        'Yes',
+        '',
+        '',
+        '',
+        '',
+        'Net 7',
+        'Active',
+      ]);
+      expect(rows.at(-1)).toEqual([
+        'ZETA',
+        'Zeta, "Quoted" Ltd',
+        '',
+        '',
+        '',
+        '',
+        '',
+        'Surat',
+        'Gujarat',
+        '',
+        'No',
+        '',
+        'Vapi',
+        'Gujarat',
+        '',
+        '',
+        'Active',
+      ]);
       const [audit] = await tdb.db
         .select()
         .from(auditLog)
@@ -610,8 +657,10 @@ describe.skipIf(testDatabaseUrl() === null)('Customer master (needs the test dat
         (await b.browser.get(`${BASE}?status=all`)).json(),
       );
       expect(list.total).toBe(0);
-      const csv = await b.browser.get(`${BASE}/export?status=all`);
-      expect(csv.body).not.toContain('SECRET');
+      const exported = await b.browser.get(`${BASE}/export?status=all`);
+      const exportedRows = await readXlsxRows(exported.rawPayload);
+      expect(exportedRows).toHaveLength(1);
+      expect(exportedRows.flat()).not.toContain('SECRET');
     });
 
     it('a company_id in the body is ignored', async () => {

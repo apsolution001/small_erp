@@ -5,7 +5,7 @@
  *
  *   GET   /api/masters/uoms                 list (paged, search, sort, status)   masters.uom.view
  *   GET   /api/masters/uoms/options         dropdown (active, include, truncated) signed in*
- *   GET   /api/masters/uoms/export          CSV of all pages of the filters      masters.uom.export
+ *   GET   /api/masters/uoms/export          Excel (.xlsx) of all pages of the filters      masters.uom.export
  *   GET   /api/masters/uoms/:id             one unit                             masters.uom.view
  *   POST  /api/masters/uoms                 create                               masters.uom.create
  *   PATCH /api/masters/uoms/:id             update                               masters.uom.edit
@@ -25,7 +25,7 @@ import {
   uomSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { UomRow } from './uom.repo.js';
@@ -41,10 +41,10 @@ import {
 
 const BASE = `${API_BASE_PATH}/masters/uoms`;
 
-const CSV_COLUMNS: readonly CsvColumn<UomRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<UomRow>[] = [
   { header: 'Code', value: (row) => row.code },
   { header: 'Name', value: (row) => row.name },
-  { header: 'Decimals', value: (row) => row.decimals },
+  { header: 'Decimals', value: (row) => row.decimals, numeric: true },
   { header: 'Status', value: (row) => (row.isActive ? 'Active' : 'Inactive') },
 ];
 
@@ -80,7 +80,7 @@ export const uomRoutes: FastifyPluginCallback = (app, _options, done) => {
     },
     async (request, reply) => {
       const rows = await exportUoms(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('units'), toCsv(CSV_COLUMNS, rows));
+      return sendXlsx(reply, xlsxFileName('units'), await toXlsx(EXPORT_COLUMNS, rows, 'Units'));
     },
   );
 

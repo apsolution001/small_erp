@@ -1,7 +1,7 @@
 /**
  * CRM opportunities (pipeline): CRUD, exactly one of lead / customer, references (unknown / other
  * company / inactive / converted lead, kept when unchanged), the owner rule, stage moves and
- * `closed_at`, list filters / search / sort, CSV export, isolation and permissions. The pure
+ * `closed_at`, list filters / search / sort, Excel export, isolation and permissions. The pure
  * helpers (`closedAtFor`, `normaliseMoney`) are unit tested without a database.
  */
 import {
@@ -24,6 +24,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { Browser } from '../../../core/auth/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
 import { buildTestApp } from '../../../core/testing.js';
 import {
@@ -511,30 +512,54 @@ describe.skipIf(testDatabaseUrl() === null)('CRM opportunities (needs the test d
       ]);
     });
 
-    it('exports every page of the filters as CSV with stage labels, audited', async () => {
+    it('exports every page of the filters as Excel with stage labels, audited', async () => {
       const response = await lister.browser.get(`${BASE}/export?sort=stage`);
       expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toMatch(/text\/csv/);
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
       expect(response.headers['content-disposition']).toMatch(
-        /attachment; filename="opportunities-/,
+        /attachment; filename="opportunities-\d{4}-\d{2}-\d{2}\.xlsx"/,
       );
-      const lines = response.body
-        .replace(/^\uFEFF/, '')
-        .trim()
-        .split('\r\n');
-      expect(lines[0]).toBe(
-        'Title,Lead,Customer code,Customer,Stage,Expected value,Expected close date,Owner,Notes,Closed at',
-      );
-      expect(lines).toHaveLength(1 + 5);
-      expect(lines[1]).toBe(
-        `Alpha pumps,,NORTH,Northern Mills,New,500.00,,${lister.session.user.name},,`,
-      );
-      expect(lines[4]).toMatch(
-        /^"'=Gamma, ""big""",Kavita Rao,,,Won,99\.50,2027-01-15,Meera Sales,,\d{4}-\d{2}-\d{2}T/,
-      );
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual([
+        'Title',
+        'Lead',
+        'Customer code',
+        'Customer',
+        'Stage',
+        'Expected value',
+        'Expected close date',
+        'Owner',
+        'Notes',
+        'Closed at',
+      ]);
+      expect(rows).toHaveLength(1 + 5);
+      // Expected value is a number cell ('500.00' reads back as 500).
+      expect(rows[1]?.slice(0, 8)).toEqual([
+        'Alpha pumps',
+        '',
+        'NORTH',
+        'Northern Mills',
+        'New',
+        '500',
+        '',
+        lister.session.user.name,
+      ]);
+      // A formula-looking title is plain text (cells are never written as formulas).
+      expect(rows[4]?.slice(0, 9)).toEqual([
+        '=Gamma, "big"',
+        'Kavita Rao',
+        '',
+        '',
+        'Won',
+        '99.5',
+        '2027-01-15',
+        'Meera Sales',
+        '',
+      ]);
+      expect(rows[4]?.[9]).toMatch(/^\d{4}-\d{2}-\d{2}T/);
 
       const won = await lister.browser.get(`${BASE}/export?stage=WON`);
-      expect(won.body.trim().split('\r\n')).toHaveLength(2);
+      expect(await readXlsxRows(won.rawPayload)).toHaveLength(2);
       const audits = await tdb.db
         .select()
         .from(auditLog)
@@ -570,8 +595,8 @@ describe.skipIf(testDatabaseUrl() === null)('CRM opportunities (needs the test d
         (await b.browser.get(`${BASE}?ownerId=${ownerId}`)).json(),
       );
       expect(list.total).toBe(0);
-      const csv = await b.browser.get(`${BASE}/export`);
-      expect(csv.body).not.toContain('Secret deal');
+      const exported = await b.browser.get(`${BASE}/export`);
+      expect((await readXlsxRows(exported.rawPayload)).flat()).not.toContain('Secret deal');
     });
 
     it('options: any signed-in user of the company, title search, include, no other company', async () => {

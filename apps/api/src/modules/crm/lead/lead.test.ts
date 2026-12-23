@@ -2,7 +2,7 @@
  * CRM Leads: CRUD with normalised fields, the assignee reference (other company / inactive /
  * unknown), the hand-set status rule, convert to customer (success, twice, rollback when the
  * customer is refused, both permissions), the converted lead's read-only rule, list filters /
- * search / sort, options, CSV export, isolation and permissions.
+ * search / sort, options, Excel export, isolation and permissions.
  */
 import {
   convertLeadResponseSchema,
@@ -24,6 +24,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { Browser } from '../../../core/auth/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import {
   signInWithRole,
@@ -414,17 +415,49 @@ describe.skipIf(testDatabaseUrl() === null)('CRM leads (needs the test database)
       expect(included.items[0]).toMatchObject({ name: 'Deepa Iyer', isActive: false });
     });
 
-    it('exports every row of the current filters as CSV, audited', async () => {
-      const csv = await owner.browser.get(`${BASE}/export?assignedToId=${ravi}&sort=personName`);
-      expect(csv.statusCode).toBe(200);
-      expect(csv.headers['content-type']).toContain('text/csv');
-      const lines = csv.body.replace('﻿', '').trim().split('\r\n');
-      expect(lines[0]).toBe(
-        'Person name,Company name,Mobile,Email,Source,Status,Assigned to,Notes,Converted customer,Created at',
+    it('exports every row of the current filters as Excel, audited', async () => {
+      const response = await owner.browser.get(
+        `${BASE}/export?assignedToId=${ravi}&sort=personName`,
       );
-      expect(lines).toHaveLength(3);
-      expect(lines[1]).toContain('bina Shah,Alpha Pipes,9822012345,,Phone,Qualified,Ravi List');
-      expect(lines[2]).toContain('Deepa Iyer,,,,Website,Converted,Ravi List,,DEEPA');
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(
+        /attachment; filename="leads-\d{4}-\d{2}-\d{2}\.xlsx"/,
+      );
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual([
+        'Person name',
+        'Company name',
+        'Mobile',
+        'Email',
+        'Source',
+        'Status',
+        'Assigned to',
+        'Notes',
+        'Converted customer',
+        'Created at',
+      ]);
+      expect(rows).toHaveLength(3);
+      expect(rows[1]?.[0]).toMatch(/bina Shah$/);
+      expect(rows[1]?.slice(1, 7)).toEqual([
+        'Alpha Pipes',
+        '9822012345',
+        '',
+        'Phone',
+        'Qualified',
+        'Ravi List',
+      ]);
+      expect(rows[2]?.slice(0, 9)).toEqual([
+        'Deepa Iyer',
+        '',
+        '',
+        '',
+        'Website',
+        'Converted',
+        'Ravi List',
+        '',
+        'DEEPA',
+      ]);
       const [audit] = await tdb.db
         .select()
         .from(auditLog)
@@ -447,7 +480,9 @@ describe.skipIf(testDatabaseUrl() === null)('CRM leads (needs the test database)
         (await b.browser.get(`${BASE}/options?include=${a.id}`)).json(),
       );
       expect(options.items).toEqual([]);
-      expect((await b.browser.get(`${BASE}/export`)).body).not.toContain('SecretCo');
+      const exported = await readXlsxRows((await b.browser.get(`${BASE}/export`)).rawPayload);
+      expect(exported).toHaveLength(1);
+      expect(exported.flat()).not.toContain('SecretCo');
       expect((await storedLead(a.id))?.personName).toBe('Secret Lead');
     });
 

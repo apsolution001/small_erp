@@ -14,6 +14,7 @@ import {
 import { and, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { balanceDrift } from '../../../core/stock/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
@@ -539,12 +540,24 @@ describe.skipIf(testDatabaseUrl() === null)('stock transfer (needs the test data
       );
       expect(search.items.map((row) => row.id)).toEqual([listed.id]);
 
-      const csv = await admin.browser.get(`${BASE}/export?fromWarehouseId=${dock}`);
-      expect(csv.statusCode).toBe(200);
-      expect(csv.body).toContain('From warehouse');
-      expect(csv.body).toContain('Trf Dock');
-      expect(csv.body).toContain('Posted');
-      expect(csv.body).toContain(listed.number ?? 'missing');
+      const exported = await admin.browser.get(`${BASE}/export?fromWarehouseId=${dock}`);
+      expect(exported.statusCode).toBe(200);
+      expect(exported.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(exported.headers['content-disposition']).toMatch(
+        /attachment; filename="stock-transfers-\d{4}-\d{2}-\d{2}\.xlsx"/,
+      );
+      const rows = await readXlsxRows(exported.rawPayload);
+      expect(rows[0]).toEqual([
+        'Number',
+        'Date',
+        'From warehouse',
+        'To warehouse',
+        'Status',
+        'Notes',
+      ]);
+      expect(rows.slice(1).map((row) => row[0])).toContain(listed.number ?? 'missing');
+      expect(rows.slice(1).every((row) => row[2]?.includes('Trf Dock'))).toBe(true);
+      expect(rows.slice(1).map((row) => row[4])).toContain('Posted');
       const exports = await tdb.db
         .select()
         .from(auditLog)
@@ -578,8 +591,8 @@ describe.skipIf(testDatabaseUrl() === null)('stock transfer (needs the test data
       const list = stockTransferListResponseSchema.parse((await other.browser.get(BASE)).json());
       expect(list.items.map((row) => row.id)).not.toContain(mineDraft.id);
       expect(list.items.map((row) => row.id)).not.toContain(minePosted.id);
-      const csv = await other.browser.get(`${BASE}/export`);
-      expect(csv.body).not.toContain(minePosted.number ?? 'missing');
+      const exported = await readXlsxRows((await other.browser.get(`${BASE}/export`)).rawPayload);
+      expect(exported.map((row) => row[0])).not.toContain(minePosted.number ?? 'missing');
       // Still posted and still a draft: B touched nothing.
       expect(await balance(item, kit.yard)).toBe('1.000');
 

@@ -111,7 +111,7 @@ export function toItem(row: ItemRow): Item {
   };
 }
 
-/** Display text of an item type for the CSV ("Raw material"). */
+/** Display text of an item type for the export ("Raw material"). */
 export function itemTypeLabel(itemType: string): string {
   const parsed = itemTypeSchema.safeParse(itemType);
   return parsed.success ? ITEM_TYPES[parsed.data] : itemType;

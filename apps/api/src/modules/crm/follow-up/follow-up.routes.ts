@@ -4,7 +4,7 @@
  * the service.
  *
  *   GET   /api/crm/follow-ups          list (paged, search, sort, filters)  crm.followUp.view
- *   GET   /api/crm/follow-ups/export   CSV of all pages of the filters      crm.followUp.export
+ *   GET   /api/crm/follow-ups/export   Excel (.xlsx) of all pages of the filters      crm.followUp.export
  *   GET   /api/crm/follow-ups/:id      one follow-up                        crm.followUp.view
  *   POST  /api/crm/follow-ups          create                               crm.followUp.create
  *   PATCH /api/crm/follow-ups/:id      update (full input)                  crm.followUp.edit
@@ -20,7 +20,7 @@ import {
   idParamsSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { FollowUpRow } from './follow-up.repo.js';
@@ -34,7 +34,7 @@ import {
 
 const BASE = `${API_BASE_PATH}/crm/follow-ups`;
 
-const CSV_COLUMNS: readonly CsvColumn<FollowUpRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<FollowUpRow>[] = [
   { header: 'Due at', value: (row) => row.dueAt },
   { header: 'Type', value: (row) => FOLLOW_UP_TYPES[row.type] },
   { header: 'For', value: (row) => (row.leadId === null ? 'Customer' : 'Lead') },
@@ -75,7 +75,11 @@ export const followUpRoutes: FastifyPluginCallback = (app, _options, done) => {
     },
     async (request, reply) => {
       const rows = await exportFollowUps(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('activities'), toCsv(CSV_COLUMNS, rows));
+      return sendXlsx(
+        reply,
+        xlsxFileName('activities'),
+        await toXlsx(EXPORT_COLUMNS, rows, 'Activities'),
+      );
     },
   );
 

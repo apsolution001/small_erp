@@ -5,7 +5,7 @@
  *
  *   GET   /api/crm/leads              list (paged, search, sort, filters)  crm.lead.view
  *   GET   /api/crm/leads/options      dropdown (not converted, include)    signed in*
- *   GET   /api/crm/leads/export       CSV of all pages of the filters      crm.lead.export
+ *   GET   /api/crm/leads/export       Excel (.xlsx) of all pages of the filters      crm.lead.export
  *   GET   /api/crm/leads/:id          one lead                             crm.lead.view
  *   GET   /api/crm/leads/:id/timeline the lead's history (cursor paged)    crm.lead.view**
  *   POST  /api/crm/leads              create                               crm.lead.create
@@ -40,7 +40,7 @@ import {
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
 import { requireAuth } from '../../../core/auth/guard.js';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { requireAlso } from '../../../core/permissions/require-also.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
@@ -61,7 +61,7 @@ const BASE = `${API_BASE_PATH}/crm/leads`;
 /** Converting creates a customer, so it also needs the Customer screen's create right. */
 const CONVERT_ALSO_NEEDS: PermissionKey = 'masters.customer.create';
 
-const CSV_COLUMNS: readonly CsvColumn<LeadRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<LeadRow>[] = [
   { header: 'Person name', value: (row) => row.personName },
   { header: 'Company name', value: (row) => row.companyName },
   { header: 'Mobile', value: (row) => row.mobile },
@@ -106,7 +106,7 @@ export const leadRoutes: FastifyPluginCallback = (app, _options, done) => {
     },
     async (request, reply) => {
       const rows = await exportLeads(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('leads'), toCsv(CSV_COLUMNS, rows));
+      return sendXlsx(reply, xlsxFileName('leads'), await toXlsx(EXPORT_COLUMNS, rows, 'Leads'));
     },
   );
 

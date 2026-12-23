@@ -3,7 +3,7 @@
  * `inventory.stockOnHand.*`).
  *
  *   GET /api/inventory/stock-on-hand          item × warehouse quantities, paged  .view
- *   GET /api/inventory/stock-on-hand/export   CSV of all rows of the filters      .export
+ *   GET /api/inventory/stock-on-hand/export   Excel (.xlsx) of all rows of the filters      .export
  */
 import {
   API_BASE_PATH,
@@ -12,7 +12,7 @@ import {
   stockOnHandResponseSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { StockOnHandRow } from './stock-on-hand.repo.js';
@@ -20,15 +20,15 @@ import { exportStockOnHand, stockOnHandPage } from './stock-on-hand.service.js';
 
 const BASE = `${API_BASE_PATH}/inventory/stock-on-hand`;
 
-const CSV_COLUMNS: readonly CsvColumn<StockOnHandRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<StockOnHandRow>[] = [
   { header: 'Item code', value: (row) => row.itemCode },
   { header: 'Item name', value: (row) => row.itemName },
   { header: 'Item type', value: (row) => ITEM_TYPES[row.itemType] },
   { header: 'Warehouse', value: (row) => `${row.warehouseCode} ${row.warehouseName}` },
   { header: 'Bin', value: (row) => row.binCode },
-  { header: 'Quantity', value: (row) => row.qty },
+  { header: 'Quantity', value: (row) => row.qty, numeric: true },
   { header: 'Unit', value: (row) => row.uomCode },
-  { header: 'Reorder level', value: (row) => row.reorderLevel },
+  { header: 'Reorder level', value: (row) => row.reorderLevel, numeric: true },
   { header: 'Below reorder level', value: (row) => row.belowReorder },
 ];
 
@@ -55,7 +55,11 @@ export const stockOnHandRoutes: FastifyPluginCallback = (app, _options, done) =>
     },
     async (request, reply) => {
       const rows = await exportStockOnHand(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('stock-on-hand'), toCsv(CSV_COLUMNS, rows));
+      return sendXlsx(
+        reply,
+        xlsxFileName('stock-on-hand'),
+        await toXlsx(EXPORT_COLUMNS, rows, 'Stock on hand'),
+      );
     },
   );
 

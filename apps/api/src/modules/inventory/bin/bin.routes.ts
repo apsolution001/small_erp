@@ -4,7 +4,7 @@
  *
  *   GET   /api/inventory/bins                 list (paged, search, sort, status, warehouse)  .view
  *   GET   /api/inventory/bins/options         one warehouse's bins + usesBins               signed in*
- *   GET   /api/inventory/bins/export          CSV of all pages of the filters                .export
+ *   GET   /api/inventory/bins/export          Excel (.xlsx) of all pages of the filters       .export
  *   GET   /api/inventory/bins/:id             one bin                                        .view
  *   POST  /api/inventory/bins                 create                                         .create
  *   PATCH /api/inventory/bins/:id             update (code, name)                            .edit
@@ -22,7 +22,7 @@ import {
   idParamsSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { BinRow } from './bin.repo.js';
@@ -38,7 +38,7 @@ import {
 
 const BASE = `${API_BASE_PATH}/inventory/bins`;
 
-const CSV_COLUMNS: readonly CsvColumn<BinRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<BinRow>[] = [
   { header: 'Warehouse', value: (row) => row.warehouseCode },
   { header: 'Code', value: (row) => row.code },
   { header: 'Name', value: (row) => row.name },
@@ -76,7 +76,7 @@ export const binRoutes: FastifyPluginCallback = (app, _options, done) => {
     },
     async (request, reply) => {
       const rows = await exportBins(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('bins'), toCsv(CSV_COLUMNS, rows));
+      return sendXlsx(reply, xlsxFileName('bins'), await toXlsx(EXPORT_COLUMNS, rows, 'Bins'));
     },
   );
 

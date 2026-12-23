@@ -5,7 +5,7 @@
  *
  *   GET    /api/projects                         list (paged, search, sort, filters)  projects.project.view
  *   GET    /api/projects/next-code               suggested code PRJ-0001 …            projects.project.create
- *   GET    /api/projects/export                  CSV of all pages of the filters      projects.project.export
+ *   GET    /api/projects/export                  Excel (.xlsx) of all pages of the filters      projects.project.export
  *   GET    /api/projects/:id                     one project                          projects.project.view
  *   POST   /api/projects                         create                               projects.project.create
  *   PATCH  /api/projects/:id                     update (full input)                  projects.project.edit
@@ -32,7 +32,7 @@ import {
   type Project,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import { addTask, deleteTask, listTasks, updateTask } from './project-task.service.js';
@@ -48,7 +48,7 @@ import {
 
 const BASE = `${API_BASE_PATH}/projects`;
 
-const CSV_COLUMNS: readonly CsvColumn<Project>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<Project>[] = [
   { header: 'Code', value: (row) => row.code },
   { header: 'Name', value: (row) => row.name },
   { header: 'Customer code', value: (row) => row.customer?.code ?? null },
@@ -59,10 +59,10 @@ const CSV_COLUMNS: readonly CsvColumn<Project>[] = [
   { header: 'Actual end date', value: (row) => row.actualEndDate },
   { header: 'Overdue', value: (row) => (row.isOverdue ? 'Yes' : 'No') },
   { header: 'Owner', value: (row) => row.owner.name },
-  { header: 'Value', value: (row) => row.value },
-  { header: 'Tasks', value: (row) => String(row.taskCount) },
-  { header: 'Tasks done', value: (row) => String(row.doneTaskCount) },
-  { header: '% complete', value: (row) => String(row.percentComplete) },
+  { header: 'Value', value: (row) => row.value, numeric: true },
+  { header: 'Tasks', value: (row) => row.taskCount, numeric: true },
+  { header: 'Tasks done', value: (row) => row.doneTaskCount, numeric: true },
+  { header: '% complete', value: (row) => row.percentComplete, numeric: true },
   { header: 'Description', value: (row) => row.description },
   { header: 'Active', value: (row) => (row.isActive ? 'Active' : 'Inactive') },
 ];
@@ -99,7 +99,11 @@ export const projectRoutes: FastifyPluginCallback = (app, _options, done) => {
     },
     async (request, reply) => {
       const rows = await exportProjects(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('projects'), toCsv(CSV_COLUMNS, rows));
+      return sendXlsx(
+        reply,
+        xlsxFileName('projects'),
+        await toXlsx(EXPORT_COLUMNS, rows, 'Projects'),
+      );
     },
   );
 

@@ -5,7 +5,7 @@
  *   GET   /api/masters/items                 list (paged, search, sort, status, itemType) masters.item.view
  *   GET   /api/masters/items/options         dropdown (active, include, truncated)        signed in*
  *   GET   /api/masters/items/next-code       suggested next code (ITEM-0001 …)            masters.item.create
- *   GET   /api/masters/items/export          CSV of all pages of the filters              masters.item.export
+ *   GET   /api/masters/items/export          Excel (.xlsx) of all pages of the filters     masters.item.export
  *   GET   /api/masters/items/:id             one item                                     masters.item.view
  *   POST  /api/masters/items                 create                                       masters.item.create
  *   PATCH /api/masters/items/:id             update (full input)                          masters.item.edit
@@ -26,7 +26,7 @@ import {
   optionsResponseSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { ItemRow } from './item.repo.js';
@@ -44,16 +44,16 @@ import {
 
 const BASE = `${API_BASE_PATH}/masters/items`;
 
-const CSV_COLUMNS: readonly CsvColumn<ItemRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<ItemRow>[] = [
   { header: 'Code', value: (row) => row.code },
   { header: 'Name', value: (row) => row.name },
   { header: 'Item type', value: (row) => itemTypeLabel(row.itemType) },
   { header: 'Unit', value: (row) => row.uom.code },
   { header: 'HSN code', value: (row) => row.hsnCode },
-  { header: 'GST rate', value: (row) => Number(row.gstRate) },
-  { header: 'Sale price', value: (row) => row.salePrice },
-  { header: 'Purchase price', value: (row) => row.purchasePrice },
-  { header: 'Reorder level', value: (row) => row.reorderLevel },
+  { header: 'GST rate', value: (row) => Number(row.gstRate), numeric: true },
+  { header: 'Sale price', value: (row) => row.salePrice, numeric: true },
+  { header: 'Purchase price', value: (row) => row.purchasePrice, numeric: true },
+  { header: 'Reorder level', value: (row) => row.reorderLevel, numeric: true },
   { header: 'Description', value: (row) => row.description },
   { header: 'Status', value: (row) => (row.isActive ? 'Active' : 'Inactive') },
 ];
@@ -99,7 +99,7 @@ export const itemRoutes: FastifyPluginCallback = (app, _options, done) => {
     },
     async (request, reply) => {
       const rows = await exportItems(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('items'), toCsv(CSV_COLUMNS, rows));
+      return sendXlsx(reply, xlsxFileName('items'), await toXlsx(EXPORT_COLUMNS, rows, 'Items'));
     },
   );
 

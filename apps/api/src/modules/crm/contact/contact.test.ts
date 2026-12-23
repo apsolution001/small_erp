@@ -2,7 +2,7 @@
  * CRM → Contact persons: CRUD, the owner (customer, supplier or lead; inactive / converted / other
  * company / unknown refused when newly chosen, kept when unchanged), the one-primary-per-owner rule
  * (clearing, moving, deactivating; never for a lead), list search / sort / status / owner filters,
- * options, CSV export, isolation and permissions.
+ * options, Excel export, isolation and permissions.
  */
 import {
   contactListResponseSchema,
@@ -24,6 +24,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { Browser } from '../../../core/auth/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import {
   signInWithRole,
@@ -737,26 +738,42 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contact persons (needs the test
       });
     });
 
-    it('exports every page of the filters as CSV (formula cells escaped), audited', async () => {
+    it('exports every page of the filters as Excel (formula-looking text kept as text), audited', async () => {
       const response = await lister.browser.get(`${BASE}/export?sort=owner&dir=desc`);
       expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toMatch(/text\/csv/);
-      expect(response.headers['content-disposition']).toMatch(/attachment; filename="contacts-/);
-      const lines = response.body
-        .replace(/^\uFEFF/, '')
-        .trim()
-        .split('\r\n');
-      expect(lines[0]).toBe(
-        'Name,Designation,Belongs to,Owner code,Owner,Mobile,Email,Primary,Status',
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(
+        /attachment; filename="contacts-\d{4}-\d{2}-\d{2}\.xlsx"/,
       );
-      expect(lines).toHaveLength(1 + 13);
-      expect(lines[1]).toBe(
-        "Anita Shah,'=Boss,Customer,SOUTH,Southern Steel,9123456780,anita@south.in,Yes,Active",
-      );
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual([
+        'Name',
+        'Designation',
+        'Belongs to',
+        'Owner code',
+        'Owner',
+        'Mobile',
+        'Email',
+        'Primary',
+        'Status',
+      ]);
+      expect(rows).toHaveLength(1 + 13);
+      // '=Boss' is stored as a plain text cell, never a formula, so no `'` prefix is needed.
+      expect(rows[1]).toEqual([
+        'Anita Shah',
+        '=Boss',
+        'Customer',
+        'SOUTH',
+        'Southern Steel',
+        '9123456780',
+        'anita@south.in',
+        'Yes',
+        'Active',
+      ]);
       const filtered = await lister.browser.get(
         `${BASE}/export?ownerType=CUSTOMER&ownerId=${south}`,
       );
-      expect(filtered.body.trim().split('\r\n')).toHaveLength(2);
+      expect(await readXlsxRows(filtered.rawPayload)).toHaveLength(2);
 
       const audits = await tdb.db
         .select()
@@ -897,8 +914,8 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contact persons (needs the test
       expect(byId.total).toBe(0);
       const everyone = await list(b, 'status=all&pageSize=200');
       expect(everyone.items.map((c) => c.name)).not.toContain('Secret Person');
-      const csv = await b.browser.get(`${BASE}/export?status=all`);
-      expect(csv.body).not.toContain('Secret Person');
+      const exported = await b.browser.get(`${BASE}/export?status=all`);
+      expect((await readXlsxRows(exported.rawPayload)).flat()).not.toContain('Secret Person');
       // Unchanged in A.
       expect((await get(admin, a.id)).name).toBe('Secret Person');
     });

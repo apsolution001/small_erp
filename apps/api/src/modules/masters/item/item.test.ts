@@ -2,7 +2,7 @@
  * Item master (copied from the UOM reference test): CRUD with the unit embedded, duplicate code
  * (any case), the unit rules (active, same company, saved inactive unit may stay), the reorder
  * level's decimals vs. the unit, list filters (itemType / status / search / sort / paging),
- * options, CSV export, next code, cross-company isolation and permissions.
+ * options, Excel export, next code, cross-company isolation and permissions.
  */
 import {
   apiErrorBodySchema,
@@ -27,6 +27,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { Browser } from '../../../core/auth/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import {
   signInWithRole,
@@ -37,8 +38,6 @@ import { decimalsMessage, toScale, usedDecimals } from './item.service.js';
 
 const BASE = '/api/masters/items';
 const UOMS = '/api/masters/uoms';
-/** The byte-order mark the CSV export starts with. */
-const BOM = new RegExp(`^${String.fromCharCode(0xfeff)}`);
 
 function errorOf(response: LightMyRequestResponse) {
   return apiErrorBodySchema.parse(response.json()).error;
@@ -511,21 +510,45 @@ describe.skipIf(testDatabaseUrl() === null)('Item master (needs the test databas
       });
     });
 
-    it('exports every page of the current filters as CSV, audited', async () => {
+    it('exports every page of the current filters as Excel, audited', async () => {
       const response = await lister.browser.get(`${BASE}/export?q=I0&sort=code`);
       expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toMatch(/text\/csv/);
-      expect(response.headers['content-disposition']).toMatch(/attachment; filename="items-/);
-      const lines = response.body.replace(BOM, '').trim().split('\r\n');
-      expect(lines[0]).toBe(
-        'Code,Name,Item type,Unit,HSN code,GST rate,Sale price,Purchase price,Reorder level,Description,Status',
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(
+        /attachment; filename="items-\d{4}-\d{2}-\d{2}\.xlsx"/,
       );
-      expect(lines).toHaveLength(1 + OPTIONS_LIMIT + 5);
-      expect(lines[1]).toBe('I001,Raw 1,Raw material,NOS,,18,0.00,0.00,0.000,,Active');
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual([
+        'Code',
+        'Name',
+        'Item type',
+        'Unit',
+        'HSN code',
+        'GST rate',
+        'Sale price',
+        'Purchase price',
+        'Reorder level',
+        'Description',
+        'Status',
+      ]);
+      expect(rows).toHaveLength(1 + OPTIONS_LIMIT + 5);
+      // GST rate, prices and reorder level are number cells ('0.00' reads back as 0).
+      expect(rows[1]).toEqual([
+        'I001',
+        'Raw 1',
+        'Raw material',
+        'NOS',
+        '',
+        '18',
+        '0',
+        '0',
+        '0',
+        '',
+        'Active',
+      ]);
 
       const scrap = await lister.browser.get(`${BASE}/export?itemType=SCRAP`);
-      const scrapLines = scrap.body.replace(BOM, '').trim().split('\r\n');
-      expect(scrapLines).toHaveLength(1 + SCRAP_COUNT);
+      expect(await readXlsxRows(scrap.rawPayload)).toHaveLength(1 + SCRAP_COUNT);
 
       const audits = await tdb.db
         .select()
@@ -585,8 +608,8 @@ describe.skipIf(testDatabaseUrl() === null)('Item master (needs the test databas
       expect(options.items.map((o) => o.id)).not.toContain(a.id);
       const list = itemListResponseSchema.parse((await b.browser.get(`${BASE}?status=all`)).json());
       expect(list.total).toBe(0);
-      const csv = await b.browser.get(`${BASE}/export?status=all`);
-      expect(csv.body.replace(BOM, '').trim().split('\r\n')).toHaveLength(1);
+      const exported = await b.browser.get(`${BASE}/export?status=all`);
+      expect(await readXlsxRows(exported.rawPayload)).toHaveLength(1);
       const [row] = await tdb.db.select().from(items).where(eq(items.id, a.id));
       expect(row?.name).toBe('Item SECRET');
     });

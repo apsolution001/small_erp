@@ -3,7 +3,7 @@
  *
  *   GET /api/inventory/low-stock          items below their reorder level, paged  .view
  *   GET /api/inventory/low-stock/count    how many (menu badge)                    .view
- *   GET /api/inventory/low-stock/export   CSV of all rows of the search            .export
+ *   GET /api/inventory/low-stock/export   Excel (.xlsx) of all rows of the search   .export
  */
 import {
   API_BASE_PATH,
@@ -12,7 +12,7 @@ import {
   lowStockResponseSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { LowStockRow } from './low-stock.repo.js';
@@ -20,13 +20,13 @@ import { exportLowStock, lowStockCount, lowStockPage } from './low-stock.service
 
 const BASE = `${API_BASE_PATH}/inventory/low-stock`;
 
-const CSV_COLUMNS: readonly CsvColumn<LowStockRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<LowStockRow>[] = [
   { header: 'Item code', value: (row) => row.itemCode },
   { header: 'Item name', value: (row) => row.itemName },
   { header: 'Unit', value: (row) => row.uomCode },
-  { header: 'Total stock', value: (row) => row.totalQty },
-  { header: 'Reorder level', value: (row) => row.reorderLevel },
-  { header: 'Shortage', value: (row) => row.shortage },
+  { header: 'Total stock', value: (row) => row.totalQty, numeric: true },
+  { header: 'Reorder level', value: (row) => row.reorderLevel, numeric: true },
+  { header: 'Shortage', value: (row) => row.shortage, numeric: true },
 ];
 
 export const lowStockRoutes: FastifyPluginCallback = (app, _options, done) => {
@@ -59,7 +59,11 @@ export const lowStockRoutes: FastifyPluginCallback = (app, _options, done) => {
     },
     async (request, reply) => {
       const rows = await exportLowStock(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('low-stock'), toCsv(CSV_COLUMNS, rows));
+      return sendXlsx(
+        reply,
+        xlsxFileName('low-stock'),
+        await toXlsx(EXPORT_COLUMNS, rows, 'Low stock'),
+      );
     },
   );
 

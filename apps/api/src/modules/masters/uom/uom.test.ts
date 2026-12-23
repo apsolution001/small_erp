@@ -1,7 +1,7 @@
 /**
  * UOM master — the reference test every master copies: CRUD, duplicate code (any case) as a field
  * error, active / inactive, list paging / search / sort / status, options `include` / `truncated`,
- * CSV export (audited), cross-company isolation and permission denials.
+ * Excel export (audited), cross-company isolation and permission denials.
  */
 import {
   apiErrorBodySchema,
@@ -22,6 +22,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { Browser } from '../../../core/auth/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { nextCode } from '../../../core/masters/next-code.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
 import { buildTestApp } from '../../../core/testing.js';
@@ -232,17 +233,16 @@ describe.skipIf(testDatabaseUrl() === null)('UOM master (needs the test database
       });
     });
 
-    it('exports every page of the current filters as CSV, audited', async () => {
+    it('exports every page of the current filters as Excel, audited', async () => {
       const response = await lister.browser.get(`${BASE}/export?q=U0&sort=code`);
       expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toMatch(/text\/csv/);
-      expect(response.headers['content-disposition']).toMatch(/attachment; filename="units-/);
-      const lines = response.body
-        .replace(/^\uFEFF/, '')
-        .trim()
-        .split('\r\n');
-      expect(lines[0]).toBe('Code,Name,Decimals,Status');
-      expect(lines).toHaveLength(1 + OPTIONS_LIMIT + 5);
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(
+        /attachment; filename="units-\d{4}-\d{2}-\d{2}\.xlsx"/,
+      );
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual(['Code', 'Name', 'Decimals', 'Status']);
+      expect(rows).toHaveLength(1 + OPTIONS_LIMIT + 5);
       const [audit] = await tdb.db
         .select()
         .from(auditLog)

@@ -12,6 +12,7 @@ import {
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { balanceDrift } from '../../../core/stock/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { auditLog, stockBalances, stockLedger } from '../../../db/schema/index.js';
@@ -340,10 +341,16 @@ describe.skipIf(testDatabaseUrl() === null)('stock adjustment (needs the test da
       expect(page.items.map((row) => row.id)).toEqual([expired.id]);
       expect(page.items[0]).toMatchObject({ reason: 'EXPIRED', warehouse: { id: kit.yard } });
 
-      const csv = await admin.browser.get(`${BASE}/export?reason=EXPIRED`);
-      expect(csv.statusCode).toBe(200);
-      expect(csv.body).toContain('Expired');
-      expect(csv.body).toContain(expired.number ?? 'missing');
+      const exported = await admin.browser.get(`${BASE}/export?reason=EXPIRED`);
+      expect(exported.statusCode).toBe(200);
+      expect(exported.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(exported.headers['content-disposition']).toMatch(
+        /attachment; filename="stock-adjustments-\d{4}-\d{2}-\d{2}\.xlsx"/,
+      );
+      const rows = await readXlsxRows(exported.rawPayload);
+      expect(rows[0]).toEqual(['Number', 'Date', 'Warehouse', 'Reason', 'Status', 'Notes']);
+      const expiredRow = rows.find((row) => row[0] === expired.number);
+      expect(expiredRow?.[3]).toBe('Expired');
       const exports = await tdb.db
         .select()
         .from(auditLog)

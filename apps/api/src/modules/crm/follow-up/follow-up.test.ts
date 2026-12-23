@@ -1,7 +1,7 @@
 /**
  * CRM Follow-ups: CRUD, exactly one of lead / customer, the references (other company /
  * inactive / unknown → field errors; converted lead allowed; saved inactive kept), the DONE →
- * `completed_at` rule, list filters incl. the India-time due-date range, search, sort, CSV export,
+ * `completed_at` rule, list filters incl. the India-time due-date range, search, sort, Excel export,
  * isolation and permissions.
  */
 import {
@@ -21,6 +21,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { Browser } from '../../../core/auth/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import {
   signInWithRole,
@@ -350,19 +351,44 @@ describe.skipIf(testDatabaseUrl() === null)('CRM follow-ups (needs the test data
       expect((await list('?q=%25%25')).total).toBe(0);
     });
 
-    it('exports every row of the current filters as CSV, audited', async () => {
-      const csv = await owner.browser.get(`${BASE}/export?customerId=${customer}`);
-      expect(csv.statusCode).toBe(200);
-      expect(csv.headers['content-type']).toContain('text/csv');
-      const lines = csv.body.replace('﻿', '').trim().split('\r\n');
-      expect(lines[0]).toBe(
-        'Due at,Type,For,Lead / customer,Assigned to,Status,Notes,Outcome,Completed at',
+    it('exports every row of the current filters as Excel, audited', async () => {
+      const response = await owner.browser.get(`${BASE}/export?customerId=${customer}`);
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(
+        /attachment; filename="activities-\d{4}-\d{2}-\d{2}\.xlsx"/,
       );
-      expect(lines).toHaveLength(3);
-      expect(lines[1]).toMatch(
-        /^2026-12-10T18:45:00\.000Z,Visit,Customer,LIST-C Customer LIST-C,Ravi Follow,Done,,Met the purchase head,\d{4}-/,
-      );
-      expect(lines[2]).toContain('Meeting,Customer,LIST-C Customer LIST-C,Test Admin,Cancelled');
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual([
+        'Due at',
+        'Type',
+        'For',
+        'Lead / customer',
+        'Assigned to',
+        'Status',
+        'Notes',
+        'Outcome',
+        'Completed at',
+      ]);
+      expect(rows).toHaveLength(3);
+      expect(rows[1]?.slice(0, 8)).toEqual([
+        '2026-12-10T18:45:00.000Z',
+        'Visit',
+        'Customer',
+        'LIST-C Customer LIST-C',
+        'Ravi Follow',
+        'Done',
+        '',
+        'Met the purchase head',
+      ]);
+      expect(rows[1]?.[8]).toMatch(/^\d{4}-/);
+      expect(rows[2]?.slice(1, 6)).toEqual([
+        'Meeting',
+        'Customer',
+        'LIST-C Customer LIST-C',
+        'Test Admin',
+        'Cancelled',
+      ]);
       const [audit] = await tdb.db
         .select()
         .from(auditLog)
@@ -390,7 +416,9 @@ describe.skipIf(testDatabaseUrl() === null)('CRM follow-ups (needs the test data
       expect(changed.statusCode).toBe(404);
       expect((await b.browser.get(BASE)).json()).toMatchObject({ total: 0 });
       expect((await b.browser.get(`${BASE}?leadId=${leadId}`)).json()).toMatchObject({ total: 0 });
-      expect((await b.browser.get(`${BASE}/export`)).body).not.toContain('SecretNote');
+      const exported = await readXlsxRows((await b.browser.get(`${BASE}/export`)).rawPayload);
+      expect(exported).toHaveLength(1);
+      expect(exported.flat().join('\n')).not.toContain('SecretNote');
     });
 
     it('a company_id in the body is ignored', async () => {

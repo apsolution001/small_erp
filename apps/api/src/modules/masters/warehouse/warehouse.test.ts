@@ -1,7 +1,7 @@
 /**
  * Warehouse master (copy of the UOM reference test): CRUD, duplicate code (any case) as a field
  * error, optional address, next-code suggestion, active / inactive, list paging / search / sort /
- * status, options (`include`, `truncated`, the single-warehouse case), CSV export (audited),
+ * status, options (`include`, `truncated`, the single-warehouse case), Excel export (audited),
  * cross-company isolation and permission denials.
  */
 import {
@@ -24,6 +24,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { Browser } from '../../../core/auth/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import {
   signInWithRole,
@@ -35,14 +36,6 @@ const BASE = '/api/masters/warehouses';
 
 function errorOf(response: LightMyRequestResponse) {
   return apiErrorBodySchema.parse(response.json()).error;
-}
-
-const UTF8_BOM = 0xfeff;
-
-/** CSV body lines, after checking and removing the UTF-8 byte-order mark Excel needs. */
-function csvLines(body: string): string[] {
-  expect(body.charCodeAt(0)).toBe(UTF8_BOM);
-  return body.slice(1).trim().split('\r\n');
 }
 
 describe.skipIf(testDatabaseUrl() === null)('Warehouse master (needs the test database)', () => {
@@ -343,15 +336,17 @@ describe.skipIf(testDatabaseUrl() === null)('Warehouse master (needs the test da
       });
     });
 
-    it('exports every page of the current filters as CSV, audited', async () => {
+    it('exports every page of the current filters as Excel, audited', async () => {
       const response = await lister.browser.get(`${BASE}/export?q=W0&sort=code`);
       expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toMatch(/text\/csv/);
-      expect(response.headers['content-disposition']).toMatch(/attachment; filename="warehouses-/);
-      const lines = csvLines(response.body);
-      expect(lines[0]).toBe('Code,Name,Address,Uses bins,Status');
-      expect(lines[1]).toBe('W001,Store 1,,No,Active');
-      expect(lines).toHaveLength(1 + OPTIONS_LIMIT + 5);
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(
+        /attachment; filename="warehouses-\d{4}-\d{2}-\d{2}\.xlsx"/,
+      );
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual(['Code', 'Name', 'Address', 'Uses bins', 'Status']);
+      expect(rows[1]).toEqual(['W001', 'Store 1', '', 'No', 'Active']);
+      expect(rows).toHaveLength(1 + OPTIONS_LIMIT + 5);
       const [audit] = await tdb.db
         .select()
         .from(auditLog)
@@ -364,10 +359,16 @@ describe.skipIf(testDatabaseUrl() === null)('Warehouse master (needs the test da
       expect(audit?.changes).toMatchObject({ rows: OPTIONS_LIMIT + 5, filters: { q: 'W0' } });
     });
 
-    it('quotes an address with commas and quotes', async () => {
+    it('keeps an address with commas and quotes in one cell, as typed', async () => {
       const response = await lister.browser.get(`${BASE}/export?q=FG`);
-      const lines = csvLines(response.body);
-      expect(lines[1]).toBe('FG,finished goods yard,"Gate 2, ""North"" side",No,Active');
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[1]).toEqual([
+        'FG',
+        'finished goods yard',
+        'Gate 2, "North" side',
+        'No',
+        'Active',
+      ]);
     });
   });
 
@@ -392,7 +393,10 @@ describe.skipIf(testDatabaseUrl() === null)('Warehouse master (needs the test da
         (await b.browser.get(`${BASE}?status=all`)).json(),
       );
       expect(list.total).toBe(0);
-      expect((await b.browser.get(`${BASE}/export?status=all`)).body).not.toContain('SECRET');
+      const exported = await b.browser.get(`${BASE}/export?status=all`);
+      const exportedRows = await readXlsxRows(exported.rawPayload);
+      expect(exportedRows).toHaveLength(1);
+      expect(exportedRows.flat()).not.toContain('SECRET');
       // B's next code ignores A's warehouses.
       expect(await suggested(b)).toBe('WH-0001');
       const [row] = await tdb.db.select().from(warehouses).where(eq(warehouses.id, a.id));
