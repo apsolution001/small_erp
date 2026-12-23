@@ -9,7 +9,8 @@
  *   one transaction share their time, so two would have no order). A SENT quotation may then be
  *   edited while no sales order refers to it (`quotation-editable.ts`), keeping its number, status
  *   and month;
- * - CANCEL: SENT → CANCELLED. A quotation never moves stock;
+ * - CANCEL: SENT → CANCELLED, refused while a sales order made from it is not cancelled (owner,
+ *   2026-12-23). A quotation never moves stock;
  * - customer, payment term and items must be ACTIVE records of the company when newly chosen;
  *   the ones already on the draft stay allowed (active-reference rule). The optional CRM lead
  *   (deal) must be a lead of the company (any stage) that is for the SAME customer, checked when
@@ -458,10 +459,25 @@ export function postQuotation(ctx: ServiceContext, id: string): Promise<Quotatio
   });
 }
 
+/** A quotation with a live sales order stays: that order could not be saved or posted without it. */
+async function requireNoLiveOrder(t: TenantTx, row: QuotationHeaderRow): Promise<void> {
+  const order = (await findOrdersOfQuotation(t, row.id)).find((o) => o.status !== 'CANCELLED');
+  if (!order) return;
+  const first =
+    order.number === null
+      ? 'a draft sales order. Delete that draft first.'
+      : `sales order ${order.number}. Cancel that order first.`;
+  throw new AppError(
+    'not_allowed',
+    `Quotation ${row.number ?? ''} can't be cancelled because it has ${first}`,
+  );
+}
+
 export function cancelQuotation(ctx: ServiceContext, id: string): Promise<Quotation> {
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await existing(t, id);
     requirePostedToCancel(before.status, LABEL);
+    await requireNoLiveOrder(t, before);
     await markQuotationCancelled(t, id, ctx.scope.userId);
     await audit(t, ctx, {
       action: 'sales.quotation.cancel',
