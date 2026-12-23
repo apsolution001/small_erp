@@ -3,10 +3,10 @@
  *
  *   Acme Traders (Customer CUS-0001)
  *   Ravi Patel (Contact person of Shree Steels) (inactive)
- *   Meena Shah (Lead) (converted)
+ *   Meena Shah (Lead) (closed)
  *
- * A lead has no Active switch: the API reports a converted lead as not active, so an inactive lead
- * reads "(converted)"; every other kind reads "(inactive)".
+ * A lead has no Active switch: the API reports a lead in a Won or Lost stage as not active, so an
+ * inactive lead reads "(closed)"; every other kind reads "(inactive)".
  */
 import { DUPLICATE_RECORD_TYPES, type DuplicateMatch } from '@erp/shared';
 import { contactPaths } from '@/modules/crm/contact/contact.api';
@@ -23,7 +23,7 @@ function kindText(match: DuplicateMatch): string {
 export function duplicateMatchLabel(match: DuplicateMatch): string {
   const label = `${match.name} (${kindText(match)})`;
   if (match.isActive) return label;
-  return `${label} ${match.type === 'LEAD' ? '(converted)' : '(inactive)'}`;
+  return `${label} ${match.type === 'LEAD' ? '(closed)' : '(inactive)'}`;
 }
 
 /** The match's View page. */

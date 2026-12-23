@@ -30,6 +30,12 @@ import { LeadStageActiveButton } from './LeadStageActiveButton';
 import { LeadStageNameDialog } from './LeadStageNameDialog';
 
 /** Rename, move up / down and (de)activate of one stage; Won and Lost can only be renamed. */
+/** A refused reorder answers a field error on `ids` ("the stages have changed…"): show its text. */
+function reorderMessage(error: unknown): string | null {
+  const errors = serverFormErrors(error, { fields: ['ids'] });
+  return errors.fields.ids ?? errors.form;
+}
+
 function StageActions({
   stage,
   stages,
@@ -78,9 +84,7 @@ function LeadStagesTable({ stages }: { stages: readonly LeadStage[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <FormAlert
-        message={reorder.isError ? serverFormErrors(reorder.error, { fields: [] }).form : null}
-      />
+      <FormAlert message={reorder.isError ? reorderMessage(reorder.error) : null} />
       <Table>
         <TableHeader>
           <TableRow>
