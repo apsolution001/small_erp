@@ -2,8 +2,8 @@
  * Quotation contract (owner-approved 2026-12-11). Optional first step of a sale; never moves stock.
  *
  * - Customer required (a lead is converted to a customer first); payment term prefilled from the
- *   customer; optional valid-until date; optional CRM opportunity of the same company (posting
- *   never changes the opportunity's stage).
+ *   customer; optional valid-until date; optional CRM lead (deal) of the same company (posting
+ *   never changes the lead's stage).
  * - Priced lines: rate prefilled from the item's sale price on the web (editable), discount %,
  *   GST % from the item. The API always recomputes every amount.
  * - Life cycle: DRAFT → SENT (on post: number `QUO-MMYY-NNNN`) → CANCELLED.
@@ -42,7 +42,8 @@ export const quotationInputSchema = z.object({
   validUntil: optionalDateSchema,
   /** Prefilled from the customer; changeable. */
   paymentTermId: z.uuid().nullable().prefault(null),
-  opportunityId: z.uuid().nullable().prefault(null),
+  /** The CRM lead (deal) this quotation is for; optional. */
+  leadId: z.uuid().nullable().prefault(null),
   notes: documentNotesSchema,
   lines: linesSchema(pricedLineInputSchema),
 });
@@ -60,7 +61,7 @@ export const quotationSchema = documentMetaSchema.extend({
   customer: salesCustomerRefSchema,
   validUntil: z.iso.date().nullable(),
   paymentTerm: nameRefSchema.nullable(),
-  opportunity: z.object({ id: z.uuid(), title: z.string() }).nullable(),
+  lead: z.object({ id: z.uuid(), title: z.string().nullable(), personName: z.string() }).nullable(),
   ...documentTotalsSchema.shape,
   lines: z.array(quotationLineSchema),
 });

@@ -1,5 +1,5 @@
 /**
- * CRM contracts: Leads, Contacts, Follow-ups, Opportunities (pipeline). Owner-approved field list
+ * CRM contracts: Leads (one record per deal, with the pipeline), Contacts, Activities. Field list
  * (2026-12-09), basic and easy. Fixed lists are owned by the backend: users pick, never add.
  */
 import { z } from 'zod';
@@ -16,6 +16,7 @@ import {
   contactPersonSchema,
   leadContactPersonsInputSchema,
 } from './contact-persons.js';
+import { leadStageKindSchema, leadStageRefSchema } from './lead-stages.js';
 
 const userRefSchema = z.object({ id: z.uuid(), name: z.string() });
 const customerRefSchema = z.object({ id: z.uuid(), code: z.string(), name: z.string() });
@@ -50,27 +51,27 @@ export const leadSourceSchema = z.enum(
 );
 export type LeadSource = z.infer<typeof leadSourceSchema>;
 
-export const LEAD_STATUSES = {
-  NEW: 'New',
-  CONTACTED: 'Contacted',
-  QUALIFIED: 'Qualified',
-  LOST: 'Lost',
-  CONVERTED: 'Converted',
-} as const;
-export const leadStatusSchema = z.enum(['NEW', 'CONTACTED', 'QUALIFIED', 'LOST', 'CONVERTED']);
-export type LeadStatus = z.infer<typeof leadStatusSchema>;
-/** Statuses a user may set by hand; CONVERTED is set only by "Convert to customer". */
-export const editableLeadStatusSchema = z.enum(['NEW', 'CONTACTED', 'QUALIFIED', 'LOST'], {
-  error: 'Choose a status.',
-});
-
+/**
+ * A lead is ONE deal, Odoo style (owner, 2026-12-23: leads and opportunities merged). It is for a
+ * new person (not yet a customer: "Convert to customer" creates one) OR an existing customer
+ * (repeat business). It moves through the company's own stages (`lead-stages.ts`); a lead stays
+ * editable after conversion, its customer link never changes once set. A person with two deals
+ * is two leads.
+ */
 export const leadInputSchema = z.object({
+  /** What the deal is ("500 kg MS rods"); optional. */
+  title: optionalText(150),
   personName: requiredName('Enter the person’s name.', 100),
   companyName: optionalText(150),
   mobile: optionalMobileSchema,
   email: optionalEmailSchema,
   source: leadSourceSchema,
-  status: editableLeadStatusSchema.prefault('NEW'),
+  /** null → the first active OPEN stage. */
+  stageId: z.uuid().nullable().prefault(null),
+  /** An existing customer this deal is for; null for a new person. Fixed once set. */
+  customerId: z.uuid().nullable().prefault(null),
+  expectedValue: moneySchema.prefault('0'),
+  expectedCloseDate: optionalDateSchema,
   assignedToId: z.uuid().nullable().prefault(null),
   notes: optionalText(2000),
   /** Other people of the lead (its own person is the main one); moved to the customer on convert. */
@@ -80,15 +81,21 @@ export type LeadInput = z.input<typeof leadInputSchema>;
 
 export const leadSchema = z.object({
   id: z.uuid(),
+  title: z.string().nullable(),
   personName: z.string(),
   companyName: z.string().nullable(),
   mobile: z.string().nullable(),
   email: z.string().nullable(),
   source: leadSourceSchema,
-  status: leadStatusSchema,
+  stage: leadStageRefSchema,
+  /** The customer this lead is for: chosen on the lead, or created by "Convert to customer". */
+  customer: customerRefSchema.nullable(),
+  expectedValue: z.string(),
+  expectedCloseDate: z.iso.date().nullable(),
   assignedTo: userRefSchema.nullable(),
   notes: z.string().nullable(),
-  convertedCustomer: customerRefSchema.nullable(),
+  /** When the lead last entered a WON or LOST stage; null while open. */
+  closedAt: z.iso.datetime({ offset: true }).nullable(),
   ...timestamps,
 });
 export type Lead = z.infer<typeof leadSchema>;
@@ -102,20 +109,29 @@ export type LeadDetail = z.infer<typeof leadDetailSchema>;
 export const leadListQuerySchema = pageQuerySchema([
   'personName',
   'companyName',
-  'status',
+  'stage',
+  'expectedValue',
+  'expectedCloseDate',
   'createdAt',
 ]).extend({
-  status: leadStatusSchema.optional(),
+  stageId: z.uuid().optional(),
+  /** OPEN = still being worked on (the board's columns), WON / LOST = closed. */
+  stageKind: leadStageKindSchema.optional(),
   source: leadSourceSchema.optional(),
   assignedToId: z.uuid().optional(),
+  customerId: z.uuid().optional(),
 });
 export const leadListResponseSchema = listResponseSchema(leadSchema);
 
+/** `PATCH /api/crm/leads/:id/stage`: move a card on the pipeline board (an active stage). */
+export const leadStageMoveInputSchema = z.object({ stageId: z.uuid('Choose a stage.') });
+
 /**
  * `POST /api/crm/leads/:id/convert`: creates the customer from the form (prefilled from the lead
- * on screen) and marks the lead CONVERTED, in one transaction. A lead converts only once.
- * `contactPersons` is prefilled on screen with the lead's own person (primary, new line) plus the
- * lead's other people (lines WITH their ids): those are MOVED to the new customer, not copied.
+ * on screen) and links it to the lead, in one transaction. Only a lead with no customer converts;
+ * its stage does not change. `contactPersons` is prefilled on screen with the lead's own person
+ * (primary, new line) plus the lead's other people (lines WITH their ids): those are MOVED to the
+ * new customer, not copied.
  */
 export const convertLeadInputSchema = customerInputSchema;
 export const convertLeadResponseSchema = z.object({
@@ -240,59 +256,3 @@ export const followUpListQuerySchema = pageQuerySchema(['dueAt', 'type', 'status
   dueTo: z.iso.date().optional(),
 });
 export const followUpListResponseSchema = listResponseSchema(followUpSchema);
-
-// ---------- opportunities (pipeline) ----------
-
-export const OPPORTUNITY_STAGES = {
-  NEW: 'New',
-  PROPOSAL: 'Proposal',
-  NEGOTIATION: 'Negotiation',
-  WON: 'Won',
-  LOST: 'Lost',
-} as const;
-export const opportunityStageSchema = z.enum(['NEW', 'PROPOSAL', 'NEGOTIATION', 'WON', 'LOST'], {
-  error: 'Choose a stage.',
-});
-export type OpportunityStage = z.infer<typeof opportunityStageSchema>;
-
-export const opportunityInputSchema = z
-  .object({
-    title: requiredName('Enter a title.'),
-    ...leadOrCustomer,
-    stage: opportunityStageSchema.prefault('NEW'),
-    expectedValue: moneySchema.prefault('0'),
-    expectedCloseDate: optionalDateSchema,
-    ownerId: z.uuid('Choose the owner.'),
-    notes: optionalText(2000),
-  })
-  .refine(exactlyOneParty, { path: ['leadId'], error: PARTY_MESSAGE });
-export type OpportunityInput = z.input<typeof opportunityInputSchema>;
-
-export const opportunitySchema = z.object({
-  id: z.uuid(),
-  title: z.string(),
-  lead: leadRefSchema.nullable(),
-  customer: customerRefSchema.nullable(),
-  stage: opportunityStageSchema,
-  expectedValue: z.string(),
-  expectedCloseDate: z.iso.date().nullable(),
-  owner: userRefSchema,
-  notes: z.string().nullable(),
-  closedAt: z.iso.datetime({ offset: true }).nullable(),
-  ...timestamps,
-});
-export type Opportunity = z.infer<typeof opportunitySchema>;
-
-export const opportunityListQuerySchema = pageQuerySchema([
-  'title',
-  'stage',
-  'expectedValue',
-  'expectedCloseDate',
-]).extend({
-  stage: opportunityStageSchema.optional(),
-  ownerId: z.uuid().optional(),
-});
-export const opportunityListResponseSchema = listResponseSchema(opportunitySchema);
-
-/** `PATCH /api/crm/opportunities/:id/stage`: move a card on the pipeline board. */
-export const opportunityStageInputSchema = z.object({ stage: opportunityStageSchema });

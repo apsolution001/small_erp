@@ -121,7 +121,7 @@ describe('defaultPreset', () => {
           'sales.deliveryChallan',
           'sales.quotation',
           'crm.followUp',
-          'crm.opportunity',
+          'crm.lead',
         ),
       ),
     ).toBe('sales');

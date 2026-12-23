@@ -85,11 +85,6 @@ export const SCREENS = {
     label: 'Activities',
     actions: ['view', 'create', 'edit', 'export'],
   },
-  'crm.opportunity': {
-    group: 'crm',
-    label: 'Opportunities',
-    actions: ['view', 'create', 'edit', 'export'],
-  },
   'sales.quotation': { group: 'sales', label: 'Quotations', actions: DOCUMENT_ACTIONS },
   'sales.order': { group: 'sales', label: 'Sales orders', actions: DOCUMENT_ACTIONS },
   'sales.deliveryChallan': {
