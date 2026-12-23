@@ -57,7 +57,8 @@ const BASE = `${API_BASE_PATH}/production/daily-production`;
 
 /** `FG-01 Bracket 120 NOS; FG-02 Plate 4.5 KG` */
 function finishedGoodsText(row: ProductionListRow): string {
-  return row.finishedGoods
+  return row.lines
+    .filter((line) => line.kind === 'FG')
     .map(
       (line) =>
         `${line.itemCode} ${line.itemName} ${milliToDisplay(numericToMilli(line.qty))} ${line.uomCode}`,
@@ -65,13 +66,21 @@ function finishedGoodsText(row: ProductionListRow): string {
     .join('; ');
 }
 
+/** `WH-0001 Main; WH-0002 Yard`: the warehouses of one section, each once. */
+function warehousesText(row: ProductionListRow, kind: 'FG' | 'RM'): string {
+  const lines = row.lines.filter((line) => line.kind === kind);
+  return [...new Set(lines.map((line) => `${line.warehouseCode} ${line.warehouseName}`))].join(
+    '; ',
+  );
+}
+
 const EXPORT_COLUMNS: readonly XlsxColumn<ProductionListRow>[] = [
   { header: 'Number', value: (row) => row.number },
   { header: 'Date', value: (row) => row.documentDate },
   { header: 'Shift', value: (row) => row.shiftName },
   { header: 'Finished goods', value: finishedGoodsText },
-  { header: 'FG warehouse', value: (row) => `${row.fgWarehouseCode} ${row.fgWarehouseName}` },
-  { header: 'RM warehouse', value: (row) => `${row.rmWarehouseCode} ${row.rmWarehouseName}` },
+  { header: 'FG warehouse', value: (row) => warehousesText(row, 'FG') },
+  { header: 'RM warehouse', value: (row) => warehousesText(row, 'RM') },
   { header: 'Status', value: (row) => DOCUMENT_STATUSES[row.status] },
   { header: 'Remarks', value: (row) => row.notes },
 ];

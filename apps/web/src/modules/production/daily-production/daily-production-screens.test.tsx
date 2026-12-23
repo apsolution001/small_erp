@@ -64,13 +64,12 @@ const POSTED: DailyProduction = {
   postedAt: '2026-12-05T11:00:00.000Z',
   cancelledAt: null,
   status: 'POSTED',
-  rmWarehouse: FLOOR,
-  fgWarehouse: MAIN,
   fgLines: [
     {
       id: '8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e',
       lineNo: 1,
       item: BRACKET,
+      warehouse: MAIN,
       bin: null,
       qty: '120.000',
     },
@@ -80,6 +79,7 @@ const POSTED: DailyProduction = {
       id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f',
       lineNo: 1,
       item: STEEL,
+      warehouse: FLOOR,
       bin: null,
       qty: '45.500',
     },
@@ -89,6 +89,7 @@ const POSTED: DailyProduction = {
       id: '0d1e2f3a-4b5c-4d6e-9f7a-8b9c0d1e2f3a',
       lineNo: 1,
       item: OFFCUT,
+      warehouse: MAIN,
       bin: null,
       qty: '1.250',
     },
@@ -104,7 +105,7 @@ const DRAFT: DailyProduction = {
 
 const ROW: DailyProductionRow = {
   ...POSTED,
-  finishedGoods: [{ item: BRACKET, qty: '120.000' }],
+  finishedGoods: [{ item: BRACKET, warehouse: MAIN, qty: '120.000' }],
 };
 
 const withRecord = (entry: DailyProduction) => (client: QueryClient) => {
@@ -199,7 +200,7 @@ describe('Daily production view page', () => {
     { path: '/production/daily-production/:id', element: <DailyProductionViewPage /> },
   ];
 
-  it('shows the three sections in their units, both warehouses, Copy to New and Cancel', () => {
+  it('shows the three sections in their units, the warehouse of each line, Copy to New and Cancel', () => {
     const html = renderPage(
       `/production/daily-production/${POSTED.id}`,
       testSession(PERMISSIONS),
@@ -214,8 +215,8 @@ describe('Daily production view page', () => {
       '120 NOS',
       '45.500 KG',
       '1.250 KG',
-      'Out of Shop floor',
-      'Into Main store',
+      'Shop floor',
+      'Main store',
       'Night',
       'Line 2',
       'Copy to New',
@@ -241,7 +242,7 @@ describe('Daily production view page', () => {
 });
 
 describe('Daily production form page', () => {
-  it('with one warehouse, opens with both warehouses set and read-only, one FG and one RM line', () => {
+  it('with one warehouse, opens one FG and one RM line in it, read-only', () => {
     const html = renderPage(
       '/production/daily-production/new',
       testSession([], true),
@@ -252,9 +253,9 @@ describe('Daily production form page', () => {
     for (const id of [
       'documentDate',
       'shiftId',
-      'rmWarehouseId',
-      'fgWarehouseId',
       'notes',
+      'fgLines[0].warehouseId',
+      'rmLines[0].warehouseId',
       'fgLines[0].itemId',
       'fgLines[0].qty',
       'rmLines[0].itemId',
@@ -264,19 +265,21 @@ describe('Daily production form page', () => {
     }
     expect(html).not.toContain('id="scrapLines[0].itemId"');
     expect(html).toContain('MAIN — Main store');
-    expect(html).toMatch(/id="rmWarehouseId"[^>]*disabled/);
-    expect(html).toMatch(/id="fgWarehouseId"[^>]*disabled/);
+    expect(html).toMatch(/id="rmLines\[0\]\.warehouseId"[^>]*disabled/);
+    expect(html).toMatch(/id="fgLines\[0\]\.warehouseId"[^>]*disabled/);
     expect(html).toContain('Remarks');
+    // Save as template is beside Save draft and Cancel.
+    expect(html.indexOf('Save as template')).toBeGreaterThan(html.indexOf('Save draft'));
   });
 
-  it('with several warehouses, the user picks both', () => {
+  it('with several warehouses, the user picks one on each line', () => {
     const html = renderPage(
       '/production/daily-production/new',
       testSession([], true),
       [{ path: '/production/daily-production/new', element: <DailyProductionCreatePage /> }],
       withTwoWarehouses,
     );
-    expect(html).not.toMatch(/id="rmWarehouseId"[^>]*disabled/);
+    expect(html).not.toMatch(/id="rmLines\[0\]\.warehouseId"[^>]*disabled/);
     expect(html).toContain('Choose a warehouse');
   });
 
@@ -334,26 +337,22 @@ describe('daily production form values', () => {
     expect(emptyDailyProductionValues('2026-12-11', MAIN.id)).toEqual({
       documentDate: '2026-12-11',
       shiftId: '',
-      rmWarehouseId: MAIN.id,
-      fgWarehouseId: MAIN.id,
       notes: '',
-      fgLines: [{ itemId: '', binId: '', qty: '' }],
-      rmLines: [{ itemId: '', binId: '', qty: '' }],
+      fgLines: [{ itemId: '', warehouseId: MAIN.id, binId: '', qty: '' }],
+      rmLines: [{ itemId: '', warehouseId: MAIN.id, binId: '', qty: '' }],
       scrapLines: [],
     });
-    expect(emptyDailyProductionValues('2026-12-11', null).rmWarehouseId).toBe('');
+    expect(emptyDailyProductionValues('2026-12-11', null).rmLines[0]?.warehouseId).toBe('');
   });
 
-  it('Copy to New keeps items and both warehouses, clears quantities, shift and remarks, dates today', () => {
+  it('Copy to New keeps items and their warehouses, clears quantities, shift and remarks, dates today', () => {
     expect(copyToNewValues(POSTED, '2026-12-11')).toEqual({
       documentDate: '2026-12-11',
       shiftId: '',
-      rmWarehouseId: FLOOR.id,
-      fgWarehouseId: MAIN.id,
       notes: '',
-      fgLines: [{ itemId: BRACKET.id, binId: '', qty: '' }],
-      rmLines: [{ itemId: STEEL.id, binId: '', qty: '' }],
-      scrapLines: [{ itemId: OFFCUT.id, binId: '', qty: '' }],
+      fgLines: [{ itemId: BRACKET.id, warehouseId: MAIN.id, binId: '', qty: '' }],
+      rmLines: [{ itemId: STEEL.id, warehouseId: FLOOR.id, binId: '', qty: '' }],
+      scrapLines: [{ itemId: OFFCUT.id, warehouseId: MAIN.id, binId: '', qty: '' }],
     });
     // The source is never changed.
     expect(POSTED.fgLines[0]?.qty).toBe('120.000');
@@ -363,12 +362,10 @@ describe('daily production form values', () => {
     expect(toDailyProductionInput(toDailyProductionFormValues(DRAFT))).toEqual({
       documentDate: '2026-12-05',
       shiftId: '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b',
-      rmWarehouseId: FLOOR.id,
-      fgWarehouseId: MAIN.id,
       notes: 'Line 2',
-      fgLines: [{ itemId: BRACKET.id, binId: null, qty: '120.000' }],
-      rmLines: [{ itemId: STEEL.id, binId: null, qty: '45.500' }],
-      scrapLines: [{ itemId: OFFCUT.id, binId: null, qty: '1.250' }],
+      fgLines: [{ itemId: BRACKET.id, warehouseId: MAIN.id, binId: null, qty: '120.000' }],
+      rmLines: [{ itemId: STEEL.id, warehouseId: FLOOR.id, binId: null, qty: '45.500' }],
+      scrapLines: [{ itemId: OFFCUT.id, warehouseId: MAIN.id, binId: null, qty: '1.250' }],
     });
   });
 });
@@ -389,7 +386,7 @@ describe('daily production server errors', () => {
         { path: 'fgLines.0.itemId', message: 'Choose a finished good item.' },
         { path: 'rmLines.1.qty', message: 'KG allows at most 3 decimals.' },
         { path: 'scrapLines', message: 'Use at most 200 lines.' },
-        { path: 'rmWarehouseId', message: 'Choose the raw material warehouse.' },
+        { path: 'rmLines.0.warehouseId', message: 'Choose a warehouse.' },
       ]),
       counts,
     );
@@ -398,7 +395,7 @@ describe('daily production server errors', () => {
         'fgLines[0].itemId': 'Choose a finished good item.',
         'rmLines[1].qty': 'KG allows at most 3 decimals.',
         scrapLines: 'Use at most 200 lines.',
-        rmWarehouseId: 'Choose the raw material warehouse.',
+        'rmLines[0].warehouseId': 'Choose a warehouse.',
       },
       form: null,
     });

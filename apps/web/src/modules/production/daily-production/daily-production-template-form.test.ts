@@ -8,31 +8,36 @@ import {
 } from './daily-production-form';
 
 const item = (id: string) => ({ id, code: id, name: id, uomCode: 'KG', uomDecimals: 3 });
+const line = (id: string, warehouse: ProductionTemplate['fgLines'][number]['warehouse']) => ({
+  item: item(id),
+  warehouse,
+});
+const MAIN = { id: 'w1', code: 'WH-0001', name: 'Main' };
 const TEMPLATE: ProductionTemplate = {
   id: 't1',
   name: 'Bracket daily',
-  rmWarehouse: { id: 'w1', code: 'WH-0001', name: 'Main' },
-  fgWarehouse: null,
-  fgLines: [item('fg1')],
-  rmLines: [item('rm1'), item('rm2')],
+  fgLines: [line('fg1', null)],
+  rmLines: [line('rm1', MAIN), line('rm2', null)],
   scrapLines: [],
 };
 
 describe('production templates in the form', () => {
-  it('stores each chosen item once, without empty rows, quantities or an empty warehouse', () => {
-    const line = (itemId: string) => ({ itemId, qty: '5', binId: 'b1' });
+  it('stores each chosen item with its warehouse, without empty rows or quantities', () => {
+    const row = (itemId: string, warehouseId: string) => ({
+      itemId,
+      warehouseId,
+      qty: '5',
+      binId: 'b1',
+    });
     const values = {
       ...emptyDailyProductionValues('2026-12-23', null),
-      fgWarehouseId: 'w2',
-      fgLines: [line('fg1'), line('fg1')],
-      rmLines: [line('rm1'), line('')],
+      fgLines: [row('fg1', 'w2')],
+      rmLines: [row('rm1', ''), row('', 'w1')],
     };
     expect(toTemplateInput('Bracket daily', values)).toEqual({
       name: 'Bracket daily',
-      rmWarehouseId: null,
-      fgWarehouseId: 'w2',
-      fgLines: ['fg1'],
-      rmLines: ['rm1'],
+      fgLines: [{ itemId: 'fg1', warehouseId: 'w2' }],
+      rmLines: [{ itemId: 'rm1', warehouseId: null }],
       scrapLines: [],
     });
   });
@@ -40,11 +45,10 @@ describe('production templates in the form', () => {
   it('starts an entry with the items, empty quantities and the only warehouse where none was kept', () => {
     expect(templateToNewValues(TEMPLATE, '2026-12-23', 'only')).toEqual({
       ...emptyDailyProductionValues('2026-12-23', 'only'),
-      rmWarehouseId: 'w1',
-      fgLines: [{ itemId: 'fg1', qty: '', binId: '' }],
+      fgLines: [{ itemId: 'fg1', warehouseId: 'only', qty: '', binId: '' }],
       rmLines: [
-        { itemId: 'rm1', qty: '', binId: '' },
-        { itemId: 'rm2', qty: '', binId: '' },
+        { itemId: 'rm1', warehouseId: 'w1', qty: '', binId: '' },
+        { itemId: 'rm2', warehouseId: 'only', qty: '', binId: '' },
       ],
     });
   });

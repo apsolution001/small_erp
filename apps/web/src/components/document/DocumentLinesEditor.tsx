@@ -94,8 +94,8 @@ export interface DocumentLinesEditorProps<TLine extends DocumentLineValues> {
   readonly fixedLines?: boolean;
   /** The item picker's source; default every item. E.g. only FG items (`itemOptionsByType.FG`). */
   readonly itemSource?: OptionsSource;
-  /** Called after the user picks an item on a line (e.g. to fill the document's warehouse). */
-  readonly onItemChosen?: (itemId: string) => void;
+  /** Called after the user picks an item on a line (e.g. to fill a warehouse). */
+  readonly onItemChosen?: (itemId: string, index: number) => void;
   /**
    * Purchase and sales documents: lines may be entered in the item's second unit (field `uomId`).
    * Left out (stock documents): the main unit only. Build it with `useMemo`.
@@ -355,7 +355,7 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
             // Another item starts in its main unit.
             if (unitSource !== undefined) changeUnit({ uomId: null, uomFactor: MAIN_UNIT_FACTOR });
             void prefill(chosenId);
-            onItemChosen?.(chosenId);
+            onItemChosen?.(chosenId, index);
           }}
         />
       </TableCell>

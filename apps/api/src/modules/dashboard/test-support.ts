@@ -264,8 +264,6 @@ export async function seedProduction(
       .insert(productionEntries)
       .values({
         companyId: t.companyId,
-        rmWarehouseId: co.mainWarehouse,
-        fgWarehouseId: co.otherWarehouse,
         documentDate: input.documentDate,
         ...header(co, input.status, 'PRD'),
       })
@@ -280,6 +278,7 @@ export async function seedProduction(
         kind: line.kind,
         lineNo: lineNos[line.kind] ?? 1,
         itemId: co.itemId,
+        warehouseId: line.kind === 'RM' ? co.mainWarehouse : co.otherWarehouse,
         qty: line.qty,
       });
     }

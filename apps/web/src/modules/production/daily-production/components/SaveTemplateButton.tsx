@@ -46,7 +46,7 @@ export function SaveTemplateButton({ getValues }: { getValues: () => DailyProduc
           <DialogTitle>{savedName === null ? 'Save as template' : 'Template saved'}</DialogTitle>
           <DialogDescription>
             {savedName === null
-              ? 'Keeps the finished goods, raw materials, scrap items and warehouses of this form. Quantities are not kept.'
+              ? 'Keeps the finished goods, raw materials and scrap items of this form with their warehouses. Quantities are not kept.'
               : `“${savedName}” is now under Templates on the Daily production page. This production entry itself is not saved yet.`}
           </DialogDescription>
         </DialogHeader>

@@ -18,7 +18,7 @@ Stock on hand must always be traceable to the documents that caused it. **One ru
 | Sales Return | IN |
 | Stock Adjustment | IN or OUT |
 | Stock Transfer | OUT from one warehouse + IN to another (both rows in one transaction) |
-| Daily Production Entry | RM OUT (chosen RM warehouse), FG IN (chosen FG warehouse), Scrap IN |
+| Daily Production Entry | RM OUT, FG IN, Scrap IN, each in its line's own warehouse |
 
 Quotation, Sales Order, Purchase Order, Sales Invoice and Purchase Bill **do not** move stock. (Stock leaves on the Delivery Challan and arrives on the GRN.)
 

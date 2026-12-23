@@ -82,10 +82,10 @@ const COLUMNS = column.columns([
     header: 'Finished goods',
     cell: (info) => <FinishedGoodsCell row={info.row.original} />,
   }),
-  column.accessor((entry) => entry.fgWarehouse.name, {
-    id: 'fgWarehouse',
-    header: 'Warehouse',
-  }),
+  column.accessor(
+    (entry) => [...new Set(entry.finishedGoods.map((line) => line.warehouse.name))].join(', '),
+    { id: 'fgWarehouse', header: 'Warehouse' },
+  ),
   column.accessor('shift', { header: 'Shift', cell: (info) => info.getValue()?.name ?? '' }),
   column.accessor('status', {
     header: 'Status',

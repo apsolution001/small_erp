@@ -20,37 +20,37 @@ import { ApiError, isApiError } from '@/core/api/api-error';
 import { serverFormErrors, toFieldName, type ServerFormErrors } from '@/core/forms/server-errors';
 import { binIdOrNull } from '@/modules/inventory/bin/bin.api';
 
+/** A line with its own warehouse (`''` = not chosen yet) and the bin in it. */
+export interface ProductionLineValues extends BinQtyLineValues {
+  warehouseId: string;
+}
+
+export function emptyProductionLine(warehouseId: string | null): ProductionLineValues {
+  return { ...emptyBinQtyLine(), warehouseId: warehouseId ?? '' };
+}
+
 export interface DailyProductionFormValues {
   documentDate: string;
   /** `''` = none. */
   shiftId: string;
-  rmWarehouseId: string;
-  fgWarehouseId: string;
   /** Shown as "Remarks". */
   notes: string;
-  fgLines: BinQtyLineValues[];
-  rmLines: BinQtyLineValues[];
-  scrapLines: BinQtyLineValues[];
+  fgLines: ProductionLineValues[];
+  rmLines: ProductionLineValues[];
+  scrapLines: ProductionLineValues[];
 }
 
 /** The sections in screen order. */
 export const SECTIONS = Object.keys(PRODUCTION_SECTIONS) as ProductionSection[];
 
 /** Header fields (server error targets); lines are mapped by `dailyProductionFormErrors`. */
-export const DAILY_PRODUCTION_HEADER_FIELDS = [
-  'documentDate',
-  'shiftId',
-  'rmWarehouseId',
-  'fgWarehouseId',
-  'notes',
-] as const;
+export const DAILY_PRODUCTION_HEADER_FIELDS = ['documentDate', 'shiftId', 'notes'] as const;
 
-/** Line fields that have a cell (item, bin, quantity); any other line message goes under the item. */
-const LINE_FIELDS = ['itemId', 'binId', 'qty'];
+/** Line fields that have a cell (item, warehouse, bin, quantity); any other line message goes under the item. */
+const LINE_FIELDS = ['itemId', 'warehouseId', 'binId', 'qty'];
 
 /**
- * A new entry: dated `today`, both warehouses set to the only active warehouse when there is just
- * one, one empty finished-good line and one empty raw-material line (both required), no scrap line
+ * A new entry: dated `today`, lines in the only active warehouse when there is just one, one empty finished-good line and one empty raw-material line (both required), no scrap line
  * (scrap is optional, an empty row would be refused).
  */
 export function emptyDailyProductionValues(
@@ -60,11 +60,9 @@ export function emptyDailyProductionValues(
   return {
     documentDate: today,
     shiftId: '',
-    rmWarehouseId: warehouseId ?? '',
-    fgWarehouseId: warehouseId ?? '',
     notes: '',
-    fgLines: [emptyBinQtyLine()],
-    rmLines: [emptyBinQtyLine()],
+    fgLines: [emptyProductionLine(warehouseId)],
+    rmLines: [emptyProductionLine(warehouseId)],
     scrapLines: [],
   };
 }
@@ -74,14 +72,13 @@ export function toDailyProductionFormValues(entry: DailyProduction): DailyProduc
   const lines = (section: ProductionSection) =>
     entry[section].map((line) => ({
       itemId: line.item.id,
+      warehouseId: line.warehouse.id,
       qty: line.qty,
       binId: line.bin?.id ?? '',
     }));
   return {
     documentDate: entry.documentDate,
     shiftId: entry.shift?.id ?? '',
-    rmWarehouseId: entry.rmWarehouse.id,
-    fgWarehouseId: entry.fgWarehouse.id,
     notes: entry.notes ?? '',
     fgLines: lines('fgLines'),
     rmLines: lines('rmLines'),
@@ -90,18 +87,21 @@ export function toDailyProductionFormValues(entry: DailyProduction): DailyProduc
 }
 
 /**
- * Copy to New (skill): the same finished goods, raw material and scrap items (with their bins) and both warehouses,
+ * Copy to New (skill): the same finished goods, raw material and scrap items (with their warehouses and bins),
  * every quantity EMPTY, dated `today`. Shift and remarks are not copied. Saving it creates a new
  * entry; the original never changes.
  */
 export function copyToNewValues(entry: DailyProduction, today: string): DailyProductionFormValues {
   const lines = (section: ProductionSection) =>
-    entry[section].map((line) => ({ itemId: line.item.id, qty: '', binId: line.bin?.id ?? '' }));
+    entry[section].map((line) => ({
+      itemId: line.item.id,
+      warehouseId: line.warehouse.id,
+      qty: '',
+      binId: line.bin?.id ?? '',
+    }));
   return {
     documentDate: today,
     shiftId: '',
-    rmWarehouseId: entry.rmWarehouse.id,
-    fgWarehouseId: entry.fgWarehouse.id,
     notes: '',
     fgLines: lines('fgLines'),
     rmLines: lines('rmLines'),
@@ -116,44 +116,50 @@ export function templateToNewValues(
   warehouseId: string | null,
 ): DailyProductionFormValues {
   const lines = (section: ProductionSection) =>
-    template[section].map((item) => ({ ...emptyBinQtyLine(), itemId: item.id }));
+    template[section].map(({ item, warehouse }) => ({
+      ...emptyProductionLine(warehouse?.id ?? warehouseId),
+      itemId: item.id,
+    }));
   return {
     ...emptyDailyProductionValues(today, warehouseId),
-    rmWarehouseId: template.rmWarehouse?.id ?? warehouseId ?? '',
-    fgWarehouseId: template.fgWarehouse?.id ?? warehouseId ?? '',
     fgLines: lines('fgLines'),
     rmLines: lines('rmLines'),
     scrapLines: lines('scrapLines'),
   };
 }
 
-/** What "Save as template" stores of the form: each chosen item once per section, no quantities. */
+/** What "Save as template" stores of the form: each chosen item with its warehouse, no quantities. */
 export function toTemplateInput(
   name: string,
   values: DailyProductionFormValues,
 ): ProductionTemplateInput {
-  const ids = (section: ProductionSection) => [
-    ...new Set(values[section].map((line) => line.itemId).filter((id) => id !== '')),
-  ];
+  const lines = (section: ProductionSection) =>
+    values[section]
+      .filter((line) => line.itemId !== '')
+      .map((line) => ({
+        itemId: line.itemId,
+        warehouseId: line.warehouseId === '' ? null : line.warehouseId,
+      }));
   return {
     name,
-    rmWarehouseId: values.rmWarehouseId === '' ? null : values.rmWarehouseId,
-    fgWarehouseId: values.fgWarehouseId === '' ? null : values.fgWarehouseId,
-    fgLines: ids('fgLines'),
-    rmLines: ids('rmLines'),
-    scrapLines: ids('scrapLines'),
+    fgLines: lines('fgLines'),
+    rmLines: lines('rmLines'),
+    scrapLines: lines('scrapLines'),
   };
 }
 
 /** The body of `POST` / `PATCH /production/daily-production` (PATCH sends the full input). */
 export function toDailyProductionInput(values: DailyProductionFormValues): DailyProductionInput {
-  const lines = (rows: readonly BinQtyLineValues[]) =>
-    rows.map((line) => ({ itemId: line.itemId, qty: line.qty, binId: binIdOrNull(line.binId) }));
+  const lines = (rows: readonly ProductionLineValues[]) =>
+    rows.map((line) => ({
+      itemId: line.itemId,
+      warehouseId: line.warehouseId,
+      qty: line.qty,
+      binId: binIdOrNull(line.binId),
+    }));
   return {
     documentDate: values.documentDate,
     shiftId: values.shiftId === '' ? null : values.shiftId,
-    rmWarehouseId: values.rmWarehouseId,
-    fgWarehouseId: values.fgWarehouseId,
     notes: values.notes,
     fgLines: lines(values.fgLines),
     rmLines: lines(values.rmLines),

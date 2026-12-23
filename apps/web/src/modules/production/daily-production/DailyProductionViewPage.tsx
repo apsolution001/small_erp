@@ -40,7 +40,6 @@ export function DailyProductionViewPage() {
     );
   }
   const entry = query.data;
-  const into = `Into ${entry.fgWarehouse.name}`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -74,7 +73,7 @@ export function DailyProductionViewPage() {
               onDelete={() => remove.mutateAsync()}
               onPost={post.post}
               onCancel={() => cancel.mutateAsync()}
-              postEffect={`Finished goods and scrap are added to ${entry.fgWarehouse.name} and raw material is taken out of ${entry.rmWarehouse.name}; this is refused if a raw material needs more than is in stock.`}
+              postEffect="Finished goods and scrap are added to the warehouse on their line and raw material is taken out of its own; this is refused if a raw material needs more than is in stock there."
               cancelEffect="Every line is reversed; this is refused if finished goods or scrap it added are no longer there."
             />
           </>
@@ -86,8 +85,6 @@ export function DailyProductionViewPage() {
             <DetailItem label="Number">{entry.number ?? 'Given when posted'}</DetailItem>
             <DetailItem label="Date">{formatDate(entry.documentDate)}</DetailItem>
             <DetailItem label="Shift">{entry.shift?.name}</DetailItem>
-            <DetailItem label="Raw material warehouse">{`${entry.rmWarehouse.code} — ${entry.rmWarehouse.name}`}</DetailItem>
-            <DetailItem label="Finished goods warehouse">{`${entry.fgWarehouse.code} — ${entry.fgWarehouse.name}`}</DetailItem>
             <DetailItem label="Remarks">{entry.notes}</DetailItem>
             <DetailItem label="Created">{formatDateTime(entry.createdAt)}</DetailItem>
             {entry.postedAt !== null && (
@@ -101,19 +98,19 @@ export function DailyProductionViewPage() {
       </Card>
       <ProductionSectionLines
         title={PRODUCTION_SECTIONS.fgLines.label}
-        description={into}
+        description="Added to stock"
         lines={entry.fgLines}
         lineErrors={post.lineErrors.fgLines}
       />
       <ProductionSectionLines
         title={PRODUCTION_SECTIONS.rmLines.label}
-        description={`Out of ${entry.rmWarehouse.name}`}
+        description="Taken out of stock"
         lines={entry.rmLines}
         lineErrors={post.lineErrors.rmLines}
       />
       <ProductionSectionLines
         title={PRODUCTION_SECTIONS.scrapLines.label}
-        description={into}
+        description="Added to stock"
         lines={entry.scrapLines}
         lineErrors={post.lineErrors.scrapLines}
       />

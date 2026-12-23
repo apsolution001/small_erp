@@ -50,11 +50,9 @@ describe.skipIf(testDatabaseUrl() === null)(
       const offcut = await kit.item('Offcut', { itemType: 'SCRAP' });
       const body = {
         name: 'Bracket daily',
-        rmWarehouseId: kit.main,
-        fgWarehouseId: kit.yard,
-        fgLines: [bracket],
-        rmLines: [steel],
-        scrapLines: [offcut],
+        fgLines: [{ itemId: bracket, warehouseId: kit.yard }],
+        rmLines: [{ itemId: steel, warehouseId: kit.main }],
+        scrapLines: [{ itemId: offcut }],
       };
       return { admin, kit, bracket, steel, offcut, body };
     }
@@ -75,25 +73,21 @@ describe.skipIf(testDatabaseUrl() === null)(
       expect(JSON.stringify(response.json())).toContain(`"path":"${path}"`);
     }
 
-    it('saves the three sections and the warehouses, lists by name, reads and deletes', async () => {
+    it('saves the three sections with the warehouse of each line, lists by name, reads and deletes', async () => {
       const { admin, kit, bracket, steel, offcut, body } = await setUp('Templates Save');
-      // The same item twice counts once.
-      const saved = await save(admin, { ...body, fgLines: [bracket, bracket] });
+      // The same item and warehouse twice count once.
+      const saved = await save(admin, { ...body, fgLines: [...body.fgLines, ...body.fgLines] });
       expect(saved).toMatchObject({
         name: 'Bracket daily',
-        rmWarehouse: { id: kit.main },
-        fgWarehouse: { id: kit.yard },
-        fgLines: [{ id: bracket, name: 'Bracket' }],
-        rmLines: [{ id: steel, name: 'Steel' }],
-        scrapLines: [{ id: offcut, name: 'Offcut' }],
+        fgLines: [{ item: { id: bracket, name: 'Bracket' }, warehouse: { id: kit.yard } }],
+        rmLines: [{ item: { id: steel, name: 'Steel' }, warehouse: { id: kit.main } }],
+        scrapLines: [{ item: { id: offcut, name: 'Offcut' }, warehouse: null }],
       });
       expect(saved.fgLines).toHaveLength(1);
       await save(admin, {
         name: 'assembly',
-        rmWarehouseId: null,
-        fgWarehouseId: null,
-        fgLines: [bracket],
-        rmLines: [steel],
+        fgLines: [{ itemId: bracket }],
+        rmLines: [{ itemId: steel }],
       });
       expect(await names(admin)).toEqual(['assembly', 'Bracket daily']);
 
@@ -116,7 +110,11 @@ describe.skipIf(testDatabaseUrl() === null)(
       await refused(admin, { ...body, name: ' ' }, 'name');
       await refused(admin, { ...body, name: 'No goods', fgLines: [] }, 'fgLines');
       await refused(admin, { ...body, name: 'No material', rmLines: [] }, 'rmLines');
-      await refused(admin, { ...body, name: 'Wrong type', fgLines: [steel] }, 'fgLines.0.itemId');
+      await refused(
+        admin,
+        { ...body, name: 'Wrong type', fgLines: [{ itemId: steel }] },
+        'fgLines.0.itemId',
+      );
       expect(await names(admin)).toEqual(['Bracket daily']);
     });
 
@@ -130,8 +128,9 @@ describe.skipIf(testDatabaseUrl() === null)(
         await b.admin.browser.request({ method: 'DELETE', url: `${TEMPLATES_URL}/${mine.id}` }),
         404,
       );
-      await refused(b.admin, { ...b.body, fgLines: [a.bracket] }, 'fgLines.0.itemId');
-      await refused(b.admin, { ...b.body, rmWarehouseId: a.kit.main }, 'rmWarehouseId');
+      await refused(b.admin, { ...b.body, fgLines: [{ itemId: a.bracket }] }, 'fgLines.0.itemId');
+      const theirStore = [{ itemId: b.steel, warehouseId: a.kit.main }];
+      await refused(b.admin, { ...b.body, rmLines: theirStore }, 'rmLines.0.warehouseId');
       // The same name is free in another company.
       await save(b.admin, b.body);
       expect(await names(a.admin)).toEqual(['Bracket daily']);

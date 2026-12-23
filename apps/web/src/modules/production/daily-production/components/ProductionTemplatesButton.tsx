@@ -15,13 +15,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { isApiError } from '@/core/api/api-error';
 import { dailyProductionPaths, useProductionTemplates } from '../daily-production.api';
 
-const itemNames = (items: ProductionTemplate['fgLines']) =>
-  items.map((item) => item.name).join(', ');
+const itemNames = (lines: ProductionTemplate['fgLines']) =>
+  [...new Set(lines.map((line) => line.item.name))].join(', ');
 
 /** Every typed word must be in the template's name or in the code or name of one of its items. */
 function matchesSearch(template: ProductionTemplate, search: string): boolean {
-  const items = [...template.fgLines, ...template.rmLines, ...template.scrapLines];
-  const text = [template.name, ...items.map((item) => `${item.code} ${item.name}`)]
+  const lines = [...template.fgLines, ...template.rmLines, ...template.scrapLines];
+  const text = [template.name, ...lines.map(({ item }) => `${item.code} ${item.name}`)]
     .join('\n')
     .toLowerCase();
   return search

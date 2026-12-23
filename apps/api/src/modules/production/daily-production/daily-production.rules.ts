@@ -3,20 +3,23 @@
  * - each section takes only items of its type (item type is the fixed backend list): finished goods
  *   = FG, raw material used = RM, scrap generated = SCRAP. The type is read from the item master,
  *   never from the request;
- * - the optional shift, the two warehouses and every line item must be ACTIVE records of the session's company when
+ * - the optional shift and every line's item and warehouse must be ACTIVE records of the session's company when
  *   newly selected (active-reference rule); a value already saved on a draft may stay while it is
  *   edited. Posting is new stock work, so everything is checked again then;
  * - a quantity may not use more decimals than the item's unit allows (`NOS` → none). "Greater than
  *   0" and "at least one FG and one RM line" are in the shared input schema.
  *
  * Every check reports all bad fields of one pass in ONE `validation_failed`, with request paths
- * (`rmWarehouseId`, `fgLines.0.itemId`, `scrapLines.2.qty`) so the form shows them in place.
+ * (`shiftId`, `fgLines.0.warehouseId`, `scrapLines.2.qty`) so the form shows them in place.
  */
 import { ITEM_TYPES, PRODUCTION_SECTIONS, type ProductionSection } from '@erp/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import { fieldErrors, type FieldIssue } from '../../../core/http/app-error.js';
-import { assertActiveReferences } from '../../../core/masters/active-reference.js';
-import { assertStockBins, lineBinChecks } from '../../../core/stock/bin-rules.js';
+import {
+  assertActiveReferences,
+  type ReferenceCheck,
+} from '../../../core/masters/active-reference.js';
+import { assertStockBins } from '../../../core/stock/bin-rules.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import { items, uoms } from '../../../db/schema/index.js';
 import { decimalsMessage, usedDecimals } from '../../masters/item/item.service.js';
@@ -40,21 +43,15 @@ export function sectionOf(kind: ProductionLineKind): ProductionSection {
 /** A line as typed in one section: the item and the quantity text (`"12.5"`). */
 export interface SectionLine {
   itemId: string;
-  /** A bin of the section's warehouse (RM → RM warehouse, FG / scrap → FG warehouse). */
+  /** RM is taken out of it; FG and scrap go into it. */
+  warehouseId: string;
+  /** A bin of the line's warehouse. */
   binId: string | null;
   qty: string;
 }
 
-export type ProductionLinesInput = Readonly<Record<ProductionSection, readonly SectionLine[]>>;
-
-export interface ProductionWarehouses {
-  rmWarehouseId: string;
-  fgWarehouseId: string;
-}
-
-export interface ProductionReferences extends ProductionWarehouses {
-  shiftId: string | null;
-}
+type Sections<TLine> = Readonly<Record<ProductionSection, readonly TLine[]>>;
+export type ProductionLinesInput = Sections<SectionLine>;
 
 /** Every line of the three sections, in screen order, tagged with its kind. */
 export function flattenLines(input: ProductionLinesInput): ProductionLineValues[] {
@@ -62,6 +59,7 @@ export function flattenLines(input: ProductionLinesInput): ProductionLineValues[
     input[section].map((line) => ({
       kind: kindOf(section),
       itemId: line.itemId,
+      warehouseId: line.warehouseId,
       binId: line.binId,
       qty: line.qty,
     })),
@@ -94,11 +92,34 @@ async function loadLineItems(t: TenantTx, ids: readonly string[]): Promise<Map<s
   return new Map(rows.map(({ id, ...item }) => [id, item]));
 }
 
-/** The optional shift and both warehouses: active records of the company unless already saved. */
+/** The warehouse checks of every line that has one (`fgLines.0.warehouseId`), one read each. */
+export function lineWarehouseChecks(
+  t: TenantTx,
+  input: Sections<{ readonly warehouseId: string | null }>,
+  savedWarehouseIds: ReadonlySet<string> = new Set(),
+): ReferenceCheck[] {
+  const loaded = new Map<string, ReturnType<typeof findWarehouseReference>>();
+  const load = (id: string) => {
+    const found = loaded.get(id) ?? findWarehouseReference(t, id);
+    loaded.set(id, found);
+    return found;
+  };
+  return SECTION_ORDER.flatMap((section) =>
+    input[section].map(({ warehouseId }, index) => ({
+      path: `${section}.${String(index)}.warehouseId`,
+      label: 'Warehouse',
+      id: warehouseId,
+      savedId: warehouseId !== null && savedWarehouseIds.has(warehouseId) ? warehouseId : undefined,
+      load,
+    })),
+  );
+}
+
+/** The optional shift and every line's warehouse: active records unless already on the draft. */
 export async function assertProductionReferences(
   t: TenantTx,
-  input: ProductionReferences,
-  saved?: ProductionReferences,
+  input: ProductionLinesInput & { shiftId: string | null },
+  saved?: { shiftId: string | null; warehouseIds: ReadonlySet<string> },
 ): Promise<void> {
   await assertActiveReferences([
     {
@@ -108,43 +129,30 @@ export async function assertProductionReferences(
       savedId: saved?.shiftId,
       load: (id) => findShiftReference(t, id),
     },
-    {
-      path: 'rmWarehouseId',
-      label: 'Raw material warehouse',
-      id: input.rmWarehouseId,
-      savedId: saved?.rmWarehouseId,
-      load: (id) => findWarehouseReference(t, id),
-    },
-    {
-      path: 'fgWarehouseId',
-      label: 'Finished goods warehouse',
-      id: input.fgWarehouseId,
-      savedId: saved?.fgWarehouseId,
-      load: (id) => findWarehouseReference(t, id),
-    },
+    ...lineWarehouseChecks(t, input, saved?.warehouseIds),
   ]);
 }
 
 /**
- * The bin rule per line (Bins): RM lines use bins of the RM warehouse, FG and scrap lines bins of
- * the FG warehouse; required when that warehouse uses bins, empty otherwise. Bins already saved on
- * the draft (`savedBinIds`) stay allowed even if inactive.
+ * The bin rule per line (Bins): a bin of the line's own warehouse, required when that warehouse
+ * uses bins, empty otherwise. Bins already saved on the draft (`savedBinIds`) stay allowed even if
+ * inactive.
  */
 export async function assertProductionBins(
   t: TenantTx,
-  input: ProductionLinesInput & ProductionWarehouses,
+  input: ProductionLinesInput,
   savedBinIds: Iterable<string | null> = [],
 ): Promise<void> {
-  const saved = [...savedBinIds];
+  const saved = new Set(savedBinIds);
   await assertStockBins(
     t,
     SECTION_ORDER.flatMap((section) =>
-      lineBinChecks(
-        kindOf(section) === 'RM' ? input.rmWarehouseId : input.fgWarehouseId,
-        input[section],
-        saved,
-        section,
-      ),
+      input[section].map(({ warehouseId, binId }, index) => ({
+        path: `${section}.${String(index)}.binId`,
+        warehouseId,
+        binId,
+        savedBinId: saved.has(binId) ? binId : undefined,
+      })),
     ),
   );
 }
@@ -159,7 +167,7 @@ function typeLabel(itemType: string): string {
  */
 export async function assertProductionLines(
   t: TenantTx,
-  input: ProductionLinesInput,
+  input: Sections<Pick<SectionLine, 'itemId' | 'qty'>>,
   savedItemIds: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   const ids = SECTION_ORDER.flatMap((section) => input[section].map((line) => line.itemId));

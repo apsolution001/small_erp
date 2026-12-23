@@ -13,7 +13,7 @@ import { formatQuantity } from '@/components/document/document-format';
 
 /**
  * One section of a production entry on its View page (finished goods, raw material used, scrap
- * generated): item and quantity in the item's unit, and the warehouse it moves in or out of. A
+ * generated): item and quantity in the item's unit, and the warehouse each line moves in or out of. A
  * refused post's message for a line shows under that line.
  */
 export function ProductionSectionLines({
@@ -23,7 +23,7 @@ export function ProductionSectionLines({
   lineErrors = {},
 }: {
   title: string;
-  /** e.g. "Into Main store" */
+  /** e.g. "Added to stock" */
   description: string;
   lines: readonly DailyProductionLine[];
   /** Message per line index (position in `lines`). */
@@ -46,6 +46,7 @@ export function ProductionSectionLines({
                 <TableRow>
                   <TableHead>#</TableHead>
                   <TableHead>Item</TableHead>
+                  <TableHead>Warehouse</TableHead>
                   {showBin && <TableHead>Bin</TableHead>}
                   <TableHead className="text-right">Quantity</TableHead>
                 </TableRow>
@@ -60,6 +61,7 @@ export function ProductionSectionLines({
                         {`${line.item.code} — ${line.item.name}`}
                         {message !== undefined && <FieldError errors={[{ message }]} />}
                       </TableCell>
+                      <TableCell>{line.warehouse.name}</TableCell>
                       {showBin && <TableCell>{line.bin?.code ?? ''}</TableCell>}
                       <TableCell className="text-right">
                         {`${formatQuantity(line.qty, line.item.uomDecimals)} ${line.item.uomCode}`}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -13,11 +14,14 @@ export function FormActions({
   label = 'Save',
   pendingLabel = 'Saving…',
   cancelTo,
+  extra,
 }: {
   label?: string;
   pendingLabel?: string;
   /** Where Cancel goes without `?returnTo=`: the list (create) or the record (edit). */
   cancelTo: string;
+  /** More buttons after Cancel. */
+  extra?: ReactNode;
 }) {
   const cancelTarget = useReturnTo(cancelTo);
   return (
@@ -26,6 +30,7 @@ export function FormActions({
       <Button variant="outline" asChild>
         <Link to={cancelTarget}>Cancel</Link>
       </Button>
+      {extra}
     </Field>
   );
 }

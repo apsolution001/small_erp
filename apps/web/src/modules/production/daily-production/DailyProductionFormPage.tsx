@@ -4,18 +4,19 @@ import {
   type ProductionSection,
   type ProductionTemplate,
 } from '@erp/shared';
-import { useSelector } from '@tanstack/react-form';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { todayIso } from '@/components/document/document-format';
 import type { DocumentItemRef } from '@/components/document/document-items';
-import { emptyBinQtyLine, type BinQtyLineValues } from '@/components/document/document-lines';
 import { DocumentFormLoading } from '@/components/document/DocumentFormLoading';
 import { DocumentLinesEditor } from '@/components/document/DocumentLinesEditor';
 import { DocumentNotEditable } from '@/components/document/DocumentNotEditable';
-import { useSingleWarehouse } from '@/components/document/use-document-defaults';
+import {
+  useLineWarehousePrefill,
+  useSingleWarehouse,
+} from '@/components/document/use-document-defaults';
 import { applyServerFieldErrors } from '@/core/forms/field-errors';
 import { useAppForm } from '@/core/forms/app-form';
 import { FormAlert } from '@/core/forms/FormAlert';
@@ -25,9 +26,8 @@ import { parseRecordId, useRecordId } from '@/core/page/record-id';
 import { Can } from '@/core/permissions/Can';
 import { itemOptionsByType } from '@/modules/masters/item/item.api';
 import { shiftApi } from '@/modules/masters/shift/shift.api';
-import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
-import { useBinColumn } from '@/modules/inventory/bin/bin.api';
 import { DeleteTemplateButton } from './components/DeleteTemplateButton';
+import { ProductionWarehouseCell } from './components/ProductionWarehouseCell';
 import { SaveTemplateButton } from './components/SaveTemplateButton';
 import {
   COPY_FROM_PARAM,
@@ -40,11 +40,13 @@ import {
   copyToNewValues,
   dailyProductionFormErrors,
   emptyDailyProductionValues,
+  emptyProductionLine,
   SECTIONS,
   templateToNewValues,
   toDailyProductionFormValues,
   toDailyProductionInput,
   type DailyProductionFormValues,
+  type ProductionLineValues,
 } from './daily-production-form';
 
 const BACK = { backTo: dailyProductionPaths.list, backLabel: 'All production entries' };
@@ -53,7 +55,7 @@ const BACK = { backTo: dailyProductionPaths.list, backLabel: 'All production ent
  * `/production/daily-production/new`: a new draft. With `?copyFrom=<id>` it is Copy to New: the
  * entry's items and warehouses, empty quantities, dated today. `?template=<id>` does the same from a
  * saved template. Waits for the only active warehouse
- * first, so the warehouse fields open filled.
+ * first, so the lines open with it.
  */
 export function DailyProductionCreatePage() {
   const [params] = useSearchParams();
@@ -131,9 +133,15 @@ export function DailyProductionEditPage() {
 }
 
 const SECTION_HINTS: Readonly<Record<ProductionSection, string>> = {
-  fgLines: 'Finished goods made. They go into the finished goods warehouse.',
-  rmLines: 'Raw material used. It is taken from the raw material warehouse.',
-  scrapLines: 'Optional. Scrap goes into the finished goods warehouse.',
+  fgLines: 'Finished goods made. Each line goes into its own warehouse.',
+  rmLines: 'Raw material used. Each line is taken from its own warehouse.',
+  scrapLines: 'Optional. Each line goes into its own warehouse.',
+};
+
+const WAREHOUSE_HEADERS: Readonly<Record<ProductionSection, string>> = {
+  fgLines: 'Goes into warehouse',
+  rmLines: 'Taken from warehouse',
+  scrapLines: 'Goes into warehouse',
 };
 
 /** Create + edit form of a draft. After saving, the entry's View page opens. */
@@ -182,23 +190,14 @@ function DailyProductionForm({
 
   // Items the screen already has (saved or copied lines): their unit shows without a lookup.
   const knownItems = useMemo<DocumentItemRef[]>(() => {
-    if (template !== null) return SECTIONS.flatMap((section) => template[section]);
+    if (template !== null) {
+      return SECTIONS.flatMap((section) => template[section].map((line) => line.item));
+    }
     const from = entry ?? copiedFrom;
     return from === null ? [] : SECTIONS.flatMap((section) => from[section].map((l) => l.item));
   }, [entry, copiedFrom, template]);
 
-  // Bins: RM lines use bins of the RM warehouse, FG and scrap lines bins of the FG warehouse.
-  const rmWarehouseId = useSelector(form.store, (state) => state.values.rmWarehouseId);
-  const fgWarehouseId = useSelector(form.store, (state) => state.values.fgWarehouseId);
-  const rmBins = useBinColumn(rmWarehouseId);
-  const fgBins = useBinColumn(fgWarehouseId);
-
-  // Skill: with one warehouse both are set and read-only. Only when both already hold it, so a
-  // draft or copy that still names an old (now inactive) warehouse can be corrected.
-  const warehousesLocked =
-    singleWarehouseId !== null &&
-    defaults.rmWarehouseId === singleWarehouseId &&
-    defaults.fgWarehouseId === singleWarehouseId;
+  const prefillWarehouse = useLineWarehousePrefill(form);
 
   const title =
     entry !== null
@@ -215,16 +214,11 @@ function DailyProductionForm({
         title={title}
         description="Saved as a draft. Posting it moves the stock and gives it its number."
         actions={
-          <>
-            {template !== null && (
-              <Can permission="production.dailyProduction.edit">
-                <DeleteTemplateButton template={template} />
-              </Can>
-            )}
-            <Can permission="production.dailyProduction.create">
-              <SaveTemplateButton getValues={() => form.state.values} />
+          template !== null && (
+            <Can permission="production.dailyProduction.edit">
+              <DeleteTemplateButton template={template} />
             </Can>
-          </>
+          )
         }
       />
       <form.AppForm>
@@ -247,28 +241,6 @@ function DailyProductionForm({
                       />
                     )}
                   </form.AppField>
-                  <form.AppField name="rmWarehouseId">
-                    {(field) => (
-                      <field.ComboboxField
-                        label="Raw material warehouse"
-                        source={warehouseApi.options}
-                        placeholder="Choose a warehouse"
-                        description="Raw material is taken from here."
-                        disabled={warehousesLocked}
-                      />
-                    )}
-                  </form.AppField>
-                  <form.AppField name="fgWarehouseId">
-                    {(field) => (
-                      <field.ComboboxField
-                        label="Finished goods warehouse"
-                        source={warehouseApi.options}
-                        placeholder="Choose a warehouse"
-                        description="Finished goods and scrap go here."
-                        disabled={warehousesLocked}
-                      />
-                    )}
-                  </form.AppField>
                 </div>
               </CardContent>
             </Card>
@@ -281,11 +253,24 @@ function DailyProductionForm({
                 <CardContent>
                   <form.AppField name={section} mode="array">
                     {() => (
-                      <DocumentLinesEditor<BinQtyLineValues>
+                      <DocumentLinesEditor<ProductionLineValues>
                         mode="qty"
-                        newLine={emptyBinQtyLine}
+                        newLine={() => emptyProductionLine(singleWarehouseId)}
                         knownItems={knownItems}
-                        binColumns={section === 'rmLines' ? rmBins : fgBins}
+                        extraColumns={[
+                          {
+                            header: WAREHOUSE_HEADERS[section],
+                            cell: (_line, index) => (
+                              <ProductionWarehouseCell
+                                index={index}
+                                singleWarehouseId={singleWarehouseId}
+                              />
+                            ),
+                          },
+                        ]}
+                        onItemChosen={(itemId, index) => {
+                          prefillWarehouse(section, itemId, index);
+                        }}
                         itemSource={itemOptionsByType[PRODUCTION_SECTIONS[section].itemType]}
                       />
                     )}
@@ -302,6 +287,11 @@ function DailyProductionForm({
             </Card>
             <form.FormActions
               label="Save draft"
+              extra={
+                <Can permission="production.dailyProduction.create">
+                  <SaveTemplateButton getValues={() => form.state.values} />
+                </Can>
+              }
               cancelTo={
                 entry === null ? dailyProductionPaths.list : dailyProductionPaths.view(entry.id)
               }

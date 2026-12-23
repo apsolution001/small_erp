@@ -28,7 +28,7 @@ You decide **where a request belongs** before anyone writes code. You never writ
 
 - Item master holds HSN, tax rate, UOM, price and item type. Item type is a fixed backend list: RM / FG / Scrap. **No** Category, Tax/HSN master or Price List.
 - Company = organization, no branches. Users are employees, with no Employee master.
-- Production = Daily Production Entry only (FG + RM + Scrap, Copy to New, FG warehouse pick, auto-picked when there's only one warehouse). BOM, Work Order and Job Card are Big / Custom.
+- Production = Daily Production Entry only (FG + RM + Scrap, Copy to New, a warehouse per line, auto-picked when there's only one warehouse). BOM, Work Order and Job Card are Big / Custom.
 - Multi-location, bins and stock transfer are for stock only. Production is central.
 - Users, roles, permissions, reports and dashboard are built in by default.
 - Mobile app comes later, after market fit.

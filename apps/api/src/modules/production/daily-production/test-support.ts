@@ -12,15 +12,22 @@ import type { SignedInUser } from '../../settings/users/test-support.js';
 
 export const PRODUCTION_URL = '/api/production/daily-production';
 
+/** A line; without `warehouseId` it takes the entry's default (see `ProductionBodyParts`). */
+export interface ProductionLineBody extends LineBody {
+  warehouseId?: string;
+}
+
 export interface ProductionBodyParts {
   documentDate?: string;
   shiftId?: string;
+  /** Default warehouse of the RM lines (Main Store). */
   rmWarehouseId?: string;
+  /** Default warehouse of the FG and scrap lines (the Yard). */
   fgWarehouseId?: string;
   notes?: string;
-  fgLines?: LineBody[];
-  rmLines?: LineBody[];
-  scrapLines?: LineBody[];
+  fgLines?: ProductionLineBody[];
+  rmLines?: ProductionLineBody[];
+  scrapLines?: ProductionLineBody[];
 }
 
 /** One company's masters (FG / RM / SCRAP items, two warehouses) plus entry shortcuts. */
@@ -30,15 +37,17 @@ export async function productionKit(admin: SignedInUser) {
 
   /** A request body: RM from Main Store, FG and scrap into the Yard unless overridden. */
   function body(parts: ProductionBodyParts) {
+    const inWarehouse = (lines: ProductionLineBody[] | undefined, warehouseId: string) =>
+      (lines ?? []).map((line) => ({ warehouseId, ...line }));
+    const rmWarehouseId = parts.rmWarehouseId ?? stock.main;
+    const fgWarehouseId = parts.fgWarehouseId ?? stock.yard;
     return {
       documentDate: parts.documentDate ?? '2026-12-10',
       shiftId: parts.shiftId ?? null,
-      rmWarehouseId: parts.rmWarehouseId ?? stock.main,
-      fgWarehouseId: parts.fgWarehouseId ?? stock.yard,
       notes: parts.notes ?? '',
-      fgLines: parts.fgLines ?? [],
-      rmLines: parts.rmLines ?? [],
-      scrapLines: parts.scrapLines ?? [],
+      fgLines: inWarehouse(parts.fgLines, fgWarehouseId),
+      rmLines: inWarehouse(parts.rmLines, rmWarehouseId),
+      scrapLines: inWarehouse(parts.scrapLines, fgWarehouseId),
     };
   }
 

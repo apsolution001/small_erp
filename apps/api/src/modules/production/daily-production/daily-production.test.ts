@@ -1,7 +1,7 @@
 /**
  * Daily Production Entry (`daily-production-entry` skill) against the real test database: draft
- * life, section item types, the at-least-one FG / RM rule, posting (PRD number, FG IN + scrap IN to
- * the FG warehouse, RM OUT of the RM warehouse), the RM negative-stock block with full rollback,
+ * life, section item types, the at-least-one FG / RM rule, posting (PRD number, FG and scrap IN,
+ * RM OUT, each in its line's own warehouse), the RM negative-stock block with full rollback,
  * cancelling (reversal, blocked once the finished goods were used), one-warehouse companies, Copy to
  * New, list filters, export, the stock ledger link, cross-company isolation and permissions.
  */
@@ -130,10 +130,8 @@ describe.skipIf(testDatabaseUrl() === null)(
           number: null,
           shift: { id: night, name: 'Night' },
           notes: 'First run',
-          rmWarehouse: { id: kit.main },
-          fgWarehouse: { id: kit.yard },
           fgLines: [
-            { lineNo: 1, qty: '10.000', item: { id: fg } },
+            { lineNo: 1, qty: '10.000', item: { id: fg }, warehouse: { id: kit.yard } },
             { lineNo: 2, qty: '5.000', item: { id: fg2 } },
           ],
           rmLines: [{ lineNo: 1, qty: '4.500', item: { id: rm } }],
@@ -184,10 +182,8 @@ describe.skipIf(testDatabaseUrl() === null)(
 
         const noScrapKey = await admin.browser.post(BASE, {
           documentDate: '2026-12-10',
-          rmWarehouseId: kit.main,
-          fgWarehouseId: kit.yard,
-          fgLines: [{ itemId: fg, qty: '1' }],
-          rmLines: [{ itemId: rm, qty: '1' }],
+          fgLines: [{ itemId: fg, warehouseId: kit.yard, qty: '1' }],
+          rmLines: [{ itemId: rm, warehouseId: kit.main, qty: '1' }],
         });
         expectStatus(noScrapKey, 201);
       });
@@ -239,8 +235,8 @@ describe.skipIf(testDatabaseUrl() === null)(
           }),
         );
         expect(fieldsOf(warehouses)).toEqual([
-          expect.objectContaining({ path: 'rmWarehouseId', code: 'reference_inactive' }),
-          expect.objectContaining({ path: 'fgWarehouseId', code: 'reference_not_found' }),
+          expect.objectContaining({ path: 'fgLines.0.warehouseId', code: 'reference_not_found' }),
+          expect.objectContaining({ path: 'rmLines.0.warehouseId', code: 'reference_inactive' }),
         ]);
 
         const foreign = await otherKit.item('Foreign RM', { itemType: 'RM' });
@@ -325,9 +321,9 @@ describe.skipIf(testDatabaseUrl() === null)(
         }
       });
 
-      it('blocks raw material above the stock of the RM warehouse: nothing is saved, no number is used', async () => {
+      it('blocks raw material above the stock of its warehouse: nothing is saved, no number is used', async () => {
         const { fg, rm, scrap } = await trio('Short', '5');
-        // Stock in another warehouse does not count: only the chosen RM warehouse.
+        // Stock in another warehouse does not count: only the line's warehouse.
         await kit.openingStock(kit.yard, [{ itemId: rm, qty: '100' }]);
         const first = await kit.posted({
           documentDate: '2027-03-01',
@@ -376,6 +372,47 @@ describe.skipIf(testDatabaseUrl() === null)(
         expect(await balance(rm, kit.main)).toBe('0.000');
       });
 
+      it('takes and adds every line in its own warehouse, and cancelling reverses each there', async () => {
+        const { fg, rm, scrap } = await trio('Per Line', '10');
+        const fg2 = await kit.item('Per Line FG 2', { itemType: 'FG' });
+        const rm2 = await kit.item('Per Line RM 2', { itemType: 'RM' });
+        await kit.openingStock(kit.yard, [{ itemId: rm2, qty: '20' }]);
+        const entry = await kit.posted({
+          fgLines: [
+            { itemId: fg, warehouseId: kit.main, qty: '3' },
+            { itemId: fg2, warehouseId: kit.yard, qty: '4' },
+          ],
+          rmLines: [
+            { itemId: rm, warehouseId: kit.main, qty: '6' },
+            { itemId: rm2, warehouseId: kit.yard, qty: '7' },
+          ],
+          scrapLines: [{ itemId: scrap, warehouseId: kit.main, qty: '1' }],
+        });
+        expect(entry.rmLines.map((line) => line.warehouse.id)).toEqual([kit.main, kit.yard]);
+        expect(await balance(fg, kit.main)).toBe('3.000');
+        expect(await balance(fg2, kit.yard)).toBe('4.000');
+        expect(await balance(rm, kit.main)).toBe('4.000');
+        expect(await balance(rm2, kit.yard)).toBe('13.000');
+        expect(await balance(scrap, kit.main)).toBe('1.000');
+
+        expectStatus(await cancel(entry.id), 200);
+        expect(await balance(fg, kit.main)).toBe('0.000');
+        expect(await balance(rm, kit.main)).toBe('10.000');
+        expect(await balance(rm2, kit.yard)).toBe('20.000');
+      });
+
+      it('refuses a line without a warehouse', async () => {
+        const { fg, rm } = await trio('No Store');
+        const response = await admin.browser.post(BASE, {
+          documentDate: '2026-12-10',
+          fgLines: [{ itemId: fg, warehouseId: kit.yard, qty: '1' }],
+          rmLines: [{ itemId: rm, qty: '1' }],
+        });
+        expect(fieldsOf(response)).toEqual([
+          expect.objectContaining({ path: 'rmLines.0.warehouseId' }),
+        ]);
+      });
+
       it('works with one warehouse for both RM and FG', async () => {
         const { fg, rm, scrap } = await trio('One Store', '8');
         const entry = await kit.posted({
@@ -385,8 +422,8 @@ describe.skipIf(testDatabaseUrl() === null)(
           rmLines: [{ itemId: rm, qty: '8' }],
           scrapLines: [{ itemId: scrap, qty: '0.5' }],
         });
-        expect(entry.rmWarehouse.id).toBe(kit.main);
-        expect(entry.fgWarehouse.id).toBe(kit.main);
+        expect(entry.rmLines[0]?.warehouse.id).toBe(kit.main);
+        expect(entry.fgLines[0]?.warehouse.id).toBe(kit.main);
         expect(await balance(rm, kit.main)).toBe('0.000');
         expect(await balance(fg, kit.main)).toBe('3.000');
         expect(await balance(scrap, kit.main)).toBe('0.500');
@@ -482,8 +519,8 @@ describe.skipIf(testDatabaseUrl() === null)(
         });
         const copy = await kit.posted({
           documentDate: '2026-12-10',
-          rmWarehouseId: original.rmWarehouse.id,
-          fgWarehouseId: original.fgWarehouse.id,
+          rmWarehouseId: kit.main,
+          fgWarehouseId: kit.yard,
           fgLines: original.fgLines.map((line) => ({ itemId: line.item.id, qty: '6' })),
           rmLines: original.rmLines.map((line) => ({ itemId: line.item.id, qty: '7' })),
           scrapLines: original.scrapLines.map((line) => ({ itemId: line.item.id, qty: '0.5' })),

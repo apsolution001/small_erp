@@ -1,11 +1,10 @@
 /**
  * Daily Production Entry queries. Every function takes a `TenantTx` and ALSO filters by
- * `t.companyId`; RLS is the second net. Joined masters (shift, the two warehouses, item, unit) are joined
+ * `t.companyId`; RLS is the second net. Joined masters (shift, warehouse, item, unit) are joined
  * on id AND company. Stock is never written here: posting and cancelling go through the core stock
  * service.
  */
 import { and, asc, eq, exists, gte, inArray, lte, sql, type SQL } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
 import {
   allRows,
   listOrderBy,
@@ -32,14 +31,13 @@ export type ProductionLineKind = 'FG' | 'RM' | 'SCRAP';
 export interface ProductionHeaderValues {
   documentDate: string;
   shiftId: string | null;
-  rmWarehouseId: string;
-  fgWarehouseId: string;
   notes: string | null;
 }
 
 export interface ProductionLineValues {
   kind: ProductionLineKind;
   itemId: string;
+  warehouseId: string;
   binId: string | null;
   /** Positive decimal text (`"12.5"`). */
   qty: string;
@@ -50,10 +48,6 @@ export interface ProductionHeaderRow extends ProductionHeaderValues {
   number: string | null;
   status: DocumentStatus;
   shiftName: string | null;
-  rmWarehouseCode: string;
-  rmWarehouseName: string;
-  fgWarehouseCode: string;
-  fgWarehouseName: string;
   createdAt: Date;
   updatedAt: Date;
   postedAt: Date | null;
@@ -70,6 +64,9 @@ export interface ProductionLineRow {
   itemName: string;
   uomCode: string;
   uomDecimals: number;
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
   binId: string | null;
   binCode: string | null;
   binName: string | null;
@@ -94,9 +91,6 @@ export interface ProductionListQuery {
 
 export type ProductionExportQuery = Omit<ProductionListQuery, 'page' | 'pageSize'>;
 
-const rmWarehouses = alias(warehouses, 'rm_warehouses');
-const fgWarehouses = alias(warehouses, 'fg_warehouses');
-
 const headerColumns = {
   id: productionEntries.id,
   number: productionEntries.number,
@@ -106,12 +100,6 @@ const headerColumns = {
   shiftId: productionEntries.shiftId,
   shiftName: shifts.name,
   notes: productionEntries.notes,
-  rmWarehouseId: productionEntries.rmWarehouseId,
-  rmWarehouseCode: rmWarehouses.code,
-  rmWarehouseName: rmWarehouses.name,
-  fgWarehouseId: productionEntries.fgWarehouseId,
-  fgWarehouseCode: fgWarehouses.code,
-  fgWarehouseName: fgWarehouses.name,
   createdAt: productionEntries.createdAt,
   updatedAt: productionEntries.updatedAt,
   postedAt: productionEntries.postedAt,
@@ -132,20 +120,6 @@ function selectHeaders(t: TenantTx) {
   return t.tx
     .select(headerColumns)
     .from(productionEntries)
-    .innerJoin(
-      rmWarehouses,
-      and(
-        eq(rmWarehouses.id, productionEntries.rmWarehouseId),
-        eq(rmWarehouses.companyId, productionEntries.companyId),
-      ),
-    )
-    .innerJoin(
-      fgWarehouses,
-      and(
-        eq(fgWarehouses.id, productionEntries.fgWarehouseId),
-        eq(fgWarehouses.companyId, productionEntries.companyId),
-      ),
-    )
     .leftJoin(
       shifts,
       and(
@@ -251,6 +225,9 @@ export function productionLinesOf(
       itemName: items.name,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
+      warehouseId: productionEntryLines.warehouseId,
+      warehouseCode: warehouses.code,
+      warehouseName: warehouses.name,
       binId: productionEntryLines.binId,
       binCode: bins.code,
       binName: bins.name,
@@ -265,6 +242,13 @@ export function productionLinesOf(
       ),
     )
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, items.companyId)))
+    .innerJoin(
+      warehouses,
+      and(
+        eq(warehouses.id, productionEntryLines.warehouseId),
+        eq(warehouses.companyId, productionEntryLines.companyId),
+      ),
+    )
     .leftJoin(
       bins,
       and(
@@ -340,6 +324,7 @@ export async function replaceProductionLines(
         kind: line.kind,
         lineNo: next[line.kind],
         itemId: line.itemId,
+        warehouseId: line.warehouseId,
         binId: line.binId,
         qty: line.qty,
       };

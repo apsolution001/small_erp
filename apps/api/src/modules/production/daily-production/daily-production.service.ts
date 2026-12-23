@@ -3,8 +3,8 @@
  * `core/documents.ts`):
  * - DRAFT: created, edited (full input) and deleted freely; no number, no stock;
  * - POST: takes the `PRD-MMYY-NNNN` number of the document date's month and moves stock through
- *   the core stock service, in ONE transaction: finished goods IN to the FG warehouse, raw material
- *   OUT of the RM warehouse, scrap IN to the FG warehouse (owner, 2026-12-09). Raw material that
+ *   the core stock service, in ONE transaction: finished goods and scrap IN, raw material OUT,
+ *   each in its line's own warehouse (owner, 2026-12-23). Raw material that
  *   would take stock below zero is refused (`insufficient_stock`, naming the item, the warehouse and
  *   the available quantity, with the line paths in `details.shortages`); nothing is saved then and
  *   no number is used;
@@ -74,9 +74,9 @@ export interface ProductionBody extends ProductionHeaderValues {
   scrapLines: SectionLine[];
 }
 
-/** A header for the list and the export: what was made, in line order. */
+/** A header with its lines: only the finished goods for the list, every section for the export. */
 export interface ProductionListRow extends ProductionHeaderRow {
-  finishedGoods: ProductionLineRow[];
+  lines: ProductionLineRow[];
 }
 
 function toLine(line: ProductionLineRow): DailyProductionLine {
@@ -90,6 +90,7 @@ function toLine(line: ProductionLineRow): DailyProductionLine {
       uomCode: line.uomCode,
       uomDecimals: line.uomDecimals,
     },
+    warehouse: { id: line.warehouseId, code: line.warehouseCode, name: line.warehouseName },
     bin: toBinRef(line),
     qty: line.qty,
   };
@@ -105,8 +106,6 @@ function toHeader(row: ProductionHeaderRow) {
       row.shiftId === null || row.shiftName === null
         ? null
         : { id: row.shiftId, name: row.shiftName },
-    rmWarehouse: { id: row.rmWarehouseId, code: row.rmWarehouseCode, name: row.rmWarehouseName },
-    fgWarehouse: { id: row.fgWarehouseId, code: row.fgWarehouseCode, name: row.fgWarehouseName },
     notes: row.notes,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -118,9 +117,9 @@ function toHeader(row: ProductionHeaderRow) {
 function toRow(row: ProductionListRow): DailyProductionRow {
   return {
     ...toHeader(row),
-    finishedGoods: row.finishedGoods.map((line) => {
-      const { item, qty } = toLine(line);
-      return { item, qty };
+    finishedGoods: row.lines.map((line) => {
+      const { item, warehouse, qty } = toLine(line);
+      return { item, warehouse, qty };
     }),
   };
 }
@@ -135,17 +134,15 @@ function headerOf(input: ProductionHeaderValues): ProductionHeaderValues {
   return {
     documentDate: input.documentDate,
     shiftId: input.shiftId,
-    rmWarehouseId: input.rmWarehouseId,
-    fgWarehouseId: input.fgWarehouseId,
     notes: input.notes,
   };
 }
 
-/** What the audit trail records of a draft: header fields and `<FG|RM|SCRAP> <item id> <qty>`. */
+/** What the audit trail records of a draft: header fields and `<FG|RM|SCRAP> <warehouse id> <item id> <qty>`. */
 function snapshot(header: ProductionHeaderValues, lines: readonly ProductionLineValues[]) {
   return {
     ...headerOf(header),
-    lines: lines.map((line) => `${line.kind} ${lineSnapshot(line)}`),
+    lines: lines.map((line) => `${line.kind} ${line.warehouseId} ${lineSnapshot(line)}`),
   };
 }
 
@@ -154,21 +151,18 @@ function sectionsOf(lines: readonly ProductionLineRow[]): ProductionLinesInput {
   const of = (kind: ProductionLineRow['kind']) =>
     lines
       .filter((line) => line.kind === kind)
-      .map(({ itemId, binId, qty }) => ({ itemId, binId, qty }));
+      .map(({ itemId, warehouseId, binId, qty }) => ({ itemId, warehouseId, binId, qty }));
   return { fgLines: of('FG'), rmLines: of('RM'), scrapLines: of('SCRAP') };
 }
 
 /**
- * The stock movements of an entry (owner, 2026-12-09): FG IN and scrap IN to the FG warehouse, RM
- * OUT of the RM warehouse. Each carries its request path (`rmLines.0`) for shortage details.
+ * The stock movements of an entry (owner, 2026-12-23): FG and scrap IN, RM OUT, each in its line's
+ * own warehouse. Each carries its request path (`rmLines.0`) for shortage details.
  */
-export function productionStockLines(
-  header: Pick<ProductionHeaderValues, 'rmWarehouseId' | 'fgWarehouseId'>,
-  lines: readonly ProductionLineRow[],
-): StockLine[] {
+export function productionStockLines(lines: readonly ProductionLineRow[]): StockLine[] {
   return lines.map((line) => ({
     itemId: line.itemId,
-    warehouseId: line.kind === 'RM' ? header.rmWarehouseId : header.fgWarehouseId,
+    warehouseId: line.warehouseId,
     binId: line.binId,
     qty: line.qty,
     direction: line.kind === 'RM' ? 'OUT' : 'IN',
@@ -189,22 +183,23 @@ async function loadEntry(t: TenantTx, id: string): Promise<DailyProduction> {
   return toEntry(row, await productionLinesOf(t, [id]));
 }
 
-/** The finished-good lines of the given entries, by entry id (one query per batch). */
-async function finishedGoodsOf(
+/** The given entries with their lines (optionally one section only), one query per batch. */
+async function withLines(
   t: TenantTx,
   headers: readonly ProductionHeaderRow[],
+  kind?: ProductionLineRow['kind'],
 ): Promise<ProductionListRow[]> {
   const BATCH = 1000;
   const byEntry = new Map<string, ProductionLineRow[]>();
   for (let start = 0; start < headers.length; start += BATCH) {
     const ids = headers.slice(start, start + BATCH).map((row) => row.id);
-    for (const line of await productionLinesOf(t, ids, 'FG')) {
+    for (const line of await productionLinesOf(t, ids, kind)) {
       const list = byEntry.get(line.documentId) ?? [];
       list.push(line);
       byEntry.set(line.documentId, list);
     }
   }
-  return headers.map((row) => ({ ...row, finishedGoods: byEntry.get(row.id) ?? [] }));
+  return headers.map((row) => ({ ...row, lines: byEntry.get(row.id) ?? [] }));
 }
 
 export async function listProductionPage(
@@ -214,7 +209,7 @@ export async function listProductionPage(
   assertDateRange(query);
   const page = await withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const headers = await listProductionEntries(t, query);
-    return { ...headers, items: await finishedGoodsOf(t, headers.items) };
+    return { ...headers, items: await withLines(t, headers.items, 'FG') };
   });
   return { ...page, items: page.items.map(toRow) };
 }
@@ -254,7 +249,10 @@ export function updateProductionDraft(
     const before = await lockedEntry(t, id);
     assertDraft(before.status, 'edit', LABEL);
     const beforeLines = await productionLinesOf(t, [id]);
-    await assertProductionReferences(t, input, before);
+    await assertProductionReferences(t, input, {
+      shiftId: before.shiftId,
+      warehouseIds: new Set(beforeLines.map((line) => line.warehouseId)),
+    });
     await assertProductionLines(t, input, new Set(beforeLines.map((line) => line.itemId)));
     await assertProductionBins(
       t,
@@ -298,18 +296,19 @@ export function postProductionEntry(ctx: ServiceContext, id: string): Promise<Da
     const entry = await lockedEntry(t, id);
     assertDraft(entry.status, 'post', LABEL);
     const lines = await productionLinesOf(t, [id]);
-    // Posting is new stock work: the shift, both warehouses and every item must be active now, and every
+    // Posting is new stock work: the shift, every warehouse and every item must be active now, and every
     // item must still have its section's type (the item master may have changed since the save).
-    await assertProductionReferences(t, entry);
-    await assertProductionLines(t, sectionsOf(lines));
-    await assertProductionBins(t, { ...entry, ...sectionsOf(lines) });
+    const sections = sectionsOf(lines);
+    await assertProductionReferences(t, { shiftId: entry.shiftId, ...sections });
+    await assertProductionLines(t, sections);
+    await assertProductionBins(t, sections);
 
     await postStock(t, {
       documentType: 'dailyProduction',
       documentId: id,
       postingDate: entry.documentDate,
       userId: ctx.scope.userId,
-      lines: productionStockLines(entry, lines),
+      lines: productionStockLines(lines),
     });
 
     const number = await nextDocumentNumber(t, 'dailyProduction', entry.documentDate);
@@ -345,14 +344,14 @@ export function cancelProductionEntry(ctx: ServiceContext, id: string): Promise<
   });
 }
 
-/** Every entry of the current filters (all pages) with its finished goods, audited as one export. */
+/** Every entry of the current filters (all pages) with its lines, audited as one export. */
 export function exportProductionEntries(
   ctx: ServiceContext,
   query: ProductionExportQuery,
 ): Promise<ProductionListRow[]> {
   assertDateRange(query);
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
-    const rows = await finishedGoodsOf(t, await allProductionEntries(t, query));
+    const rows = await withLines(t, await allProductionEntries(t, query));
     await writeAudit(t.tx, ctx.scope, {
       action: 'production.dailyProduction.export',
       entityType: ENTITY,

@@ -9,7 +9,8 @@
  *   of the amount PREVIEW (CGST + SGST or IGST, `taxModeFor`). It is read from the company
  *   settings, which need `masters.company.view`; without it the preview shows one "GST" figure.
  *
- * And one while it is open: `useDefaultWarehousePrefill`, the chosen item's default warehouse.
+ * And while it is open, the chosen item's default warehouse: `useDefaultWarehousePrefill` (one
+ * warehouse per document) and `useLineWarehousePrefill` (one per line).
  */
 import { companySettingsSchema } from '@erp/shared';
 import type { AnyFormApi } from '@tanstack/react-form';
@@ -112,5 +113,35 @@ export function useDefaultWarehousePrefill(
 
   return (itemId) => {
     void prefill(itemId);
+  };
+}
+
+/**
+ * The same for documents with a warehouse on every line (`fgLines[2].warehouseId`): choosing an item
+ * fills that line's warehouse while it is empty. `arrayName` is the lines' field, e.g. `fgLines`.
+ */
+export function useLineWarehousePrefill(
+  form: WarehousePrefillForm,
+): (arrayName: string, itemId: string, index: number) => void {
+  const queryClient = useQueryClient();
+  const canReadItems = useCanReadItems();
+
+  const prefill = async (line: string, itemId: string) => {
+    const isEmpty = () => form.getFieldValue(`${line}.warehouseId`) === '';
+    if (!canReadItems || !isEmpty()) return;
+    let warehouseId: string | null;
+    try {
+      warehouseId = await activeDefaultWarehouse(queryClient, itemId);
+    } catch {
+      return;
+    }
+    // Meanwhile the user may have picked a warehouse, or changed or removed the line.
+    if (warehouseId === null || !isEmpty()) return;
+    if (form.getFieldValue(`${line}.itemId`) !== itemId) return;
+    setFieldFromCode(form, `${line}.warehouseId`, warehouseId);
+  };
+
+  return (arrayName, itemId, index) => {
+    void prefill(`${arrayName}[${String(index)}]`, itemId);
   };
 }
