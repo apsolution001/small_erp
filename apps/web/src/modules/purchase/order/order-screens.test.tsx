@@ -187,6 +187,20 @@ describe('Purchase order view page', () => {
     expect(html).toContain(`href="/purchase/receipts?purchaseOrderId=${SENT.id}"`);
   });
 
+  it('shows the subtotal and the total discount above the grand total', () => {
+    const html = renderPage(
+      `/purchase/orders/${SENT.id}`,
+      testSession([...PO_PERMISSIONS]),
+      routes,
+      withRecord(SENT),
+    );
+    // 10 × 100.00 = 1,000.00 at 10%
+    expect(html).toContain('1,000.00');
+    expect(html).toContain('-100.00');
+    expect(html.indexOf('Subtotal')).toBeGreaterThan(-1);
+    expect(html.indexOf('Subtotal')).toBeLessThan(html.indexOf('Grand total'));
+  });
+
   it('offers Receive goods only with purchase.receipt.create', () => {
     const html = renderPage(
       `/purchase/orders/${SENT.id}`,

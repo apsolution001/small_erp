@@ -194,6 +194,7 @@ function PurchaseOrderForm({ order }: { order: PurchaseOrder | null }) {
                       return (
                         <DocumentTotals
                           totals={preview.totals}
+                          discount={preview.discount}
                           taxMode={taxMode}
                           preview
                           skipped={preview.skipped}

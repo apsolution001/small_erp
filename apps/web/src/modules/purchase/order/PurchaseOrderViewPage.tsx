@@ -15,6 +15,7 @@ import { formatAmount, formatDate, formatQuantity } from '@/components/document/
 import { DocumentActions } from '@/components/document/DocumentActions';
 import { DocumentPdfButton } from '@/components/document/DocumentPdfButton';
 import { DocumentStatusBadge } from '@/components/document/DocumentStatusBadge';
+import { savedDiscountTotals } from '@/components/document/document-line-units';
 import { DocumentTotals } from '@/components/document/DocumentTotals';
 import { EnteredQuantity, EnteredRate } from '@/components/document/EnteredQuantity';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
@@ -130,7 +131,11 @@ export function PurchaseOrderViewPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <PurchaseOrderLines order={order} />
-          <DocumentTotals totals={order} taxMode={order.taxMode} />
+          <DocumentTotals
+            totals={order}
+            taxMode={order.taxMode}
+            discount={savedDiscountTotals(order.lines)}
+          />
         </CardContent>
       </Card>
     </div>
