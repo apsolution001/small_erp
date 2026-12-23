@@ -7,6 +7,7 @@ import {
   renderPage,
   testSession,
 } from '@/components/document/document-screen-test-utils';
+import { NAIL_ITEM } from '@/components/document/line-unit-test-data';
 import { itemApi } from './item.api';
 import { FULL_ITEM, PLAIN_ITEM } from './item-test-data';
 import { ItemViewPage } from './ItemViewPage';
@@ -37,6 +38,13 @@ describe('item View page: fields', () => {
     const text = pageText(view(PLAIN_ITEM));
     expect(text).toContain('Minimum order quantity');
     expect(text).not.toContain('Minimum order quantity 0');
+  });
+
+  it('shows the second unit with its size, or nothing', () => {
+    expect(pageText(view(NAIL_ITEM))).toContain('Second unit BOX (1 BOX = 12 PCS)');
+    const text = pageText(view(PLAIN_ITEM));
+    expect(text).toContain('Second unit');
+    expect(text).not.toContain('(1 ');
   });
 
   it('reminds of a missing HSN code only on a taxable item', () => {

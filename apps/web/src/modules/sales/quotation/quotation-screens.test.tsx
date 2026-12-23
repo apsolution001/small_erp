@@ -12,6 +12,7 @@ import { emptyPricedLine } from '@/components/document/document-lines';
 import { toDocumentListQuery } from '@/components/document/document-list';
 import { customerGstState } from '@/components/document/document-parties';
 import { renderPage, testSession } from '@/components/document/document-screen-test-utils';
+import { IN_KG } from '../sales-test-data';
 import { emptyQuotationValues, toQuotationFormValues, toQuotationInput } from './quotation-form';
 import { canOrderFrom, quotationApi } from './quotation.api';
 import { QuotationCreatePage, QuotationEditPage } from './QuotationFormPage';
@@ -64,6 +65,8 @@ const SENT: Quotation = {
       lineNo: 1,
       item: ROD,
       qty: '10.000',
+      enteredQty: '10.000',
+      ...IN_KG,
       rate: '150.00',
       discountPct: '5.00',
       gstRate: 18,
@@ -330,7 +333,7 @@ describe('quotation form values', () => {
       paymentTermId: '',
       leadId: '',
       notes: '',
-      lines: [{ itemId: '', qty: '', rate: '', discountPct: '0', gstRate: '' }],
+      lines: [emptyPricedLine()],
     });
   });
 
@@ -339,7 +342,9 @@ describe('quotation form values', () => {
     expect(values.lines[0]).toEqual({
       itemId: ROD.id,
       qty: '10.000',
+      uomId: null,
       rate: '150.00',
+      rateBasis: { rate: '150.00', uomFactor: '1.000' },
       discountPct: '5.00',
       gstRate: '18',
     });

@@ -11,6 +11,7 @@ import { defaultListState } from '@/components/data-table/list-state';
 import { todayIso } from '@/components/document/document-format';
 import { toDocumentListQuery } from '@/components/document/document-list';
 import { renderPage, testSession } from '@/components/document/document-screen-test-utils';
+import { IN_KG, IN_NOS } from '../sales-test-data';
 import { toPostedChallanOptions } from './posted-challan-options';
 import { SalesReturnCreatePage, SalesReturnEditPage } from './SalesReturnFormPage';
 import { SalesReturnListPage } from './SalesReturnListPage';
@@ -73,8 +74,8 @@ const CHALLAN_ROW: Omit<DeliveryChallan, 'lines'> = {
 const RETURNABLE: DeliveryChallanReturnable = {
   deliveryChallan: CHALLAN_ROW,
   lines: [
-    { deliveryChallanLineId: ROD_LINE, item: ROD, bin: null, returnableQty: '3.000' },
-    { deliveryChallanLineId: BOLT_LINE, item: BOLT, bin: null, returnableQty: '10.000' },
+    { deliveryChallanLineId: ROD_LINE, item: ROD, bin: null, returnableQty: '3.000', ...IN_KG },
+    { deliveryChallanLineId: BOLT_LINE, item: BOLT, bin: null, returnableQty: '10.000', ...IN_NOS },
   ],
 };
 
@@ -99,6 +100,8 @@ const POSTED: SalesReturn = {
       item: ROD,
       bin: null,
       qty: '1.000',
+      enteredQty: '1.000',
+      ...IN_KG,
       deliveryChallanLineId: ROD_LINE,
     },
   ],
@@ -273,24 +276,24 @@ describe('sales return form values', () => {
     expect(emptySalesReturnValues('2026-12-09', RETURNABLE)).toMatchObject({
       deliveryChallanId: CHALLAN_ID,
       lines: [
-        { itemId: ROD.id, qty: '', deliveryChallanLineId: ROD_LINE },
-        { itemId: BOLT.id, qty: '', deliveryChallanLineId: BOLT_LINE },
+        { itemId: ROD.id, qty: '', uomId: null, deliveryChallanLineId: ROD_LINE },
+        { itemId: BOLT.id, qty: '', uomId: null, deliveryChallanLineId: BOLT_LINE },
       ],
     });
   });
 
   it('edits a draft over the challan rows and keeps a draft line no longer returnable', () => {
     expect(toSalesReturnFormValues(DRAFT, RETURNABLE).lines).toEqual([
-      { itemId: ROD.id, qty: '1.000', deliveryChallanLineId: ROD_LINE, binId: '' },
-      { itemId: BOLT.id, qty: '', deliveryChallanLineId: BOLT_LINE, binId: '' },
+      { itemId: ROD.id, qty: '1.000', uomId: null, deliveryChallanLineId: ROD_LINE, binId: '' },
+      { itemId: BOLT.id, qty: '', uomId: null, deliveryChallanLineId: BOLT_LINE, binId: '' },
     ]);
     const onlyBolt = { ...RETURNABLE, lines: RETURNABLE.lines.slice(1) };
     expect(toSalesReturnFormValues(DRAFT, onlyBolt).lines).toEqual([
-      { itemId: BOLT.id, qty: '', deliveryChallanLineId: BOLT_LINE, binId: '' },
-      { itemId: ROD.id, qty: '1.000', deliveryChallanLineId: ROD_LINE, binId: '' },
+      { itemId: BOLT.id, qty: '', uomId: null, deliveryChallanLineId: BOLT_LINE, binId: '' },
+      { itemId: ROD.id, qty: '1.000', uomId: null, deliveryChallanLineId: ROD_LINE, binId: '' },
     ]);
     expect(toSalesReturnFormValues(DRAFT, undefined).lines).toEqual([
-      { itemId: ROD.id, qty: '1.000', deliveryChallanLineId: ROD_LINE, binId: '' },
+      { itemId: ROD.id, qty: '1.000', uomId: null, deliveryChallanLineId: ROD_LINE, binId: '' },
     ]);
   });
 
@@ -304,8 +307,8 @@ describe('sales return form values', () => {
       ...emptySalesReturnValues('2026-12-09', RETURNABLE),
       reason: 'Damaged',
       lines: [
-        { itemId: ROD.id, qty: '0', deliveryChallanLineId: ROD_LINE, binId: '' },
-        { itemId: BOLT.id, qty: '4', deliveryChallanLineId: BOLT_LINE, binId: '' },
+        { itemId: ROD.id, qty: '0', uomId: null, deliveryChallanLineId: ROD_LINE, binId: '' },
+        { itemId: BOLT.id, qty: '4', uomId: null, deliveryChallanLineId: BOLT_LINE, binId: '' },
       ],
     };
     const { input, formIndexOf } = toSalesReturnSubmission(values);
@@ -314,7 +317,7 @@ describe('sales return form values', () => {
       documentDate: '2026-12-09',
       reason: 'Damaged',
       notes: '',
-      lines: [{ deliveryChallanLineId: BOLT_LINE, qty: '4', binId: null }],
+      lines: [{ deliveryChallanLineId: BOLT_LINE, qty: '4', uomId: null, binId: null }],
     });
     expect(formIndexOf).toEqual([1]);
     expect(

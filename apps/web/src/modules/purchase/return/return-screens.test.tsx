@@ -11,6 +11,7 @@ import { defaultListState } from '@/components/data-table/list-state';
 import { todayIso } from '@/components/document/document-format';
 import { toDocumentListQuery } from '@/components/document/document-list';
 import { renderPage, testSession } from '@/components/document/document-screen-test-utils';
+import { inMainUnit, mainUnitOf } from '@/components/document/line-unit-test-data';
 import { toPostedReceiptOptions } from './posted-receipt-options';
 import { PurchaseReturnCreatePage, PurchaseReturnEditPage } from './PurchaseReturnFormPage';
 import { PurchaseReturnListPage } from './PurchaseReturnListPage';
@@ -68,8 +69,20 @@ const GRN_ROW: Omit<GoodsReceipt, 'lines'> = {
 const RETURNABLE: GoodsReceiptReturnable = {
   goodsReceipt: GRN_ROW,
   lines: [
-    { goodsReceiptLineId: ROD_LINE, item: ROD, bin: null, returnableQty: '3.000' },
-    { goodsReceiptLineId: BOLT_LINE, item: BOLT, bin: null, returnableQty: '10.000' },
+    {
+      goodsReceiptLineId: ROD_LINE,
+      item: ROD,
+      bin: null,
+      returnableQty: '3.000',
+      ...mainUnitOf(ROD),
+    },
+    {
+      goodsReceiptLineId: BOLT_LINE,
+      item: BOLT,
+      bin: null,
+      returnableQty: '10.000',
+      ...mainUnitOf(BOLT),
+    },
   ],
 };
 
@@ -91,9 +104,8 @@ const POSTED: PurchaseReturn = {
     {
       id: 'f1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b5c',
       lineNo: 1,
-      item: ROD,
+      ...inMainUnit(ROD, '1.000'),
       bin: null,
-      qty: '1.000',
       goodsReceiptLineId: ROD_LINE,
     },
   ],
@@ -268,16 +280,16 @@ describe('purchase return form values', () => {
 
   it('edits a draft over the GRN rows and keeps a draft line no longer returnable', () => {
     expect(toPurchaseReturnFormValues(DRAFT, RETURNABLE).lines).toEqual([
-      { itemId: ROD.id, qty: '1.000', goodsReceiptLineId: ROD_LINE, binId: '' },
-      { itemId: BOLT.id, qty: '', goodsReceiptLineId: BOLT_LINE, binId: '' },
+      { itemId: ROD.id, qty: '1.000', uomId: null, goodsReceiptLineId: ROD_LINE, binId: '' },
+      { itemId: BOLT.id, qty: '', uomId: null, goodsReceiptLineId: BOLT_LINE, binId: '' },
     ]);
     const onlyBolt = { ...RETURNABLE, lines: RETURNABLE.lines.slice(1) };
     expect(toPurchaseReturnFormValues(DRAFT, onlyBolt).lines).toEqual([
-      { itemId: BOLT.id, qty: '', goodsReceiptLineId: BOLT_LINE, binId: '' },
-      { itemId: ROD.id, qty: '1.000', goodsReceiptLineId: ROD_LINE, binId: '' },
+      { itemId: BOLT.id, qty: '', uomId: null, goodsReceiptLineId: BOLT_LINE, binId: '' },
+      { itemId: ROD.id, qty: '1.000', uomId: null, goodsReceiptLineId: ROD_LINE, binId: '' },
     ]);
     expect(toPurchaseReturnFormValues(DRAFT, undefined).lines).toEqual([
-      { itemId: ROD.id, qty: '1.000', goodsReceiptLineId: ROD_LINE, binId: '' },
+      { itemId: ROD.id, qty: '1.000', uomId: null, goodsReceiptLineId: ROD_LINE, binId: '' },
     ]);
   });
 
@@ -291,8 +303,8 @@ describe('purchase return form values', () => {
       ...emptyPurchaseReturnValues('2026-12-09', RETURNABLE),
       reason: 'Rusted',
       lines: [
-        { itemId: ROD.id, qty: '0', goodsReceiptLineId: ROD_LINE, binId: '' },
-        { itemId: BOLT.id, qty: '4', goodsReceiptLineId: BOLT_LINE, binId: '' },
+        { itemId: ROD.id, qty: '0', uomId: null, goodsReceiptLineId: ROD_LINE, binId: '' },
+        { itemId: BOLT.id, qty: '4', uomId: null, goodsReceiptLineId: BOLT_LINE, binId: '' },
       ],
     };
     const { input, formIndexOf } = toPurchaseReturnSubmission(values);
@@ -301,7 +313,7 @@ describe('purchase return form values', () => {
       documentDate: '2026-12-09',
       reason: 'Rusted',
       notes: '',
-      lines: [{ goodsReceiptLineId: BOLT_LINE, qty: '4', binId: null }],
+      lines: [{ goodsReceiptLineId: BOLT_LINE, qty: '4', uomId: null, binId: null }],
     });
     expect(formIndexOf).toEqual([1]);
     expect(

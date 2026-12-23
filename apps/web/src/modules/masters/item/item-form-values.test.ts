@@ -1,6 +1,7 @@
 /** Item form values ⇄ API body: emptied amounts, no supplier or warehouse, a saved item. */
 import { itemInputSchema } from '@erp/shared';
 import { describe, expect, it } from 'vitest';
+import { BOX, NAIL_ITEM } from '@/components/document/line-unit-test-data';
 import { emptyItemValues, toItemFormValues, toItemInput } from './item-form-values';
 import { FULL_ITEM, KG, PLAIN_ITEM } from './item-test-data';
 
@@ -69,6 +70,35 @@ describe('toItemFormValues', () => {
       brand: '',
       partNumber: '',
       barcode: '',
+    });
+  });
+});
+
+describe('second unit', () => {
+  const values = toItemFormValues(NAIL_ITEM);
+
+  it('fills the form with the unit and its size without trailing zeros', () => {
+    expect(values).toMatchObject({ secondUomId: BOX.id, secondUomFactor: '12' });
+    const halves = toItemFormValues({ ...NAIL_ITEM, secondUomFactor: '12.500' });
+    expect(halves.secondUomFactor).toBe('12.5');
+    expect(toItemFormValues(PLAIN_ITEM)).toMatchObject({ secondUomId: '', secondUomFactor: '' });
+  });
+
+  it('is sent with every save, so an unchanged item keeps it', () => {
+    expect(sentBody(values)).toMatchObject({ secondUomId: BOX.id, secondUomFactor: '12' });
+    expect(sentBody(toItemFormValues(PLAIN_ITEM))).toMatchObject({
+      secondUomId: null,
+      secondUomFactor: null,
+    });
+  });
+
+  it('sends null for an emptied size, and any other text unchanged, for the backend to judge', () => {
+    for (const empty of ['', '  ']) {
+      const body = sentBody({ ...values, secondUomFactor: empty });
+      expect(body).toMatchObject({ secondUomId: BOX.id, secondUomFactor: null });
+    }
+    expect(sentBody({ ...values, secondUomFactor: 'abc' })).toMatchObject({
+      secondUomFactor: 'abc',
     });
   });
 });

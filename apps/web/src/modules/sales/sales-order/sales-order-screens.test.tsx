@@ -11,6 +11,7 @@ import { defaultListState } from '@/components/data-table/list-state';
 import { todayIso } from '@/components/document/document-format';
 import { toDocumentListQuery } from '@/components/document/document-list';
 import { renderPage, testSession } from '@/components/document/document-screen-test-utils';
+import { IN_KG } from '../sales-test-data';
 import { toSentQuotationOptions } from './order-quotation';
 import {
   emptySalesOrderValues,
@@ -81,6 +82,8 @@ const QUOTATION: Quotation = {
       lineNo: 1,
       item: ROD,
       qty: '10.000',
+      enteredQty: '10.000',
+      ...IN_KG,
       ...AMOUNTS,
     },
   ],
@@ -110,6 +113,8 @@ const PARTLY: SalesOrder = {
       lineNo: 1,
       item: ROD,
       qty: '10.000',
+      enteredQty: '10.000',
+      ...IN_KG,
       deliveredQty: '6.000',
       pendingQty: '4.000',
       quotationLineId: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
@@ -356,7 +361,16 @@ describe('sales order form values', () => {
       paymentTermId: '',
       notes: '',
       lines: [
-        { itemId: '', qty: '', rate: '', discountPct: '0', gstRate: '', quotationLineId: null },
+        {
+          itemId: '',
+          qty: '',
+          uomId: null,
+          rate: '',
+          rateBasis: null,
+          discountPct: '0',
+          gstRate: '',
+          quotationLineId: null,
+        },
       ],
     });
     expect(emptySalesOrderValues('2026-12-10', QUOTATION)).toMatchObject({
@@ -369,7 +383,9 @@ describe('sales order form values', () => {
       {
         itemId: ROD.id,
         qty: '10.000',
+        uomId: null,
         rate: '150.00',
+        rateBasis: { rate: '150.00', uomFactor: '1.000' },
         discountPct: '5.00',
         gstRate: '18',
         quotationLineId: QUOTATION.lines[0]?.id,
@@ -386,7 +402,9 @@ describe('sales order form values', () => {
       customerPoDate: '2026-12-08',
       expectedDeliveryDate: '2026-12-20',
       paymentTermId: TERM.id,
-      lines: [{ itemId: ROD.id, qty: '10.000', quotationLineId: QUOTATION.lines[0]?.id }],
+      lines: [
+        { itemId: ROD.id, qty: '10.000', uomId: null, quotationLineId: QUOTATION.lines[0]?.id },
+      ],
     });
     const cleared = toSalesOrderInput({
       ...values,

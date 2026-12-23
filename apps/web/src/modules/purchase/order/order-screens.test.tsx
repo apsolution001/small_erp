@@ -11,6 +11,7 @@ import { todayIso } from '@/components/document/document-format';
 import { emptyPricedLine } from '@/components/document/document-lines';
 import { toDocumentListQuery } from '@/components/document/document-list';
 import { renderPage, testSession } from '@/components/document/document-screen-test-utils';
+import { inMainUnit } from '@/components/document/line-unit-test-data';
 import {
   emptyPurchaseOrderValues,
   toPurchaseOrderFormValues,
@@ -58,8 +59,7 @@ const SENT: PurchaseOrder = {
     {
       id: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
       lineNo: 1,
-      item: ROD,
-      qty: '10.000',
+      ...inMainUnit(ROD, '10.000'),
       receivedQty: '4.000',
       pendingQty: '6.000',
       rate: '100.00',
@@ -320,7 +320,17 @@ describe('purchase order form values', () => {
       expectedDate: '',
       paymentTermId: '',
       notes: '',
-      lines: [{ itemId: '', qty: '', rate: '', discountPct: '0', gstRate: '' }],
+      lines: [
+        {
+          itemId: '',
+          qty: '',
+          uomId: null,
+          rate: '',
+          rateBasis: null,
+          discountPct: '0',
+          gstRate: '',
+        },
+      ],
     });
   });
 
@@ -329,7 +339,9 @@ describe('purchase order form values', () => {
     expect(values.lines[0]).toEqual({
       itemId: ROD.id,
       qty: '10.000',
+      uomId: null,
       rate: '100.00',
+      rateBasis: { rate: '100.00', uomFactor: '1.000' },
       discountPct: '10.00',
       gstRate: '18',
     });

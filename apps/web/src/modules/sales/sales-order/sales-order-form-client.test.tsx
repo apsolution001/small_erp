@@ -129,7 +129,7 @@ describe('new sales order from a quotation', () => {
     });
     const outdated: Quotation = {
       ...SENT_QUOTATION,
-      lines: SENT_QUOTATION.lines.map((line) => ({ ...line, qty: '3.000' })),
+      lines: SENT_QUOTATION.lines.map((line) => ({ ...line, qty: '3.000', enteredQty: '3.000' })),
     };
     const page = openFromQuotation(outdated);
     await vi.waitFor(() => {

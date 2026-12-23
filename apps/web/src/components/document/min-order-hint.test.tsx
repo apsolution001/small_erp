@@ -42,6 +42,14 @@ describe('minOrderHint', () => {
     expect(minOrderHint('1', PLAIN_ITEM)).toBeNull();
     expect(minOrderHint('1', undefined)).toBeNull();
   });
+
+  it('compares a quantity in boxes in the main unit', () => {
+    // The minimum is 50 KG, a box holds 12.5 KG.
+    expect(minOrderHint('3', rod, '12.500')).toBe('Minimum order is 50.000 KG.');
+    expect(minOrderHint('3.999', rod, '12.500')).not.toBeNull();
+    expect(minOrderHint('4', rod, '12.500')).toBeNull();
+    expect(minOrderHint('0', rod, '12.500')).toBeNull();
+  });
 });
 
 describe('where the hint shows', () => {

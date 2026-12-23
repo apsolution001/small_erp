@@ -10,6 +10,7 @@ import { defaultListState } from '@/components/data-table/list-state';
 import { todayIso } from '@/components/document/document-format';
 import { toDocumentListQuery } from '@/components/document/document-list';
 import { renderPage, testSession } from '@/components/document/document-screen-test-utils';
+import { inMainUnit } from '@/components/document/line-unit-test-data';
 import { itemApi } from '@/modules/masters/item/item.api';
 import { goodsReceiptQuery, purchaseBillApi, purchaseOrderQuery } from './bill.api';
 import {
@@ -75,18 +76,16 @@ const RECEIPT: GoodsReceipt = {
     {
       id: GRN_ROD_LINE,
       lineNo: 1,
-      item: ROD,
+      ...inMainUnit(ROD, '4.000'),
       bin: null,
-      qty: '4.000',
       returnedQty: '0.000',
       purchaseOrderLineId: PO_LINE_ID,
     },
     {
       id: GRN_BOLT_LINE,
       lineNo: 2,
-      item: BOLT,
+      ...inMainUnit(BOLT, '10.000'),
       bin: null,
-      qty: '10.000',
       returnedQty: '0.000',
       purchaseOrderLineId: null,
     },
@@ -116,8 +115,7 @@ const ORDER: PurchaseOrder = {
     {
       id: PO_LINE_ID,
       lineNo: 1,
-      item: ROD,
-      qty: '10.000',
+      ...inMainUnit(ROD, '10.000'),
       receivedQty: '4.000',
       pendingQty: '6.000',
       rate: '90.00',
@@ -151,6 +149,8 @@ const BOLT_ITEM: Item = {
   brand: null,
   partNumber: null,
   barcode: null,
+  secondUom: null,
+  secondUomFactor: null,
   photoUpdatedAt: null,
   isActive: true,
   createdAt: '2026-12-01T10:00:00.000Z',
@@ -187,8 +187,7 @@ const POSTED: PurchaseBill = {
     {
       id: 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f',
       lineNo: 1,
-      item: ROD,
-      qty: '4.000',
+      ...inMainUnit(ROD, '4.000'),
       rate: '90.00',
       discountPct: '5.00',
       gstRate: 18,
@@ -394,6 +393,7 @@ describe('purchase bill form values', () => {
         {
           itemId: ROD.id,
           qty: '4.000',
+          uomId: null,
           rate: '90.00',
           discountPct: '5.00',
           gstRate: '18',
@@ -414,14 +414,18 @@ describe('purchase bill form values', () => {
 });
 
 describe('GRN lines on a bill', () => {
-  const priced = new Map([[GRN_ROD_LINE, { rate: '90.00', discountPct: '5.00', gstRate: '18' }]]);
+  const priced = new Map([
+    [GRN_ROD_LINE, { rate: '90.00', uomFactor: '1.000', discountPct: '5.00', gstRate: '18' }],
+  ]);
 
   it('makes one linked line per GRN line with its received qty; unpriced lines stay empty', () => {
     expect(linesFromReceipt(RECEIPT, priced)).toEqual([
       {
         itemId: ROD.id,
         qty: '4.000',
+        uomId: null,
         rate: '90.00',
+        rateBasis: { rate: '90.00', uomFactor: '1.000' },
         discountPct: '5.00',
         gstRate: '18',
         goodsReceiptLineId: GRN_ROD_LINE,
@@ -429,7 +433,9 @@ describe('GRN lines on a bill', () => {
       {
         itemId: BOLT.id,
         qty: '10.000',
+        uomId: null,
         rate: '',
+        rateBasis: null,
         discountPct: '0',
         gstRate: '',
         goodsReceiptLineId: GRN_BOLT_LINE,

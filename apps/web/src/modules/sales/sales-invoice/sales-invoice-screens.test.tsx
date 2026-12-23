@@ -15,6 +15,7 @@ import { defaultListState } from '@/components/data-table/list-state';
 import { todayIso } from '@/components/document/document-format';
 import { toDocumentListQuery } from '@/components/document/document-list';
 import { renderPage, testSession } from '@/components/document/document-screen-test-utils';
+import { IN_KG, IN_NOS } from '../sales-test-data';
 import { salesInvoiceApi, salesInvoicePaths } from './sales-invoice.api';
 import { billableQuery, challanOrderOptions } from './sales-invoice-billable';
 import {
@@ -70,20 +71,26 @@ const BILLABLE: SalesInvoiceBillable = {
     {
       deliveryChallanLineId: DC_ROD_LINE,
       item: ROD,
+      ...IN_KG,
       deliveredQty: '10.000',
       invoicedQty: '3.000',
       billableQty: '7.000',
       rate: '140.00',
+      sourceRate: '140.00',
+      sourceUomFactor: '1.000',
       discountPct: '2.50',
       gstRate: 18,
     },
     {
       deliveryChallanLineId: DC_BOLT_LINE,
       item: BOLT,
+      ...IN_NOS,
       deliveredQty: '4.000',
       invoicedQty: '4.000',
       billableQty: '0.000',
       rate: '12.50',
+      sourceRate: '12.50',
+      sourceUomFactor: '1.000',
       discountPct: '0.00',
       gstRate: 12,
     },
@@ -120,6 +127,8 @@ const POSTED: SalesInvoice = {
       lineNo: 1,
       item: ROD,
       qty: '7.000',
+      enteredQty: '7.000',
+      ...IN_KG,
       rate: '140.00',
       discountPct: '2.50',
       gstRate: 18,
@@ -335,6 +344,7 @@ describe('sales invoice form values', () => {
         {
           itemId: ROD.id,
           qty: '7.000',
+          uomId: null,
           rate: '140.00',
           discountPct: '2.50',
           gstRate: '18',
@@ -358,6 +368,7 @@ describe('sales invoice form values', () => {
         {
           itemId: ROD.id,
           qty: '7.000',
+          uomId: null,
           rate: '140.00',
           discountPct: '2.50',
           gstRate: '18',

@@ -10,6 +10,7 @@ import { defaultListState } from '@/components/data-table/list-state';
 import { todayIso } from '@/components/document/document-format';
 import { toDocumentListQuery } from '@/components/document/document-list';
 import { renderPage, testSession } from '@/components/document/document-screen-test-utils';
+import { inMainUnit, mainUnitOf } from '@/components/document/line-unit-test-data';
 import { optionsQuery } from '@/core/options/options';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
 import { purchaseOrderPendingQuery } from '../order/order.api';
@@ -62,9 +63,8 @@ const POSTED: GoodsReceipt = {
     {
       id: '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d',
       lineNo: 1,
-      item: ROD,
+      ...inMainUnit(ROD, '4.000'),
       bin: null,
-      qty: '4.000',
       returnedQty: '1.000',
       purchaseOrderLineId: PO_LINE_ID,
     },
@@ -100,7 +100,17 @@ const PO_ROW: Omit<PurchaseOrder, 'lines'> = {
 };
 const PENDING: PurchaseOrderPending = {
   purchaseOrder: PO_ROW,
-  lines: [{ purchaseOrderLineId: PO_LINE_ID, item: ROD, pendingQty: '6.000' }],
+  lines: [
+    {
+      purchaseOrderLineId: PO_LINE_ID,
+      item: ROD,
+      pendingQty: '6.000',
+      ...mainUnitOf(ROD),
+      rate: '90.00',
+      discountPct: '0.00',
+      gstRate: 18,
+    },
+  ],
 };
 
 const withRecord = (receipt: GoodsReceipt) => (client: QueryClient) => {
@@ -308,7 +318,7 @@ describe('goods receipt form values', () => {
       warehouseId: '',
       supplierDocNo: '',
       notes: '',
-      lines: [{ itemId: '', binId: '', qty: '', purchaseOrderLineId: null }],
+      lines: [{ itemId: '', binId: '', qty: '', uomId: null, purchaseOrderLineId: null }],
     });
     expect(emptyGoodsReceiptValues('2026-12-09', WAREHOUSE.id, PENDING)).toMatchObject({
       supplierId: SUPPLIER.id,
@@ -328,7 +338,9 @@ describe('goods receipt form values', () => {
       warehouseId: WAREHOUSE.id,
       supplierDocNo: 'CH-552',
       notes: '',
-      lines: [{ itemId: ROD.id, binId: null, qty: '4.000', purchaseOrderLineId: PO_LINE_ID }],
+      lines: [
+        { itemId: ROD.id, binId: null, qty: '4.000', uomId: null, purchaseOrderLineId: PO_LINE_ID },
+      ],
     });
     expect(
       toGoodsReceiptInput({ ...values, purchaseOrderId: '', lines: unlinkLines(values.lines) }),

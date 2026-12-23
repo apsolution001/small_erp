@@ -20,6 +20,16 @@ export const CUSTOMER = {
 export const OTHER_CUSTOMER_ID = '6c7d8e9f-0a1b-4c2d-8e3f-4a5b6c7d8e9f';
 export const TERM = { id: '0b9a4c8e-6c2f-4f7e-9d43-0f6a3c1d2e5b', name: 'Net 30' };
 
+/** Unit part of an answer line entered in the item's main unit. */
+export const IN_KG = {
+  enteredUom: { id: '7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f', code: 'KG', decimals: 3 },
+  uomFactor: '1.000',
+};
+export const IN_NOS = {
+  enteredUom: { id: '8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a', code: 'NOS', decimals: 0 },
+  uomFactor: '1.000',
+};
+
 const LINE = {
   id: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
   lineNo: 1,
@@ -31,6 +41,8 @@ const LINE = {
     uomDecimals: 3,
   },
   qty: '10.000',
+  enteredQty: '10.000',
+  ...IN_KG,
   rate: '150.00',
   discountPct: '5.00',
   gstRate: 18 as const,

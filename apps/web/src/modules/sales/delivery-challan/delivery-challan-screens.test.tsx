@@ -12,6 +12,7 @@ import { toDocumentListQuery } from '@/components/document/document-list';
 import { renderPage, testSession } from '@/components/document/document-screen-test-utils';
 import { optionsQuery } from '@/core/options/options';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
+import { IN_KG } from '../sales-test-data';
 import { DeliveryChallanCreatePage, DeliveryChallanEditPage } from './DeliveryChallanFormPage';
 import { DeliveryChallanListPage } from './DeliveryChallanListPage';
 import { DeliveryChallanViewPage } from './DeliveryChallanViewPage';
@@ -69,6 +70,8 @@ const POSTED: DeliveryChallan = {
       item: ROD,
       bin: null,
       qty: '4.000',
+      enteredQty: '4.000',
+      ...IN_KG,
       returnedQty: '1.000',
       salesOrderLineId: SO_LINE_ID,
     },
@@ -107,7 +110,17 @@ const SO_ROW: Omit<SalesOrder, 'lines' | 'editable'> = {
 };
 const PENDING: SalesOrderPending = {
   salesOrder: SO_ROW,
-  lines: [{ salesOrderLineId: SO_LINE_ID, item: ROD, pendingQty: '6.000' }],
+  lines: [
+    {
+      salesOrderLineId: SO_LINE_ID,
+      item: ROD,
+      pendingQty: '6.000',
+      ...IN_KG,
+      rate: '150.00',
+      discountPct: '0.00',
+      gstRate: 18,
+    },
+  ],
 };
 
 const withRecord = (challan: DeliveryChallan) => (client: QueryClient) => {
@@ -375,13 +388,13 @@ describe('delivery challan form values', () => {
       vehicleNo: '',
       transporter: '',
       notes: '',
-      lines: [{ itemId: '', binId: '', qty: '', salesOrderLineId: null }],
+      lines: [{ itemId: '', binId: '', qty: '', uomId: null, salesOrderLineId: null }],
     });
     expect(emptyDeliveryChallanValues('2026-12-09', WAREHOUSE.id, PENDING)).toMatchObject({
       customerId: CUSTOMER.id,
       salesOrderId: SO_ID,
       warehouseId: WAREHOUSE.id,
-      lines: [{ itemId: ROD.id, qty: '6.000', salesOrderLineId: SO_LINE_ID }],
+      lines: [{ itemId: ROD.id, qty: '6.000', uomId: null, salesOrderLineId: SO_LINE_ID }],
     });
     expect(linesFromPending({ ...PENDING, lines: [] })).toEqual([]);
   });
@@ -396,7 +409,9 @@ describe('delivery challan form values', () => {
       vehicleNo: 'MH12AB1234',
       transporter: 'Speed Logistics',
       notes: '',
-      lines: [{ itemId: ROD.id, binId: null, qty: '4.000', salesOrderLineId: SO_LINE_ID }],
+      lines: [
+        { itemId: ROD.id, binId: null, qty: '4.000', uomId: null, salesOrderLineId: SO_LINE_ID },
+      ],
     });
     expect(
       toDeliveryChallanInput({ ...values, salesOrderId: '', lines: unlinkLines(values.lines) }),
