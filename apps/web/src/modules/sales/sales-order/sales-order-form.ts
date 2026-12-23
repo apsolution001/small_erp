@@ -74,7 +74,7 @@ export function emptySalesOrderValues(
   };
 }
 
-/** A saved draft as form values (edit). */
+/** A saved order as form values (edit). */
 export function toSalesOrderFormValues(order: SalesOrder): SalesOrderFormValues {
   return {
     customerId: order.customer.id,

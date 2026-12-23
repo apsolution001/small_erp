@@ -22,6 +22,7 @@ import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
 import { Can } from '@/core/permissions/Can';
 import { quotationPaths } from '../quotation/quotation.api';
+import { useSalesPosting } from '../use-sales-posting';
 import {
   canDeliverAgainst,
   createChallanFromOrderPath,
@@ -41,6 +42,7 @@ export function SalesOrderViewPage() {
   const remove = salesOrderApi.useDelete(id ?? '');
   const post = salesOrderApi.usePost(id ?? '');
   const cancel = salesOrderApi.useCancel(id ?? '');
+  const { salesOrderPostingRequired } = useSalesPosting();
 
   if (id === null || query.data === undefined) {
     return (
@@ -88,6 +90,12 @@ export function SalesOrderViewPage() {
               onPost={() => post.mutateAsync()}
               onCancel={() => cancel.mutateAsync()}
               postEffect="Goods can then be delivered against it."
+              editPosted={order.editable}
+              postedEditNote={
+                salesOrderPostingRequired
+                  ? undefined
+                  : 'You can still edit it until a delivery challan or sales invoice uses it.'
+              }
             />
           </>
         }

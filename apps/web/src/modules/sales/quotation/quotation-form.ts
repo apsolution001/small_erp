@@ -56,7 +56,7 @@ export function emptyQuotationValues(
   };
 }
 
-/** A saved draft as form values (edit). */
+/** A saved quotation as form values (edit). */
 export function toQuotationFormValues(quotation: Quotation): QuotationFormValues {
   return {
     customerId: quotation.customer.id,

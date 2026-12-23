@@ -22,7 +22,8 @@ import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
 import { Can } from '@/core/permissions/Can';
 import { leadPaths } from '@/modules/crm/lead/lead.api';
-import { salesOrderPaths } from '../sales-order/sales-order.api';
+import { openSalesOrderLabel, salesOrderPaths } from '../sales-order/sales-order.api';
+import { useSalesPosting } from '../use-sales-posting';
 import {
   canOrderFrom,
   QUOTATION_STATUS_KINDS,
@@ -43,8 +44,38 @@ function LeadLink({ lead }: { lead: NonNullable<Quotation['lead']> }) {
 }
 
 /**
+ * One quotation makes one sales order: a link to the order it has (for users who may open it),
+ * else "Create sales order" while it is sent.
+ */
+function SalesOrderButton({ quotation }: { quotation: Quotation }) {
+  if (quotation.salesOrder !== null) {
+    return (
+      <Can permission="sales.order.view">
+        <Button variant="outline" asChild>
+          <Link to={salesOrderPaths.view(quotation.salesOrder.id)}>
+            <ClipboardList />
+            {openSalesOrderLabel(quotation.salesOrder)}
+          </Link>
+        </Button>
+      </Can>
+    );
+  }
+  if (!canOrderFrom(quotation.status)) return null;
+  return (
+    <Can permission="sales.order.create">
+      <Button variant="outline" asChild>
+        <Link to={salesOrderPaths.createFromQuotation(quotation.id)}>
+          <ClipboardList />
+          Create sales order
+        </Link>
+      </Button>
+    </Can>
+  );
+}
+
+/**
  * `/sales/quotations/:id`: one quotation with its lines, the server's totals, the life-cycle
- * actions per permission, and "Create sales order" while it is sent.
+ * actions per permission, and its sales order (open it, or create it while the quotation is sent).
  */
 export function QuotationViewPage() {
   const id = useRecordId();
@@ -52,6 +83,7 @@ export function QuotationViewPage() {
   const remove = quotationApi.useDelete(id ?? '');
   const post = quotationApi.usePost(id ?? '');
   const cancel = quotationApi.useCancel(id ?? '');
+  const { quotationPostingRequired } = useSalesPosting();
 
   if (id === null || query.data === undefined) {
     return (
@@ -78,16 +110,7 @@ export function QuotationViewPage() {
         }
         actions={
           <>
-            {canOrderFrom(quotation.status) && (
-              <Can permission="sales.order.create">
-                <Button variant="outline" asChild>
-                  <Link to={salesOrderPaths.createFromQuotation(quotation.id)}>
-                    <ClipboardList />
-                    Create sales order
-                  </Link>
-                </Button>
-              </Can>
-            )}
+            <SalesOrderButton quotation={quotation} />
             <DocumentActions
               screen="sales.quotation"
               kind={QUOTATION_STATUS_KINDS[quotation.status]}
@@ -99,6 +122,12 @@ export function QuotationViewPage() {
               onPost={() => post.mutateAsync()}
               onCancel={() => cancel.mutateAsync()}
               postEffect="It is then marked as sent to the customer."
+              editPosted={quotation.editable}
+              postedEditNote={
+                quotationPostingRequired
+                  ? undefined
+                  : 'You can still edit it until a sales order uses it.'
+              }
             />
           </>
         }

@@ -14,6 +14,7 @@ import {
   useCanReadCustomers,
   useCustomerRecord,
 } from '@/components/document/document-parties';
+import { DocumentFormLoading } from '@/components/document/DocumentFormLoading';
 import { DocumentLinesEditor } from '@/components/document/DocumentLinesEditor';
 import { DocumentNotEditable } from '@/components/document/DocumentNotEditable';
 import { DocumentTotals } from '@/components/document/DocumentTotals';
@@ -27,12 +28,15 @@ import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
 import { customerApi } from '@/modules/masters/customer/customer.api';
 import { paymentTermApi } from '@/modules/masters/payment-term/payment-term.api';
+import { salesFormTexts, type SalesFormWords } from '../sales-form-texts';
+import { useSalesPosting } from '../use-sales-posting';
 import {
   quotationForOrderQuery,
   sentQuotationOptions,
   type KnownQuotation,
 } from './order-quotation';
-import { salesOrderApi, salesOrderPaths } from './sales-order.api';
+import { QuotationAlreadyOrdered } from './QuotationAlreadyOrdered';
+import { salesOrderApi, salesOrderLockedReason, salesOrderPaths } from './sales-order.api';
 import {
   emptySalesOrderLine,
   emptySalesOrderValues,
@@ -48,22 +52,42 @@ import {
 
 const BACK = { backTo: salesOrderPaths.list, backLabel: 'All sales orders' };
 
+const WORDS: SalesFormWords = {
+  entity: 'sales order',
+  posted: 'confirmed',
+  postWhen: 'when the customer confirms',
+};
+
 /**
- * `/sales/orders/new[?quotationId=…]`: a new draft, dated today. Opened from a quotation ("Create
+ * `/sales/orders/new[?quotationId=…]`: a new order, dated today. Opened from a quotation ("Create
  * sales order"), it waits for that quotation and starts from its customer, payment term and lines.
  */
 export function SalesOrderCreatePage() {
   const [params] = useSearchParams();
   const quotationId = parseRecordId(params.get('quotationId') ?? undefined);
+  if (quotationId === null) return <NewSalesOrder from={null} />;
+  return <SalesOrderFromQuotation key={quotationId} quotationId={quotationId} />;
+}
+
+/** Loads the quotation, always afresh: another user may have made its sales order meanwhile. */
+function SalesOrderFromQuotation({ quotationId }: { quotationId: string }) {
   const quotation = useQuery({
-    ...quotationForOrderQuery(quotationId ?? ''),
-    enabled: quotationId !== null,
+    ...quotationForOrderQuery(quotationId),
+    refetchOnMount: 'always',
   });
 
-  if (quotationId !== null && quotation.data === undefined) {
-    return <PageQueryState query={quotation} {...BACK} />;
+  if (quotation.data === undefined) return <PageQueryState query={quotation} {...BACK} />;
+  // `isFetchedAfterMount` stays true, so a later refetch never closes the open form.
+  if (!quotation.isFetchedAfterMount) return <DocumentFormLoading />;
+  return <NewSalesOrder from={quotation.data} />;
+}
+
+function NewSalesOrder({ from: loaded }: { from: Quotation | null }) {
+  // Fixed at mount: saving the order refreshes the quotation, which then has this very order.
+  const [from] = useState(loaded);
+  if (from !== null && from.salesOrder !== null) {
+    return <QuotationAlreadyOrdered quotation={from} order={from.salesOrder} />;
   }
-  const from = quotation.data ?? null;
   return (
     <SalesOrderForm
       order={null}
@@ -74,7 +98,7 @@ export function SalesOrderCreatePage() {
   );
 }
 
-/** `/sales/orders/:id/edit`: loads the draft, then the same form. */
+/** `/sales/orders/:id/edit`: loads the order, then the same form while it is `editable`. */
 export function SalesOrderEditPage() {
   const id = useRecordId();
   const query = salesOrderApi.useRecord(id);
@@ -83,19 +107,30 @@ export function SalesOrderEditPage() {
     return <PageQueryState query={id === null ? null : query} {...BACK} />;
   }
   const order = query.data;
-  if (order.status !== 'DRAFT') {
-    return <DocumentNotEditable viewTo={salesOrderPaths.view(order.id)} />;
+  if (!order.editable) {
+    return (
+      <DocumentNotEditable
+        viewTo={salesOrderPaths.view(order.id)}
+        reason={salesOrderLockedReason(order.status)}
+      />
+    );
   }
   return (
     <SalesOrderForm
-      // Keyed by id: the form starts from this draft and is not reset by refetches.
+      // Keyed by id: the form starts from this order and is not reset by refetches.
       key={order.id}
       order={order}
       defaults={toSalesOrderFormValues(order)}
-      knownQuotation={order.quotation}
+      knownQuotation={savedQuotationOf(order)}
       initialQuotation={null}
     />
   );
+}
+
+function savedQuotationOf(order: SalesOrder): KnownQuotation | null {
+  if (order.quotation === null) return null;
+  const { id, number } = order.quotation;
+  return { id, number, savedForCustomerId: order.customer.id };
 }
 
 function knownQuotationOf(quotation: Quotation | null): KnownQuotation | null {
@@ -103,7 +138,7 @@ function knownQuotationOf(quotation: Quotation | null): KnownQuotation | null {
   return { id: quotation.id, number: quotation.number };
 }
 
-/** Create + edit form of a draft. After saving, the order's View page opens. */
+/** Create + edit form. After saving, the order's View page opens. */
 function SalesOrderForm({
   order,
   defaults,
@@ -125,6 +160,8 @@ function SalesOrderForm({
   const [quotation, setQuotation] = useState<Quotation | null>(initialQuotation);
   const canReadCustomers = useCanReadCustomers();
   const companyStateCode = useCompanyStateCode();
+  const { salesOrderPostingRequired } = useSalesPosting();
+  const texts = salesFormTexts(WORDS, order, salesOrderPostingRequired);
 
   const form = useAppForm({
     defaultValues: defaults,
@@ -219,10 +256,7 @@ function SalesOrderForm({
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={order === null ? 'New sales order' : 'Edit draft sales order'}
-        description="Saved as a draft. Post it when the customer confirms: it then gets its number."
-      />
+      <PageHeader title={texts.title} description={texts.description} />
       <form.AppForm>
         <form.Form>
           <FieldGroup>
@@ -259,7 +293,7 @@ function SalesOrderForm({
                         label="Quotation"
                         source={quotationSource}
                         placeholder="No quotation"
-                        description="Optional. Choosing a sent quotation fills the lines from it."
+                        description="Optional. Choosing a sent quotation fills the lines from it. Quotations that already have a sales order are not listed."
                         clearable
                       />
                     )}
@@ -342,7 +376,7 @@ function SalesOrderForm({
               </CardContent>
             </Card>
             <form.FormActions
-              label="Save draft"
+              label={texts.saveLabel}
               cancelTo={order === null ? salesOrderPaths.list : salesOrderPaths.view(order.id)}
             />
           </FieldGroup>

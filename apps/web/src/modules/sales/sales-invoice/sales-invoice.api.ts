@@ -39,6 +39,9 @@ export const salesInvoiceApi = createDocumentApi<SalesInvoice, SalesInvoiceRow, 
   recordSchema: salesInvoiceSchema,
   listSchema: salesInvoiceListResponseSchema,
   exportFileName: 'sales-invoices.xlsx',
+  // Already a draft invoice stops its sales order from being edited.
+  related: [['sales', 'order']],
+  relatedOnSave: true,
 });
 
 /** Sortable columns and the status filter come from the shared list query schema. */

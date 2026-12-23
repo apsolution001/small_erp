@@ -52,6 +52,8 @@ export const deliveryChallanApi = createDocumentApi<
   listSchema: deliveryChallanListResponseSchema,
   exportFileName: 'delivery-challans.xlsx',
   related: [['sales', 'order'], ['inventory']],
+  // Already a draft challan stops its sales order from being edited.
+  relatedOnSave: true,
 });
 
 /**

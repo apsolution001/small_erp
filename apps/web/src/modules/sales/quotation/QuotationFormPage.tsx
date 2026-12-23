@@ -32,7 +32,14 @@ import { usePermission } from '@/core/permissions/use-permission';
 import { leadApi, leadDisplayName, leadPaths } from '@/modules/crm/lead/lead.api';
 import { customerApi } from '@/modules/masters/customer/customer.api';
 import { paymentTermApi } from '@/modules/masters/payment-term/payment-term.api';
-import { QUOTATION_LEAD_PARAM, quotationApi, quotationPaths } from './quotation.api';
+import { salesFormTexts, type SalesFormWords } from '../sales-form-texts';
+import { useSalesPosting } from '../use-sales-posting';
+import {
+  QUOTATION_LEAD_PARAM,
+  quotationApi,
+  quotationLockedReason,
+  quotationPaths,
+} from './quotation.api';
 import {
   emptyQuotationValues,
   QUOTATION_HEADER_FIELDS,
@@ -45,9 +52,15 @@ import {
 
 const BACK = { backTo: quotationPaths.list, backLabel: 'All quotations' };
 
+const WORDS: SalesFormWords = {
+  entity: 'quotation',
+  posted: 'sent',
+  postWhen: 'when it is final',
+};
+
 /**
- * `/sales/quotations/new[?leadId=…]`: a new draft, dated today. Opened from a CRM lead ("Create
- * quotation"), it waits for that lead and starts from it. A malformed id is ignored.
+ * `/sales/quotations/new[?leadId=…]`: a new quotation, dated today. Opened from a CRM lead
+ * ("Create quotation"), it waits for that lead and starts from it. A malformed id is ignored.
  */
 export function QuotationCreatePage() {
   const [params] = useSearchParams();
@@ -125,7 +138,7 @@ function NewQuotationForm({ from }: { from: QuotationLeadPrefill | null }) {
   return <QuotationForm quotation={null} defaults={defaults} />;
 }
 
-/** `/sales/quotations/:id/edit`: loads the draft, then the same form. */
+/** `/sales/quotations/:id/edit`: loads the quotation, then the same form while it is `editable`. */
 export function QuotationEditPage() {
   const id = useRecordId();
   const query = quotationApi.useRecord(id);
@@ -133,10 +146,15 @@ export function QuotationEditPage() {
   if (id === null || query.data === undefined) {
     return <PageQueryState query={id === null ? null : query} {...BACK} />;
   }
-  if (query.data.status !== 'DRAFT') {
-    return <DocumentNotEditable viewTo={quotationPaths.view(query.data.id)} />;
+  if (!query.data.editable) {
+    return (
+      <DocumentNotEditable
+        viewTo={quotationPaths.view(query.data.id)}
+        reason={quotationLockedReason(query.data)}
+      />
+    );
   }
-  // Keyed by id: the form starts from this draft and is not reset by refetches.
+  // Keyed by id: the form starts from this quotation and is not reset by refetches.
   return (
     <QuotationForm
       key={query.data.id}
@@ -146,7 +164,7 @@ export function QuotationEditPage() {
   );
 }
 
-/** Create + edit form of a draft. After saving, the quotation's View page opens. */
+/** Create + edit form. After saving, the quotation's View page opens. */
 function QuotationForm({
   quotation,
   defaults,
@@ -162,6 +180,8 @@ function QuotationForm({
   const [formError, setFormError] = useState<string | null>(null);
   const canReadCustomers = useCanReadCustomers();
   const companyStateCode = useCompanyStateCode();
+  const { quotationPostingRequired } = useSalesPosting();
+  const texts = salesFormTexts(WORDS, quotation, quotationPostingRequired);
 
   const form = useAppForm({
     defaultValues: defaults,
@@ -208,10 +228,7 @@ function QuotationForm({
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={quotation === null ? 'New quotation' : 'Edit draft quotation'}
-        description="Saved as a draft. Post it when it is final: it then gets its number."
-      />
+      <PageHeader title={texts.title} description={texts.description} />
       <form.AppForm>
         <form.Form>
           <FieldGroup>
@@ -309,7 +326,7 @@ function QuotationForm({
               </CardContent>
             </Card>
             <form.FormActions
-              label="Save draft"
+              label={texts.saveLabel}
               cancelTo={
                 quotation === null ? quotationPaths.list : quotationPaths.view(quotation.id)
               }

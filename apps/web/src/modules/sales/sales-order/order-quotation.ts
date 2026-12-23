@@ -1,11 +1,11 @@
 /**
  * The quotation a sales order is made from, as the order form reads it:
  *
- * - `sentQuotationOptions`: the quotation dropdown. Only SENT quotations can become an order, of
- *   the chosen customer when one is chosen, searched on the server. The contract has no
- *   `/sales/quotations/options` endpoint, so the quotation list endpoint is asked with
- *   `status=SENT`. The quotation already saved on a draft order (`known`) is kept as an option even
- *   when it is no longer sent, so an edit form still shows it (the server then names the problem).
+ * - `sentQuotationOptions`: the quotation dropdown. Only SENT quotations without a sales order can
+ *   become an order, of the chosen customer when one is chosen, searched on the server. The
+ *   contract has no `/sales/quotations/options` endpoint, so the quotation list endpoint is asked with
+ *   `status=SENT&availableForOrder=true`. That leaves out the quotation of the order being edited
+ *   (`known`), so it is added here: the edit form shows it, and offers it again after clearing it.
  * - `quotationForOrderQuery`: one quotation with its lines, to fill the order's lines.
  *
  * Both need `sales.quotation.view`; without it the dropdown / prefill shows the server's refusal
@@ -22,13 +22,29 @@ import type { z } from 'zod';
 import { formatDate } from '@/components/document/document-format';
 import { api } from '@/core/api/client';
 import type { OptionsQuery, OptionsSource } from '@/core/options/options';
-import { quotationApi } from '@/modules/sales/quotation/quotation.api';
+import { quotationApi, SENT_OPTIONS_KEY } from '@/modules/sales/quotation/quotation.api';
 
 type QuotationPage = z.infer<typeof quotationListResponseSchema>;
 
 export interface KnownQuotation {
   readonly id: string;
   readonly number: string;
+  /**
+   * Set for the quotation saved on the order being edited: it is offered for this customer even
+   * when it is not chosen at the moment (the order itself keeps it out of the server's answer).
+   */
+  readonly savedForCustomerId?: string;
+}
+
+/** True when the edited order's own quotation belongs in the list for this customer and search. */
+function offersSaved(
+  known: KnownQuotation | null,
+  customerId: string,
+  q: string | undefined,
+): boolean {
+  if (known?.savedForCustomerId === undefined) return false;
+  if (customerId !== '' && customerId !== known.savedForCustomerId) return false;
+  return q === undefined || known.number.toLowerCase().includes(q.toLowerCase());
 }
 
 /** The page as dropdown options (`QUO-1226-0001 — Pune Engineering, 09 Dec 2026`), saved one kept. */
@@ -36,6 +52,7 @@ export function toSentQuotationOptions(
   page: QuotationPage,
   include: string | undefined,
   known: KnownQuotation | null,
+  offerKnown = false,
 ): OptionsResponse {
   const seen = new Set<string>();
   const items: Option[] = [];
@@ -49,7 +66,7 @@ export function toSentQuotationOptions(
       isActive: true,
     });
   }
-  if (include !== undefined && !seen.has(include) && known?.id === include) {
+  if (known !== null && !seen.has(known.id) && (offerKnown || include === known.id)) {
     items.push({ id: known.id, code: known.number, name: 'Saved on this order', isActive: true });
   }
   return { items, truncated: page.total > page.items.length };
@@ -64,12 +81,13 @@ export function sentQuotationOptions(
   known: KnownQuotation | null,
 ): OptionsSource {
   return {
-    key: ['sales', 'quotation', 'sent-options', customerId, known?.id ?? ''],
+    key: [...SENT_OPTIONS_KEY, customerId, known?.id ?? ''],
     fetch: async (query: OptionsQuery, signal: AbortSignal) => {
       const page = await api.get('/sales/quotations', quotationListResponseSchema, {
         query: {
           q: query.q,
           status: 'SENT',
+          availableForOrder: 'true',
           customerId: customerId === '' ? undefined : customerId,
           sort: 'documentDate',
           dir: 'desc',
@@ -77,7 +95,12 @@ export function sentQuotationOptions(
         },
         signal,
       });
-      return toSentQuotationOptions(page, query.include, known);
+      return toSentQuotationOptions(
+        page,
+        query.include,
+        known,
+        offersSaved(known, customerId, query.q),
+      );
     },
   };
 }

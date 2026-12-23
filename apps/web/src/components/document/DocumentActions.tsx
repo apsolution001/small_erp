@@ -38,6 +38,24 @@ export interface DocumentActionsProps {
   readonly postEffect?: ReactNode;
   /** What cancelling does, e.g. "The stock it added is taken out again." */
   readonly cancelEffect?: ReactNode;
+  /** `true`: this posted document may still be edited, so Edit is shown next to Cancel. */
+  readonly editPosted?: boolean;
+  /**
+   * What the Post dialog says about editing afterwards. Default: a posted document can't be edited.
+   */
+  readonly postedEditNote?: ReactNode;
+}
+
+/** Opens the Edit page. */
+function EditButton({ to }: { to: string }) {
+  return (
+    <Button variant="outline" asChild>
+      <Link to={to}>
+        <Pencil />
+        Edit
+      </Link>
+    </Button>
+  );
 }
 
 /**
@@ -45,7 +63,8 @@ export interface DocumentActionsProps {
  * that shows the server's refusal (`not_allowed`, `insufficient_stock` with the short lines …):
  *
  * - draft: Edit, Delete (`<screen>.edit`), Post (`<screen>.post`)
- * - open / done: Cancel (`<screen>.cancel`); the server decides whether it is still allowed
+ * - open / done: Cancel (`<screen>.cancel`); the server decides whether it is still allowed. With
+ *   `editPosted` also Edit (`<screen>.edit`)
  * - cancelled: nothing
  *
  *   <DocumentActions screen="purchase.order" kind={PO_KINDS[po.status]} entity="purchase order"
@@ -65,6 +84,8 @@ export function DocumentActions({
   onCancel,
   postEffect,
   cancelEffect,
+  editPosted = false,
+  postedEditNote,
 }: DocumentActionsProps) {
   const navigate = useNavigate();
   const name = number ?? `this draft ${entity}`;
@@ -73,23 +94,30 @@ export function DocumentActions({
 
   if (kind !== 'draft') {
     return (
-      <Can permission={permission(screen, 'cancel')}>
-        <ConfirmActionButton
-          destructive
-          icon={<Ban />}
-          texts={{
-            action: 'Cancel document',
-            pending: 'Cancelling…',
-            title: `Cancel ${name}?`,
-            description: (
-              <>
-                {cancelEffect} A cancelled {entity} can&apos;t be changed or used again.
-              </>
-            ),
-          }}
-          onConfirm={onCancel}
-        />
-      </Can>
+      <>
+        {editPosted && (
+          <Can permission={permission(screen, 'edit')}>
+            <EditButton to={editTo} />
+          </Can>
+        )}
+        <Can permission={permission(screen, 'cancel')}>
+          <ConfirmActionButton
+            destructive
+            icon={<Ban />}
+            texts={{
+              action: 'Cancel document',
+              pending: 'Cancelling…',
+              title: `Cancel ${name}?`,
+              description: (
+                <>
+                  {cancelEffect} A cancelled {entity} can&apos;t be changed or used again.
+                </>
+              ),
+            }}
+            onConfirm={onCancel}
+          />
+        </Can>
+      </>
     );
   }
 
@@ -110,12 +138,7 @@ export function DocumentActions({
             await navigate(listTo, { replace: true });
           }}
         />
-        <Button variant="outline" asChild>
-          <Link to={editTo}>
-            <Pencil />
-            Edit
-          </Link>
-        </Button>
+        <EditButton to={editTo} />
       </Can>
       <Can permission={permission(screen, 'post')}>
         <ConfirmActionButton
@@ -126,8 +149,10 @@ export function DocumentActions({
             title: `Post ${name}?`,
             description: (
               <>
-                It gets its number from the document date. {postEffect} A posted {entity} can&apos;t
-                be edited; cancel it and make a new one instead.
+                It gets its number from the document date. {postEffect}{' '}
+                {postedEditNote ?? (
+                  <>A posted {entity} can&apos;t be edited; cancel it and make a new one instead.</>
+                )}
               </>
             ),
           }}

@@ -82,7 +82,7 @@ const DRAFT: DeliveryChallan = {
   postedAt: null,
 };
 
-const SO_ROW: Omit<SalesOrder, 'lines'> = {
+const SO_ROW: Omit<SalesOrder, 'lines' | 'editable'> = {
   id: SO_ID,
   number: 'SOR-1226-0007',
   documentDate: '2026-12-05',
@@ -408,7 +408,7 @@ describe('delivery challan form values', () => {
 });
 
 describe('toOpenSalesOrderOptions', () => {
-  const page = (items: Omit<SalesOrder, 'lines'>[], total = items.length) => ({
+  const page = (items: Omit<SalesOrder, 'lines' | 'editable'>[], total = items.length) => ({
     items,
     total,
     page: 1,

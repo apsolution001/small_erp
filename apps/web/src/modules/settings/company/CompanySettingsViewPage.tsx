@@ -22,6 +22,7 @@ import { companySettingsPaths, useCompanySettings } from './company.api';
 import { CompanyLogo } from './CompanyLogo';
 import { exampleDocumentNumber } from './document-number-example';
 import { CrmSettingsCard } from './lead-stages/CrmSettingsCard';
+import { SalesPostingCard } from './sales-posting/SalesPostingCard';
 
 const STATE_OPTIONS = recordOptions(INDIAN_STATES, { withKey: true });
 
@@ -32,9 +33,10 @@ function stateLabel(code: string | null): string | null {
 }
 
 /**
- * `/settings/company`: the company's logo, details, document number prefixes and CRM lead stages;
- * Edit, Upload logo and Remove logo per permission. The lead stages are edited in their own card
- * (`lead-stages/CrmSettingsCard.tsx`), not in the company form.
+ * `/settings/company`: the company's logo, details, document number prefixes, CRM lead stages and
+ * sales posting settings; Edit, Upload logo and Remove logo per permission. The lead stages and the
+ * sales settings are edited in their own cards (`lead-stages/CrmSettingsCard.tsx`,
+ * `sales-posting/SalesPostingCard.tsx`), not in the company form.
  */
 export function CompanySettingsViewPage() {
   const query = useCompanySettings();
@@ -134,6 +136,7 @@ export function CompanySettingsViewPage() {
         </CardContent>
       </Card>
       <CrmSettingsCard />
+      <SalesPostingCard />
     </div>
   );
 }

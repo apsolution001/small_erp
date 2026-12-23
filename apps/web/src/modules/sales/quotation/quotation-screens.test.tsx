@@ -56,6 +56,8 @@ const SENT: Quotation = {
   sgstTotal: '128.25',
   igstTotal: '0.00',
   grandTotal: '1681.50',
+  salesOrder: null,
+  editable: false,
   lines: [
     {
       id: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
@@ -78,6 +80,7 @@ const DRAFT: Quotation = {
   id: '4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a',
   number: null,
   status: 'DRAFT',
+  editable: true,
   postedAt: null,
 };
 

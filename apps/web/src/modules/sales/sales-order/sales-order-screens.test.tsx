@@ -72,6 +72,8 @@ const QUOTATION: Quotation = {
   validUntil: '2026-12-31',
   paymentTerm: TERM,
   lead: null,
+  salesOrder: null,
+  editable: false,
   ...TOTALS,
   lines: [
     {
@@ -100,6 +102,7 @@ const PARTLY: SalesOrder = {
   customerPoDate: '2026-12-08',
   expectedDeliveryDate: '2026-12-20',
   paymentTerm: TERM,
+  editable: false,
   ...TOTALS,
   lines: [
     {
@@ -119,6 +122,7 @@ const DRAFT: SalesOrder = {
   id: '4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a',
   number: null,
   status: 'DRAFT',
+  editable: true,
   postedAt: null,
   lines: PARTLY.lines.map((line) => ({ ...line, deliveredQty: '0.000', pendingQty: '10.000' })),
 };

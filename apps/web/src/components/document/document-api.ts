@@ -14,7 +14,8 @@
  * Saving caches the saved document. Delete, post and cancel refresh the document and its lists,
  * plus `related` keys: data the action changes elsewhere (a GRN post changes the PO's received
  * quantities and the stock reports). Their answers are not parsed: the next read shows the
- * server's state, so an action that succeeded never shows as failed.
+ * server's state, so an action that succeeded never shows as failed. A document whose save already
+ * changes other data (a sales order takes its quotation) sets `relatedOnSave`.
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -45,6 +46,8 @@ export interface DocumentApiConfig<TRecord extends DocumentRecord, TRow extends 
   readonly exportFileName: string;
   /** Other query-key prefixes to refresh after delete / post / cancel. */
   readonly related?: readonly (readonly unknown[])[];
+  /** `true`: refresh `related` after create and edit too. */
+  readonly relatedOnSave?: boolean;
 }
 
 /** Delete, post and cancel answers are not read (see the file comment). */
@@ -63,16 +66,20 @@ export function createDocumentApi<
     detail: (id: string) => [...config.key, 'detail', id] as const,
   };
 
-  /** After a save: cache the saved document and refresh the lists. */
+  /** After a save: cache the saved document, refresh the lists (and `related` when asked). */
   function useAfterSave() {
     const queryClient = useQueryClient();
     return (record: TRecord) => {
       queryClient.setQueryData(keys.detail(record.id), record);
       void queryClient.invalidateQueries({ queryKey: keys.lists });
+      if (config.relatedOnSave !== true) return;
+      for (const queryKey of config.related ?? []) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
     };
   }
 
-  /** After delete / post / cancel: refresh this document type and the related data. */
+  /** After post / cancel: refresh this document type and the related data. */
   function useAfterAction() {
     const queryClient = useQueryClient();
     return async () => {
@@ -134,6 +141,9 @@ export function createDocumentApi<
       return useMutation({
         mutationFn: () => api.delete(`${path}/${id}`, anyAnswer),
         onSuccess: async () => {
+          for (const queryKey of config.related ?? []) {
+            void queryClient.invalidateQueries({ queryKey });
+          }
           // Marked stale without a refetch now (the page still shows it until it navigates away);
           // opening it again asks the server, which answers "not found".
           await queryClient.invalidateQueries({ queryKey: keys.detail(id), refetchType: 'none' });
