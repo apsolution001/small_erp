@@ -1,9 +1,8 @@
 /**
  * Excel import of items (`masters.item.import`). Each row becomes the body the create API takes
  * and is checked with `itemInputSchema`, plus the item service's own rules (`gstIssues`,
- * `quantityIssues`, `secondUnitIssues`). The units, default supplier and default warehouse are
- * referred to by CODE and
- * must be active records of the session's company. Item type, GST rate and tax type are fixed
+ * `quantityIssues`, `stockLevelIssues`, `secondUnitIssues`). The units, default supplier and default
+ * warehouse are referred to by CODE and must be active records of the session's company. Item type, GST rate and tax type are fixed
  * backend lists (dropdowns in the template). Codes and barcodes must be new in the company and
  * appear once in the file.
  *
@@ -34,26 +33,32 @@ import {
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import { items, suppliers, uoms, warehouses } from '../../../db/schema/index.js';
 import type { ItemValues } from './item.repo.js';
-import { gstIssues, quantityIssues, secondUnitIssues } from './item.service.js';
+import { gstIssues, quantityIssues, secondUnitIssues, stockLevelIssues } from './item.service.js';
 
 type Key =
   | 'code'
   | 'name'
   | 'itemType'
   | 'isSales'
+  | 'isPurchase'
   | 'uom'
   | 'hsnCode'
   | 'gstRate'
   | 'salePrice'
   | 'purchasePrice'
   | 'reorderLevel'
+  | 'maxStockLevel'
   | 'description'
   | 'taxType'
   | 'minOrderQty'
   | 'defaultSupplier'
+  | 'leadTimeDays'
   | 'defaultWarehouse'
   | 'brand'
   | 'partNumber'
+  | 'size'
+  | 'materialGrade'
+  | 'weightPerUnit'
   | 'barcode'
   | 'secondUom'
   | 'secondUomFactor';
@@ -95,6 +100,15 @@ const COLUMNS: readonly SheetColumn<Key>[] = [
     format: 'text',
     list: ['Yes', 'No'],
     hint: 'Optional (blank = Yes). Yes: the item can be chosen on a sales order.',
+    example: 'Yes',
+  },
+  {
+    key: 'isPurchase',
+    header: 'Purchase item',
+    required: false,
+    format: 'text',
+    list: ['Yes', 'No'],
+    hint: 'Optional (blank = Yes). Yes: the item can be chosen on a purchase order.',
     example: 'Yes',
   },
   {
@@ -156,6 +170,14 @@ const COLUMNS: readonly SheetColumn<Key>[] = [
     example: '500',
   },
   {
+    key: 'maxStockLevel',
+    header: 'Maximum stock level',
+    required: false,
+    format: 'general',
+    hint: 'Optional (blank = 0, none). In the unit; not lower than the reorder level; no more decimals than the unit allows.',
+    example: '2000',
+  },
+  {
     key: 'minOrderQty',
     header: 'Minimum order quantity',
     required: false,
@@ -170,6 +192,14 @@ const COLUMNS: readonly SheetColumn<Key>[] = [
     format: 'text',
     hint: 'Optional. The CODE of an active supplier of your company (Masters → Suppliers).',
     example: 'SUP-0001',
+  },
+  {
+    key: 'leadTimeDays',
+    header: 'Delivery days from supplier',
+    required: false,
+    format: 'general',
+    hint: 'Optional (blank = 0, not set). Whole days, 0 to 365.',
+    example: '7',
   },
   {
     key: 'defaultWarehouse',
@@ -194,6 +224,30 @@ const COLUMNS: readonly SheetColumn<Key>[] = [
     format: 'text',
     hint: 'Optional, up to 60 characters.',
     example: 'RB-12-2062',
+  },
+  {
+    key: 'size',
+    header: 'Size / specification',
+    required: false,
+    format: 'text',
+    hint: 'Optional, up to 100 characters.',
+    example: '12 mm x 6 m',
+  },
+  {
+    key: 'materialGrade',
+    header: 'Material grade',
+    required: false,
+    format: 'text',
+    hint: 'Optional, up to 60 characters.',
+    example: 'E250',
+  },
+  {
+    key: 'weightPerUnit',
+    header: 'Weight per unit (kg)',
+    required: false,
+    format: 'general',
+    hint: 'Optional (blank = 0, not set). Kilograms of one unit, up to 3 decimals. For information only.',
+    example: '1',
   },
   {
     key: 'barcode',
@@ -235,19 +289,25 @@ const columnOf = columnMap({
   name: 'name',
   itemType: 'itemType',
   isSales: 'isSales',
+  isPurchase: 'isPurchase',
   uomId: 'uom',
   hsnCode: 'hsnCode',
   gstRate: 'gstRate',
   salePrice: 'salePrice',
   purchasePrice: 'purchasePrice',
   reorderLevel: 'reorderLevel',
+  maxStockLevel: 'maxStockLevel',
   description: 'description',
   taxType: 'taxType',
   defaultSupplierId: 'defaultSupplier',
   minOrderQty: 'minOrderQty',
+  leadTimeDays: 'leadTimeDays',
   defaultWarehouseId: 'defaultWarehouse',
   brand: 'brand',
   partNumber: 'partNumber',
+  size: 'size',
+  materialGrade: 'materialGrade',
+  weightPerUnit: 'weightPerUnit',
   barcode: 'barcode',
   secondUomId: 'secondUom',
   secondUomFactor: 'secondUomFactor',
@@ -387,9 +447,21 @@ function secondUnitInput(v: SheetRow<Key>['values'], secondUnit: CompanyRef | nu
 
 /** The item service's own rules of a row (those that need the unit only when it is usable). */
 function ruleIssues(values: ItemValues, unitRef: UnitRef | null) {
-  if (!unitRef) return gstIssues(values);
+  const unitFree = [...gstIssues(values), ...stockLevelIssues(values)];
+  if (!unitRef) return unitFree;
   const unit = { code: unitRef.display, decimals: unitRef.decimals };
-  return [...gstIssues(values), ...quantityIssues(values, unit), ...secondUnitIssues(values, unit)];
+  return [...unitFree, ...quantityIssues(values, unit), ...secondUnitIssues(values, unit)];
+}
+
+/** A Yes / No column where blank means Yes; any other text is an issue (and reads as Yes). */
+function yesByDefault(
+  row: SheetRow<Key>,
+  column: 'isSales' | 'isPurchase',
+  issues: RowIssue[],
+): boolean {
+  const answer = parseYesNo(row.values[column], true);
+  if (answer === null) issues.push({ row: row.rowNumber, column, message: 'Use Yes or No.' });
+  return answer ?? true;
 }
 
 /** One row → the values the create API would save; null (with its issues) when it is invalid. */
@@ -397,28 +469,30 @@ function parseItemRow(refs: ItemRefs, row: SheetRow<Key>, issues: RowIssue[]): I
   const { rowNumber, values: v } = row;
   const rowIssues: RowIssue[] = [];
   const { unit, secondUnit, supplier, warehouse } = rowRefs(refs, row, rowIssues);
-  const isSales = parseYesNo(v.isSales, true);
-  if (isSales === null) {
-    rowIssues.push({ row: rowNumber, column: 'isSales', message: 'Use Yes or No.' });
-  }
   const parsed = itemInputSchema.safeParse({
     code: v.code,
     name: v.name,
     itemType: itemTypeOf(v.itemType),
-    isSales: isSales ?? true,
+    isSales: yesByDefault(row, 'isSales', rowIssues),
+    isPurchase: yesByDefault(row, 'isPurchase', rowIssues),
     uomId: unit?.id ?? UNUSABLE_UNIT,
     hsnCode: v.hsnCode,
     gstRate: gstText(v.gstRate),
     salePrice: orDefault(v.salePrice),
     purchasePrice: orDefault(v.purchasePrice),
     reorderLevel: orDefault(v.reorderLevel),
+    maxStockLevel: orDefault(v.maxStockLevel),
     description: v.description,
     taxType: orDefault(taxTypeOf(v.taxType)),
     defaultSupplierId: supplier?.id ?? null,
     minOrderQty: orDefault(v.minOrderQty),
+    leadTimeDays: orDefault(v.leadTimeDays),
     defaultWarehouseId: warehouse?.id ?? null,
     brand: v.brand,
     partNumber: v.partNumber,
+    size: v.size,
+    materialGrade: v.materialGrade,
+    weightPerUnit: orDefault(v.weightPerUnit),
     barcode: v.barcode,
     ...secondUnitInput(v, secondUnit),
   });

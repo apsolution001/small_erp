@@ -153,12 +153,13 @@ describe.skipIf(testDatabaseUrl() === null)('low stock report (needs the test da
       'Shortage',
       'Supplier code',
       'Supplier name',
+      'Delivery days from supplier',
       'Minimum order quantity',
     ]);
     expect(rows).toHaveLength(2);
     expect(rows[1]?.[1]).toBe('Split Stock');
     // The quantities are number cells ('12.500' reads back as 12.5).
-    expect(rows[1]?.slice(3)).toEqual(['12.5', '20', '7.5', 'SUP-LOW', 'Low Metals', '25']);
+    expect(rows[1]?.slice(3)).toEqual(['12.5', '20', '7.5', 'SUP-LOW', 'Low Metals', '0', '25']);
     const audits = await tdb.db
       .select()
       .from(auditLog)

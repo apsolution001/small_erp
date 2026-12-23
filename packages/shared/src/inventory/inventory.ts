@@ -150,8 +150,12 @@ export const stockOnHandRowSchema = z.object({
   bin: binRefSchema,
   qty: z.string(),
   reorderLevel: z.string(),
+  /** The item's maximum stock level across all warehouses; 0 = none. */
+  maxStockLevel: z.string(),
   /** Total of the item across all warehouses is below its reorder level. */
   belowReorder: z.boolean(),
+  /** Total of the item across all warehouses is above its maximum stock level (never when 0). */
+  aboveMaximum: z.boolean(),
 });
 export const stockOnHandResponseSchema = listResponseSchema(stockOnHandRowSchema);
 
@@ -162,9 +166,13 @@ export const lowStockRowSchema = z.object({
   totalQty: z.string(),
   reorderLevel: z.string(),
   shortage: z.string(),
-  /** Who to buy it from and the least worth ordering (0 = none), from the item. */
+  /**
+   * From the item: who to buy it from, the least worth ordering (0 = none) and the days the
+   * supplier needs to deliver (0 = not set).
+   */
   defaultSupplier: codeNameRefSchema.nullable(),
   minOrderQty: z.string(),
+  leadTimeDays: z.int(),
 });
 export const lowStockResponseSchema = listResponseSchema(lowStockRowSchema);
 export const lowStockCountSchema = z.object({ count: z.int().nonnegative() });

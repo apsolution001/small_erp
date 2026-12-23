@@ -132,11 +132,13 @@ describe.skipIf(testDatabaseUrl() === null)(
         'Quantity',
         'Unit',
         'Reorder level',
+        'Maximum stock level',
         'Below reorder level',
+        'Above maximum stock level',
       ]);
       expect(rows).toHaveLength(3);
       expect(rows[1]?.[2]).toBe('Raw material');
-      expect(rows[1]?.[8]).toBe('Yes');
+      expect(rows[1]?.[9]).toBe('Yes');
       const [audit] = await tdb.db
         .select()
         .from(auditLog)

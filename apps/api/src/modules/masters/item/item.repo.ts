@@ -59,19 +59,25 @@ const columns = {
   name: items.name,
   itemType: items.itemType,
   isSales: items.isSales,
+  isPurchase: items.isPurchase,
   uom: { id: uoms.id, code: uoms.code, name: uoms.name, decimals: uoms.decimals },
   hsnCode: items.hsnCode,
   gstRate: items.gstRate,
   salePrice: items.salePrice,
   purchasePrice: items.purchasePrice,
   reorderLevel: items.reorderLevel,
+  maxStockLevel: items.maxStockLevel,
   description: items.description,
   taxType: items.taxType,
   defaultSupplier: { id: suppliers.id, code: suppliers.code, name: suppliers.name },
   minOrderQty: items.minOrderQty,
+  leadTimeDays: items.leadTimeDays,
   defaultWarehouse: { id: warehouses.id, code: warehouses.code, name: warehouses.name },
   brand: items.brand,
   partNumber: items.partNumber,
+  size: items.size,
+  materialGrade: items.materialGrade,
+  weightPerUnit: items.weightPerUnit,
   barcode: items.barcode,
   secondUom: {
     id: secondUoms.id,
@@ -101,20 +107,26 @@ export interface ItemRow {
   /** Guarded by the `items_item_type_ck` check constraint. */
   itemType: string;
   isSales: boolean;
+  isPurchase: boolean;
   uom: { id: string; code: string; name: string; decimals: number };
   hsnCode: string | null;
   gstRate: string;
   salePrice: string;
   purchasePrice: string;
   reorderLevel: string;
+  maxStockLevel: string;
   description: string | null;
   /** Guarded by the `items_tax_type_ck` check constraint. */
   taxType: string;
   defaultSupplier: CodeNameRef | null;
   minOrderQty: string;
+  leadTimeDays: number;
   defaultWarehouse: CodeNameRef | null;
   brand: string | null;
   partNumber: string | null;
+  size: string | null;
+  materialGrade: string | null;
+  weightPerUnit: string;
   barcode: string | null;
   secondUom: { id: string; code: string; name: string; decimals: number } | null;
   /** Main units in one second unit; null exactly when there is none (`items_second_uom_ck`). */
@@ -131,19 +143,25 @@ export interface ItemValues {
   name: string;
   itemType: ItemType;
   isSales: boolean;
+  isPurchase: boolean;
   uomId: string;
   hsnCode: string | null;
   gstRate: number;
   salePrice: string;
   purchasePrice: string;
   reorderLevel: string;
+  maxStockLevel: string;
   description: string | null;
   taxType: ItemTaxType;
   defaultSupplierId: string | null;
   minOrderQty: string;
+  leadTimeDays: number;
   defaultWarehouseId: string | null;
   brand: string | null;
   partNumber: string | null;
+  size: string | null;
+  materialGrade: string | null;
+  weightPerUnit: string;
   barcode: string | null;
   secondUomId: string | null;
   secondUomFactor: string | null;
@@ -236,21 +254,24 @@ function optionsOrder(q: string | undefined): SQL[] {
   return [exactFirst, ...byCode];
 }
 
-/** Parsed `itemOptionsQuerySchema`: search, the saved value, an optional item type, sales items only. */
+/** Parsed `itemOptionsQuerySchema`: search, the saved value, an optional item type, sales or purchase items only. */
 export interface ItemOptionsQuery {
   q?: string | undefined;
   include?: string | undefined;
   itemType?: ItemType | undefined;
   isSales?: 'true' | undefined;
+  isPurchase?: 'true' | undefined;
 }
 
 /**
- * Active items for a dropdown, optionally of one type only (FG / RM / SCRAP pickers) or sales
- * items only (sales order). `include` still returns the saved item whatever its type or status, so a form can show its name.
+ * Active items for a dropdown, optionally of one type only (FG / RM / SCRAP pickers), sales items
+ * only (sales order) or purchase items only (purchase order). `include` still returns the saved item
+ * whatever its type or status, so a form can show its name.
  */
 export function itemOptions(t: TenantTx, query: ItemOptionsQuery): Promise<OptionsResponse> {
   const byType = query.itemType === undefined ? undefined : eq(items.itemType, query.itemType);
   const salesOnly = query.isSales === undefined ? undefined : eq(items.isSales, true);
+  const purchaseOnly = query.isPurchase === undefined ? undefined : eq(items.isPurchase, true);
   return optionsPage(query, {
     search: (limit) =>
       t.tx
@@ -262,6 +283,7 @@ export function itemOptions(t: TenantTx, query: ItemOptionsQuery): Promise<Optio
             eq(items.isActive, true),
             byType,
             salesOnly,
+            purchaseOnly,
             searchCondition(spec.search, query.q),
           ),
         )

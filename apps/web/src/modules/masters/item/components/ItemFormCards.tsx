@@ -71,15 +71,26 @@ export const ItemDetailsCard = withForm({
                 )}
               </form.AppField>
             </div>
-            <form.AppField name="isSales">
-              {(field) => (
-                <field.SwitchField
-                  control="checkbox"
-                  label="Sales item"
-                  description="Can be chosen on a sales order."
-                />
-              )}
-            </form.AppField>
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <form.AppField name="isSales">
+                {(field) => (
+                  <field.SwitchField
+                    control="checkbox"
+                    label="Sales item"
+                    description="Can be chosen on a sales order."
+                  />
+                )}
+              </form.AppField>
+              <form.AppField name="isPurchase">
+                {(field) => (
+                  <field.SwitchField
+                    control="checkbox"
+                    label="Purchase item"
+                    description="Can be chosen on a purchase order."
+                  />
+                )}
+              </form.AppField>
+            </div>
             <SecondUnitFields form={form} />
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <form.AppField name="brand">
@@ -94,15 +105,34 @@ export const ItemDetailsCard = withForm({
                 )}
               </form.AppField>
             </div>
-            <form.AppField name="barcode">
-              {(field) => (
-                <field.TextField
-                  label="Barcode"
-                  description="Scan it here or type it."
-                  submitOnEnter={false}
-                />
-              )}
-            </form.AppField>
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <form.AppField name="size">
+                {(field) => <field.TextField label="Size / specification" />}
+              </form.AppField>
+              <form.AppField name="materialGrade">
+                {(field) => <field.TextField label="Material grade" />}
+              </form.AppField>
+            </div>
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <form.AppField name="weightPerUnit">
+                {(field) => (
+                  <field.NumberField
+                    label="Weight per unit (kg)"
+                    decimals={3}
+                    description="For information only; 0 for not set."
+                  />
+                )}
+              </form.AppField>
+              <form.AppField name="barcode">
+                {(field) => (
+                  <field.TextField
+                    label="Barcode"
+                    description="Scan it here or type it."
+                    submitOnEnter={false}
+                  />
+                )}
+              </form.AppField>
+            </div>
             <form.AppField name="description">
               {(field) => <field.TextareaField label="Description" />}
             </form.AppField>
@@ -211,12 +241,32 @@ export const ItemStockCard = withForm({
                   />
                 )}
               </form.AppField>
+              <form.AppField name="maxStockLevel">
+                {(field) => (
+                  <field.NumberField
+                    label="Maximum stock level"
+                    decimals={3}
+                    description="In the item's unit; 0 for none. Not lower than the reorder level."
+                  />
+                )}
+              </form.AppField>
+            </div>
+            <div className="grid items-start gap-4 sm:grid-cols-2">
               <form.AppField name="minOrderQty">
                 {(field) => (
                   <field.NumberField
                     label="Minimum order quantity"
                     decimals={3}
                     description="In the item's unit; 0 for none. A purchase order below it shows a reminder."
+                  />
+                )}
+              </form.AppField>
+              <form.AppField name="leadTimeDays">
+                {(field) => (
+                  <field.NumberField
+                    label="Delivery days from supplier"
+                    decimals={0}
+                    description="Whole days; 0 for not set. Shown on the Low stock page."
                   />
                 )}
               </form.AppField>

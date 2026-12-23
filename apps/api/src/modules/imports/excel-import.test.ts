@@ -122,6 +122,8 @@ describe.skipIf(testDatabaseUrl() === null)('Excel import (needs the test databa
         'Code *',
         'Name *',
         'Item type *',
+        'Sales item',
+        'Purchase item',
         'Unit *',
         'HSN code',
         'GST rate *',
@@ -129,25 +131,30 @@ describe.skipIf(testDatabaseUrl() === null)('Excel import (needs the test databa
         'Sale price',
         'Purchase price',
         'Reorder level',
+        'Maximum stock level',
         'Minimum order quantity',
         'Default supplier',
+        'Delivery days from supplier',
         'Default warehouse',
         'Brand',
         'Part number',
+        'Size / specification',
+        'Material grade',
+        'Weight per unit (kg)',
         'Barcode',
         'Second unit',
         'Main units in second unit',
         'Description',
       ]);
       expect(sheet?.getCell('C2').dataValidation).toMatchObject({ type: 'list' });
-      expect(sheet?.getCell('F2').dataValidation).toMatchObject({ type: 'list' });
-      expect(sheet?.getCell('G2').dataValidation).toMatchObject({ type: 'list' });
+      expect(sheet?.getCell('H2').dataValidation).toMatchObject({ type: 'list' });
+      expect(sheet?.getCell('I2').dataValidation).toMatchObject({ type: 'list' });
       const lists = book.getWorksheet('Lists');
       expect(['A2', 'A3', 'A4'].map((a) => lists?.getCell(a).value)).toEqual(['RM', 'FG', 'SCRAP']);
       // Today's rates only: 12% and 28% ended.
-      const rates = ['B2', 'B3', 'B4', 'B5', 'B6'].map((a) => lists?.getCell(a).value);
+      const rates = ['D2', 'D3', 'D4', 'D5', 'D6'].map((a) => lists?.getCell(a).value);
       expect(rates).toEqual(['0', '5', '18', '40', null]);
-      const taxTypes = ['C2', 'C3', 'C4', 'C5'].map((a) => lists?.getCell(a).value);
+      const taxTypes = ['E2', 'E3', 'E4', 'E5'].map((a) => lists?.getCell(a).value);
       expect(taxTypes).toEqual(['Taxable', 'Nil-rated', 'Exempt', 'Non-GST']);
     });
   });

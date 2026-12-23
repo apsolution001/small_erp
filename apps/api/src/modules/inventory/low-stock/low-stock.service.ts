@@ -42,6 +42,7 @@ function toAnswer(row: LowStockRow): LowStockAnswer {
     shortage: row.shortage,
     defaultSupplier: supplierOf(row),
     minOrderQty: row.minOrderQty,
+    leadTimeDays: row.leadTimeDays,
   };
 }
 

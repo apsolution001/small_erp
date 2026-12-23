@@ -25,6 +25,7 @@ import { FormAlert } from '@/core/forms/FormAlert';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
+import { purchaseItemOptions } from '@/modules/masters/item/item.api';
 import { paymentTermApi } from '@/modules/masters/payment-term/payment-term.api';
 import { supplierApi } from '@/modules/masters/supplier/supplier.api';
 import { purchaseOrderApi, purchaseOrderPaths } from './order.api';
@@ -180,6 +181,7 @@ function PurchaseOrderForm({ order }: { order: PurchaseOrder | null }) {
                       <DocumentLinesEditor
                         mode="priced"
                         newLine={emptyPricedLine}
+                        itemSource={purchaseItemOptions}
                         taxMode={taxMode}
                         knownItems={knownItems}
                         prefillRate="purchasePrice"

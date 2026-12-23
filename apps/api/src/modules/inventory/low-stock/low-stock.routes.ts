@@ -29,6 +29,7 @@ const EXPORT_COLUMNS: readonly XlsxColumn<LowStockRow>[] = [
   { header: 'Shortage', value: (row) => row.shortage, numeric: true },
   { header: 'Supplier code', value: (row) => row.supplierCode },
   { header: 'Supplier name', value: (row) => row.supplierName },
+  { header: 'Delivery days from supplier', value: (row) => row.leadTimeDays, numeric: true },
   { header: 'Minimum order quantity', value: (row) => row.minOrderQty, numeric: true },
 ];
 

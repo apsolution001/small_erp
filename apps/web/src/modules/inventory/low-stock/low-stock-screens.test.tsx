@@ -32,6 +32,7 @@ const ANSWER: z.infer<typeof lowStockResponseSchema> = {
       shortage: '37.500',
       defaultSupplier: null,
       minOrderQty: '0.000',
+      leadTimeDays: 0,
     },
   ],
   total: 1,
@@ -81,10 +82,15 @@ describe('Low stock page', () => {
           },
         ),
       );
-    const filled = show({ ...row, defaultSupplier: supplier, minOrderQty: '25.000' });
-    expect(filled).toContain('Default supplier Minimum order');
-    expect(filled).toContain('37.500 KG SUP-0001 — Steel Traders 25.000 KG');
-    expect(show(row)).toContain('37.500 KG — —');
+    const filled = show({
+      ...row,
+      defaultSupplier: supplier,
+      minOrderQty: '25.000',
+      leadTimeDays: 7,
+    });
+    expect(filled).toContain('Default supplier Delivery days Minimum order');
+    expect(filled).toContain('37.500 KG SUP-0001 — Steel Traders 7 25.000 KG');
+    expect(show(row)).toContain('37.500 KG — — —');
   });
 
   it('gives each row the item id', () => {

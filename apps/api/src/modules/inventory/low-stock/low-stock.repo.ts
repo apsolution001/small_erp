@@ -4,8 +4,8 @@
  *
  * A row = an ACTIVE item with a reorder level above 0 whose total stock across ALL the company's
  * warehouses (`stock_balances`, 0 when it has none) is below that level.
- * shortage = reorder level − total stock. The item's default supplier and minimum order quantity
- * come along, so the user sees who to order from and how much at least.
+ * shortage = reorder level − total stock. The item's default supplier, delivery days and minimum
+ * order quantity come along, so the user sees who to order from, how long it takes and how much.
  */
 import { and, asc, count, desc, eq, gt, sql, type SQL } from 'drizzle-orm';
 import { allRows, listPage, searchCondition, type ListPage } from '../../../core/list/list-page.js';
@@ -40,6 +40,7 @@ export interface LowStockRow {
   supplierCode: string | null;
   supplierName: string | null;
   minOrderQty: string;
+  leadTimeDays: number;
 }
 
 /** Total stock per item across all warehouses of the company. */
@@ -81,6 +82,7 @@ function reportRows(t: TenantTx, q: string | undefined) {
       supplierCode: suppliers.code,
       supplierName: suppliers.name,
       minOrderQty: items.minOrderQty,
+      leadTimeDays: items.leadTimeDays,
     })
     .from(items)
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, items.companyId)))

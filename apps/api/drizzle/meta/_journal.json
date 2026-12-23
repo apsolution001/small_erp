@@ -428,6 +428,13 @@
       "when": 1798029524544,
       "tag": "0060_drop_production_shift_text",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798030165141,
+      "tag": "0061_item_more_fields",
+      "breakpoints": true
     }
   ]
 }

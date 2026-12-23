@@ -6,7 +6,8 @@
  * - CANCEL: SENT → CANCELLED, refused once anything was received (cancel the GRNs first);
  * - receipts move SENT ↔ PARTLY_RECEIVED ↔ RECEIVED (`order-receiving.ts`, called by the GRN);
  * - supplier, payment term and items must be ACTIVE records of the company when newly chosen;
- *   the ones already on the draft stay allowed (active-reference rule);
+ *   the ones already on the draft stay allowed (active-reference rule); a newly chosen item must
+ *   also be a purchase item (`items.is_purchase`);
  * - line amounts and totals are computed HERE (`core/gst.ts`, split by the company's and the
  *   supplier's state); the client's amounts are never trusted;
  * - a line may be entered in the item's second unit: its rate is per that unit, received and
@@ -28,7 +29,7 @@ import {
   writeAudit,
   type AuditEvent,
 } from '../../../core/audit/audit.js';
-import { AppError } from '../../../core/http/app-error.js';
+import { AppError, type FieldIssue } from '../../../core/http/app-error.js';
 import type { ListPage } from '../../../core/list/list-page.js';
 import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js';
 import { milliToNumeric, numericToMilli } from '../../../core/stock/quantity.js';
@@ -38,6 +39,7 @@ import { pgErrorOf, PG_CODES } from '../../../db/pg-errors.js';
 import { findPaymentTermReference } from '../../masters/payment-term/payment-term.repo.js';
 import {
   documentLineIssues,
+  type DocumentItem,
   normalisePricedLine,
   pricedLineAudit,
   priceLines,
@@ -221,6 +223,29 @@ interface SavedDraft {
 }
 
 /**
+ * A newly chosen item must be a purchase item (`items.is_purchase`). An item already on the saved
+ * order stays allowed.
+ */
+function purchaseItemIssues(
+  lines: PurchaseOrderValues['lines'],
+  found: ReadonlyMap<string, DocumentItem>,
+  saved: SavedDraft | null,
+): FieldIssue[] {
+  const savedItemIds = new Set(saved?.lines.map((line) => line.itemId));
+  return lines.flatMap((line, index) => {
+    const item = found.get(line.itemId);
+    if (!item || item.isPurchase || savedItemIds.has(item.id)) return [];
+    return [
+      {
+        path: `lines.${String(index)}.itemId`,
+        code: 'not_purchase_item',
+        message: `${item.code} is not a purchase item. Choose another item, or turn on "Purchase item" in the item master.`,
+      },
+    ];
+  });
+}
+
+/**
  * Validates a draft save against the database and computes every amount. One
  * `validation_failed` lists all bad fields (supplier, payment term, items, units, qty decimals).
  */
@@ -237,7 +262,8 @@ async function prepare(t: TenantTx, input: PurchaseOrderValues, saved: SavedDraf
     },
   ]);
   const checked = await documentLineIssues(t, input.lines, { saved: saved?.lines });
-  throwIssues([...issues, ...checked.issues]);
+  const purchaseIssues = purchaseItemIssues(input.lines, checked.items, saved);
+  throwIssues([...issues, ...checked.issues, ...purchaseIssues]);
   if (!supplier) throw new Error('Supplier passed its reference check but was not loaded');
 
   const taxMode = taxModeFor(await companyStateCode(t), supplier.stateCode);

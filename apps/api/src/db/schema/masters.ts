@@ -263,6 +263,8 @@ export const items = pgTable(
     itemType: text('item_type').notNull(),
     /** Can be chosen on a sales order. */
     isSales: boolean('is_sales').notNull().default(true),
+    /** Can be chosen on a purchase order. */
+    isPurchase: boolean('is_purchase').notNull().default(true),
     uomId: uuid('uom_id')
       .notNull()
       .references(() => uoms.id),
@@ -271,13 +273,21 @@ export const items = pgTable(
     salePrice: numeric('sale_price', { precision: 15, scale: 2 }).notNull().default('0'),
     purchasePrice: numeric('purchase_price', { precision: 15, scale: 2 }).notNull().default('0'),
     reorderLevel: numeric('reorder_level', { precision: 15, scale: 3 }).notNull().default('0'),
+    /** In the main unit; 0 = none. */
+    maxStockLevel: numeric('max_stock_level', { precision: 15, scale: 3 }).notNull().default('0'),
     description: text('description'),
     taxType: text('tax_type').notNull().default('TAXABLE'),
     defaultSupplierId: uuid('default_supplier_id').references(() => suppliers.id),
     minOrderQty: numeric('min_order_qty', { precision: 15, scale: 3 }).notNull().default('0'),
+    /** Days the supplier usually needs to deliver; 0 = not set. */
+    leadTimeDays: smallint('lead_time_days').notNull().default(0),
     defaultWarehouseId: uuid('default_warehouse_id').references(() => warehouses.id),
     brand: text('brand'),
     partNumber: text('part_number'),
+    size: text('size'),
+    materialGrade: text('material_grade'),
+    /** Kilograms of one main unit, for information only; 0 = not set. */
+    weightPerUnit: numeric('weight_per_unit', { precision: 15, scale: 3 }).notNull().default('0'),
     barcode: text('barcode'),
     /** Optional unit the item is also bought or sold in; one of it holds `second_uom_factor` main units. */
     secondUomId: uuid('second_uom_id').references(() => uoms.id),
@@ -307,6 +317,13 @@ export const items = pgTable(
     check('items_tax_type_ck', sql`${t.taxType} in ('TAXABLE', 'NIL_RATED', 'EXEMPT', 'NON_GST')`),
     check('items_tax_type_rate_ck', sql`${t.taxType} = 'TAXABLE' or ${t.gstRate} = 0`),
     check('items_min_order_qty_ck', sql`${t.minOrderQty} >= 0`),
+    // At least the reorder level, unless there is no maximum (0).
+    check(
+      'items_max_stock_level_ck',
+      sql`${t.maxStockLevel} = 0 or (${t.maxStockLevel} > 0 and ${t.maxStockLevel} >= ${t.reorderLevel})`,
+    ),
+    check('items_weight_per_unit_ck', sql`${t.weightPerUnit} >= 0`),
+    check('items_lead_time_days_ck', sql`${t.leadTimeDays} between 0 and 365`),
     check(
       'items_second_uom_ck',
       sql`(${t.secondUomId} is null and ${t.secondUomFactor} is null) or (${t.secondUomId} is not null and ${t.secondUomFactor} is not null and ${t.secondUomFactor} > 0 and ${t.secondUomId} <> ${t.uomId})`,

@@ -38,6 +38,12 @@ const COLUMNS = column.columns([
       defaultSupplier === null ? '—' : `${defaultSupplier.code} — ${defaultSupplier.name}`,
     { id: 'defaultSupplier', header: 'Default supplier' },
   ),
+  column.accessor('leadTimeDays', {
+    header: 'Delivery days',
+    // 0 = not set on the item.
+    cell: (info) => (info.getValue() === 0 ? '—' : String(info.getValue())),
+    meta: { align: 'end' },
+  }),
   column.accessor('minOrderQty', {
     header: 'Minimum order',
     // 0 = the item has no minimum.
@@ -48,8 +54,8 @@ const COLUMNS = column.columns([
 
 /**
  * `/inventory/low-stock`: active items whose stock across all warehouses is below their reorder
- * level, with the shortage, the usual supplier and the minimum order. A row opens that item's Stock Ledger (with
- * `inventory.stockLedger.view`).
+ * level, with the shortage, the usual supplier, its delivery days and the minimum order. A row opens
+ * that item's Stock Ledger (with `inventory.stockLedger.view`).
  */
 export function LowStockPage() {
   const list = useListState(LOW_STOCK_LIST);

@@ -43,6 +43,7 @@ export interface DocumentItem extends ItemUnits {
   name: string;
   isActive: boolean;
   isSales: boolean;
+  isPurchase: boolean;
 }
 
 /** Items of the company by id (whatever their status), with their units. Unknown ids are absent. */
@@ -64,6 +65,7 @@ export async function loadDocumentItems(
       secondUomFactor: items.secondUomFactor,
       isActive: items.isActive,
       isSales: items.isSales,
+      isPurchase: items.isPurchase,
     })
     .from(items)
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))

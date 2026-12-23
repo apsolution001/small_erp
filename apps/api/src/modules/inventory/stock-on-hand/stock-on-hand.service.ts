@@ -37,7 +37,9 @@ function toAnswer(row: StockOnHandRow): StockOnHandAnswer {
     bin: toBinRef(row),
     qty: row.qty,
     reorderLevel: row.reorderLevel,
+    maxStockLevel: row.maxStockLevel,
     belowReorder: row.belowReorder,
+    aboveMaximum: row.aboveMaximum,
   };
 }
 

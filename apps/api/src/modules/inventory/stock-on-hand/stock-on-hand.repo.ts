@@ -7,6 +7,7 @@
  *   row the engine created while checking a posting). "What is short" is the Low Stock report.
  * - `belowReorder`: the item's total across ALL the company's warehouses (not only the filtered
  *   one) is below its reorder level. A reorder level of 0 is never "below".
+ * - `aboveMaximum`: the same total is above the item's maximum stock level. 0 = no maximum, never "above".
  */
 import { and, asc, count, desc, eq, gt, ne, sql, type SQL } from 'drizzle-orm';
 import { allRows, listPage, searchCondition, type ListPage } from '../../../core/list/list-page.js';
@@ -47,7 +48,9 @@ export interface StockOnHandRow {
   binName: string | null;
   qty: string;
   reorderLevel: string;
+  maxStockLevel: string;
   belowReorder: boolean;
+  aboveMaximum: boolean;
 }
 
 /** Total stock per item across all warehouses of the company. */
@@ -67,6 +70,7 @@ function itemTotals(t: TenantTx) {
 function reportRows(t: TenantTx, query: StockOnHandExportQuery) {
   const totals = itemTotals(t);
   const belowReorder = sql<boolean>`(${totals.total} < ${items.reorderLevel})`;
+  const aboveMaximum = sql<boolean>`(${items.maxStockLevel} > 0 and ${totals.total} > ${items.maxStockLevel})`;
   // Raw SQL columns carry an alias so the query also works as the counting subquery.
   return t.tx
     .select({
@@ -85,7 +89,9 @@ function reportRows(t: TenantTx, query: StockOnHandExportQuery) {
       binName: bins.name,
       qty: stockBalances.qty,
       reorderLevel: items.reorderLevel,
+      maxStockLevel: items.maxStockLevel,
       belowReorder: belowReorder.as('below_reorder'),
+      aboveMaximum: aboveMaximum.as('above_maximum'),
     })
     .from(stockBalances)
     .innerJoin(

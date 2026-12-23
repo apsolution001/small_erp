@@ -50,6 +50,17 @@ const COLUMNS = column.columns([
     // The item's total in ALL warehouses is below its reorder level (not only this row's).
     cell: (info) => (info.getValue() ? <Badge variant="destructive">Below reorder</Badge> : null),
   }),
+  column.accessor('maxStockLevel', {
+    header: 'Maximum level',
+    cell: (info) =>
+      Number(info.getValue()) === 0 ? '' : formatStockQty(info.getValue(), info.row.original.item),
+    meta: { align: 'end' },
+  }),
+  column.accessor('aboveMaximum', {
+    header: 'Maximum',
+    // Like "Below reorder": the item's total in ALL warehouses is above its maximum stock level.
+    cell: (info) => (info.getValue() ? <Badge variant="secondary">Above maximum</Badge> : null),
+  }),
 ]);
 
 /** The dropdown's value for "every type" (never sent to the API). */

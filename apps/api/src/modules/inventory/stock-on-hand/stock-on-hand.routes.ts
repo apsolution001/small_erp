@@ -29,7 +29,9 @@ const EXPORT_COLUMNS: readonly XlsxColumn<StockOnHandRow>[] = [
   { header: 'Quantity', value: (row) => row.qty, numeric: true },
   { header: 'Unit', value: (row) => row.uomCode },
   { header: 'Reorder level', value: (row) => row.reorderLevel, numeric: true },
+  { header: 'Maximum stock level', value: (row) => row.maxStockLevel, numeric: true },
   { header: 'Below reorder level', value: (row) => row.belowReorder },
+  { header: 'Above maximum stock level', value: (row) => row.aboveMaximum },
 ];
 
 export const stockOnHandRoutes: FastifyPluginCallback = (app, _options, done) => {

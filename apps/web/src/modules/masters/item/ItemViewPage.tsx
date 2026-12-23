@@ -85,10 +85,16 @@ function DetailsCard({ item }: { item: Item }) {
           <DetailItem label="Name">{item.name}</DetailItem>
           <DetailItem label="Item type">{itemTypeLabel(item.itemType)}</DetailItem>
           <DetailItem label="Sales item">{item.isSales ? 'Yes' : 'No'}</DetailItem>
+          <DetailItem label="Purchase item">{item.isPurchase ? 'Yes' : 'No'}</DetailItem>
           <DetailItem label="Unit (UOM)">{codeAndName(item.uom)}</DetailItem>
           <DetailItem label="Second unit">{secondUnit(item)}</DetailItem>
           <DetailItem label="Brand">{item.brand}</DetailItem>
           <DetailItem label="Part number">{item.partNumber}</DetailItem>
+          <DetailItem label="Size / specification">{item.size}</DetailItem>
+          <DetailItem label="Material grade">{item.materialGrade}</DetailItem>
+          <DetailItem label="Weight per unit (kg)">
+            {Number(item.weightPerUnit) === 0 ? null : formatQuantity(item.weightPerUnit, 0)}
+          </DetailItem>
           <DetailItem label="Barcode">{item.barcode}</DetailItem>
           <DetailItem label="Status">
             <ActiveBadge isActive={item.isActive} />
@@ -146,10 +152,16 @@ function StockCard({ item }: { item: Item }) {
           <DetailItem label="Reorder level">
             {quantityOrNone(item.reorderLevel, item.uom)}
           </DetailItem>
+          <DetailItem label="Maximum stock level">
+            {quantityOrNone(item.maxStockLevel, item.uom)}
+          </DetailItem>
           <DetailItem label="Minimum order quantity">
             {quantityOrNone(item.minOrderQty, item.uom)}
           </DetailItem>
           <DetailItem label="Default supplier">{codeAndName(item.defaultSupplier)}</DetailItem>
+          <DetailItem label="Delivery days from supplier">
+            {item.leadTimeDays === 0 ? null : String(item.leadTimeDays)}
+          </DetailItem>
           <DetailItem label="Default warehouse">{codeAndName(item.defaultWarehouse)}</DetailItem>
         </DetailList>
       </CardContent>
@@ -157,7 +169,7 @@ function StockCard({ item }: { item: Item }) {
   );
 }
 
-/** `20 PCS`; 0 = the item has no reorder level or no minimum. */
+/** `20 PCS`; 0 = the item has no such level or minimum. */
 function quantityOrNone(quantity: string, uom: Item['uom']): string | null {
   return Number(quantity) === 0 ? null : `${formatQuantity(quantity, uom.decimals)} ${uom.code}`;
 }

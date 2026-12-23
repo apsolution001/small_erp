@@ -89,6 +89,16 @@ export const salesItemOptions: OptionsSource = {
     }),
 };
 
+/** Purchase items only (`GET /masters/items/options?isPurchase=true`): the purchase order's picker. */
+export const purchaseItemOptions: OptionsSource = {
+  key: [...itemApi.keys.options, 'purchase'],
+  fetch: (query, signal) =>
+    api.get(`${PATH}/options`, optionsResponseSchema, {
+      query: { ...query, isPurchase: 'true' },
+      signal,
+    }),
+};
+
 /** `RM` → "Raw material" (the backend's fixed list). */
 export function itemTypeLabel(type: ItemType): string {
   return ITEM_TYPES[type];

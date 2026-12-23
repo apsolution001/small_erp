@@ -8,8 +8,9 @@
  * - the second unit and its factor go together and it is not the main unit (`itemInputSchema`); the
  *   factor has no more decimals than the main unit allows. Changing them never touches saved
  *   document lines, which keep their own unit and factor (`documents/line-units.ts`);
- * - the reorder level and the minimum order quantity may not have more decimals than the chosen
- *   unit allows (`NOS` → none);
+ * - the reorder level, the maximum stock level and the minimum order quantity may not have more
+ *   decimals than the chosen unit allows (`NOS` → none);
+ * - the maximum stock level may not be lower than the reorder level when both are set (above 0);
  * - a new item, or a changed rate, takes one of `CURRENT_GST_RATES`; an item saved with 12% or 28%
  *   may keep it. Only a TAXABLE item has a rate above 0;
  * - codes are auto-suggested (`ITEM-0001` …) and editable;
@@ -32,6 +33,7 @@ import { AppError, fieldErrors, type FieldIssue } from '../../../core/http/app-e
 import type { ListPage } from '../../../core/list/list-page.js';
 import { assertActiveReferences } from '../../../core/masters/active-reference.js';
 import { CODE_PREFIXES, nextCode } from '../../../core/masters/next-code.js';
+import { numericToMilli } from '../../../core/stock/quantity.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { isUniqueViolation } from '../../../db/pg-errors.js';
@@ -109,16 +111,26 @@ export function gstIssues(
 
 /** The quantities of an item that use more decimals than its unit allows (all of them). */
 export function quantityIssues(
-  values: Pick<ItemValues, 'reorderLevel' | 'minOrderQty'>,
+  values: Pick<ItemValues, 'reorderLevel' | 'maxStockLevel' | 'minOrderQty'>,
   unit: { code: string; decimals: number },
 ): FieldIssue[] {
-  return (['reorderLevel', 'minOrderQty'] as const)
+  return (['reorderLevel', 'maxStockLevel', 'minOrderQty'] as const)
     .filter((path) => usedDecimals(values[path]) > unit.decimals)
     .map((path) => ({
       path,
       code: 'too_many_decimals',
       message: decimalsMessage(unit.code, unit.decimals),
     }));
+}
+
+/** A maximum stock level lower than the reorder level is refused; 0 = not set, for both. */
+export function stockLevelIssues(
+  values: Pick<ItemValues, 'reorderLevel' | 'maxStockLevel'>,
+): FieldIssue[] {
+  const maximum = numericToMilli(values.maxStockLevel);
+  if (maximum === 0n || maximum >= numericToMilli(values.reorderLevel)) return [];
+  const message = 'The maximum stock level may not be lower than the reorder level.';
+  return [{ path: 'maxStockLevel', code: 'below_reorder_level', message }];
 }
 
 /** The second unit's factor counts main units, so it uses no more decimals than the main unit. */
@@ -138,7 +150,9 @@ function normalise(input: ItemValues): ItemValues {
     salePrice: toScale(input.salePrice, MONEY_SCALE),
     purchasePrice: toScale(input.purchasePrice, MONEY_SCALE),
     reorderLevel: toScale(input.reorderLevel, QUANTITY_SCALE),
+    maxStockLevel: toScale(input.maxStockLevel, QUANTITY_SCALE),
     minOrderQty: toScale(input.minOrderQty, QUANTITY_SCALE),
+    weightPerUnit: toScale(input.weightPerUnit, QUANTITY_SCALE),
     secondUomFactor:
       input.secondUomFactor === null ? null : toScale(input.secondUomFactor, QUANTITY_SCALE),
   };
@@ -151,19 +165,25 @@ function savedValues(row: ItemRow): ItemValues {
     name: row.name,
     itemType: itemTypeSchema.parse(row.itemType),
     isSales: row.isSales,
+    isPurchase: row.isPurchase,
     uomId: row.uom.id,
     hsnCode: row.hsnCode,
     gstRate: Number(row.gstRate),
     salePrice: toScale(row.salePrice, MONEY_SCALE),
     purchasePrice: toScale(row.purchasePrice, MONEY_SCALE),
     reorderLevel: toScale(row.reorderLevel, QUANTITY_SCALE),
+    maxStockLevel: toScale(row.maxStockLevel, QUANTITY_SCALE),
     description: row.description,
     taxType: itemTaxTypeSchema.parse(row.taxType),
     defaultSupplierId: row.defaultSupplier?.id ?? null,
     minOrderQty: toScale(row.minOrderQty, QUANTITY_SCALE),
+    leadTimeDays: row.leadTimeDays,
     defaultWarehouseId: row.defaultWarehouse?.id ?? null,
     brand: row.brand,
     partNumber: row.partNumber,
+    size: row.size,
+    materialGrade: row.materialGrade,
+    weightPerUnit: toScale(row.weightPerUnit, QUANTITY_SCALE),
     barcode: row.barcode,
     secondUomId: row.secondUom?.id ?? null,
     secondUomFactor: row.secondUomFactor,
@@ -177,19 +197,25 @@ export function toItem(row: ItemRow): Item {
     name: row.name,
     itemType: itemTypeSchema.parse(row.itemType),
     isSales: row.isSales,
+    isPurchase: row.isPurchase,
     uom: row.uom,
     hsnCode: row.hsnCode,
     gstRate: Number(row.gstRate),
     salePrice: row.salePrice,
     purchasePrice: row.purchasePrice,
     reorderLevel: row.reorderLevel,
+    maxStockLevel: row.maxStockLevel,
     description: row.description,
     taxType: itemTaxTypeSchema.parse(row.taxType),
     defaultSupplier: row.defaultSupplier,
     minOrderQty: row.minOrderQty,
+    leadTimeDays: row.leadTimeDays,
     defaultWarehouse: row.defaultWarehouse,
     brand: row.brand,
     partNumber: row.partNumber,
+    size: row.size,
+    materialGrade: row.materialGrade,
+    weightPerUnit: row.weightPerUnit,
     barcode: row.barcode,
     secondUom: row.secondUom,
     secondUomFactor: row.secondUomFactor,
@@ -253,7 +279,8 @@ export async function reloadItem(t: TenantTx, id: string): Promise<ItemRow> {
 /**
  * The rules of a save that need the database or the saved item (`before`; none on create): the
  * linked masters exist in this company and are active unless already saved, the GST rate and tax
- * type fit together, and the quantities and the second unit's factor fit the unit.
+ * type fit together, the quantities and the second unit's factor fit the unit, and the maximum stock
+ * level is not below the reorder level.
  */
 async function checkItem(t: TenantTx, values: ItemValues, before?: ItemRow): Promise<void> {
   const unit = await findUom(t, values.uomId);
@@ -305,6 +332,7 @@ async function checkItem(t: TenantTx, values: ItemValues, before?: ItemRow): Pro
   const issues = [
     ...gstIssues(values, savedRate),
     ...quantityIssues(values, unit),
+    ...stockLevelIssues(values),
     ...secondUnitIssues(values, unit),
   ];
   if (issues.length > 0) throw fieldErrors(issues);

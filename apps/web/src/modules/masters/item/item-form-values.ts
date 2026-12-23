@@ -11,6 +11,8 @@ export interface ItemFormValues {
   itemType: string;
   /** Can be chosen on a sales order. */
   isSales: boolean;
+  /** Can be chosen on a purchase order. */
+  isPurchase: boolean;
   uomId: string;
   /** `''` = none. */
   secondUomId: string;
@@ -19,6 +21,10 @@ export interface ItemFormValues {
   description: string;
   brand: string;
   partNumber: string;
+  size: string;
+  materialGrade: string;
+  /** Kilograms of one main unit; 0 = not set. */
+  weightPerUnit: string;
   barcode: string;
   hsnCode: string;
   taxType: string;
@@ -26,7 +32,11 @@ export interface ItemFormValues {
   salePrice: string;
   purchasePrice: string;
   reorderLevel: string;
+  /** 0 = none. */
+  maxStockLevel: string;
   minOrderQty: string;
+  /** Whole days; 0 = not set. */
+  leadTimeDays: string;
   /** `''` = none. */
   defaultSupplierId: string;
   /** `''` = none. */
@@ -43,12 +53,16 @@ export function emptyItemValues(code: string): ItemFormValues {
     name: '',
     itemType: '',
     isSales: true,
+    isPurchase: true,
     uomId: '',
     secondUomId: '',
     secondUomFactor: '',
     description: '',
     brand: '',
     partNumber: '',
+    size: '',
+    materialGrade: '',
+    weightPerUnit: '0',
     barcode: '',
     hsnCode: '',
     taxType: 'TAXABLE',
@@ -56,7 +70,9 @@ export function emptyItemValues(code: string): ItemFormValues {
     salePrice: '0',
     purchasePrice: '0',
     reorderLevel: '0',
+    maxStockLevel: '0',
     minOrderQty: '0',
+    leadTimeDays: '0',
     defaultSupplierId: '',
     defaultWarehouseId: '',
   };
@@ -71,12 +87,16 @@ export function toItemFormValues(item: Item): ItemFormValues {
     name: item.name,
     itemType: item.itemType,
     isSales: item.isSales,
+    isPurchase: item.isPurchase,
     uomId: item.uom.id,
     secondUomId: item.secondUom?.id ?? '',
     secondUomFactor: item.secondUomFactor === null ? '' : formatQuantity(item.secondUomFactor, 0),
     description: item.description ?? '',
     brand: item.brand ?? '',
     partNumber: item.partNumber ?? '',
+    size: item.size ?? '',
+    materialGrade: item.materialGrade ?? '',
+    weightPerUnit: item.weightPerUnit,
     barcode: item.barcode ?? '',
     hsnCode: item.hsnCode ?? '',
     taxType: item.taxType,
@@ -84,7 +104,9 @@ export function toItemFormValues(item: Item): ItemFormValues {
     salePrice: item.salePrice,
     purchasePrice: item.purchasePrice,
     reorderLevel: item.reorderLevel,
+    maxStockLevel: item.maxStockLevel,
     minOrderQty: item.minOrderQty,
+    leadTimeDays: String(item.leadTimeDays),
     defaultSupplierId: item.defaultSupplier?.id ?? '',
     defaultWarehouseId: item.defaultWarehouse?.id ?? '',
   };
@@ -113,7 +135,10 @@ export function toItemInput(values: ItemFormValues): ItemInput {
     salePrice: amountOrDefault(values.salePrice),
     purchasePrice: amountOrDefault(values.purchasePrice),
     reorderLevel: amountOrDefault(values.reorderLevel),
+    maxStockLevel: amountOrDefault(values.maxStockLevel),
     minOrderQty: amountOrDefault(values.minOrderQty),
+    leadTimeDays: amountOrDefault(values.leadTimeDays),
+    weightPerUnit: amountOrDefault(values.weightPerUnit),
     defaultSupplierId: values.defaultSupplierId === '' ? null : values.defaultSupplierId,
     defaultWarehouseId: values.defaultWarehouseId === '' ? null : values.defaultWarehouseId,
   };
