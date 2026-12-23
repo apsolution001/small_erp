@@ -6,7 +6,7 @@
  */
 import {
   convertLeadResponseSchema,
-  customerSchema,
+  customerDetailSchema,
   leadListResponseSchema,
   leadSchema,
   optionsResponseSchema,
@@ -236,8 +236,10 @@ describe.skipIf(testDatabaseUrl() === null)('CRM leads (needs the test database)
         convertedCustomer: { id: result.customer.id, code: 'CV-1', name: 'Convert Co' },
       });
       const customer = await admin.browser.get(`/api/masters/customers/${result.customer.id}`);
-      expect(customerSchema.parse(customer.json())).toEqual(result.customer);
-      expect((await admin.browser.get(`${BASE}/${created.id}`)).json()).toEqual(result.lead);
+      expect(customerDetailSchema.parse(customer.json())).toEqual(result.customer);
+      expect(leadSchema.parse((await admin.browser.get(`${BASE}/${created.id}`)).json())).toEqual(
+        result.lead,
+      );
 
       expect(await audits('masters.customer.create', result.customer.id)).toHaveLength(1);
       const [audit] = await audits('crm.lead.convert', created.id);

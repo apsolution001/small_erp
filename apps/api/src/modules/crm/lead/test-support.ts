@@ -6,10 +6,10 @@ import {
   apiErrorBodySchema,
   companyUserSchema,
   customerSchema,
-  leadSchema,
+  leadDetailSchema,
   type Customer,
   type CustomerInput,
-  type Lead,
+  type LeadDetail,
   type LeadInput,
 } from '@erp/shared';
 import type { LightMyRequestResponse } from 'fastify';
@@ -83,8 +83,8 @@ export async function addCustomer(
   return customer;
 }
 
-export async function addLead(as: SignedInUser, body: LeadInput): Promise<Lead> {
+export async function addLead(as: SignedInUser, body: LeadInput): Promise<LeadDetail> {
   const created = await as.browser.post('/api/crm/leads', body);
   expectStatus(created, 201);
-  return leadSchema.parse(created.json());
+  return leadDetailSchema.parse(created.json());
 }

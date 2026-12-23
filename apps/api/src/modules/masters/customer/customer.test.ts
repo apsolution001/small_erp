@@ -6,11 +6,13 @@
 import {
   apiErrorBodySchema,
   customerListResponseSchema,
+  customerDetailSchema,
   customerSchema,
   nextCodeResponseSchema,
   optionsResponseSchema,
   type AddressInput,
   type Customer,
+  type CustomerDetail,
   type CustomerInput,
 } from '@erp/shared';
 import { and, eq } from 'drizzle-orm';
@@ -84,10 +86,10 @@ describe.skipIf(testDatabaseUrl() === null)('Customer master (needs the test dat
     return row.id;
   }
 
-  async function create(as: SignedInUser, body: CustomerInput): Promise<Customer> {
+  async function create(as: SignedInUser, body: CustomerInput): Promise<CustomerDetail> {
     const response = await as.browser.post(BASE, body);
     expect(response.statusCode, response.body).toBe(201);
-    return customerSchema.parse(response.json());
+    return customerDetailSchema.parse(response.json());
   }
 
   function patch(as: SignedInUser, id: string, body: CustomerInput) {
@@ -551,7 +553,7 @@ describe.skipIf(testDatabaseUrl() === null)('Customer master (needs the test dat
         .trim()
         .split('\r\n');
       expect(lines[0]).toBe(
-        'Code,Name,Contact person,Mobile,Email,GSTIN,Billing address,Billing city,Billing state,' +
+        'Code,Name,Primary contact,Mobile,Email,GSTIN,Billing address,Billing city,Billing state,' +
           'Billing pincode,Shipping same as billing,Shipping address,Shipping city,Shipping state,' +
           'Shipping pincode,Payment term,Status',
       );
