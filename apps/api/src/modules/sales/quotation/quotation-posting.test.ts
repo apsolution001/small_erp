@@ -386,7 +386,7 @@ describe.skipIf(testDatabaseUrl() === null)(
         const draft = await createOrder(a, fromQuotation(sent));
         const order = await actOnOrder(a, draft.id, 'post');
         expect(await refusedEdit(sent.id)).toBe(
-          `Sales order ${order.number ?? ''} was made from this quotation, so it can't be changed. Cancel this quotation and create a new one.`,
+          `Sales order ${order.number ?? ''} was made from this quotation, so it can't be changed. Cancel that order, then this quotation, and create a new one.`,
         );
         await actOnOrder(a, order.id, 'cancel');
         const cancelled = `Sales order ${order.number ?? ''} (cancelled) was made from this quotation, so it can't be changed. Cancel this quotation and create a new one.`;

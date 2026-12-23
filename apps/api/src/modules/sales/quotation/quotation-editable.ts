@@ -36,6 +36,8 @@ export function quotationEditRefusal(
   if (!lasting) {
     return "A draft sales order was made from this quotation, so it can't be changed. Delete that draft first.";
   }
-  const cancelled = lasting.status === CANCELLED ? ' (cancelled)' : '';
-  return `Sales order ${lasting.number ?? ''}${cancelled} was made from this quotation, so it can't be changed. Cancel this quotation and create a new one.`;
+  const isCancelled = lasting.status === CANCELLED;
+  // A quotation can only be cancelled once its sales order is.
+  const wayOut = isCancelled ? 'Cancel this quotation' : 'Cancel that order, then this quotation,';
+  return `Sales order ${lasting.number ?? ''}${isCancelled ? ' (cancelled)' : ''} was made from this quotation, so it can't be changed. ${wayOut} and create a new one.`;
 }
