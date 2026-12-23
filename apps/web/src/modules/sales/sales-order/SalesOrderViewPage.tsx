@@ -1,4 +1,4 @@
-import { SALES_ORDER_STATUSES, type SalesOrder } from '@erp/shared';
+import { computeDiscountTotals, SALES_ORDER_STATUSES, type SalesOrder } from '@erp/shared';
 import { Truck } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -99,7 +99,11 @@ export function SalesOrderViewPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <SalesOrderLines order={order} />
-          <DocumentTotals totals={order} taxMode={order.taxMode} />
+          <DocumentTotals
+            totals={order}
+            taxMode={order.taxMode}
+            discount={computeDiscountTotals(order.lines)}
+          />
         </CardContent>
       </Card>
     </div>

@@ -324,6 +324,7 @@ function SalesOrderForm({
                         <DocumentTotals
                           totals={preview.totals}
                           taxMode={taxMode}
+                          discount={preview.discount}
                           preview
                           skipped={preview.skipped}
                         />

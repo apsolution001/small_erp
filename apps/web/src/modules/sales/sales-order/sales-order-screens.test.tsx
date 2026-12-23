@@ -221,6 +221,20 @@ describe('Sales order view page', () => {
     expect(html).not.toContain(`/sales/orders/${PARTLY.id}/edit`);
   });
 
+  it('shows the subtotal and the total discount above the grand total', () => {
+    const html = renderPage(
+      `/sales/orders/${PARTLY.id}`,
+      testSession([...ORDER_PERMISSIONS]),
+      routes,
+      withRecord(PARTLY),
+    );
+    // 10 × 150.00 = 1,500.00 at 5%
+    expect(html).toContain('1,500.00');
+    expect(html).toContain('-75.00');
+    expect(html.indexOf('Subtotal')).toBeGreaterThan(-1);
+    expect(html.indexOf('Subtotal')).toBeLessThan(html.indexOf('Grand total'));
+  });
+
   it('offers no challan link on a delivered order or without the challan permission', () => {
     const delivered = renderPage(
       `/sales/orders/${DELIVERED.id}`,

@@ -13,7 +13,7 @@ const minus = (amount: string) => (/[1-9]/.test(amount) ? `-${amount}` : amount)
  * - Form: a PREVIEW from `previewDocument(lines, taxMode)`, marked as such (`preview`), with how
  *   many lines are not counted yet. `taxMode` `null` (state unknown on this screen) shows one "GST"
  *   figure instead of the split.
- * - `discount` (quotations) adds "Subtotal" and "Discount" above the taxable value.
+ * - `discount` (quotations, sales orders) adds "Subtotal" and "Discount" above the taxable value.
  *
  *   <DocumentTotals totals={po} taxMode={po.taxMode} />
  *   <DocumentTotals totals={preview.totals} taxMode={taxMode} preview skipped={preview.skipped} />
