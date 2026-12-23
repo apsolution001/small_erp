@@ -92,7 +92,7 @@ describe('sales order in boxes: form values and request body', () => {
 describe('sales order in boxes: pages', () => {
   it('View shows ordered in boxes, delivered and pending in pieces, the rate per box', () => {
     expect(pageText(open(PARTLY_DELIVERED_BOX_ORDER))).toContain(
-      'Pipe clip 2 BOX = 24 PCS 5 PCS 19 PCS 120.00 per BOX 10.00 18% 216.00 254.88',
+      'Pipe clip 2 BOX = 24 PCS 5 PCS 0 PCS 19 PCS 120.00 per BOX 10.00 18% 216.00 254.88',
     );
   });
 
