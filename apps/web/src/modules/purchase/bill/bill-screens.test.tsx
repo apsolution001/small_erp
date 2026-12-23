@@ -93,6 +93,7 @@ const RECEIPT: GoodsReceipt = {
 };
 
 const ORDER: PurchaseOrder = {
+  editable: false,
   id: PO_ID,
   number: 'POR-1226-0007',
   documentDate: '2026-12-05',
@@ -501,14 +502,14 @@ describe('GRN lines on a bill', () => {
 });
 
 describe('toBillOrderOptions', () => {
-  const page = (items: Omit<PurchaseOrder, 'lines'>[], total = items.length) => ({
+  const page = (items: Omit<PurchaseOrder, 'lines' | 'editable'>[], total = items.length) => ({
     items,
     total,
     page: 1,
     pageSize: 50,
   });
   // A list row: the options read only header fields (the extra `lines` is ignored).
-  const row: Omit<PurchaseOrder, 'lines'> = { ...ORDER };
+  const row: Omit<PurchaseOrder, 'lines' | 'editable'> = { ...ORDER };
   const RECEIVED = {
     ...row,
     id: '0a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d',

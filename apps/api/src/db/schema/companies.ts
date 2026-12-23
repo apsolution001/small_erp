@@ -28,5 +28,12 @@ export const companies = pgTable('companies', {
    */
   quotationPostingRequired: boolean('quotation_posting_required').notNull().default(true),
   salesOrderPostingRequired: boolean('sales_order_posting_required').notNull().default(true),
+  /** Purchase posting settings (owner, 2026-12-23), with the same meaning. */
+  purchaseOrderPostingRequired: boolean('purchase_order_posting_required').notNull().default(true),
+  goodsReceiptPostingRequired: boolean('goods_receipt_posting_required').notNull().default(true),
+  purchaseBillPostingRequired: boolean('purchase_bill_posting_required').notNull().default(true),
+  purchaseReturnPostingRequired: boolean('purchase_return_posting_required')
+    .notNull()
+    .default(true),
   ...auditTimestamps(),
 });

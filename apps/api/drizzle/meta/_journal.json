@@ -470,6 +470,13 @@
       "when": 1798031121141,
       "tag": "0066_production_drop_header_warehouses",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798031831972,
+      "tag": "0067_purchase_posting_settings",
+      "breakpoints": true
     }
   ]
 }

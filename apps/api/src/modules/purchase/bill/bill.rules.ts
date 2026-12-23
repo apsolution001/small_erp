@@ -329,15 +329,21 @@ function amountIssues(lines: readonly BillLineValues[], grandTotal: string): Fie
 }
 
 /**
- * Validates a draft save against the database and computes what to store. Throws ONE
+ * Validates a save against the database and computes what to store. Throws ONE
  * `validation_failed` with every field issue found (references first, as they gate the rest).
+ *
+ * Locks, in the order every purchase document takes them (no deadlocks): the supplier bill number →
+ * the GRNs → the PO (`FOR SHARE`: neither is cancelled or edited underneath) → with `posts` (the
+ * bill is posted in this transaction) the GRN lines `FOR UPDATE`, BEFORE the bill's own lines
+ * reference them.
  */
 export async function prepareBill(
   t: TenantTx,
   input: BillData,
   saved: SavedReferences | null,
-  exceptBillId: string | null,
+  options: { exceptBillId: string | null; posts: boolean },
 ): Promise<PreparedBill> {
+  await lockSupplierBillNo(t, input.supplierId, input.supplierBillNo);
   const supplier = await findSupplierRef(t, input.supplierId);
   const term =
     input.paymentTermId === null ? null : await findPaymentTermRef(t, input.paymentTermId);
@@ -368,14 +374,14 @@ export async function prepareBill(
   if (!supplier) throw new Error('Supplier check passed without a supplier');
 
   const issues: FieldIssue[] = [];
+  const grnRefs = await findGoodsReceiptRefs(t, input.goodsReceiptIds, { lock: true });
   if (input.purchaseOrderId !== null) {
     const issue = purchaseOrderIssue(
-      await findPurchaseOrderRef(t, input.purchaseOrderId),
+      await findPurchaseOrderRef(t, input.purchaseOrderId, { lock: true }),
       supplier.id,
     );
     if (issue) issues.push(issue);
   }
-  const grnRefs = await findGoodsReceiptRefs(t, input.goodsReceiptIds);
   issues.push(...goodsReceiptIssues(input.goodsReceiptIds, grnRefs, supplier.id));
   const { units, issues: unitIssues } = await lineUnits(t, input, items, saved);
   issues.push(...unitIssues);
@@ -391,7 +397,7 @@ export async function prepareBill(
         })),
         grnRefs,
         items,
-        { exceptBillId, lock: false },
+        { exceptBillId: options.exceptBillId, lock: options.posts },
       )),
     );
   }

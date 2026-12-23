@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { companySubscriptionSchema } from '../billing/subscription-summary.js';
 import { permissionKeySchema } from '../core/permissions.js';
+import { purchasePostingSchema } from '../settings/purchase-posting.js';
 import { salesPostingSchema } from '../settings/sales-posting.js';
 
 export const AUTH_ROUTES = {
@@ -107,6 +108,8 @@ export const sessionCompanySchema = z.object({
    * always sends it; a missing value means the default (posting required).
    */
   salesPosting: salesPostingSchema.optional(),
+  /** The same for the purchase documents (`settings/purchase-posting.ts`). */
+  purchasePosting: purchasePostingSchema.optional(),
 });
 export type SessionCompany = z.infer<typeof sessionCompanySchema>;
 

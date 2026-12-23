@@ -6,6 +6,11 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
+import {
+  documentFormTexts,
+  type DocumentFormWords,
+} from '@/components/document/document-form-texts';
+import { useStaysEditable } from '@/components/document/use-stays-editable';
 import { todayIso } from '@/components/document/document-format';
 import { knownLineUnits } from '@/components/document/document-line-units';
 import { previewDocument, previewTaxMode } from '@/components/document/document-math';
@@ -31,9 +36,7 @@ import { usePermission } from '@/core/permissions/use-permission';
 import { customerApi } from '@/modules/masters/customer/customer.api';
 import { salesItemOptions } from '@/modules/masters/item/item.api';
 import { paymentTermApi } from '@/modules/masters/payment-term/payment-term.api';
-import { salesFormTexts, type SalesFormWords } from '../sales-form-texts';
 import { useSalesPosting } from '../use-sales-posting';
-import { useStaysEditable } from '../use-stays-editable';
 import {
   quotationForOrderQuery,
   sentQuotationOptions,
@@ -56,10 +59,11 @@ import {
 
 const BACK = { backTo: salesOrderPaths.list, backLabel: 'All sales orders' };
 
-const WORDS: SalesFormWords = {
+const WORDS: DocumentFormWords = {
   entity: 'sales order',
   posted: 'confirmed',
-  postWhen: 'when the customer confirms',
+  draftNote: 'Saved as a draft. Post it when the customer confirms: it then gets its number.',
+  savedNote: 'Saving gives it its number and marks it confirmed.',
 };
 
 /**
@@ -191,7 +195,7 @@ function SalesOrderForm({
   const canReadCustomers = useCanReadCustomers();
   const companyStateCode = useCompanyStateCode();
   const { salesOrderPostingRequired } = useSalesPosting();
-  const texts = salesFormTexts(WORDS, order, salesOrderPostingRequired);
+  const texts = documentFormTexts(WORDS, order, salesOrderPostingRequired);
 
   const form = useAppForm({
     defaultValues: defaults,

@@ -6,6 +6,10 @@ import { useNavigate } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
+import {
+  documentFormTexts,
+  type DocumentFormWords,
+} from '@/components/document/document-form-texts';
 import { todayIso } from '@/components/document/document-format';
 import { knownLineUnits } from '@/components/document/document-line-units';
 import { emptyPricedLine } from '@/components/document/document-lines';
@@ -19,6 +23,7 @@ import { DocumentLinesEditor } from '@/components/document/DocumentLinesEditor';
 import { DocumentNotEditable } from '@/components/document/DocumentNotEditable';
 import { DocumentTotals } from '@/components/document/DocumentTotals';
 import { useCompanyStateCode } from '@/components/document/use-document-defaults';
+import { useStaysEditable } from '@/components/document/use-stays-editable';
 import { applyServerFieldErrors } from '@/core/forms/field-errors';
 import { useAppForm } from '@/core/forms/app-form';
 import { FormAlert } from '@/core/forms/FormAlert';
@@ -28,7 +33,8 @@ import { useRecordId } from '@/core/page/record-id';
 import { purchaseItemOptions } from '@/modules/masters/item/item.api';
 import { paymentTermApi } from '@/modules/masters/payment-term/payment-term.api';
 import { supplierApi } from '@/modules/masters/supplier/supplier.api';
-import { purchaseOrderApi, purchaseOrderPaths } from './order.api';
+import { usePurchasePosting } from '../use-purchase-posting';
+import { purchaseOrderApi, purchaseOrderLockedReason, purchaseOrderPaths } from './order.api';
 import {
   emptyPurchaseOrderValues,
   PURCHASE_ORDER_HEADER_FIELDS,
@@ -37,12 +43,19 @@ import {
   toPurchaseOrderInput,
 } from './order-form';
 
-/** `/purchase/orders/new`: a new draft, dated today. */
+const WORDS: DocumentFormWords = {
+  entity: 'purchase order',
+  posted: 'sent',
+  draftNote: 'Saved as a draft. Post it when it is final: it then gets its number.',
+  savedNote: 'Saving gives it its number and marks it sent.',
+};
+
+/** `/purchase/orders/new`: a new order, dated today. */
 export function PurchaseOrderCreatePage() {
   return <PurchaseOrderForm order={null} />;
 }
 
-/** `/purchase/orders/:id/edit`: loads the draft, then the same form. */
+/** `/purchase/orders/:id/edit`: loads the order, then the same form while it is `editable`. */
 export function PurchaseOrderEditPage() {
   const id = useRecordId();
   const query = purchaseOrderApi.useRecord(id);
@@ -56,14 +69,24 @@ export function PurchaseOrderEditPage() {
       />
     );
   }
-  if (query.data.status !== 'DRAFT') {
-    return <DocumentNotEditable viewTo={purchaseOrderPaths.view(query.data.id)} />;
-  }
-  // Keyed by id: the form starts from this draft and is not reset by refetches.
-  return <PurchaseOrderForm key={query.data.id} order={query.data} />;
+  // Keyed by id: the form starts from this order and is not reset by refetches.
+  return <EditPurchaseOrder key={query.data.id} order={query.data} />;
 }
 
-/** Create + edit form of a draft. After saving, the PO's View page opens. */
+function EditPurchaseOrder({ order }: { order: PurchaseOrder }) {
+  const showForm = useStaysEditable(order.editable);
+  if (!showForm) {
+    return (
+      <DocumentNotEditable
+        viewTo={purchaseOrderPaths.view(order.id)}
+        reason={purchaseOrderLockedReason(order.status)}
+      />
+    );
+  }
+  return <PurchaseOrderForm order={order} />;
+}
+
+/** Create + edit form. After saving, the PO's View page opens. */
 function PurchaseOrderForm({ order }: { order: PurchaseOrder | null }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -71,6 +94,8 @@ function PurchaseOrderForm({ order }: { order: PurchaseOrder | null }) {
   const update = purchaseOrderApi.useUpdate(order?.id ?? '');
   const save = order === null ? create : update;
   const [formError, setFormError] = useState<string | null>(null);
+  const { purchaseOrderPostingRequired } = usePurchasePosting();
+  const texts = documentFormTexts(WORDS, order, purchaseOrderPostingRequired);
   const canReadSuppliers = useCanReadSuppliers();
   const companyStateCode = useCompanyStateCode();
 
@@ -123,10 +148,7 @@ function PurchaseOrderForm({ order }: { order: PurchaseOrder | null }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={order === null ? 'New purchase order' : `Edit draft purchase order`}
-        description="Saved as a draft. Post it when it is final: it then gets its number."
-      />
+      <PageHeader title={texts.title} description={texts.description} />
       <form.AppForm>
         <form.Form>
           <FieldGroup>
@@ -215,7 +237,7 @@ function PurchaseOrderForm({ order }: { order: PurchaseOrder | null }) {
               </CardContent>
             </Card>
             <form.FormActions
-              label="Save draft"
+              label={texts.saveLabel}
               cancelTo={
                 order === null ? purchaseOrderPaths.list : purchaseOrderPaths.view(order.id)
               }

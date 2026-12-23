@@ -39,6 +39,9 @@ export const goodsReceiptApi = createDocumentApi<GoodsReceipt, GoodsReceiptRow, 
   listSchema: goodsReceiptListResponseSchema,
   exportFileName: 'goods-receipts.xlsx',
   related: [['purchase', 'order'], ['inventory']],
+  // Posting not required: a save moves stock and the order's received quantities. Any receipt also
+  // decides whether its order is still `editable`.
+  relatedOnSave: true,
 });
 
 /** Sortable columns and the status filter come from the shared list query schema. */

@@ -6,6 +6,9 @@
  * - POST: number `PPP-MMYY-NNNN` (`goodsReceipt`) from the document date, stock IN into the GRN's
  *   warehouse through the core stock service, and the PO lines' received qty, all in the same
  *   transaction;
+ * - posting not required (`settings/company/purchase-posting.repo.ts`, read inside the
+ *   transaction): creating a receipt, or saving a draft (even unchanged), posts it in the same
+ *   transaction, with ONE audit row; a refused post saves nothing. A posted receipt is never edited;
  * - CANCEL: refused while a non-cancelled purchase return or bill refers to the GRN; the stock is
  *   reversed (`insufficient_stock` when it was already used) and the PO's received qty lowered;
  * - supplier, warehouse and items must be ACTIVE records of the company when newly chosen;
@@ -15,7 +18,8 @@
  *   the same item, never more than the line's pending qty (checked on save, and again under lock
  *   when posting: `order-receiving.ts`). Without a PO, lines are free (no order line).
  *
- * Lock order (no deadlocks): GRN row → PO row → PO lines → numbering series → stock.
+ * Every save against a PO locks the PO row too, so the PO can't be edited underneath
+ * (`order-editable.ts`). Lock order (no deadlocks): GRN row → PO row → PO lines → numbering series → stock.
  */
 import {
   DOCUMENT_STATUSES,
@@ -48,6 +52,7 @@ import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { pgErrorOf, PG_CODES } from '../../../db/pg-errors.js';
 import { purchaseOrderLines } from '../../../db/schema/index.js';
 import { findWarehouseReference } from '../../masters/warehouse/warehouse.repo.js';
+import { findPurchasePosting } from '../../settings/company/purchase-posting.repo.js';
 import {
   receiveOnPurchaseOrder,
   RECEIVABLE_STATUSES,
@@ -185,6 +190,10 @@ async function existing(t: TenantTx, id: string): Promise<GoodsReceiptHeaderRow>
   return row;
 }
 
+async function postingRequired(t: TenantTx): Promise<boolean> {
+  return (await findPurchasePosting(t)).goodsReceiptPostingRequired;
+}
+
 async function reload(t: TenantTx, id: string): Promise<GoodsReceipt> {
   const row = await findGoodsReceipt(t, id);
   if (!row) throw new Error(`Goods receipt ${id} vanished inside its own transaction`);
@@ -222,8 +231,8 @@ function poStatusLabel(status: string): string {
 }
 
 /**
- * The purchase order rules of a draft save (field errors, not locked: posting checks again under
- * lock). See the module comment.
+ * The purchase order rules of a save (field errors), with the PO locked `FOR UPDATE`: it can't be
+ * edited meanwhile, and a post in the same transaction needs that lock anyway. See the module comment.
  */
 async function purchaseOrderIssues(
   t: TenantTx,
@@ -244,7 +253,7 @@ async function purchaseOrderIssues(
     return issues;
   }
 
-  const po = await findPurchaseOrder(t, input.purchaseOrderId);
+  const po = await findPurchaseOrder(t, input.purchaseOrderId, { forUpdate: true });
   if (po?.number == null) {
     // A draft PO is not a document yet: it can't be received against (and is "not found" here).
     return [
@@ -439,6 +448,56 @@ function orderAudit(change: PurchaseOrderStatusChange | null) {
   };
 }
 
+/**
+ * DRAFT → POSTED: the PO's received qty, the number of the document date's month and the stock IN.
+ * Returns the audit changes, for the caller's own audit row (`from` is absent when the receipt is
+ * created as POSTED).
+ */
+async function postReceipt(
+  t: TenantTx,
+  ctx: ServiceContext,
+  row: GoodsReceiptHeaderValues & { id: string },
+  from?: string,
+) {
+  const { id } = row;
+  const lines = await findGoodsReceiptLines(t, id);
+  if (row.purchaseOrderId === null && lines.some((l) => l.purchaseOrderLineId !== null)) {
+    throw new Error(`Goods receipt ${id} has order lines but no purchase order`);
+  }
+
+  const orderChange =
+    row.purchaseOrderId === null
+      ? null
+      : await receiveOnPurchaseOrder(t, {
+          purchaseOrderId: row.purchaseOrderId,
+          supplierId: row.supplierId,
+          lines: receiptLinesOf(lines),
+          userId: ctx.scope.userId,
+        });
+  const number = await nextDocumentNumber(t, 'goodsReceipt', row.documentDate);
+  await postStock(t, {
+    documentType: 'goodsReceipt',
+    documentId: id,
+    postingDate: row.documentDate,
+    userId: ctx.scope.userId,
+    lines: lines.map((line, index) => ({
+      itemId: line.itemId,
+      warehouseId: row.warehouseId,
+      binId: line.binId,
+      qty: line.qty,
+      direction: 'IN',
+      lineId: line.id,
+      path: `lines.${String(index)}`,
+    })),
+  });
+  await markGoodsReceiptPosted(t, id, number, ctx.scope.userId);
+  return {
+    number: { to: number },
+    status: from === undefined ? { to: 'POSTED' } : { from, to: 'POSTED' },
+    ...orderAudit(orderChange),
+  };
+}
+
 // ---------- reads ----------
 
 export async function listGoodsReceiptPage(
@@ -499,10 +558,13 @@ export function createGoodsReceipt(
     const prepared = await prepare(t, input, null);
     const id = await insertGoodsReceipt(t, prepared.header, ctx.scope.userId);
     await replaceGoodsReceiptLines(t, id, prepared.lines);
+    const posted = (await postingRequired(t))
+      ? {}
+      : await postReceipt(t, ctx, { ...prepared.header, id });
     await audit(t, ctx, {
       action: 'purchase.receipt.create',
       entityId: id,
-      changes: createdFields(auditSnapshot(prepared.header, prepared.lines)),
+      changes: { ...createdFields(auditSnapshot(prepared.header, prepared.lines)), ...posted },
     });
     return reload(t, id);
   });
@@ -526,10 +588,21 @@ export function updateGoodsReceipt(
       savedSnapshot(before, beforeLines),
       auditSnapshot(prepared.header, prepared.lines),
     );
-    if (!changes) return toGoodsReceipt(before, beforeLines);
-    await updateGoodsReceiptHeader(t, id, prepared.header, ctx.scope.userId);
-    await removingDraft(() => replaceGoodsReceiptLines(t, id, prepared.lines));
-    await audit(t, ctx, { action: 'purchase.receipt.update', entityId: id, changes });
+    // Posting not required: saving the draft posts it, even when no field changed.
+    const posts = !(await postingRequired(t));
+    if (!changes && !posts) return toGoodsReceipt(before, beforeLines);
+    if (changes) {
+      await updateGoodsReceiptHeader(t, id, prepared.header, ctx.scope.userId);
+      await removingDraft(() => replaceGoodsReceiptLines(t, id, prepared.lines));
+    }
+    const posted = posts
+      ? await postReceipt(t, ctx, { ...prepared.header, id }, before.status)
+      : {};
+    await audit(t, ctx, {
+      action: changes ? 'purchase.receipt.update' : 'purchase.receipt.post',
+      entityId: id,
+      changes: { ...changes, ...posted },
+    });
     return reload(t, id);
   });
 }
@@ -554,46 +627,8 @@ export function postGoodsReceipt(ctx: ServiceContext, id: string): Promise<Goods
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await existing(t, id);
     requireDraftToPost(before.status, LABEL);
-    const lines = await findGoodsReceiptLines(t, id);
-    if (before.purchaseOrderId === null && lines.some((l) => l.purchaseOrderLineId !== null)) {
-      throw new Error(`Goods receipt ${id} has order lines but no purchase order`);
-    }
-
-    const orderChange =
-      before.purchaseOrderId === null
-        ? null
-        : await receiveOnPurchaseOrder(t, {
-            purchaseOrderId: before.purchaseOrderId,
-            supplierId: before.supplierId,
-            lines: receiptLinesOf(lines),
-            userId: ctx.scope.userId,
-          });
-    const number = await nextDocumentNumber(t, 'goodsReceipt', before.documentDate);
-    await postStock(t, {
-      documentType: 'goodsReceipt',
-      documentId: id,
-      postingDate: before.documentDate,
-      userId: ctx.scope.userId,
-      lines: lines.map((line, index) => ({
-        itemId: line.itemId,
-        warehouseId: before.warehouseId,
-        binId: line.binId,
-        qty: line.qty,
-        direction: 'IN',
-        lineId: line.id,
-        path: `lines.${String(index)}`,
-      })),
-    });
-    await markGoodsReceiptPosted(t, id, number, ctx.scope.userId);
-    await audit(t, ctx, {
-      action: 'purchase.receipt.post',
-      entityId: id,
-      changes: {
-        number: { to: number },
-        status: { from: before.status, to: 'POSTED' },
-        ...orderAudit(orderChange),
-      },
-    });
+    const changes = await postReceipt(t, ctx, before, before.status);
+    await audit(t, ctx, { action: 'purchase.receipt.post', entityId: id, changes });
     return reload(t, id);
   });
 }

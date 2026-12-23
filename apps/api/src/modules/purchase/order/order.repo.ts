@@ -9,8 +9,10 @@
  */
 import { and, asc, count, eq, gte, lte, sql, type SQL } from 'drizzle-orm';
 import {
+  goodsReceipts,
   items,
   paymentTerms,
+  purchaseBills,
   purchaseOrderLines,
   purchaseOrders,
   suppliers,
@@ -26,6 +28,7 @@ import {
 } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import type { PricedLine } from '../../documents/document-lines.js';
+import { DRAFT } from '../../documents/document-state.js';
 import { lineUnitValuesOf, type LineUnitRow } from '../../documents/line-units.js';
 import { enteredUomJoin, enteredUoms, lineUnitColumns } from '../../documents/line-units.repo.js';
 
@@ -264,6 +267,47 @@ export function findPurchaseOrderLines(
     .orderBy(asc(purchaseOrderLines.lineNo));
 }
 
+// ---------- documents that refer to the order ----------
+
+/** A goods receipt or purchase bill that refers to a purchase order. */
+export interface PurchaseOrderReferrer {
+  kind: 'goodsReceipt' | 'purchaseBill';
+  /** Null while DRAFT. */
+  number: string | null;
+  status: string;
+}
+
+/**
+ * A document of ANY status that refers to the order: a posted or cancelled one when there is one
+ * (it stays for good), else a draft (it can be deleted); null when none does. A receipt with order
+ * lines always names the order on its header (receipt.service.ts), so the header is enough.
+ */
+export async function findPurchaseOrderReferrer(
+  t: TenantTx,
+  orderId: string,
+): Promise<PurchaseOrderReferrer | null> {
+  const [receipt] = await t.tx
+    .select({ number: goodsReceipts.number, status: goodsReceipts.status })
+    .from(goodsReceipts)
+    .where(
+      and(eq(goodsReceipts.companyId, t.companyId), eq(goodsReceipts.purchaseOrderId, orderId)),
+    )
+    .orderBy(sql`(${goodsReceipts.status} = ${DRAFT})`)
+    .limit(1);
+  const [bill] = await t.tx
+    .select({ number: purchaseBills.number, status: purchaseBills.status })
+    .from(purchaseBills)
+    .where(
+      and(eq(purchaseBills.companyId, t.companyId), eq(purchaseBills.purchaseOrderId, orderId)),
+    )
+    .orderBy(sql`(${purchaseBills.status} = ${DRAFT})`)
+    .limit(1);
+  const found: PurchaseOrderReferrer[] = [];
+  if (receipt) found.push({ kind: 'goodsReceipt', ...receipt });
+  if (bill) found.push({ kind: 'purchaseBill', ...bill });
+  return found.find((referrer) => referrer.status !== DRAFT) ?? found[0] ?? null;
+}
+
 // ---------- draft writes ----------
 
 export async function insertPurchaseOrder(
@@ -293,7 +337,7 @@ export async function updatePurchaseOrderHeader(
   if (!row) throw new Error(`Purchase order ${id} vanished inside its own transaction`);
 }
 
-/** Replaces every line of a draft (line numbers 1…n in the given order). */
+/** Replaces every line of an order being edited (line numbers 1…n in the given order). */
 export async function replacePurchaseOrderLines(
   t: TenantTx,
   documentId: string,

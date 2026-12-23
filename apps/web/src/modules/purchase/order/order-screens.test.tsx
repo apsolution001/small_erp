@@ -37,6 +37,7 @@ const ROD = {
 };
 
 const SENT: PurchaseOrder = {
+  editable: false,
   id: '9e8d7c6b-5a49-4382-9716-05f4e3d2c1b0',
   number: 'POR-1226-0007',
   documentDate: '2026-12-09',
@@ -77,6 +78,7 @@ const DRAFT: PurchaseOrder = {
   ...SENT,
   id: '4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a',
   number: null,
+  editable: true,
   status: 'DRAFT',
   postedAt: null,
 };

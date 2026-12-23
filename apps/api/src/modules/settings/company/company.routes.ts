@@ -4,7 +4,8 @@
  *
  *   GET   /api/settings/company   details + document number prefixes   masters.company.view
  *   PATCH /api/settings/company   full details + all 15 prefixes       masters.company.edit
- *   PUT   /api/settings/company/sales-posting   both posting switches  masters.company.edit
+ *   PUT   /api/settings/company/sales-posting      sales posting switches     masters.company.edit
+ *   PUT   /api/settings/company/purchase-posting   purchase posting switches  masters.company.edit
  *
  * The logo (upload, remove, read) is in company-logo.routes.ts, registered from here in its own
  * context so its multipart parser stays local to it.
@@ -13,6 +14,7 @@ import {
   API_BASE_PATH,
   companySettingsInputSchema,
   companySettingsSchema,
+  purchasePostingSchema,
   salesPostingSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
@@ -20,6 +22,7 @@ import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import { companyLogoRoutes } from './company-logo.routes.js';
 import { getCompanySettings, updateCompanySettings } from './company.service.js';
+import { savePurchasePosting } from './purchase-posting.service.js';
 import { saveSalesPosting } from './sales-posting.service.js';
 
 const BASE = `${API_BASE_PATH}/settings/company`;
@@ -52,6 +55,15 @@ export const companySettingsRoutes: FastifyPluginCallback = (app, _options, done
       schema: { body: salesPostingSchema, response: { 200: salesPostingSchema } },
     },
     (request) => saveSalesPosting(serviceContext(request), request.body),
+  );
+
+  routes.put(
+    `${BASE}/purchase-posting`,
+    {
+      config: { access: { permission: 'masters.company.edit' } },
+      schema: { body: purchasePostingSchema, response: { 200: purchasePostingSchema } },
+    },
+    (request) => savePurchasePosting(serviceContext(request), request.body),
   );
 
   void app.register(companyLogoRoutes);

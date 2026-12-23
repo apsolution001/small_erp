@@ -5,6 +5,9 @@
  *   DRAFT  — create, edit (full input), delete; no number, no stock
  *   POSTED — number `PRT-MMYY-NNNN` from the document date; stock OUT of the GRN's warehouse via
  *            the core stock engine (negative stock blocked there); GRN lines' `returned_qty` up
+ *            (posting not required, `settings/company/purchase-posting.repo.ts` read inside the
+ *            transaction: a create, or a save of a draft even unchanged, posts it at once, with
+ *            ONE audit row; a refused post saves nothing)
  *   CANCELLED — from POSTED only: `reverseStock` (stock IN), `returned_qty` down
  *
  * Every action runs in ONE tenant transaction with its audit row, so the document, its ledger
@@ -19,6 +22,7 @@ import { toBinRef } from '../../../core/stock/bin-rules.js';
 import { postStock, reverseStock } from '../../../core/stock/stock.service.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
+import { findPurchasePosting } from '../../settings/company/purchase-posting.repo.js';
 import { lineQuantities, lineUnitValuesOf } from '../../documents/line-units.js';
 import { addReturnedQty, goodsReceiptLinesForReturn } from './return-references.repo.js';
 import {
@@ -155,6 +159,43 @@ function lineValuesOf(line: ReturnLineValues): ReturnLineValues {
   };
 }
 
+/** Posting not required: the save itself posts the return. */
+async function savePosts(t: TenantTx): Promise<boolean> {
+  return !(await findPurchasePosting(t)).purchaseReturnPostingRequired;
+}
+
+/**
+ * DRAFT → POSTED: checks the return as it is stored, under locks, numbers it, takes the stock OUT
+ * and raises the GRN lines' returned qty. Returns the audit changes, for the caller's own audit row
+ * (`from` is absent when the return is created as POSTED).
+ */
+async function postLoaded(t: TenantTx, ctx: ServiceContext, loaded: LoadedReturn, from?: string) {
+  const { row, lines } = loaded;
+  await assertReturnPostable(t, row.goodsReceiptId, lines);
+  const number = await nextDocumentNumber(t, 'purchaseReturn', row.documentDate);
+  await postStock(t, {
+    documentType: 'purchaseReturn',
+    documentId: row.id,
+    postingDate: row.documentDate,
+    userId: ctx.scope.userId,
+    lines: lines.map((line) => ({
+      itemId: line.itemId,
+      warehouseId: row.warehouseId,
+      binId: line.binId,
+      qty: line.qty,
+      direction: 'OUT' as const,
+      lineId: line.id,
+      path: `lines.${String(line.lineNo - 1)}`,
+    })),
+  });
+  await addReturnedQty(t, qtyByGoodsReceiptLine(lines, 1));
+  await markReturnPosted(t, row.id, number, ctx.scope.userId);
+  return {
+    status: from === undefined ? { to: 'POSTED' } : { from, to: 'POSTED' },
+    number: { to: number },
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Reads
 
@@ -203,14 +244,19 @@ export function exportReturns(ctx: ServiceContext, query: ReturnExportQuery): Pr
 
 export function createReturn(ctx: ServiceContext, input: ReturnData): Promise<PurchaseReturn> {
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
-    const prepared = await prepareReturn(t, input);
+    const posts = await savePosts(t);
+    const prepared = await prepareReturn(t, input, [], { posts });
     const id = await insertReturn(t, prepared.header, ctx.scope.userId);
     await replaceReturnLines(t, id, prepared.lines);
+    const posted = posts ? await postLoaded(t, ctx, await locked(t, id)) : {};
     await writeAudit(t.tx, ctx.scope, {
       action: 'purchase.return.create',
       entityType: ENTITY,
       entityId: id,
-      changes: createdFields({ ...prepared.header, status: 'DRAFT', lines: prepared.lines }),
+      changes: {
+        ...createdFields({ ...prepared.header, status: 'DRAFT', lines: prepared.lines }),
+        ...posted,
+      },
     });
     return reread(t, id);
   });
@@ -224,7 +270,8 @@ export function updateReturnDraft(
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await locked(t, id);
     assertDraft(before.row);
-    const prepared = await prepareReturn(t, input, before.lines);
+    const posts = await savePosts(t);
+    const prepared = await prepareReturn(t, input, before.lines, { posts });
     const changes: Record<string, unknown> = {
       ...(changedFields(headerOf(before.row), prepared.header) ?? {}),
     };
@@ -233,14 +280,18 @@ export function updateReturnDraft(
     if (JSON.stringify(beforeLines) !== JSON.stringify(afterLines)) {
       changes.lines = { from: beforeLines, to: afterLines };
     }
-    if (Object.keys(changes).length === 0) return toReturn(before.row, before.lines);
-    await updateReturn(t, id, prepared.header, ctx.scope.userId);
-    await replaceReturnLines(t, id, prepared.lines);
+    const changed = Object.keys(changes).length > 0;
+    if (!changed && !posts) return toReturn(before.row, before.lines);
+    if (changed) {
+      await updateReturn(t, id, prepared.header, ctx.scope.userId);
+      await replaceReturnLines(t, id, prepared.lines);
+    }
+    const posted = posts ? await postLoaded(t, ctx, await locked(t, id), before.row.status) : {};
     await writeAudit(t.tx, ctx.scope, {
-      action: 'purchase.return.update',
+      action: changed ? 'purchase.return.update' : 'purchase.return.post',
       entityType: ENTITY,
       entityId: id,
-      changes,
+      changes: { ...changes, ...posted },
     });
     return reread(t, id);
   });
@@ -268,34 +319,17 @@ export function deleteReturnDraft(ctx: ServiceContext, id: string): Promise<void
 
 export function postReturn(ctx: ServiceContext, id: string): Promise<PurchaseReturn> {
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
-    const { row, lines } = await locked(t, id);
-    if (row.status !== 'DRAFT') {
-      throw new AppError('not_allowed', `This return is already ${STATUS_WORD[row.status]}.`);
+    const loaded = await locked(t, id);
+    const { status } = loaded.row;
+    if (status !== 'DRAFT') {
+      throw new AppError('not_allowed', `This return is already ${STATUS_WORD[status]}.`);
     }
-    await assertReturnPostable(t, row.goodsReceiptId, lines);
-    const number = await nextDocumentNumber(t, 'purchaseReturn', row.documentDate);
-    await postStock(t, {
-      documentType: 'purchaseReturn',
-      documentId: id,
-      postingDate: row.documentDate,
-      userId: ctx.scope.userId,
-      lines: lines.map((line) => ({
-        itemId: line.itemId,
-        warehouseId: row.warehouseId,
-        binId: line.binId,
-        qty: line.qty,
-        direction: 'OUT' as const,
-        lineId: line.id,
-        path: `lines.${String(line.lineNo - 1)}`,
-      })),
-    });
-    await addReturnedQty(t, qtyByGoodsReceiptLine(lines, 1));
-    await markReturnPosted(t, id, number, ctx.scope.userId);
+    const changes = await postLoaded(t, ctx, loaded, status);
     await writeAudit(t.tx, ctx.scope, {
       action: 'purchase.return.post',
       entityType: ENTITY,
       entityId: id,
-      changes: { status: { from: 'DRAFT', to: 'POSTED' }, number: { to: number } },
+      changes,
     });
     return reread(t, id);
   });

@@ -92,11 +92,13 @@ export async function findPaymentTermRef(t: TenantTx, id: string): Promise<Payme
   return row ?? null;
 }
 
+/** The PO header, or null. `lock` takes `FOR SHARE`: it can't be edited or cancelled underneath. */
 export async function findPurchaseOrderRef(
   t: TenantTx,
   id: string,
+  options: { lock?: boolean } = {},
 ): Promise<PurchaseOrderRef | null> {
-  const [row] = await t.tx
+  const query = t.tx
     .select({
       id: purchaseOrders.id,
       supplierId: purchaseOrders.supplierId,
@@ -105,10 +107,11 @@ export async function findPurchaseOrderRef(
     })
     .from(purchaseOrders)
     .where(and(eq(purchaseOrders.companyId, t.companyId), eq(purchaseOrders.id, id)));
+  const [row] = options.lock === true ? await query.for('share') : await query;
   return row ?? null;
 }
 
-/** GRN headers by id; `lock` takes `FOR SHARE` on them (post time). Sorted by id. */
+/** GRN headers by id; `lock` takes `FOR SHARE` on them. Sorted by id. */
 export async function findGoodsReceiptRefs(
   t: TenantTx,
   ids: readonly string[],
@@ -131,7 +134,7 @@ export async function findGoodsReceiptRefs(
 
 /**
  * GRN lines by id, limited to the given GRNs (a line of another GRN is "not found"). `lock`
- * takes `FOR UPDATE` in id order (post time), so two bills billing the same line queue here and
+ * takes `FOR UPDATE` in id order (posting), so two bills billing the same line queue here and
  * the second one sees the first one's posted quantity.
  */
 export async function findGoodsReceiptLineRefs(

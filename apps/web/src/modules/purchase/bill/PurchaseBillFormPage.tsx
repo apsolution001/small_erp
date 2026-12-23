@@ -6,6 +6,10 @@ import { useNavigate } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
+import {
+  documentFormTexts,
+  type DocumentFormWords,
+} from '@/components/document/document-form-texts';
 import { formatDate, formatQuantity, todayIso } from '@/components/document/document-format';
 import { useCanReadItems, type DocumentItemRef } from '@/components/document/document-items';
 import { knownLineUnits } from '@/components/document/document-line-units';
@@ -33,6 +37,7 @@ import { usePermission } from '@/core/permissions/use-permission';
 import { paymentTermApi } from '@/modules/masters/payment-term/payment-term.api';
 import { supplierApi } from '@/modules/masters/supplier/supplier.api';
 import { postedReceiptOptions } from '../return/posted-receipt-options';
+import { usePurchasePosting } from '../use-purchase-posting';
 import { goodsReceiptQuery, purchaseBillApi, purchaseBillPaths } from './bill.api';
 import { billOrderOptions, type KnownOrder } from './bill-order-options';
 import { fetchReceiptLines } from './bill-receipt-lines';
@@ -49,6 +54,15 @@ import {
   type PurchaseBillLineValues,
 } from './bill-form';
 import { BillReceiptsField, type ChosenReceipt } from './BillReceiptsField';
+
+const WORDS: DocumentFormWords = {
+  entity: 'purchase bill',
+  posted: 'posted',
+  draftNote:
+    "The supplier's bill, saved as a draft. Post it when it is final: it then gets its number.",
+  savedNote:
+    "The supplier's bill. Saving gives it its number and makes it payable. It can't be edited afterwards; cancel it and make a new one instead.",
+};
 
 const NO_RECEIPTS: PurchaseBill['goodsReceipts'] = [];
 
@@ -103,6 +117,8 @@ function PurchaseBillForm({ bill }: { bill: PurchaseBill | null }) {
   const update = purchaseBillApi.useUpdate(bill?.id ?? '');
   const save = bill === null ? create : update;
   const [formError, setFormError] = useState<string | null>(null);
+  const { purchaseBillPostingRequired } = usePurchasePosting();
+  const texts = documentFormTexts(WORDS, bill, purchaseBillPostingRequired);
   const canReadSuppliers = useCanReadSuppliers();
   const canReadReceipts = usePermission('purchase.receipt.view');
   const canReadOrders = usePermission('purchase.order.view');
@@ -247,10 +263,7 @@ function PurchaseBillForm({ bill }: { bill: PurchaseBill | null }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={bill === null ? 'New purchase bill' : 'Edit draft purchase bill'}
-        description="The supplier's bill, saved as a draft. Post it when it is final: it then gets its number."
-      />
+      <PageHeader title={texts.title} description={texts.description} />
       <form.AppForm>
         <form.Form>
           <FieldGroup>
@@ -387,7 +400,7 @@ function PurchaseBillForm({ bill }: { bill: PurchaseBill | null }) {
               </CardContent>
             </Card>
             <form.FormActions
-              label="Save draft"
+              label={texts.saveLabel}
               cancelTo={bill === null ? purchaseBillPaths.list : purchaseBillPaths.view(bill.id)}
             />
           </FieldGroup>

@@ -147,19 +147,28 @@ async function checkedUnits(
   return units;
 }
 
-/** Validates a draft save against the GRN and returns what to store. */
+/**
+ * Validates a save against the GRN and returns what to store. `posts` (the return is posted in this
+ * transaction) takes the post's locks here already, BEFORE the return's lines reference the GRN's:
+ * two returns of one line saved at the same moment then queue instead of blocking each other.
+ */
 export async function prepareReturn(
   t: TenantTx,
   input: ReturnData,
-  saved: readonly SavedReturnLine[] = [],
+  saved: readonly SavedReturnLine[],
+  options: { posts: boolean },
 ): Promise<PreparedReturn> {
-  const grn = await findGoodsReceiptForReturn(t, input.goodsReceiptId);
+  const locks = { lock: options.posts };
+  const grn = await findGoodsReceiptForReturn(t, input.goodsReceiptId, locks);
   const issue = goodsReceiptIssue(grn);
   if (issue) throw fieldErrors([issue]);
   if (!grn) throw new Error('GRN check passed without a GRN');
-  const grnLines = await goodsReceiptLinesForReturn(t, grn.id, [
-    ...new Set(input.lines.map((line) => line.goodsReceiptLineId)),
-  ]);
+  const grnLines = await goodsReceiptLinesForReturn(
+    t,
+    grn.id,
+    [...new Set(input.lines.map((line) => line.goodsReceiptLineId))],
+    locks,
+  );
   const units = await checkedUnits(t, input, grnLines, grn.number ?? 'the goods receipt', saved);
   // The goods leave from a bin of the GRN's warehouse (required when it uses bins).
   const savedBinIds = saved.map((line) => line.binId);

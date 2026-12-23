@@ -55,6 +55,7 @@ export const BOX_ORDER: PurchaseOrder = {
   ...TOTALS,
   id: '9e8d7c6b-5a49-4382-9716-05f4e3d2c1b0',
   number: 'POR-1226-0007',
+  editable: false,
   postedAt: POSTED_AT,
   status: 'PARTLY_RECEIVED',
   expectedDate: null,
@@ -73,6 +74,7 @@ export const BOX_ORDER: PurchaseOrder = {
 export const BOX_ORDER_DRAFT: PurchaseOrder = {
   ...BOX_ORDER,
   number: null,
+  editable: true,
   postedAt: null,
   status: 'DRAFT',
 };

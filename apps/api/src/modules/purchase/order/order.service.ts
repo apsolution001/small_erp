@@ -3,6 +3,11 @@
  * - every call runs in ONE tenant transaction (`withTenant`) with its audit row;
  * - DRAFT: created, edited (full input) and deleted freely; no number;
  * - POST: DRAFT → SENT, number `PPP-MMYY-NNNN` (`purchaseOrder`) from the document date;
+ * - posting not required (`settings/company/purchase-posting.repo.ts`, read inside the
+ *   transaction): creating an order, or saving an older draft (even unchanged), posts it in the
+ *   same transaction, with ONE audit row holding the new number and status too. A SENT order may
+ *   then be edited while no goods receipt or bill refers to it (`order-editable.ts`), keeping its
+ *   number, status and month;
  * - CANCEL: SENT → CANCELLED, refused once anything was received (cancel the GRNs first);
  * - receipts move SENT ↔ PARTLY_RECEIVED ↔ RECEIVED (`order-receiving.ts`, called by the GRN);
  * - supplier, payment term and items must be ACTIVE records of the company when newly chosen;
@@ -37,6 +42,7 @@ import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { pgErrorOf, PG_CODES } from '../../../db/pg-errors.js';
 import { findPaymentTermReference } from '../../masters/payment-term/payment-term.repo.js';
+import { findPurchasePosting } from '../../settings/company/purchase-posting.repo.js';
 import {
   documentLineIssues,
   type DocumentItem,
@@ -60,11 +66,14 @@ import {
   supplierCheck,
 } from '../../documents/document-parties.js';
 import {
+  DRAFT,
   isoOrNull,
+  postedDateIssues,
   requireDraftToChange,
   requireDraftToPost,
   requirePostedToCancel,
 } from '../../documents/document-state.js';
+import { purchaseOrderEditRefusal } from './order-editable.js';
 import { RECEIVABLE_STATUSES } from './order-receiving.js';
 import {
   allPurchaseOrders,
@@ -89,7 +98,7 @@ const LABEL = 'purchase order';
 const NOT_FOUND = 'This purchase order was not found. It may have been deleted.';
 
 export type PurchaseOrderValues = z.output<typeof purchaseOrderInputSchema>;
-export type PurchaseOrderRow = Omit<PurchaseOrder, 'lines'>;
+export type PurchaseOrderRow = Omit<PurchaseOrder, 'lines' | 'editable'>;
 export interface PurchaseOrderPending {
   purchaseOrder: PurchaseOrderRow;
   lines: ({ purchaseOrderLineId: string } & Pick<
@@ -150,12 +159,14 @@ function itemRefOf(line: PurchaseOrderLineRow) {
   };
 }
 
-export function toPurchaseOrder(
+function toPurchaseOrder(
   row: PurchaseOrderHeaderRow,
   lines: readonly PurchaseOrderLineRow[],
+  editable: boolean,
 ): PurchaseOrder {
   return {
     ...toPurchaseOrderRow(row),
+    editable,
     lines: lines.map((line) => ({
       id: line.id,
       lineNo: line.lineNo,
@@ -183,10 +194,20 @@ async function existing(t: TenantTx, id: string): Promise<PurchaseOrderHeaderRow
   return row;
 }
 
+async function postingRequired(t: TenantTx): Promise<boolean> {
+  return (await findPurchasePosting(t)).purchaseOrderPostingRequired;
+}
+
+/** The detail answer of a header: its lines and whether it may be edited. */
+async function detail(t: TenantTx, row: PurchaseOrderHeaderRow): Promise<PurchaseOrder> {
+  const refusal = await purchaseOrderEditRefusal(t, row, await postingRequired(t));
+  return toPurchaseOrder(row, await findPurchaseOrderLines(t, row.id), refusal === null);
+}
+
 async function reload(t: TenantTx, id: string): Promise<PurchaseOrder> {
   const row = await findPurchaseOrder(t, id);
   if (!row) throw new Error(`Purchase order ${id} vanished inside its own transaction`);
-  return toPurchaseOrder(row, await findPurchaseOrderLines(t, id));
+  return detail(t, row);
 }
 
 /** The fields an audit row compares (lines in a short text form). */
@@ -216,7 +237,10 @@ function savedLineValues(lines: readonly PurchaseOrderLineRow[]): PricedLineValu
   }));
 }
 
-interface SavedDraft {
+/** What the order being edited already holds. */
+interface SavedOrder {
+  number: string | null;
+  documentDate: string;
   supplierId: string;
   paymentTermId: string | null;
   lines: readonly SavedUnitLine[];
@@ -229,7 +253,7 @@ interface SavedDraft {
 function purchaseItemIssues(
   lines: PurchaseOrderValues['lines'],
   found: ReadonlyMap<string, DocumentItem>,
-  saved: SavedDraft | null,
+  saved: SavedOrder | null,
 ): FieldIssue[] {
   const savedItemIds = new Set(saved?.lines.map((line) => line.itemId));
   return lines.flatMap((line, index) => {
@@ -246,10 +270,10 @@ function purchaseItemIssues(
 }
 
 /**
- * Validates a draft save against the database and computes every amount. One
- * `validation_failed` lists all bad fields (supplier, payment term, items, units, qty decimals).
+ * Validates a save against the database and computes every amount. One `validation_failed` lists all
+ * bad fields (supplier, payment term, month of a posted date, items, units, qty decimals).
  */
-async function prepare(t: TenantTx, input: PurchaseOrderValues, saved: SavedDraft | null) {
+async function prepare(t: TenantTx, input: PurchaseOrderValues, saved: SavedOrder | null) {
   const supplier = await findSupplierParty(t, input.supplierId);
   const issues = await referenceIssues([
     supplierCheck(supplier, input.supplierId, saved?.supplierId),
@@ -263,7 +287,8 @@ async function prepare(t: TenantTx, input: PurchaseOrderValues, saved: SavedDraf
   ]);
   const checked = await documentLineIssues(t, input.lines, { saved: saved?.lines });
   const purchaseIssues = purchaseItemIssues(input.lines, checked.items, saved);
-  throwIssues([...issues, ...checked.issues, ...purchaseIssues]);
+  const dateIssues = postedDateIssues(saved, input.documentDate);
+  throwIssues([...issues, ...dateIssues, ...checked.issues, ...purchaseIssues]);
   if (!supplier) throw new Error('Supplier passed its reference check but was not loaded');
 
   const taxMode = taxModeFor(await companyStateCode(t), supplier.stateCode);
@@ -281,8 +306,8 @@ async function prepare(t: TenantTx, input: PurchaseOrderValues, saved: SavedDraf
   return { header, lines: priced.lines };
 }
 
-/** A delete / line replace refused by a foreign key: another document points at this draft. */
-async function removingDraft<T>(work: () => Promise<T>): Promise<T> {
+/** A delete / line replace refused by a foreign key: another document points at it. */
+async function removing<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
@@ -302,6 +327,23 @@ function audit(t: TenantTx, ctx: ServiceContext, event: Omit<AuditEvent, 'entity
   return writeAudit(t.tx, ctx.scope, { entityType: ENTITY, ...event });
 }
 
+/**
+ * DRAFT → SENT with the next number of the document date's month. Returns the audit changes, for
+ * the caller's own audit row (`from` is absent when the order is created as SENT).
+ */
+async function send(
+  t: TenantTx,
+  ctx: ServiceContext,
+  id: string,
+  documentDate: string,
+  from?: string,
+) {
+  const number = await nextDocumentNumber(t, 'purchaseOrder', documentDate);
+  await markPurchaseOrderPosted(t, id, number, ctx.scope.userId);
+  const status = from === undefined ? { to: 'SENT' } : { from, to: 'SENT' };
+  return { number: { to: number }, status };
+}
+
 // ---------- reads ----------
 
 export async function listPurchaseOrderPage(
@@ -316,7 +358,7 @@ export async function getPurchaseOrder(ctx: ServiceContext, id: string): Promise
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const row = await findPurchaseOrder(t, id);
     if (!row) throw new AppError('not_found', NOT_FOUND);
-    return toPurchaseOrder(row, await findPurchaseOrderLines(t, id));
+    return detail(t, row);
   });
 }
 
@@ -350,7 +392,7 @@ export function getPurchaseOrderPending(
   });
 }
 
-// ---------- draft writes ----------
+// ---------- create / edit / delete ----------
 
 export function createPurchaseOrder(
   ctx: ServiceContext,
@@ -360,10 +402,12 @@ export function createPurchaseOrder(
     const prepared = await prepare(t, input, null);
     const id = await insertPurchaseOrder(t, prepared.header, ctx.scope.userId);
     await replacePurchaseOrderLines(t, id, prepared.lines);
+    const { documentDate } = prepared.header;
+    const sent = (await postingRequired(t)) ? {} : await send(t, ctx, id, documentDate);
     await audit(t, ctx, {
       action: 'purchase.order.create',
       entityId: id,
-      changes: createdFields(auditSnapshot(prepared.header, prepared.lines)),
+      changes: { ...createdFields(auditSnapshot(prepared.header, prepared.lines)), ...sent },
     });
     return reload(t, id);
   });
@@ -376,9 +420,14 @@ export function updatePurchaseOrder(
 ): Promise<PurchaseOrder> {
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await existing(t, id);
-    requireDraftToChange(before.status, LABEL, 'edit');
+    const required = await postingRequired(t);
+    const refusal = await purchaseOrderEditRefusal(t, before, required);
+    if (refusal !== null) throw new AppError('not_allowed', refusal);
+
     const beforeLines = await findPurchaseOrderLines(t, id);
     const prepared = await prepare(t, input, {
+      number: before.number,
+      documentDate: before.documentDate,
       supplierId: before.supplierId,
       paymentTermId: before.paymentTermId,
       lines: beforeLines,
@@ -387,10 +436,20 @@ export function updatePurchaseOrder(
       savedSnapshot(before, beforeLines),
       auditSnapshot(prepared.header, prepared.lines),
     );
-    if (!changes) return toPurchaseOrder(before, beforeLines);
-    await updatePurchaseOrderHeader(t, id, prepared.header, ctx.scope.userId);
-    await removingDraft(() => replacePurchaseOrderLines(t, id, prepared.lines));
-    await audit(t, ctx, { action: 'purchase.order.update', entityId: id, changes });
+    // Posting not required: saving an older draft posts it, even when no field changed.
+    const posts = before.status === DRAFT && !required;
+    if (!changes && !posts) return reload(t, id);
+    if (changes) {
+      await updatePurchaseOrderHeader(t, id, prepared.header, ctx.scope.userId);
+      await removing(() => replacePurchaseOrderLines(t, id, prepared.lines));
+    }
+    const { documentDate } = prepared.header;
+    const sent = posts ? await send(t, ctx, id, documentDate, before.status) : {};
+    await audit(t, ctx, {
+      action: changes ? 'purchase.order.update' : 'purchase.order.post',
+      entityId: id,
+      changes: { ...changes, ...sent },
+    });
     return reload(t, id);
   });
 }
@@ -400,7 +459,7 @@ export function deletePurchaseOrder(ctx: ServiceContext, id: string): Promise<vo
     const before = await existing(t, id);
     requireDraftToChange(before.status, LABEL, 'delete');
     const lines = await findPurchaseOrderLines(t, id);
-    await removingDraft(() => deletePurchaseOrderRow(t, id));
+    await removing(() => deletePurchaseOrderRow(t, id));
     await audit(t, ctx, {
       action: 'purchase.order.delete',
       entityId: id,
@@ -415,13 +474,8 @@ export function postPurchaseOrder(ctx: ServiceContext, id: string): Promise<Purc
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await existing(t, id);
     requireDraftToPost(before.status, LABEL);
-    const number = await nextDocumentNumber(t, 'purchaseOrder', before.documentDate);
-    await markPurchaseOrderPosted(t, id, number, ctx.scope.userId);
-    await audit(t, ctx, {
-      action: 'purchase.order.post',
-      entityId: id,
-      changes: { number: { to: number }, status: { from: before.status, to: 'SENT' } },
-    });
+    const changes = await send(t, ctx, id, before.documentDate, before.status);
+    await audit(t, ctx, { action: 'purchase.order.post', entityId: id, changes });
     return reload(t, id);
   });
 }

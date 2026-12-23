@@ -6,6 +6,10 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
+import {
+  documentFormTexts,
+  type DocumentFormWords,
+} from '@/components/document/document-form-texts';
 import { formatQuantity, todayIso } from '@/components/document/document-format';
 import type { DocumentItemRef } from '@/components/document/document-items';
 import { knownLineUnits } from '@/components/document/document-line-units';
@@ -30,6 +34,7 @@ import { supplierApi } from '@/modules/masters/supplier/supplier.api';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
 import { useBinColumn } from '@/modules/inventory/bin/bin.api';
 import { purchaseOrderApi, purchaseOrderPendingQuery } from '../order/order.api';
+import { usePurchasePosting } from '../use-purchase-posting';
 import { openOrderOptions, type KnownOrder } from './open-order-options';
 import { goodsReceiptApi, goodsReceiptPaths } from './receipt.api';
 import {
@@ -44,6 +49,14 @@ import {
   type GoodsReceiptLineValues,
   type PurchaseOrderPending,
 } from './receipt-form';
+
+const WORDS: DocumentFormWords = {
+  entity: 'goods receipt',
+  posted: 'posted',
+  draftNote: 'Saved as a draft. Posting it adds the quantities to stock and gives it its number.',
+  savedNote:
+    "Saving adds the quantities to stock and gives it its number. It can't be edited afterwards; cancel it and make a new one instead.",
+};
 
 const BACK = { backTo: goodsReceiptPaths.list, backLabel: 'All goods receipts' };
 
@@ -116,6 +129,8 @@ function GoodsReceiptForm({
   const update = goodsReceiptApi.useUpdate(receipt?.id ?? '');
   const save = receipt === null ? create : update;
   const [formError, setFormError] = useState<string | null>(null);
+  const { goodsReceiptPostingRequired } = usePurchasePosting();
+  const texts = documentFormTexts(WORDS, receipt, goodsReceiptPostingRequired);
 
   const form = useAppForm({
     defaultValues: defaults,
@@ -199,10 +214,7 @@ function GoodsReceiptForm({
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={receipt === null ? 'New goods receipt' : 'Edit draft goods receipt'}
-        description="Saved as a draft. Posting it adds the quantities to stock and gives it its number."
-      />
+      <PageHeader title={texts.title} description={texts.description} />
       <form.AppForm>
         <form.Form>
           <FieldGroup>
@@ -289,7 +301,7 @@ function GoodsReceiptForm({
               </CardContent>
             </Card>
             <form.FormActions
-              label="Save draft"
+              label={texts.saveLabel}
               cancelTo={
                 receipt === null ? goodsReceiptPaths.list : goodsReceiptPaths.view(receipt.id)
               }

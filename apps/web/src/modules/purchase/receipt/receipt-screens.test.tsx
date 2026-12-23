@@ -78,7 +78,7 @@ const DRAFT: GoodsReceipt = {
   postedAt: null,
 };
 
-const PO_ROW: Omit<PurchaseOrder, 'lines'> = {
+const PO_ROW: Omit<PurchaseOrder, 'lines' | 'editable'> = {
   id: PO_ID,
   number: 'POR-1226-0007',
   documentDate: '2026-12-05',
@@ -352,7 +352,7 @@ describe('goods receipt form values', () => {
 });
 
 describe('toOpenOrderOptions', () => {
-  const page = (items: Omit<PurchaseOrder, 'lines'>[], total = items.length) => ({
+  const page = (items: Omit<PurchaseOrder, 'lines' | 'editable'>[], total = items.length) => ({
     items,
     total,
     page: 1,

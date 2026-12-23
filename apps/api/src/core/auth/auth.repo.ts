@@ -206,6 +206,10 @@ export async function loadSessionSubjectIn(
       companyLogoUpdatedAt: companies.logoUpdatedAt,
       quotationPostingRequired: companies.quotationPostingRequired,
       salesOrderPostingRequired: companies.salesOrderPostingRequired,
+      purchaseOrderPostingRequired: companies.purchaseOrderPostingRequired,
+      goodsReceiptPostingRequired: companies.goodsReceiptPostingRequired,
+      purchaseBillPostingRequired: companies.purchaseBillPostingRequired,
+      purchaseReturnPostingRequired: companies.purchaseReturnPostingRequired,
       roleId: roles.id,
       roleName: roles.name,
       roleIsAdmin: roles.isAdmin,
@@ -258,6 +262,12 @@ export async function loadSessionSubjectIn(
       salesPosting: {
         quotationPostingRequired: found.quotationPostingRequired,
         salesOrderPostingRequired: found.salesOrderPostingRequired,
+      },
+      purchasePosting: {
+        purchaseOrderPostingRequired: found.purchaseOrderPostingRequired,
+        goodsReceiptPostingRequired: found.goodsReceiptPostingRequired,
+        purchaseBillPostingRequired: found.purchaseBillPostingRequired,
+        purchaseReturnPostingRequired: found.purchaseReturnPostingRequired,
       },
     },
     role: { id: found.roleId, name: found.roleName, isAdmin: found.roleIsAdmin },

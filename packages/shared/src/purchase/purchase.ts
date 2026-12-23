@@ -7,6 +7,9 @@
  * (creates a DRAFT), `PATCH /:id` (DRAFT only, full input), `DELETE /:id` (DRAFT only),
  * `POST /:id/post`, `POST /:id/cancel`, `GET /export`; orders also `GET /:id/pending`
  * (lines still to receive, for a new GRN) and receipts `GET /:id/returnable` (for a return).
+ * When the company does not require posting a document (`settings/purchase-posting.ts`), `POST` and
+ * `PATCH` answer it already posted; a posted order then stays `editable` until a GRN or bill refers
+ * to it.
  *
  * Lines may be entered in the item's main or second unit (`lineQuantitiesSchema`): `qty` and every
  * received / pending / returned quantity stay in the main unit; `rate` is per the unit entered.
@@ -82,12 +85,14 @@ export const purchaseOrderSchema = documentMetaSchema.extend({
   expectedDate: z.iso.date().nullable(),
   paymentTerm: nameRefSchema.nullable(),
   ...documentTotalsSchema.shape,
+  /** Whether `PATCH` is allowed now (detail answers only). */
+  editable: z.boolean(),
   lines: z.array(purchaseOrderLineSchema),
 });
 export type PurchaseOrder = z.infer<typeof purchaseOrderSchema>;
 
 /** List rows carry the header and totals only (no lines). */
-export const purchaseOrderRowSchema = purchaseOrderSchema.omit({ lines: true });
+export const purchaseOrderRowSchema = purchaseOrderSchema.omit({ lines: true, editable: true });
 export const purchaseOrderListQuerySchema = documentListQuerySchema([
   'number',
   'documentDate',

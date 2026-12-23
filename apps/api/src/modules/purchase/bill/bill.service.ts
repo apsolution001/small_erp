@@ -6,6 +6,9 @@
  *
  *   DRAFT  — create, edit (full input), delete; no number
  *   POSTED — number `PBL-MMYY-NNNN` from the document date; never edited
+ *            (posting not required, `settings/company/purchase-posting.repo.ts` read inside the
+ *            transaction: a create, or a save of a draft even unchanged, posts it at once, with
+ *            ONE audit row)
  *   CANCELLED — from POSTED only (a draft is deleted instead), and not while a payment that is
  *               not cancelled settles it (`assertBillHasNoPayments`)
  *
@@ -21,6 +24,7 @@ import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { assertBillHasNoPayments } from '../../accounts/payment/payment-guards.js';
+import { findPurchasePosting } from '../../settings/company/purchase-posting.repo.js';
 import { lineQuantities, lineUnitValuesOf } from '../../documents/line-units.js';
 import {
   allBills,
@@ -240,6 +244,38 @@ function editChanges(before: LoadedBill, prepared: PreparedBill): Record<string,
   return Object.keys(changes).length > 0 ? changes : null;
 }
 
+/** Posting not required: the save itself posts the bill. */
+async function savePosts(t: TenantTx): Promise<boolean> {
+  return !(await findPurchasePosting(t)).purchaseBillPostingRequired;
+}
+
+/**
+ * DRAFT → POSTED: checks the bill as it is stored, under locks, and numbers it. Returns the audit
+ * changes, for the caller's own audit row (`from` is absent when the bill is created as POSTED).
+ */
+async function postLoaded(t: TenantTx, ctx: ServiceContext, bill: LoadedBill, from?: string) {
+  const { row, lines, goodsReceipts } = bill;
+  await assertBillPostable(
+    t,
+    row,
+    lines.map((line) => ({
+      path: `lines.${String(line.lineNo - 1)}`,
+      itemId: line.itemId,
+      qty: line.qty,
+      goodsReceiptLineId: line.goodsReceiptLineId,
+      itemCode: line.itemCode,
+      uomCode: line.uomCode,
+    })),
+    goodsReceipts.map((grn) => grn.id),
+  );
+  const number = await nextDocumentNumber(t, 'purchaseBill', row.documentDate);
+  await markBillPosted(t, row.id, number, ctx.scope.userId);
+  return {
+    status: from === undefined ? { to: 'POSTED' } : { from, to: 'POSTED' },
+    number: { to: number },
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Reads
 
@@ -301,21 +337,26 @@ export function exportBills(ctx: ServiceContext, query: BillExportQuery): Promis
 
 export function createBill(ctx: ServiceContext, input: BillData): Promise<PurchaseBill> {
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
-    const prepared = await prepareBill(t, input, null, null);
+    const posts = await savePosts(t);
+    const prepared = await prepareBill(t, input, null, { exceptBillId: null, posts });
     const { header } = prepared;
     await assertSupplierBillNoFree(t, header.supplierId, header.supplierBillNo, null);
     const id = await insertBill(t, header, ctx.scope.userId);
     await replaceBillContent(t, id, prepared.lines, prepared.goodsReceiptIds);
+    const posted = posts ? await postLoaded(t, ctx, await locked(t, id)) : {};
     await writeAudit(t.tx, ctx.scope, {
       action: 'purchase.bill.create',
       entityType: ENTITY,
       entityId: id,
-      changes: createdFields({
-        ...header,
-        status: 'DRAFT',
-        goodsReceiptIds: prepared.goodsReceiptIds,
-        lines: auditLines(prepared.lines),
-      }),
+      changes: {
+        ...createdFields({
+          ...header,
+          status: 'DRAFT',
+          goodsReceiptIds: prepared.goodsReceiptIds,
+          lines: auditLines(prepared.lines),
+        }),
+        ...posted,
+      },
     });
     return reread(t, id);
   });
@@ -329,6 +370,7 @@ export function updateBillDraft(
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await locked(t, id);
     assertDraft(before.row);
+    const posts = await savePosts(t);
     const prepared = await prepareBill(
       t,
       input,
@@ -337,19 +379,22 @@ export function updateBillDraft(
         paymentTermId: before.row.paymentTermId,
         lines: before.lines.map((line) => ({ ...line, sourceLineId: line.goodsReceiptLineId })),
       },
-      id,
+      { exceptBillId: id, posts },
     );
     const { header } = prepared;
     await assertSupplierBillNoFree(t, header.supplierId, header.supplierBillNo, id);
     const changes = editChanges(before, prepared);
-    if (!changes) return toBill(before.row, before.lines, before.goodsReceipts);
-    await updateBill(t, id, header, ctx.scope.userId);
-    await replaceBillContent(t, id, prepared.lines, prepared.goodsReceiptIds);
+    if (!changes && !posts) return toBill(before.row, before.lines, before.goodsReceipts);
+    if (changes) {
+      await updateBill(t, id, header, ctx.scope.userId);
+      await replaceBillContent(t, id, prepared.lines, prepared.goodsReceiptIds);
+    }
+    const posted = posts ? await postLoaded(t, ctx, await locked(t, id), before.row.status) : {};
     await writeAudit(t.tx, ctx.scope, {
-      action: 'purchase.bill.update',
+      action: changes ? 'purchase.bill.update' : 'purchase.bill.post',
       entityType: ENTITY,
       entityId: id,
-      changes,
+      changes: { ...changes, ...posted },
     });
     return reread(t, id);
   });
@@ -378,30 +423,17 @@ export function deleteBillDraft(ctx: ServiceContext, id: string): Promise<void> 
 
 export function postBill(ctx: ServiceContext, id: string): Promise<PurchaseBill> {
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
-    const { row, lines, goodsReceipts } = await locked(t, id);
-    if (row.status !== 'DRAFT') {
-      throw new AppError('not_allowed', `This bill is already ${STATUS_WORD[row.status]}.`);
+    const bill = await locked(t, id);
+    const { status } = bill.row;
+    if (status !== 'DRAFT') {
+      throw new AppError('not_allowed', `This bill is already ${STATUS_WORD[status]}.`);
     }
-    await assertBillPostable(
-      t,
-      row,
-      lines.map((line) => ({
-        path: `lines.${String(line.lineNo - 1)}`,
-        itemId: line.itemId,
-        qty: line.qty,
-        goodsReceiptLineId: line.goodsReceiptLineId,
-        itemCode: line.itemCode,
-        uomCode: line.uomCode,
-      })),
-      goodsReceipts.map((grn) => grn.id),
-    );
-    const number = await nextDocumentNumber(t, 'purchaseBill', row.documentDate);
-    await markBillPosted(t, id, number, ctx.scope.userId);
+    const changes = await postLoaded(t, ctx, bill, status);
     await writeAudit(t.tx, ctx.scope, {
       action: 'purchase.bill.post',
       entityType: ENTITY,
       entityId: id,
-      changes: { status: { from: 'DRAFT', to: 'POSTED' }, number: { to: number } },
+      changes,
     });
     return reread(t, id);
   });

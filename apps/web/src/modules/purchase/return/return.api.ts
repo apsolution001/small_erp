@@ -43,6 +43,8 @@ const documentApi = createDocumentApi<PurchaseReturn, PurchaseReturnRow, Purchas
   listSchema: purchaseReturnListResponseSchema,
   exportFileName: 'purchase-returns.xlsx',
   related: [['purchase', 'receipt'], ['inventory']],
+  // Posting not required: a save moves stock and the receipt's returned quantities.
+  relatedOnSave: true,
 });
 
 /**

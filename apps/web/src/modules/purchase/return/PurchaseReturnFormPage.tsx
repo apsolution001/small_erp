@@ -6,6 +6,10 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldDescription, FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
+import {
+  documentFormTexts,
+  type DocumentFormWords,
+} from '@/components/document/document-form-texts';
 import { formatDate, formatQuantity, todayIso } from '@/components/document/document-format';
 import type { DocumentItemRef } from '@/components/document/document-items';
 import { knownLineUnits } from '@/components/document/document-line-units';
@@ -24,6 +28,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { useBinColumn } from '@/modules/inventory/bin/bin.api';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
+import { usePurchasePosting } from '../use-purchase-posting';
 import { postedReceiptOptions, type KnownReceipt } from './posted-receipt-options';
 import {
   purchaseReturnApi,
@@ -42,6 +47,15 @@ import {
   type PurchaseReturnFormValues,
   type PurchaseReturnLineValues,
 } from './return-form';
+
+const WORDS: DocumentFormWords = {
+  entity: 'purchase return',
+  posted: 'posted',
+  draftNote:
+    'Goods sent back to the supplier from a goods receipt. Saved as a draft; posting it takes the quantities out of stock and gives it its number.',
+  savedNote:
+    "Goods sent back to the supplier from a goods receipt. Saving takes the quantities out of stock and gives it its number. It can't be edited afterwards; cancel it and make a new one instead.",
+};
 
 const BACK = { backTo: purchaseReturnPaths.list, backLabel: 'All purchase returns' };
 
@@ -125,6 +139,8 @@ function PurchaseReturnForm({
   const update = purchaseReturnApi.useUpdate(draft?.id ?? '');
   const save = draft === null ? create : update;
   const [formError, setFormError] = useState<string | null>(null);
+  const { purchaseReturnPostingRequired } = usePurchasePosting();
+  const texts = documentFormTexts(WORDS, draft, purchaseReturnPostingRequired);
 
   const form = useAppForm({
     defaultValues: defaults,
@@ -198,10 +214,7 @@ function PurchaseReturnForm({
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={draft === null ? 'New purchase return' : 'Edit draft purchase return'}
-        description="Goods sent back to the supplier from a goods receipt. Saved as a draft; posting it takes the quantities out of stock and gives it its number."
-      />
+      <PageHeader title={texts.title} description={texts.description} />
       <form.AppForm>
         <form.Form>
           <FieldGroup>
@@ -287,7 +300,7 @@ function PurchaseReturnForm({
               </CardContent>
             </Card>
             <form.FormActions
-              label="Save draft"
+              label={texts.saveLabel}
               cancelTo={
                 draft === null ? purchaseReturnPaths.list : purchaseReturnPaths.view(draft.id)
               }

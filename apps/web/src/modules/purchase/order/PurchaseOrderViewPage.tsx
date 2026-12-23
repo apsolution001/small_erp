@@ -25,6 +25,7 @@ import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
 import { Can } from '@/core/permissions/Can';
 import { goodsReceiptPaths } from '../receipt/receipt.api';
+import { usePurchasePosting } from '../use-purchase-posting';
 import {
   canReceiveAgainst,
   PURCHASE_ORDER_STATUS_KINDS,
@@ -43,6 +44,7 @@ export function PurchaseOrderViewPage() {
   const remove = purchaseOrderApi.useDelete(id ?? '');
   const post = purchaseOrderApi.usePost(id ?? '');
   const cancel = purchaseOrderApi.useCancel(id ?? '');
+  const { purchaseOrderPostingRequired } = usePurchasePosting();
 
   if (id === null || query.data === undefined) {
     return (
@@ -102,6 +104,12 @@ export function PurchaseOrderViewPage() {
               onPost={() => post.mutateAsync()}
               onCancel={() => cancel.mutateAsync()}
               postEffect="Goods can then be received against it."
+              editPosted={order.editable}
+              postedEditNote={
+                purchaseOrderPostingRequired
+                  ? undefined
+                  : 'You can still edit it until a goods receipt or purchase bill uses it.'
+              }
             />
           </>
         }

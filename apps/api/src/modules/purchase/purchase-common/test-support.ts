@@ -7,12 +7,14 @@
  *   await co.admin.browser.post('/api/purchase/orders', { supplierId: co.supplierMh.id, … });
  */
 import {
+  DEFAULT_PURCHASE_POSTING,
   itemSchema,
   paymentTermSchema,
   supplierSchema,
   uomSchema,
   warehouseSchema,
   type Item,
+  type PurchasePosting,
   type Supplier,
   type Warehouse,
 } from '@erp/shared';
@@ -126,6 +128,22 @@ export async function addWarehouse(co: PurchaseCompany, code: string): Promise<W
   return created(co.admin, '/api/masters/warehouses', { code, name: `Store ${code}` }, (v) =>
     warehouseSchema.parse(v),
   );
+}
+
+/**
+ * Saves the company's posting switches through the settings API. A switch that is not named goes
+ * back to its default (posting required), so each test states everything it relies on.
+ */
+export async function setPurchasePosting(
+  co: PurchaseCompany,
+  change: Partial<PurchasePosting> = {},
+): Promise<void> {
+  const response = await co.admin.browser.request({
+    method: 'PUT',
+    url: '/api/settings/company/purchase-posting',
+    payload: { ...DEFAULT_PURCHASE_POSTING, ...change },
+  });
+  expectStatus(response, 200);
 }
 
 /** `POST …/:id/deactivate` on a master (`items`, `warehouses`, `suppliers`, `payment-terms`). */

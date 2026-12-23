@@ -42,7 +42,12 @@ export const purchaseBillApi = createDocumentApi<PurchaseBill, PurchaseBillRow, 
   recordSchema: purchaseBillSchema,
   listSchema: purchaseBillListResponseSchema,
   exportFileName: 'purchase-bills.xlsx',
-  related: [['purchase', 'receipt']],
+  // A bill also decides whether its order is still `editable`.
+  related: [
+    ['purchase', 'receipt'],
+    ['purchase', 'order'],
+  ],
+  relatedOnSave: true,
 });
 
 /** Sortable columns and the status filter come from the shared list query schema. */

@@ -4,8 +4,8 @@
  *
  *   GET    /purchase/orders?page&pageSize&q&sort&dir&status&supplierId&dateFrom&dateTo   → useList
  *   GET    /purchase/orders/:id                                                     → useRecord
- *   POST   /purchase/orders            (DRAFT)                                      → useCreate
- *   PATCH  /purchase/orders/:id        (DRAFT only)                                 → useUpdate
+ *   POST   /purchase/orders            (DRAFT, or SENT: posting not required)       → useCreate
+ *   PATCH  /purchase/orders/:id        (while `editable`)                           → useUpdate
  *   DELETE /purchase/orders/:id        (DRAFT only)                                 → useDelete
  *   POST   /purchase/orders/:id/post   (number; status SENT)                        → usePost
  *   POST   /purchase/orders/:id/cancel                                              → useCancel
@@ -92,6 +92,13 @@ export const PURCHASE_ORDER_STATUS_KINDS: Readonly<
 /** Goods can be received against a PO in these statuses (`GET …/:id/pending` has lines). */
 export function canReceiveAgainst(status: PurchaseOrderStatus): boolean {
   return status === 'SENT' || status === 'PARTLY_RECEIVED';
+}
+
+/** Why an order that is not `editable` can't be edited (`DocumentNotEditable`). */
+export function purchaseOrderLockedReason(status: PurchaseOrderStatus): string {
+  return status === 'CANCELLED'
+    ? 'This purchase order is cancelled. Make a new one instead.'
+    : 'This purchase order is already sent and can no longer be changed. If nothing was received yet, you can cancel it and make a new one in its place.';
 }
 
 export const purchaseOrderPaths = {

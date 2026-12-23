@@ -7,6 +7,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
+import {
+  documentFormTexts,
+  type DocumentFormWords,
+} from '@/components/document/document-form-texts';
+import { useStaysEditable } from '@/components/document/use-stays-editable';
 import { todayIso } from '@/components/document/document-format';
 import { knownLineUnits } from '@/components/document/document-line-units';
 import { emptyPricedLine } from '@/components/document/document-lines';
@@ -33,9 +38,7 @@ import { usePermission } from '@/core/permissions/use-permission';
 import { leadApi, leadDisplayName, leadPaths } from '@/modules/crm/lead/lead.api';
 import { customerApi } from '@/modules/masters/customer/customer.api';
 import { paymentTermApi } from '@/modules/masters/payment-term/payment-term.api';
-import { salesFormTexts, type SalesFormWords } from '../sales-form-texts';
 import { useSalesPosting } from '../use-sales-posting';
-import { useStaysEditable } from '../use-stays-editable';
 import {
   QUOTATION_LEAD_PARAM,
   quotationApi,
@@ -54,10 +57,11 @@ import {
 
 const BACK = { backTo: quotationPaths.list, backLabel: 'All quotations' };
 
-const WORDS: SalesFormWords = {
+const WORDS: DocumentFormWords = {
   entity: 'quotation',
   posted: 'sent',
-  postWhen: 'when it is final',
+  draftNote: 'Saved as a draft. Post it when it is final: it then gets its number.',
+  savedNote: 'Saving gives it its number and marks it sent.',
 };
 
 /**
@@ -182,7 +186,7 @@ function QuotationForm({
   const canReadCustomers = useCanReadCustomers();
   const companyStateCode = useCompanyStateCode();
   const { quotationPostingRequired } = useSalesPosting();
-  const texts = salesFormTexts(WORDS, quotation, quotationPostingRequired);
+  const texts = documentFormTexts(WORDS, quotation, quotationPostingRequired);
 
   const form = useAppForm({
     defaultValues: defaults,
