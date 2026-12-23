@@ -116,7 +116,6 @@ describe('the menu config', () => {
         '/crm/leads',
         '/masters/contact-persons',
         '/crm/activities',
-        '/crm/opportunities',
         '/sales/quotations',
         '/sales/orders',
         '/sales/delivery-challans',

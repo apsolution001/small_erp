@@ -2,7 +2,7 @@
  * Quotation form values ⇄ API input. Pure, unit-tested.
  *
  * The form holds what the user typed (text); the backend validates (`quotationInputSchema`).
- * Only two shapes change on the way: an empty payment term or opportunity (`''` from the
+ * Only two shapes change on the way: an empty payment term or lead (`''` from the
  * combobox) is sent as `null` (the contract's "none"), and saved numbers come back as the text the
  * form edits.
  */
@@ -14,7 +14,7 @@ export interface QuotationFormValues {
   documentDate: string;
   validUntil: string;
   paymentTermId: string;
-  opportunityId: string;
+  leadId: string;
   notes: string;
   lines: PricedLineValues[];
 }
@@ -25,7 +25,7 @@ export const QUOTATION_HEADER_FIELDS = [
   'documentDate',
   'validUntil',
   'paymentTermId',
-  'opportunityId',
+  'leadId',
   'notes',
 ] as const;
 
@@ -41,7 +41,7 @@ export function emptyQuotationValues(
     documentDate: today,
     validUntil: '',
     paymentTermId: '',
-    opportunityId: '',
+    leadId: '',
     notes: '',
     lines: [newLine()],
   };
@@ -54,7 +54,7 @@ export function toQuotationFormValues(quotation: Quotation): QuotationFormValues
     documentDate: quotation.documentDate,
     validUntil: quotation.validUntil ?? '',
     paymentTermId: quotation.paymentTerm?.id ?? '',
-    opportunityId: quotation.opportunity?.id ?? '',
+    leadId: quotation.lead?.id ?? '',
     notes: quotation.notes ?? '',
     lines: quotation.lines.map((line) => ({
       itemId: line.item.id,
@@ -73,7 +73,7 @@ export function toQuotationInput(values: QuotationFormValues): QuotationInput {
     documentDate: values.documentDate,
     validUntil: values.validUntil,
     paymentTermId: values.paymentTermId === '' ? null : values.paymentTermId,
-    opportunityId: values.opportunityId === '' ? null : values.opportunityId,
+    leadId: values.leadId === '' ? null : values.leadId,
     notes: values.notes,
     lines: values.lines.map((line) => ({
       itemId: line.itemId,

@@ -36,10 +36,14 @@ const AMIT: LeadDetail = {
   mobile: '9876543210',
   email: 'amit@shree.in',
   source: 'REFERRAL',
-  status: 'QUALIFIED',
+  title: null,
+  stage: { id: '4d5e6f7a-8b9c-4d0e-8f1a-2b3c4d5e6f7a', name: 'Qualified', kind: 'OPEN' },
+  customer: null,
+  expectedValue: '0.00',
+  expectedCloseDate: null,
+  closedAt: null,
   assignedTo: { id: ME, name: 'Ravi Kumar' },
   notes: 'Wants 2 tonnes a month',
-  convertedCustomer: null,
   contactPersons: [SEEMA],
   createdAt: '2026-12-09T10:00:00.000Z',
   updatedAt: '2026-12-09T10:00:00.000Z',
@@ -51,9 +55,10 @@ const NEHA: LeadDetail = {
   personName: 'Neha Patel',
   companyName: null,
   source: 'WEBSITE',
-  status: 'CONVERTED',
+  stage: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Won', kind: 'WON' },
+  closedAt: '2026-12-11T10:00:00.000Z',
   assignedTo: null,
-  convertedCustomer: {
+  customer: {
     id: '7e8f9a0b-1c2d-4e3f-8a5b-6c7d8e9f0a1b',
     code: 'CUS-0009',
     name: 'Neha Patel',
@@ -131,7 +136,7 @@ describe('lead list page', () => {
       'Company',
       'Mobile',
       'Source',
-      'Status',
+      'Stage',
       'Assigned to',
       'Created',
     ]) {
@@ -140,8 +145,8 @@ describe('lead list page', () => {
     expect(html).toContain('Amit Shah');
     expect(html).toContain('Referral');
     expect(html).toContain('Qualified');
-    expect(html).toContain('Converted');
-    expect(html).toContain('aria-label="Status"');
+    expect(html).toContain('Won');
+    expect(html).toContain('aria-label="Stage"');
     expect(html).toContain('aria-label="Source"');
     expect(html).toContain('Assigned to anyone');
     expect(html).not.toContain('>Active<');
@@ -209,15 +214,12 @@ describe('lead view page', () => {
     expect(html).not.toContain('10 Dec 2026, 10:30');
   });
 
-  it('links a converted lead to its customer, without Edit or Convert', () => {
+  it('links a lead with a customer to it: Edit stays, no Convert', () => {
     const html = render(`/crm/leads/${NEHA.id}`, session([], true), routes, withLead(NEHA));
     expect(html).toContain('CUS-0009 — Neha Patel');
-    expect(html).toContain(`href="/masters/customers/${NEHA.convertedCustomer?.id ?? ''}"`);
-    expect(html).not.toContain('/edit');
+    expect(html).toContain(`href="/masters/customers/${NEHA.customer?.id ?? ''}"`);
+    expect(html).toContain(`href="/crm/leads/${NEHA.id}/edit"`);
     expect(html).not.toContain('/convert');
-    // Its people moved to the customer: new ones are added there, not on the lead.
-    expect(html).toContain('No contact persons.');
-    expect(html).not.toContain('Add contact person');
   });
 
   it('shows "not found" for a malformed id without calling the API', () => {
@@ -226,7 +228,7 @@ describe('lead view page', () => {
 });
 
 describe('lead form pages', () => {
-  it('opens the create form with New status and the fixed lists', () => {
+  it('opens the create form with the stage, deal and fixed-list fields', () => {
     const routes: RouteObject[] = [{ path: '/crm/leads/new', element: <LeadCreatePage /> }];
     const html = render('/crm/leads/new', session([], true), routes);
     expect(html).toContain('New lead');
@@ -236,7 +238,11 @@ describe('lead form pages', () => {
       'mobile',
       'email',
       'source',
-      'status',
+      'title',
+      'customerId',
+      'stageId',
+      'expectedValue',
+      'expectedCloseDate',
       'assignedToId',
       'notes',
     ]) {
@@ -248,7 +254,7 @@ describe('lead form pages', () => {
     expect(html).toContain('href="/crm/leads"');
   });
 
-  it('opens the edit form with the saved values; a converted lead is not editable', () => {
+  it('opens the edit form with the saved values; a lead with a customer stays editable', () => {
     const routes: RouteObject[] = [{ path: '/crm/leads/:id/edit', element: <LeadEditPage /> }];
     const fill = (client: QueryClient) => {
       client.setQueryData(leadApi.keys.detail(AMIT.id), AMIT);
@@ -266,8 +272,8 @@ describe('lead form pages', () => {
     expect(html).toContain('aria-label="Remove person 1"');
 
     const converted = render(`/crm/leads/${NEHA.id}/edit`, session([], true), routes, fill);
-    expect(converted).toContain('Lead converted');
-    expect(converted).not.toContain('id="personName"');
+    expect(converted).toContain('Edit Neha Patel');
+    expect(converted).toContain('id="personName"');
   });
 });
 
@@ -298,11 +304,11 @@ describe('convert to customer page', () => {
     expect(personCell(html, 2, 'name')).toBe('');
   });
 
-  it('points an already converted lead to its customer instead of a form', () => {
+  it('points a lead that already has a customer to it instead of a form', () => {
     const html = render(`/crm/leads/${NEHA.id}/convert`, session([], true), routes, (client) => {
       client.setQueryData(leadApi.keys.detail(NEHA.id), NEHA);
     });
-    expect(html).toContain('Already converted');
+    expect(html).toContain('Already a customer');
     expect(html).not.toContain('id="code"');
   });
 });

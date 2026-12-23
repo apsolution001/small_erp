@@ -21,6 +21,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
 import { Can } from '@/core/permissions/Can';
+import { leadPaths } from '@/modules/crm/lead/lead.api';
 import { salesOrderPaths } from '../sales-order/sales-order.api';
 import {
   canOrderFrom,
@@ -28,6 +29,18 @@ import {
   quotationApi,
   quotationPaths,
 } from './quotation.api';
+
+/** The CRM lead (deal) of the quotation, "title — person", linked for users who may open it. */
+function LeadLink({ lead }: { lead: NonNullable<Quotation['lead']> }) {
+  const label = lead.title === null ? lead.personName : `${lead.title} — ${lead.personName}`;
+  return (
+    <Can permission="crm.lead.view" fallback={label}>
+      <Link className="underline" to={leadPaths.view(lead.id)}>
+        {label}
+      </Link>
+    </Can>
+  );
+}
 
 /**
  * `/sales/quotations/:id`: one quotation with its lines, the server's totals, the life-cycle
@@ -98,7 +111,9 @@ export function QuotationViewPage() {
             <DetailItem label="Date">{formatDate(quotation.documentDate)}</DetailItem>
             <DetailItem label="Valid until">{formatDate(quotation.validUntil)}</DetailItem>
             <DetailItem label="Payment term">{quotation.paymentTerm?.name}</DetailItem>
-            <DetailItem label="Opportunity">{quotation.opportunity?.title}</DetailItem>
+            <DetailItem label="Lead">
+              {quotation.lead === null ? null : <LeadLink lead={quotation.lead} />}
+            </DetailItem>
             <DetailItem label="Notes">{quotation.notes}</DetailItem>
             <DetailItem label="Created">{formatDateTime(quotation.createdAt)}</DetailItem>
             {quotation.postedAt !== null && (

@@ -25,7 +25,7 @@ import { FormAlert } from '@/core/forms/FormAlert';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
-import { opportunityApi } from '@/modules/crm/opportunity/opportunity.api';
+import { leadApi } from '@/modules/crm/lead/lead.api';
 import { customerApi } from '@/modules/masters/customer/customer.api';
 import { paymentTermApi } from '@/modules/masters/payment-term/payment-term.api';
 import { quotationApi, quotationPaths } from './quotation.api';
@@ -167,13 +167,13 @@ function QuotationForm({ quotation }: { quotation: Quotation | null }) {
                       />
                     )}
                   </form.AppField>
-                  <form.AppField name="opportunityId">
+                  <form.AppField name="leadId">
                     {(field) => (
                       <field.ComboboxField
-                        label="Opportunity"
-                        source={opportunityApi.options}
-                        placeholder="No opportunity"
-                        description="Optional link to a CRM opportunity."
+                        label="Lead"
+                        source={leadApi.options}
+                        placeholder="No lead"
+                        description="Optional link to the CRM lead (deal) this quotation is for."
                         clearable
                       />
                     )}

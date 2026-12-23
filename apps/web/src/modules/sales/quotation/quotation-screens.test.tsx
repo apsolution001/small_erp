@@ -45,7 +45,11 @@ const SENT: Quotation = {
   customer: CUSTOMER,
   validUntil: '2026-12-31',
   paymentTerm: { id: '0b9a4c8e-6c2f-4f7e-9d43-0f6a3c1d2e5b', name: 'Net 30' },
-  opportunity: { id: '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d', title: 'Plant expansion' },
+  lead: {
+    id: '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d',
+    title: 'Plant expansion',
+    personName: 'Amit Shah',
+  },
   taxMode: 'INTRA',
   taxableTotal: '1425.00',
   cgstTotal: '128.25',
@@ -155,7 +159,7 @@ describe('Quotation list page', () => {
 describe('Quotation view page', () => {
   const routes: RouteObject[] = [{ path: '/sales/quotations/:id', element: <QuotationViewPage /> }];
 
-  it('shows header, opportunity, lines, server totals split CGST / SGST, and Cancel', () => {
+  it('shows header, lead, lines, server totals split CGST / SGST, and Cancel', () => {
     const html = renderPage(
       `/sales/quotations/${SENT.id}`,
       testSession([...QUOTATION_PERMISSIONS]),
@@ -166,7 +170,7 @@ describe('Quotation view page', () => {
     expect(html).toContain('CUST-0001 — Pune Engineering');
     expect(html).toContain('Net 30');
     expect(html).toContain('31 Dec 2026');
-    expect(html).toContain('Plant expansion');
+    expect(html).toContain('Plant expansion — Amit Shah');
     expect(html).toContain('ITEM-0001 — Steel rod');
     // Shown with the unit's decimals (KG: 3).
     expect(html).toContain('10.000 KG');
@@ -263,7 +267,7 @@ describe('Quotation form page', () => {
       'documentDate',
       'validUntil',
       'paymentTermId',
-      'opportunityId',
+      'leadId',
       'notes',
       'lines[0].itemId',
       'lines[0].qty',
@@ -321,13 +325,13 @@ describe('quotation form values', () => {
       documentDate: '2026-12-09',
       validUntil: '',
       paymentTermId: '',
-      opportunityId: '',
+      leadId: '',
       notes: '',
       lines: [{ itemId: '', qty: '', rate: '', discountPct: '0', gstRate: '' }],
     });
   });
 
-  it('round-trips a draft: empty term / opportunity → null, GST rate as text', () => {
+  it('round-trips a draft: empty term / lead → null, GST rate as text', () => {
     const values = toQuotationFormValues(DRAFT);
     expect(values.lines[0]).toEqual({
       itemId: ROD.id,
@@ -338,13 +342,13 @@ describe('quotation form values', () => {
     });
     expect(toQuotationInput(values)).toMatchObject({
       paymentTermId: SENT.paymentTerm?.id,
-      opportunityId: SENT.opportunity?.id,
+      leadId: SENT.lead?.id,
     });
-    expect(toQuotationInput({ ...values, paymentTermId: '', opportunityId: '' })).toMatchObject({
+    expect(toQuotationInput({ ...values, paymentTermId: '', leadId: '' })).toMatchObject({
       customerId: CUSTOMER.id,
       validUntil: '2026-12-31',
       paymentTermId: null,
-      opportunityId: null,
+      leadId: null,
       notes: 'Prices firm for the month',
     });
   });

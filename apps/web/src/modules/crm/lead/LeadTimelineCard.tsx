@@ -6,7 +6,7 @@ import type {
   PermissionKey,
 } from '@erp/shared';
 import { format } from 'date-fns';
-import { CalendarClock, CircleAlert, Contact, Kanban, Target } from 'lucide-react';
+import { CalendarClock, CircleAlert, CircleX, Contact, Kanban, Target, Trophy } from 'lucide-react';
 import { Link } from 'react-router';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -20,14 +20,18 @@ import { usePermission } from '@/core/permissions/use-permission';
 import { customerPaths } from '@/modules/masters/customer/customer.api';
 import { contactPaths } from '../contact/contact.api';
 import { followUpPaths } from '../follow-up/follow-up.api';
-import { opportunityPaths } from '../opportunity/opportunity.api';
 import { leadTimelineApi } from './lead-timeline.api';
 
-/** The sidebar icon of the screen an event belongs to (lead, contact person, activity, opportunity). */
+/**
+ * The rail icon of an event: its screen (contact person, activity), the pipeline for a stage move,
+ * a trophy for won, a cross for lost, else the lead itself.
+ */
 function KindIcon({ kind }: { kind: LeadTimelineEventKind }) {
   if (kind.startsWith('CONTACT_PERSON_')) return <Contact aria-hidden />;
   if (kind.startsWith('ACTIVITY_')) return <CalendarClock aria-hidden />;
-  if (kind.startsWith('OPPORTUNITY_')) return <Kanban aria-hidden />;
+  if (kind === 'LEAD_STAGE_CHANGED') return <Kanban aria-hidden />;
+  if (kind === 'LEAD_WON') return <Trophy aria-hidden />;
+  if (kind === 'LEAD_LOST') return <CircleX aria-hidden />;
   return <Target aria-hidden />;
 }
 
@@ -37,11 +41,6 @@ const LINK_TARGETS: Record<
   { path: (id: string) => string; label: string; permission: PermissionKey }
 > = {
   ACTIVITY: { path: followUpPaths.view, label: 'Open activity', permission: 'crm.followUp.view' },
-  OPPORTUNITY: {
-    path: opportunityPaths.view,
-    label: 'Open opportunity',
-    permission: 'crm.opportunity.view',
-  },
   CONTACT_PERSON: {
     path: contactPaths.view,
     label: 'Open contact person',
@@ -142,8 +141,8 @@ function Timeline({ events }: { events: readonly LeadTimelineEvent[] }) {
 
 /**
  * `/crm/leads/:id`: the lead's history, newest first (who did what and when) across the lead, its
- * contact persons, activities and opportunities. The server builds every text and leaves out the
- * events of screens the user cannot view; "Load more" pages back in time.
+ * stage moves (won, lost), contact persons and activities. The server builds every text and leaves
+ * out the events of screens the user cannot view; "Load more" pages back in time.
  */
 export function LeadTimelineCard({ leadId }: { leadId: string }) {
   const query = leadTimelineApi.useTimeline(leadId);

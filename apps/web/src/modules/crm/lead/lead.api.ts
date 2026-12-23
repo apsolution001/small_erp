@@ -1,34 +1,45 @@
 /**
- * CRM → Leads: API hooks, list config, labels and page paths (contract `crm/crm.ts`).
+ * CRM → Leads: API hooks, list config, labels and page paths (contract `crm/crm.ts`). A lead is
+ * ONE deal (owner, 2026-12-23: leads and opportunities merged, Odoo style) with a title, value,
+ * close date and one of the company's stages (`../lead-stage/lead-stage.api.ts`).
  *
- *   GET   /crm/leads?page&pageSize&q&sort&dir&status&source&assignedToId   list     → useList
- *   GET   /crm/leads/options?q&include                                     dropdown → options
- *   GET   /crm/leads/:id                                                   one      → useRecord
- *   POST  /crm/leads                                                       create   → useCreate
- *   PATCH /crm/leads/:id                                                   edit     → useUpdate
- *   POST  /crm/leads/:id/convert   (body = customer input) → { lead, customer }    → useConvert
- *   GET   /crm/leads/export?<list filters>                                 Excel    → useExport
+ *   GET   /crm/leads?page&pageSize&q&sort&dir&stageId&stageKind&source&assignedToId   list → useList
+ *   GET   /crm/leads?stageId=X&assignedToId&page&pageSize=50     board column            → useBoardColumn
+ *   GET   /crm/leads/options?q&include                           dropdown                → options
+ *   GET   /crm/leads/:id                                         one                     → useRecord
+ *   POST  /crm/leads                                             create                  → useCreate
+ *   PATCH /crm/leads/:id                                         edit                    → useUpdate
+ *   PATCH /crm/leads/:id/stage   { stageId }                     move a card             → useMoveStage
+ *   POST  /crm/leads/:id/convert   (body = customer input) → { lead, customer }         → useConvert
+ *   GET   /crm/leads/export?<list filters>                       Excel                   → useExport
  *
  * Leads have no active state, so this is not a `createMasterApi` master; the hooks follow the same
  * shape. One lead (GET /:id, create, update) comes with its other contact persons
- * (`leadDetailSchema`). Saving a lead also refreshes follow-ups (they show the lead's name) and
- * CRM → Contact Persons (its people); converting refreshes the customer lists and dropdowns too.
+ * (`leadDetailSchema`). Saving a lead also refreshes follow-ups (they show the lead's name), CRM →
+ * Contact Persons (its people) and the stage list (its lead counts); converting refreshes the
+ * customer lists and dropdowns too.
  */
 import {
   LEAD_SOURCES,
-  LEAD_STATUSES,
   convertLeadResponseSchema,
-  leadListQuerySchema,
   leadDetailSchema,
+  leadListQuerySchema,
   leadListResponseSchema,
+  leadSchema,
   leadSourceSchema,
-  leadStatusSchema,
+  leadStageKindSchema,
+  type Lead,
   type LeadDetail,
   type LeadInput,
   type LeadSource,
-  type LeadStatus,
 } from '@erp/shared';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { CONTACT_PERSONS_QUERY_KEY } from '@/components/contact-persons/contact-persons-keys';
 import type { ListConfig, ListQueryParams } from '@/components/data-table/list-state';
 import { api } from '@/core/api/client';
@@ -37,13 +48,21 @@ import { createOptionsSource } from '@/core/options/options';
 import { customerApi } from '@/modules/masters/customer/customer.api';
 import type { CustomerRequest } from '@/modules/masters/customer/customer.api';
 import { followUpApi } from '../follow-up/follow-up.api';
+import { leadStageKeys } from '../lead-stage/lead-stage.api';
 
 const PATH = '/crm/leads';
+
+/** Cards loaded per board column request (the list default; "Show more" loads the next page). */
+export const BOARD_PAGE_SIZE = 50;
 
 const keys = {
   all: ['crm', 'lead'] as const,
   lists: ['crm', 'lead', 'list'] as const,
   list: (query: ListQueryParams) => ['crm', 'lead', 'list', query] as const,
+  board: ['crm', 'lead', 'board'] as const,
+  boardStage: (stageId: string) => ['crm', 'lead', 'board', stageId] as const,
+  boardColumn: (stageId: string, assignedToId: string | null) =>
+    ['crm', 'lead', 'board', stageId, { assignedToId }] as const,
   detail: (id: string) => ['crm', 'lead', 'detail', id] as const,
   options: ['crm', 'lead', 'options'] as const,
 };
@@ -52,19 +71,38 @@ const keys = {
  * The body of a create / edit (PATCH sends the full input): what the user typed. Validation is the
  * backend's (`leadInputSchema`), so a source not yet chosen travels as `''`.
  */
-export type LeadRequest = Omit<LeadInput, 'source' | 'status'> & { source: string; status: string };
+export type LeadRequest = Omit<LeadInput, 'source'> & { source: string };
 
 /** `POST /crm/leads/:id/convert` takes the customer form's body (`convertLeadInputSchema`). */
 export type ConvertLeadRequest = CustomerRequest;
 
-/** After a lead changes: refresh lead lists and dropdowns, follow-ups (lead name), its people. */
+/** One board column request: one stage, the assignee filter, one page of cards. */
+export function boardColumnQuery(
+  stageId: string,
+  assignedToId: string | null,
+  page: number,
+): ListQueryParams {
+  return {
+    stageId,
+    ...(assignedToId === null ? {} : { assignedToId }),
+    page,
+    pageSize: BOARD_PAGE_SIZE,
+  };
+}
+
+/**
+ * After a lead changes: refresh lead lists, board columns and dropdowns, follow-ups (lead name),
+ * its people and the stage list (lead counts per stage).
+ */
 function useAfterLeadChange() {
   const queryClient = useQueryClient();
   return () => {
     void queryClient.invalidateQueries({ queryKey: keys.lists });
+    void queryClient.invalidateQueries({ queryKey: keys.board });
     void queryClient.invalidateQueries({ queryKey: keys.options });
     void queryClient.invalidateQueries({ queryKey: followUpApi.keys.all });
     void queryClient.invalidateQueries({ queryKey: CONTACT_PERSONS_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: leadStageKeys.all });
   };
 }
 
@@ -78,10 +116,15 @@ function useAfterLeadSave() {
   };
 }
 
+export interface MoveStageVariables {
+  readonly id: string;
+  readonly stageId: string;
+}
+
 export const leadApi = {
   keys,
 
-  /** Combobox source for follow-ups and opportunities (`GET /crm/leads/options`). */
+  /** Combobox source of follow-ups and quotations (`GET /crm/leads/options`). */
   options: createOptionsSource(PATH, keys.options),
 
   /** One page of the list; the previous page stays visible while the next one loads. */
@@ -90,6 +133,23 @@ export const leadApi = {
       queryKey: keys.list(query),
       queryFn: ({ signal }) => api.get(PATH, leadListResponseSchema, { query, signal }),
       placeholderData: keepPreviousData,
+    });
+  },
+
+  /** One board column: the first 50 leads of a stage, then 50 more per `fetchNextPage()`. */
+  useBoardColumn(stageId: string, assignedToId: string | null) {
+    return useInfiniteQuery({
+      queryKey: keys.boardColumn(stageId, assignedToId),
+      queryFn: ({ pageParam, signal }) =>
+        api.get(PATH, leadListResponseSchema, {
+          query: boardColumnQuery(stageId, assignedToId, pageParam),
+          signal,
+        }),
+      initialPageParam: 1,
+      getNextPageParam: (last, pages) => {
+        const loaded = pages.reduce((count, page) => count + page.items.length, 0);
+        return loaded < last.total && last.items.length > 0 ? last.page + 1 : undefined;
+      },
     });
   },
 
@@ -119,10 +179,31 @@ export const leadApi = {
   },
 
   /**
-   * Creates the customer and marks the lead CONVERTED (one transaction on the server); the lead's
-   * people move to the customer. The customer (with its people) goes into the cache; the lead is
-   * answered without its people, so its cached record is refetched instead. Customer lists and
-   * dropdowns are refreshed.
+   * Moves a lead to another active stage (board card or View page). The answer is the lead
+   * without its people, so it is merged into the cached record; its timeline (under the record's
+   * key) gets the new stage event; lists, board columns and stage counts are refreshed.
+   */
+  useMoveStage() {
+    const queryClient = useQueryClient();
+    const afterChange = useAfterLeadChange();
+    return useMutation({
+      mutationFn: ({ id, stageId }: MoveStageVariables) =>
+        api.patch(`${PATH}/${id}/stage`, leadSchema, { stageId }),
+      onSuccess: (lead: Lead) => {
+        queryClient.setQueryData<LeadDetail>(keys.detail(lead.id), (cached) =>
+          cached === undefined ? cached : { ...cached, ...lead },
+        );
+        void queryClient.invalidateQueries({ queryKey: [...keys.detail(lead.id), 'timeline'] });
+        afterChange();
+      },
+    });
+  },
+
+  /**
+   * Creates the customer and links it to the lead (one transaction on the server; the stage does
+   * not change); the lead's people move to the customer. The customer (with its people) goes into
+   * the cache; the lead is answered without its people, so its cached record is refetched instead.
+   * Customer lists and dropdowns are refreshed.
    */
   useConvert(id: string) {
     const afterLeadChange = useAfterLeadChange();
@@ -153,24 +234,52 @@ export const leadApi = {
 type LeadSort = NonNullable<ReturnType<typeof leadListQuerySchema.parse>['sort']>;
 
 /**
- * Sortable columns and the fixed-value filters (status, source) come from the shared contract, so
- * they match the API. The assignee filter is a URL filter (`work-list.ts`).
+ * Sortable columns and the fixed-value filters (stage kind, source) come from the shared contract,
+ * so they match the API. The stage and assignee filters are URL filters (`work-list.ts`): their
+ * values are ids.
  */
 export const LEAD_LIST: ListConfig<LeadSort> = {
   sortable: leadListQuerySchema.shape.sort.unwrap().options,
-  filters: { status: leadStatusSchema.options, source: leadSourceSchema.options },
+  filters: { stageKind: leadStageKindSchema.options, source: leadSourceSchema.options },
 };
 
 export function leadSourceLabel(source: LeadSource): string {
   return LEAD_SOURCES[source];
 }
 
-export function leadStatusLabel(status: LeadStatus): string {
-  return LEAD_STATUSES[status];
+/** What a lead is called on cards, page titles and links: its title, else the person's name. */
+export function leadDisplayName(lead: Pick<Lead, 'title' | 'personName'>): string {
+  return lead.title ?? lead.personName;
+}
+
+/**
+ * The line under a lead's name (board card, View page): the person when the title names the deal,
+ * then the company (typed, else the customer's name); `null` when there is neither.
+ */
+export function leadSubtitle(
+  lead: Pick<Lead, 'title' | 'personName' | 'companyName' | 'customer'>,
+): string | null {
+  const company = lead.companyName ?? lead.customer?.name ?? null;
+  const parts = [lead.title === null ? null : lead.personName, company];
+  const text = parts.filter((part): part is string => part !== null).join(' · ');
+  return text === '' ? null : text;
+}
+
+/** URL param of the assignee filter (`?assignedToId=<uuid>`), shared by the list and the board. */
+export const ASSIGNEE_PARAM = 'assignedToId';
+
+/** A path with the assignee filter kept (switching List ⇄ Board keeps who is filtered). */
+function withAssignee(path: string, assignedToId: string | null): string {
+  return assignedToId === null
+    ? path
+    : `${path}?${new URLSearchParams({ [ASSIGNEE_PARAM]: assignedToId }).toString()}`;
 }
 
 export const leadPaths = {
   list: '/crm/leads',
+  board: '/crm/leads/board',
+  listFor: (assignedToId: string | null) => withAssignee('/crm/leads', assignedToId),
+  boardFor: (assignedToId: string | null) => withAssignee('/crm/leads/board', assignedToId),
   create: '/crm/leads/new',
   view: (id: string) => `/crm/leads/${id}`,
   edit: (id: string) => `/crm/leads/${id}/edit`,

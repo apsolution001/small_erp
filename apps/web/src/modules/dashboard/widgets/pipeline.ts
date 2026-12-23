@@ -1,3 +1,4 @@
 import { defineWidgetView } from './widget-view';
 
-export const pipelineView = defineWidgetView({ id: 'pipeline' });
+/** Lead (deal) value by open stage; the header opens the Leads pipeline board. */
+export const pipelineView = defineWidgetView({ id: 'pipeline', href: '/crm/leads/board' });

@@ -6,9 +6,9 @@
  * The cache key lives under the lead's own record key (`['crm', 'lead', 'detail', id, 'timeline']`),
  * so everything that already refreshes the lead refreshes its history too, without touching other
  * modules: a contact person save refreshes `['crm', 'lead']`, converting refreshes the lead's
- * `detail` key. Activities and opportunities are saved on their own pages, so the timeline is
- * fetched again every time it is shown (`refetchOnMount: 'always'`): coming back to the lead after
- * an edit there shows the new event.
+ * `detail` key, a stage move refreshes this key. Activities are saved on their own pages, so the
+ * timeline is fetched again every time it is shown (`refetchOnMount: 'always'`): coming back to
+ * the lead after an edit there shows the new event.
  */
 import { leadTimelineResponseSchema, type LeadTimelineEvent } from '@erp/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';

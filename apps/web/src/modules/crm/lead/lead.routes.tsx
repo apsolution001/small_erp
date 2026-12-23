@@ -4,9 +4,10 @@ import type { RouteHandle } from '@/core/layout/breadcrumbs';
 import { RequirePermission } from '@/core/permissions/RequirePermission';
 
 /**
- * `/crm/leads/*`, registered in core/router.tsx. Each page is lazy-loaded (its own chunk); each
- * route checks its permission and shows the 403 page without it. Convert needs both
- * `crm.lead.edit` and `masters.customer.create` (it creates a customer).
+ * `/crm/leads/*`, registered in core/router.tsx: the list, the pipeline board, New, View, Edit and
+ * Convert. Each page is lazy-loaded (its own chunk); each route checks its permission and shows
+ * the 403 page without it. Convert needs both `crm.lead.edit` and `masters.customer.create` (it
+ * creates a customer).
  */
 export const leadRoutes: RouteObject = {
   path: 'leads',
@@ -16,6 +17,11 @@ export const leadRoutes: RouteObject = {
     {
       index: true,
       lazy: { Component: async () => (await import('./LeadListPage')).LeadListPage },
+    },
+    {
+      path: 'board',
+      handle: { breadcrumb: 'Board' } satisfies RouteHandle,
+      lazy: { Component: async () => (await import('./board/LeadBoardPage')).LeadBoardPage },
     },
     {
       path: 'new',

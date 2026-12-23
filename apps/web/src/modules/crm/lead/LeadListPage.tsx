@@ -1,37 +1,59 @@
-import { LEAD_SOURCES, LEAD_STATUSES, type Lead } from '@erp/shared';
+import { LEAD_SOURCES, LEAD_STAGE_KINDS, type Lead, type LeadStage } from '@erp/shared';
 import { Download, Plus } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { dataTableColumnHelper } from '@/components/data-table/columns';
 import { DataTable } from '@/components/data-table/DataTable';
+import { formatAmount, formatDate } from '@/components/document/document-format';
 import { useListState, type ListController } from '@/components/data-table/use-list-state';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { recordOptions } from '@/core/forms/select-options';
 import { serverFormErrors } from '@/core/forms/server-errors';
-import { OptionsCombobox } from '@/core/options/OptionsCombobox';
 import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
 import { Can } from '@/core/permissions/Can';
+import { leadStageApi } from '../lead-stage/lead-stage.api';
+import { leadStageOptions } from '../lead-stage/lead-stage-display';
+import { LeadStageBadge } from '../lead-stage/LeadStageBadge';
+import { AssigneeFilter } from './AssigneeFilter';
 import { LEAD_LIST, leadApi, leadPaths, leadSourceLabel } from './lead.api';
-import { LeadStatusBadge } from './LeadStatusBadge';
+import { LeadViewToggle } from './LeadViewToggle';
 import { ListFilterSelect } from './ListFilterSelect';
 import { useUrlFilters, type UrlFilters } from './use-url-filters';
-import { userOptions } from './user-options';
 import { isUuid, toWorkListQuery } from './work-list';
 
 const column = dataTableColumnHelper<Lead>();
-// Column ids are the server's sort names (personName, companyName, status, createdAt).
+// Column ids are the server's sort names (personName, companyName, stage, expectedValue,
+// expectedCloseDate, createdAt); the others are not sortable.
 const COLUMNS = column.columns([
+  column.accessor('title', { header: 'Title' }),
   column.accessor('personName', { header: 'Person' }),
   column.accessor('companyName', { header: 'Company' }),
   column.accessor('mobile', { header: 'Mobile' }),
+  column.accessor('stage', {
+    header: 'Stage',
+    cell: (info) => <LeadStageBadge stage={info.getValue()} />,
+  }),
+  column.accessor('expectedValue', {
+    header: 'Expected value',
+    cell: (info) => formatAmount(info.getValue()),
+    meta: { align: 'end' },
+  }),
+  column.accessor('expectedCloseDate', {
+    header: 'Expected close',
+    cell: (info) => formatDate(info.getValue()),
+  }),
+  column.accessor((lead) => lead.customer?.name ?? null, { id: 'customer', header: 'Customer' }),
   column.accessor('source', {
     header: 'Source',
     cell: (info) => leadSourceLabel(info.getValue()),
-  }),
-  column.accessor('status', {
-    header: 'Status',
-    cell: (info) => <LeadStatusBadge status={info.getValue()} />,
   }),
   column.accessor((lead) => lead.assignedTo?.name ?? null, {
     id: 'assignedTo',
@@ -43,26 +65,64 @@ const COLUMNS = column.columns([
   }),
 ]);
 
-const STATUS_OPTIONS = recordOptions(LEAD_STATUSES);
+const STAGE_KIND_OPTIONS = recordOptions(LEAD_STAGE_KINDS);
 const SOURCE_OPTIONS = recordOptions(LEAD_SOURCES);
 
-const LEAD_URL_FILTERS = { assignedToId: isUuid };
+const LEAD_URL_FILTERS = { stageId: isUuid, assignedToId: isUuid };
+type LeadUrlFilters = UrlFilters<keyof typeof LEAD_URL_FILTERS>;
+
+/** Radix Select has no empty value, so "every stage" is this sentinel (never sent to the API). */
+const ALL_STAGES = 'all';
+
+/** The Stage filter (`?stageId=`): the company's active stages, plus the filtered one if inactive. */
+function StageFilter({
+  stages,
+  urlFilters,
+}: {
+  stages: readonly LeadStage[];
+  urlFilters: LeadUrlFilters;
+}) {
+  const selectedId = urlFilters.values.stageId;
+  const selected = stages.find((stage) => stage.id === selectedId) ?? null;
+  return (
+    <Select
+      value={selected === null ? ALL_STAGES : selected.id}
+      onValueChange={(value) => {
+        urlFilters.set({ stageId: value === ALL_STAGES ? null : value });
+      }}
+    >
+      <SelectTrigger aria-label="Stage">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL_STAGES}>All stages</SelectItem>
+        {leadStageOptions(stages, selected).map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 function LeadFilters<S extends string>({
   list,
   urlFilters,
 }: {
   list: ListController<S>;
-  urlFilters: UrlFilters<keyof typeof LEAD_URL_FILTERS>;
+  urlFilters: LeadUrlFilters;
 }) {
+  const stages = leadStageApi.useStages();
   return (
     <>
+      <StageFilter stages={stages.data ?? []} urlFilters={urlFilters} />
       <ListFilterSelect
         list={list}
-        name="status"
-        label="Status"
-        allLabel="All statuses"
-        options={STATUS_OPTIONS}
+        name="stageKind"
+        label="Open, won or lost"
+        allLabel="Open, won and lost"
+        options={STAGE_KIND_OPTIONS}
       />
       <ListFilterSelect
         list={list}
@@ -71,22 +131,20 @@ function LeadFilters<S extends string>({
         allLabel="All sources"
         options={SOURCE_OPTIONS}
       />
-      <div>
-        <OptionsCombobox
-          source={userOptions}
-          value={urlFilters.values.assignedToId ?? null}
-          placeholder="Assigned to anyone"
-          clearable
-          onChange={(id) => {
-            urlFilters.set({ assignedToId: id });
-          }}
-        />
-      </div>
+      <AssigneeFilter
+        assignedToId={urlFilters.values.assignedToId ?? null}
+        onChange={(assignedToId) => {
+          urlFilters.set({ assignedToId });
+        }}
+      />
     </>
   );
 }
 
-/** `/crm/leads`: leads, searched, filtered (status, source, assignee), sorted and paged. */
+/**
+ * `/crm/leads`: leads (deals), searched, filtered (stage, open / won / lost, source, assignee),
+ * sorted and paged; List ⇄ Board switch (the board is `/crm/leads/board`).
+ */
 export function LeadListPage() {
   const list = useListState(LEAD_LIST);
   const urlFilters = useUrlFilters(LEAD_URL_FILTERS);
@@ -97,7 +155,7 @@ export function LeadListPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Leads"
-        description="People and companies who may buy, until they become customers."
+        description="Deals with new people and existing customers, from the first call to won or lost."
         actions={
           <>
             <Can permission="crm.lead.export">
@@ -125,6 +183,7 @@ export function LeadListPage() {
           </>
         }
       />
+      <LeadViewToggle view="list" assignedToId={urlFilters.values.assignedToId ?? null} />
       <FormAlert
         message={
           exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null

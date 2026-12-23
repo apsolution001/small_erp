@@ -21,6 +21,7 @@ import { Can } from '@/core/permissions/Can';
 import { companySettingsPaths, useCompanySettings } from './company.api';
 import { CompanyLogo } from './CompanyLogo';
 import { exampleDocumentNumber } from './document-number-example';
+import { CrmSettingsCard } from './lead-stages/CrmSettingsCard';
 
 const STATE_OPTIONS = recordOptions(INDIAN_STATES, { withKey: true });
 
@@ -31,8 +32,9 @@ function stateLabel(code: string | null): string | null {
 }
 
 /**
- * `/settings/company`: the company's logo, details and document number prefixes; Edit, Upload logo
- * and Remove logo per permission.
+ * `/settings/company`: the company's logo, details, document number prefixes and CRM lead stages;
+ * Edit, Upload logo and Remove logo per permission. The lead stages are edited in their own card
+ * (`lead-stages/CrmSettingsCard.tsx`), not in the company form.
  */
 export function CompanySettingsViewPage() {
   const query = useCompanySettings();
@@ -131,6 +133,7 @@ export function CompanySettingsViewPage() {
           </Table>
         </CardContent>
       </Card>
+      <CrmSettingsCard />
     </div>
   );
 }

@@ -32,7 +32,8 @@ const STATE_OPTIONS = recordOptions(INDIAN_STATES, { withKey: true });
 
 /**
  * `/crm/leads/:id/convert`: waits for the lead and the suggested customer code, then the customer
- * form prefilled from the lead. A lead converts only once.
+ * form prefilled from the lead. Only a lead without a customer converts (one chosen as "For
+ * existing customer", or converted before, already has one).
  */
 export function LeadConvertPage() {
   const id = useRecordId();
@@ -49,16 +50,15 @@ export function LeadConvertPage() {
     );
   }
   const lead = query.data;
-  if (lead.convertedCustomer !== null) {
+  if (lead.customer !== null) {
     return (
       <div className="flex max-w-xl flex-col items-start gap-4">
-        <h1 className="font-heading text-2xl font-semibold">Already converted</h1>
+        <h1 className="font-heading text-2xl font-semibold">Already a customer</h1>
         <p className="text-muted-foreground">
-          This lead is already the customer {lead.convertedCustomer.code} —{' '}
-          {lead.convertedCustomer.name}.
+          This lead already belongs to the customer {lead.customer.code} — {lead.customer.name}.
         </p>
         <Button asChild>
-          <Link to={customerPaths.view(lead.convertedCustomer.id)}>Open the customer</Link>
+          <Link to={customerPaths.view(lead.customer.id)}>Open the customer</Link>
         </Button>
       </div>
     );
@@ -77,8 +77,9 @@ export function LeadConvertPage() {
 }
 
 /**
- * The customer form (same fields as the customer master). Saving creates the customer, marks the
- * lead Converted, moves the lead's people to the customer and opens the new customer.
+ * The customer form (same fields as the customer master). Saving creates the customer, links it to
+ * the lead (its stage does not change), moves the lead's people to the customer and opens the
+ * new customer.
  */
 function ConvertForm({
   lead,

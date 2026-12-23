@@ -71,7 +71,7 @@ const QUOTATION: Quotation = {
   customer: CUSTOMER,
   validUntil: '2026-12-31',
   paymentTerm: TERM,
-  opportunity: null,
+  lead: null,
   ...TOTALS,
   lines: [
     {

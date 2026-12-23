@@ -1,15 +1,10 @@
-import {
-  LEAD_SOURCES,
-  editableLeadStatusSchema,
-  LEAD_STATUSES,
-  type LeadDetail,
-} from '@erp/shared';
+import { LEAD_SOURCES, type LeadDetail } from '@erp/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { ContactPersonsEditor } from '@/components/contact-persons/ContactPersonsEditor';
 import type { DuplicateExclude } from '@/components/duplicate-warning/contact-duplicates.api';
 import { DuplicateCheckedTextField } from '@/components/duplicate-warning/DuplicateCheckedTextField';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { useAuthenticatedSession } from '@/core/auth/session-context';
@@ -21,8 +16,14 @@ import { serverFormErrors } from '@/core/forms/server-errors';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
-import { leadApi, leadPaths } from './lead.api';
+import { usePermission } from '@/core/permissions/use-permission';
+import { customerApi } from '@/modules/masters/customer/customer.api';
+import { leadStageApi } from '../lead-stage/lead-stage.api';
+import { firstOpenStage, leadStageOptions } from '../lead-stage/lead-stage-display';
+import { leadApi, leadDisplayName, leadPaths } from './lead.api';
+import { fetchCustomerDetail } from './lead-customer';
 import {
+  customerPrefill,
   emptyLeadValues,
   LEAD_FORM_ERRORS,
   toLeadFormValues,
@@ -32,18 +33,16 @@ import {
 import { userOptions } from './user-options';
 
 const SOURCE_OPTIONS = recordOptions(LEAD_SOURCES);
-/** Only the statuses a user may set; Converted is set by "Convert to customer". */
-const STATUS_OPTIONS = editableLeadStatusSchema.options.map((status) => ({
-  value: status,
-  label: LEAD_STATUSES[status],
-}));
 
 /** `/crm/leads/new`. */
 export function LeadCreatePage() {
   return <LeadForm lead={null} />;
 }
 
-/** `/crm/leads/:id/edit`: loads the lead, then the same form. A converted lead is not edited. */
+/**
+ * `/crm/leads/:id/edit`: loads the lead, then the same form. A lead stays editable after it got a
+ * customer (converted or chosen); only its customer link is fixed.
+ */
 export function LeadEditPage() {
   const id = useRecordId();
   const query = leadApi.useRecord(id);
@@ -57,19 +56,6 @@ export function LeadEditPage() {
       />
     );
   }
-  if (query.data.status === 'CONVERTED') {
-    return (
-      <div className="flex max-w-xl flex-col items-start gap-4">
-        <h1 className="font-heading text-2xl font-semibold">Lead converted</h1>
-        <p className="text-muted-foreground">
-          This lead became a customer, so it can no longer be changed.
-        </p>
-        <Button asChild>
-          <Link to={leadPaths.view(query.data.id)}>Back to the lead</Link>
-        </Button>
-      </div>
-    );
-  }
   // Keyed by id: the form starts from this record's values and is not reset by refetches.
   return <LeadForm key={query.data.id} lead={query.data} />;
 }
@@ -77,7 +63,10 @@ export function LeadEditPage() {
 /** Create + edit form. After saving, the lead's View page opens. */
 function LeadForm({ lead }: { lead: LeadDetail | null }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const session = useAuthenticatedSession();
+  const canReadCustomers = usePermission('masters.customer.view');
+  const stages = leadStageApi.useStages();
   const create = leadApi.useCreate();
   const update = leadApi.useUpdate(lead?.id ?? '');
   const save = lead === null ? create : update;
@@ -98,14 +87,35 @@ function LeadForm({ lead }: { lead: LeadDetail | null }) {
       await navigate(leadPaths.view(saved.id), { replace: true });
     },
   });
+
+  /** The chosen customer fills in the person fields still empty (only a prefill: never blocks). */
+  const prefillFromCustomer = async (customerId: string) => {
+    if (!canReadCustomers || customerId === '') return;
+    let customer;
+    try {
+      customer = await fetchCustomerDetail(queryClient, customerId);
+    } catch {
+      return;
+    }
+    if (form.getFieldValue('customerId') !== customerId) return;
+    const changes = customerPrefill(form.state.values, customer);
+    for (const [field, value] of Object.entries(changes) as [keyof typeof changes, string][]) {
+      form.setFieldValue(field, value);
+    }
+  };
+
   const formError = save.isError ? serverFormErrors(save.error, LEAD_FORM_ERRORS).form : null;
   // The duplicate mobile / email hints never name this lead or its own people.
   const duplicateExclude: DuplicateExclude | null =
     lead === null ? null : { type: 'LEAD', id: lead.id };
+  // A saved lead's customer never changes (the API refuses); a new lead may pick one.
+  const customerFixed = lead !== null && lead.customer !== null;
+  const stageOptions = leadStageOptions(stages.data ?? [], lead?.stage ?? null);
+  const defaultStage = firstOpenStage(stages.data ?? []);
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <PageHeader title={lead === null ? 'New lead' : `Edit ${lead.personName}`} />
+      <PageHeader title={lead === null ? 'New lead' : `Edit ${leadDisplayName(lead)}`} />
       <form.AppForm>
         <form.Form>
           <div className="flex flex-col gap-4">
@@ -116,6 +126,14 @@ function LeadForm({ lead }: { lead: LeadDetail | null }) {
               </CardHeader>
               <CardContent>
                 <FieldGroup>
+                  <form.AppField name="title">
+                    {(field) => (
+                      <field.TextField
+                        label="Title"
+                        description="What the deal is, e.g. “500 kg MS rods”. Optional."
+                      />
+                    )}
+                  </form.AppField>
                   <form.AppField name="personName">
                     {(field) => <field.TextField label="Person name" required />}
                   </form.AppField>
@@ -140,25 +158,47 @@ function LeadForm({ lead }: { lead: LeadDetail | null }) {
                       />
                     )}
                   </form.AppField>
-                  <form.AppField name="source">
+                  <form.AppField
+                    name="customerId"
+                    listeners={{
+                      onChange: ({ value }) => {
+                        void prefillFromCustomer(value);
+                      },
+                    }}
+                  >
                     {(field) => (
-                      <field.SelectField
-                        label="Source"
-                        options={SOURCE_OPTIONS}
-                        placeholder="Choose a source"
-                        required
+                      <field.ComboboxField
+                        label="For existing customer"
+                        source={customerApi.options}
+                        placeholder="New person (not a customer yet)"
+                        description={
+                          customerFixed
+                            ? 'This lead belongs to this customer; it cannot be changed.'
+                            : 'For repeat business: fills in the empty person fields above. Leave empty for a new person.'
+                        }
+                        clearable
+                        disabled={customerFixed}
                       />
                     )}
                   </form.AppField>
-                  <form.AppField name="status">
+                  <form.AppField name="stageId">
                     {(field) => (
                       <field.SelectField
-                        label="Status"
-                        options={STATUS_OPTIONS}
-                        placeholder="Choose a status"
-                        required
+                        label="Stage"
+                        options={stageOptions}
+                        placeholder={
+                          defaultStage === null
+                            ? 'First open stage'
+                            : `${defaultStage.name} (first open stage)`
+                        }
                       />
                     )}
+                  </form.AppField>
+                  <form.AppField name="expectedValue">
+                    {(field) => <field.NumberField label="Expected value" decimals={2} />}
+                  </form.AppField>
+                  <form.AppField name="expectedCloseDate">
+                    {(field) => <field.DateField label="Expected close date" />}
                   </form.AppField>
                   <form.AppField name="assignedToId">
                     {(field) => (
@@ -167,6 +207,16 @@ function LeadForm({ lead }: { lead: LeadDetail | null }) {
                         source={userOptions}
                         placeholder="Nobody"
                         clearable
+                      />
+                    )}
+                  </form.AppField>
+                  <form.AppField name="source">
+                    {(field) => (
+                      <field.SelectField
+                        label="Source"
+                        options={SOURCE_OPTIONS}
+                        placeholder="Choose a source"
+                        required
                       />
                     )}
                   </form.AppField>

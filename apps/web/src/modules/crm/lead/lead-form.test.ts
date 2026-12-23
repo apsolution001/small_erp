@@ -15,10 +15,14 @@ const LEAD: LeadDetail = {
   mobile: '9876543210',
   email: 'amit@shree.in',
   source: 'REFERRAL',
-  status: 'CONTACTED',
+  title: null,
+  stage: { id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f', name: 'Contacted', kind: 'OPEN' },
+  customer: null,
+  expectedValue: '0.00',
+  expectedCloseDate: null,
+  closedAt: null,
   assignedTo: { id: '2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d', name: 'Ravi Kumar' },
   notes: null,
-  convertedCustomer: null,
   contactPersons: [],
   createdAt: '2026-12-09T10:00:00.000Z',
   updatedAt: '2026-12-09T10:00:00.000Z',
@@ -45,9 +49,9 @@ const RAJ = {
 const WITH_PEOPLE: LeadDetail = { ...LEAD, contactPersons: [SEEMA, RAJ] };
 
 describe('lead form values', () => {
-  it('starts a new lead as New, with no source, assigned to the user who creates it', () => {
+  it('starts a new lead in the first open stage, with no source, assigned to its creator', () => {
     const values = emptyLeadValues(CREATOR_ID);
-    expect(values.status).toBe('NEW');
+    expect(toLeadRequest(values).stageId).toBeNull();
     expect(values.source).toBe('');
     expect(toLeadRequest(values).assignedToId).toBe(CREATOR_ID);
   });
@@ -66,7 +70,7 @@ describe('lead form values', () => {
       personName: 'Amit Shah',
       companyName: 'Shree Traders',
       source: 'REFERRAL',
-      status: 'CONTACTED',
+      stageId: LEAD.stage.id,
       assignedToId: LEAD.assignedTo?.id,
       notes: null,
     });
