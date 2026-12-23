@@ -17,7 +17,7 @@ export const SecondUnitFields = withForm({
     const secondCode = useUnitCode(secondUomId, hasSecondUnit);
 
     return (
-      <>
+      <div className="grid items-start gap-4 sm:grid-cols-2">
         <form.AppField
           name="secondUomId"
           listeners={{
@@ -48,7 +48,7 @@ export const SecondUnitFields = withForm({
             )}
           </form.AppField>
         )}
-      </>
+      </div>
     );
   },
 });

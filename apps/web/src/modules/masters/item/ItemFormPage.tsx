@@ -55,7 +55,10 @@ export function ItemEditPage() {
   return <ItemForm key={query.data.id} item={query.data} suggestedCode={null} />;
 }
 
-/** Create + edit form, one Card per group. After saving, the item's View page opens. */
+/**
+ * Create + edit form in two parts side by side on a wide screen: what the item is (left); tax,
+ * prices and stock (right). After saving, the item's View page opens.
+ */
 function ItemForm({ item, suggestedCode }: { item: Item | null; suggestedCode: string | null }) {
   const navigate = useNavigate();
   const create = itemApi.useCreate();
@@ -81,16 +84,20 @@ function ItemForm({ item, suggestedCode }: { item: Item | null; suggestedCode: s
       : 'Suggested automatically; you can change it.';
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageHeader title={item === null ? 'New item' : `Edit ${item.code}`} />
       <form.AppForm>
         <form.Form>
           <div className="flex flex-col gap-4">
             <FormAlert message={formError} />
-            <ItemDetailsCard form={form} isNew={item === null} codeHint={codeHint} />
-            <ItemTaxCard form={form} gstOptions={itemGstRateOptions(item?.gstRate ?? null)} />
-            <ItemPricesCard form={form} />
-            <ItemStockCard form={form} />
+            <div className="grid items-start gap-4 xl:grid-cols-2">
+              <ItemDetailsCard form={form} isNew={item === null} codeHint={codeHint} />
+              <div className="flex flex-col gap-4">
+                <ItemTaxCard form={form} gstOptions={itemGstRateOptions(item?.gstRate ?? null)} />
+                <ItemPricesCard form={form} />
+                <ItemStockCard form={form} />
+              </div>
+            </div>
             <form.FormActions cancelTo={item === null ? itemPaths.list : itemPaths.view(item.id)} />
           </div>
         </form.Form>

@@ -36,48 +36,55 @@ export const ItemDetailsCard = withForm({
         </CardHeader>
         <CardContent>
           <FieldGroup>
-            <form.AppField name="code">
-              {(field) => (
-                <field.TextField label="Code" required description={isNew ? codeHint : undefined} />
-              )}
-            </form.AppField>
-            <form.AppField name="name">
-              {(field) => <field.TextField label="Name" required />}
-            </form.AppField>
-            <form.AppField name="itemType">
-              {(field) => (
-                <field.SelectField
-                  label="Item type"
-                  options={TYPE_OPTIONS}
-                  placeholder="Choose a type"
-                  required
-                />
-              )}
-            </form.AppField>
-            <form.AppField name="uomId">
-              {(field) => (
-                <field.ComboboxField
-                  label="Unit (UOM)"
-                  source={uomApi.options}
-                  placeholder="Choose a unit"
-                />
-              )}
-            </form.AppField>
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <form.AppField name="code">
+                {(field) => (
+                  <field.TextField
+                    label="Code"
+                    required
+                    description={isNew ? codeHint : undefined}
+                  />
+                )}
+              </form.AppField>
+              <form.AppField name="name">
+                {(field) => <field.TextField label="Name" required />}
+              </form.AppField>
+            </div>
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <form.AppField name="itemType">
+                {(field) => (
+                  <field.SelectField
+                    label="Item type"
+                    options={TYPE_OPTIONS}
+                    placeholder="Choose a type"
+                    required
+                  />
+                )}
+              </form.AppField>
+              <form.AppField name="uomId">
+                {(field) => (
+                  <field.ComboboxField
+                    label="Unit (UOM)"
+                    source={uomApi.options}
+                    placeholder="Choose a unit"
+                  />
+                )}
+              </form.AppField>
+            </div>
             <SecondUnitFields form={form} />
-            <form.AppField name="description">
-              {(field) => <field.TextareaField label="Description" />}
-            </form.AppField>
-            <form.AppField name="brand">
-              {(field) => <field.TextField label="Brand" />}
-            </form.AppField>
-            <form.AppField name="partNumber">
-              {(field) => (
-                <field.TextField
-                  label="Part number"
-                  description="The maker's or supplier's number for this item."
-                />
-              )}
-            </form.AppField>
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <form.AppField name="brand">
+                {(field) => <field.TextField label="Brand" />}
+              </form.AppField>
+              <form.AppField name="partNumber">
+                {(field) => (
+                  <field.TextField
+                    label="Part number"
+                    description="The maker's or supplier's number for this item."
+                  />
+                )}
+              </form.AppField>
+            </div>
             <form.AppField name="barcode">
               {(field) => (
                 <field.TextField
@@ -86,6 +93,9 @@ export const ItemDetailsCard = withForm({
                   submitOnEnter={false}
                 />
               )}
+            </form.AppField>
+            <form.AppField name="description">
+              {(field) => <field.TextareaField label="Description" />}
             </form.AppField>
           </FieldGroup>
         </CardContent>
@@ -112,32 +122,34 @@ export const ItemTaxCard = withForm({
         <CardContent>
           <FieldGroup>
             <form.AppField name="hsnCode">{() => <HsnField taxType={taxType} />}</form.AppField>
-            <form.AppField
-              name="taxType"
-              listeners={{
-                onChange: ({ value }) => {
-                  setFieldFromCode(form, 'gstRate', gstRateForTaxType(value));
-                },
-              }}
-            >
-              {(field) => <field.SelectField label="Tax type" options={TAX_TYPE_OPTIONS} />}
-            </form.AppField>
-            <form.AppField name="gstRate">
-              {(field) => (
-                <field.SelectField
-                  label="GST rate"
-                  options={gstOptions}
-                  placeholder="Choose a rate"
-                  required
-                  disabled={!taxable}
-                  description={
-                    taxable
-                      ? undefined
-                      : `Always 0% because the tax type is ${typeLabel}. Choose Taxable to set a rate.`
-                  }
-                />
-              )}
-            </form.AppField>
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <form.AppField
+                name="taxType"
+                listeners={{
+                  onChange: ({ value }) => {
+                    setFieldFromCode(form, 'gstRate', gstRateForTaxType(value));
+                  },
+                }}
+              >
+                {(field) => <field.SelectField label="Tax type" options={TAX_TYPE_OPTIONS} />}
+              </form.AppField>
+              <form.AppField name="gstRate">
+                {(field) => (
+                  <field.SelectField
+                    label="GST rate"
+                    options={gstOptions}
+                    placeholder="Choose a rate"
+                    required
+                    disabled={!taxable}
+                    description={
+                      taxable
+                        ? undefined
+                        : `Always 0% because the tax type is ${typeLabel}. Choose Taxable to set a rate.`
+                    }
+                  />
+                )}
+              </form.AppField>
+            </div>
           </FieldGroup>
         </CardContent>
       </Card>
@@ -155,12 +167,14 @@ export const ItemPricesCard = withForm({
         </CardHeader>
         <CardContent>
           <FieldGroup>
-            <form.AppField name="salePrice">
-              {(field) => <field.NumberField label="Sale price" decimals={2} />}
-            </form.AppField>
-            <form.AppField name="purchasePrice">
-              {(field) => <field.NumberField label="Purchase price" decimals={2} />}
-            </form.AppField>
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <form.AppField name="salePrice">
+                {(field) => <field.NumberField label="Sale price" decimals={2} />}
+              </form.AppField>
+              <form.AppField name="purchasePrice">
+                {(field) => <field.NumberField label="Purchase price" decimals={2} />}
+              </form.AppField>
+            </div>
           </FieldGroup>
         </CardContent>
       </Card>
@@ -178,46 +192,50 @@ export const ItemStockCard = withForm({
         </CardHeader>
         <CardContent>
           <FieldGroup>
-            <form.AppField name="reorderLevel">
-              {(field) => (
-                <field.NumberField
-                  label="Reorder level"
-                  decimals={3}
-                  description="In the item's unit."
-                />
-              )}
-            </form.AppField>
-            <form.AppField name="minOrderQty">
-              {(field) => (
-                <field.NumberField
-                  label="Minimum order quantity"
-                  decimals={3}
-                  description="In the item's unit; 0 for none. A purchase order below it shows a reminder."
-                />
-              )}
-            </form.AppField>
-            <form.AppField name="defaultSupplierId">
-              {(field) => (
-                <field.ComboboxField
-                  label="Default supplier"
-                  source={supplierApi.options}
-                  placeholder="No default supplier"
-                  description="Who you usually buy it from. Shown on the Low stock page."
-                  clearable
-                />
-              )}
-            </form.AppField>
-            <form.AppField name="defaultWarehouseId">
-              {(field) => (
-                <field.ComboboxField
-                  label="Default warehouse"
-                  source={warehouseApi.options}
-                  placeholder="No default warehouse"
-                  description="Filled in on new stock documents; you can change it there."
-                  clearable
-                />
-              )}
-            </form.AppField>
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <form.AppField name="reorderLevel">
+                {(field) => (
+                  <field.NumberField
+                    label="Reorder level"
+                    decimals={3}
+                    description="In the item's unit."
+                  />
+                )}
+              </form.AppField>
+              <form.AppField name="minOrderQty">
+                {(field) => (
+                  <field.NumberField
+                    label="Minimum order quantity"
+                    decimals={3}
+                    description="In the item's unit; 0 for none. A purchase order below it shows a reminder."
+                  />
+                )}
+              </form.AppField>
+            </div>
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <form.AppField name="defaultSupplierId">
+                {(field) => (
+                  <field.ComboboxField
+                    label="Default supplier"
+                    source={supplierApi.options}
+                    placeholder="No default supplier"
+                    description="Who you usually buy it from. Shown on the Low stock page."
+                    clearable
+                  />
+                )}
+              </form.AppField>
+              <form.AppField name="defaultWarehouseId">
+                {(field) => (
+                  <field.ComboboxField
+                    label="Default warehouse"
+                    source={warehouseApi.options}
+                    placeholder="No default warehouse"
+                    description="Filled in on new stock documents; you can change it there."
+                    clearable
+                  />
+                )}
+              </form.AppField>
+            </div>
           </FieldGroup>
         </CardContent>
       </Card>
