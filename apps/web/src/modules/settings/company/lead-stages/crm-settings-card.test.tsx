@@ -15,13 +15,26 @@ import { leadStageApi } from '@/modules/crm/lead-stage/lead-stage.api';
 import { CrmSettingsCard } from './CrmSettingsCard';
 
 function stage(id: string, name: string, overrides: Partial<LeadStage> = {}): LeadStage {
-  return { id, name, kind: 'OPEN', sortOrder: 1, isActive: true, leadCount: 0, ...overrides };
+  return {
+    id,
+    name,
+    kind: 'OPEN',
+    sortOrder: 1,
+    isActive: true,
+    isQuotationStage: false,
+    leadCount: 0,
+    ...overrides,
+  };
 }
 
 const STAGES: LeadStage[] = [
   stage('1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', 'New', { sortOrder: 1, leadCount: 4 }),
   stage('2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e', 'Site visit', { sortOrder: 2, isActive: false }),
-  stage('3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f', 'Proposal', { sortOrder: 3, leadCount: 2 }),
+  stage('3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f', 'Proposal', {
+    sortOrder: 3,
+    leadCount: 2,
+    isQuotationStage: true,
+  }),
   stage('4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a', 'Won', { kind: 'WON', sortOrder: 4 }),
   stage('5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b', 'Lost', { kind: 'LOST', sortOrder: 5 }),
 ];

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { moveOpenStage, openStages } from './lead-stage-order';
 
 function stage(id: string, kind: LeadStage['kind'] = 'OPEN', isActive = true): LeadStage {
-  return { id, name: id, kind, sortOrder: 1, isActive, leadCount: 0 };
+  return { id, name: id, kind, sortOrder: 1, isActive, isQuotationStage: false, leadCount: 0 };
 }
 
 const A = stage('a');

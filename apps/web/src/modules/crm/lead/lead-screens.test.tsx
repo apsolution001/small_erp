@@ -330,6 +330,7 @@ const STAGE_LIST: LeadStage[] = [
     kind: 'OPEN',
     sortOrder: 1,
     isActive: false,
+    isQuotationStage: false,
     leadCount: 0,
   },
   {
@@ -338,10 +339,11 @@ const STAGE_LIST: LeadStage[] = [
     kind: 'OPEN',
     sortOrder: 2,
     isActive: true,
+    isQuotationStage: false,
     leadCount: 0,
   },
-  { ...AMIT.stage, sortOrder: 3, isActive: true, leadCount: 1 },
-  { ...NEHA.stage, sortOrder: 4, isActive: true, leadCount: 1 },
+  { ...AMIT.stage, sortOrder: 3, isActive: true, isQuotationStage: false, leadCount: 1 },
+  { ...NEHA.stage, sortOrder: 4, isActive: true, isQuotationStage: false, leadCount: 1 },
 ];
 
 describe('lead stage pieces on the lead screens', () => {
