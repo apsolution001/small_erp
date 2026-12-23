@@ -53,14 +53,20 @@ export const leadStages = pgTable(
     kind: text('kind').notNull(),
     sortOrder: integer('sort_order').notNull(),
     isActive: boolean('is_active').notNull().default(true),
+    /** Creating a quotation moves its lead here (owner, 2026-12-23); at most one, always OPEN. */
+    isQuotationStage: boolean('is_quotation_stage').notNull().default(false),
   },
   (t) => [
     uniqueIndex('lead_stages_company_name_uq').on(t.companyId, sql`lower(${t.name})`),
     uniqueIndex('lead_stages_company_closed_kind_uq')
       .on(t.companyId, t.kind)
       .where(sql`${t.kind} in ('WON', 'LOST')`),
+    uniqueIndex('lead_stages_company_quotation_uq')
+      .on(t.companyId)
+      .where(sql`${t.isQuotationStage}`),
     index('lead_stages_company_sort_idx').on(t.companyId, t.sortOrder),
     check('lead_stages_kind_ck', sql`${t.kind} in ('OPEN', 'WON', 'LOST')`),
+    check('lead_stages_quotation_open_ck', sql`not ${t.isQuotationStage} or ${t.kind} = 'OPEN'`),
   ],
 );
 

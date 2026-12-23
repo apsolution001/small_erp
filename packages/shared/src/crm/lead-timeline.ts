@@ -1,11 +1,11 @@
 /**
  * Lead timeline (owner, 2026-12-23: "I want to track activity on a lead"): one history of a lead,
  * newest first, showing who did what and when. It is read from the audit trail, so it covers the
- * lead itself (incl. its stage moves, won and lost), its contact persons and its activities.
+ * lead itself (incl. its stage moves, won and lost), its contact persons, its activities and its quotations.
  *
- * `GET /api/crm/leads/:id/timeline?cursor=…&limit=50` (permission `crm.lead.view`). Activity
- * and contact person events are included only for a user who may also view those
- * screens (`crm.followUp.view`, `crm.contact.view`).
+ * `GET /api/crm/leads/:id/timeline?cursor=…&limit=50` (permission `crm.lead.view`). Activity,
+ * contact person and quotation events are included only for a user who may also view those
+ * screens (`crm.followUp.view`, `crm.contact.view`, `sales.quotation.view`).
  *
  * Every text is built on the SERVER in plain English, with the labels of the fixed lists and user,
  * customer and lead names (never a raw id): the browser shows `title` and `details` as they are.
@@ -33,11 +33,21 @@ export const leadTimelineEventKindSchema = z.enum([
   'LEAD_STAGE_CHANGED',
   'LEAD_WON',
   'LEAD_LOST',
+  'QUOTATION_CREATED',
+  'QUOTATION_UPDATED',
+  'QUOTATION_SENT',
+  'QUOTATION_CANCELLED',
+  'QUOTATION_DELETED',
 ]);
 export type LeadTimelineEventKind = z.infer<typeof leadTimelineEventKindSchema>;
 
 /** What an event can open on screen. */
-export const leadTimelineLinkTypeSchema = z.enum(['ACTIVITY', 'CONTACT_PERSON', 'CUSTOMER']);
+export const leadTimelineLinkTypeSchema = z.enum([
+  'ACTIVITY',
+  'CONTACT_PERSON',
+  'CUSTOMER',
+  'QUOTATION',
+]);
 export type LeadTimelineLinkType = z.infer<typeof leadTimelineLinkTypeSchema>;
 
 export const leadTimelineLinkSchema = z.object({

@@ -76,6 +76,7 @@ export async function insertDefaultLeadStages(t: TenantTx, userId: string): Prom
       name: stage.name,
       kind: stage.kind,
       sortOrder: index + 1,
+      isQuotationStage: stage.isQuotationStage ?? false,
       createdBy: userId,
       updatedBy: userId,
     })),

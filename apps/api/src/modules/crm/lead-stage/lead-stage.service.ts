@@ -8,12 +8,17 @@
  *   company's id is a field error on `ids`); Won and Lost keep the last two places;
  * - only OPEN stages are deactivated / activated, and the last active OPEN stage cannot be
  *   deactivated (a new lead needs one). An inactive stage keeps its leads but cannot be chosen;
+ * - at most one stage is the QUOTATION STAGE (creating a quotation moves its lead there, see
+ *   `lead/lead-quotation-stage.ts`). A newly chosen one must be an OPEN, active stage of the company
+ *   (field error on `stageId`); null clears it. Deactivating the marked stage is allowed and keeps
+ *   the mark: leads just do not move while it is inactive;
  * - every write locks the company's stages, runs in ONE `withTenant` transaction and writes its
  *   audit row (`crm.leadStage.*`); another company's id is "not found" (404).
  */
 import type { LeadStage, LeadStageListResponse } from '@erp/shared';
 import { changedFields, createdFields, writeAudit } from '../../../core/audit/audit.js';
 import { AppError, fieldErrors } from '../../../core/http/app-error.js';
+import { assertActiveReferences } from '../../../core/masters/active-reference.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { isUniqueViolation } from '../../../db/pg-errors.js';
@@ -38,6 +43,7 @@ export function toLeadStage(row: LeadStageWithCount): LeadStage {
     kind: row.kind,
     sortOrder: row.sortOrder,
     isActive: row.isActive,
+    isQuotationStage: row.isQuotationStage,
     leadCount: row.leadCount,
   };
 }
@@ -111,6 +117,7 @@ export function createLeadStage(ctx: ServiceContext, input: { name: string }): P
         kind: 'OPEN',
         sortOrder,
         isActive: true,
+        isQuotationStage: false,
       };
       await renumberLeadStages(
         t,
@@ -196,6 +203,58 @@ export function reorderLeadStages(
         changes,
       });
     }
+    return answerAll(t);
+  });
+}
+
+/** Field error on `stageId` unless the chosen stage is the company's own, active and OPEN. */
+async function assertCanBeQuotationStage(
+  stages: readonly LeadStageRow[],
+  stageId: string,
+): Promise<void> {
+  const stage = stages.find((row) => row.id === stageId);
+  await assertActiveReferences([
+    {
+      path: 'stageId',
+      label: 'Stage',
+      id: stageId,
+      load: () => Promise.resolve(stage ? { isActive: stage.isActive, display: stage.name } : null),
+    },
+  ]);
+  if (!stage || stage.kind === 'OPEN') return;
+  throw fieldErrors([
+    {
+      path: 'stageId',
+      code: 'stage_not_open',
+      message: `${stage.name} is the ${stage.kind === 'WON' ? 'won' : 'lost'} stage. Choose an open stage.`,
+    },
+  ]);
+}
+
+/**
+ * Chooses the stage a lead moves to when a quotation is created for it; null = leads do not move.
+ * The same choice changes nothing and writes no audit row.
+ */
+export function setQuotationStage(
+  ctx: ServiceContext,
+  input: { stageId: string | null },
+): Promise<LeadStageListResponse> {
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+    const stages = await lockCompanyStages(t);
+    const from = stages.find((stage) => stage.isQuotationStage)?.id ?? null;
+    const to = input.stageId;
+    if (from === to) return answerAll(t);
+    if (to !== null) await assertCanBeQuotationStage(stages, to);
+    // The old mark goes first: `lead_stages_company_quotation_uq` allows one per company.
+    if (from !== null) {
+      await updateLeadStage(t, from, { isQuotationStage: false }, ctx.scope.userId);
+    }
+    if (to !== null) await updateLeadStage(t, to, { isQuotationStage: true }, ctx.scope.userId);
+    await writeAudit(t.tx, ctx.scope, {
+      action: 'crm.leadStage.quotationStage',
+      entityType: ENTITY,
+      changes: { quotationStageId: { from, to } },
+    });
     return answerAll(t);
   });
 }

@@ -6,6 +6,7 @@
  *   GET   /api/crm/lead-stages                 every stage (incl. inactive) + lead counts  signed in*
  *   POST  /api/crm/lead-stages                 new OPEN stage (before Won)        masters.company.edit
  *   PUT   /api/crm/lead-stages/order           new order of the OPEN stages       masters.company.edit
+ *   PUT   /api/crm/lead-stages/quotation-stage choose / clear the quotation stage  masters.company.edit
  *   PATCH /api/crm/lead-stages/:id             rename (any kind)                  masters.company.edit
  *   POST  /api/crm/lead-stages/:id/deactivate  deactivate an OPEN stage           masters.company.edit
  *   POST  /api/crm/lead-stages/:id/activate    activate an OPEN stage             masters.company.edit
@@ -13,12 +14,13 @@
  * * Every signed-in user of the company needs the stages: the lead form, the list filter and the
  *   pipeline board show them. Only the company's own stage names, kinds and counts are returned.
  *
- * POST, PATCH, deactivate and activate answer the stage (`leadStageSchema`); PUT /order answers the
- * whole pipeline (`leadStageListResponseSchema`).
+ * POST, PATCH, deactivate and activate answer the stage (`leadStageSchema`); PUT /order and
+ * PUT /quotation-stage answer the whole pipeline (`leadStageListResponseSchema`).
  */
 import {
   API_BASE_PATH,
   idParamsSchema,
+  leadQuotationStageInputSchema,
   leadStageInputSchema,
   leadStageListResponseSchema,
   leadStageOrderInputSchema,
@@ -33,6 +35,7 @@ import {
   renameLeadStage,
   reorderLeadStages,
   setLeadStageActive,
+  setQuotationStage,
 } from './lead-stage.service.js';
 
 const BASE = `${API_BASE_PATH}/crm/lead-stages`;
@@ -69,6 +72,18 @@ export const leadStageRoutes: FastifyPluginCallback = (app, _options, done) => {
       schema: { body: leadStageOrderInputSchema, response: { 200: leadStageListResponseSchema } },
     },
     (request) => reorderLeadStages(serviceContext(request), request.body),
+  );
+
+  routes.put(
+    `${BASE}/quotation-stage`,
+    {
+      config: { access: EDIT },
+      schema: {
+        body: leadQuotationStageInputSchema,
+        response: { 200: leadStageListResponseSchema },
+      },
+    },
+    (request) => setQuotationStage(serviceContext(request), request.body),
   );
 
   routes.patch(

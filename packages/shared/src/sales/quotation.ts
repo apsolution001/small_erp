@@ -2,8 +2,9 @@
  * Quotation contract (owner-approved 2026-12-11). Optional first step of a sale; never moves stock.
  *
  * - Customer required (a lead is converted to a customer first); payment term prefilled from the
- *   customer; optional valid-until date; optional CRM lead (deal) of the same company (posting
- *   never changes the lead's stage).
+ *   customer; optional valid-until date; optional CRM lead (deal) of the SAME customer. Saving
+ *   a draft that newly links a lead moves that lead forward to the company's quotation stage
+ *   (`crm/lead-stages.ts`); posting, cancelling or deleting never changes the lead's stage.
  * - Priced lines: rate prefilled from the item's sale price on the web (editable), discount %,
  *   GST % from the item. The API always recomputes every amount.
  * - Life cycle: DRAFT → SENT (on post: number `QUO-MMYY-NNNN`) → CANCELLED.
@@ -76,5 +77,7 @@ export const quotationListQuerySchema = documentListQuerySchema([
 ]).extend({
   status: quotationStatusSchema.optional(),
   customerId: z.uuid().optional(),
+  /** The quotations of one CRM lead (the lead's View page). */
+  leadId: z.uuid().optional(),
 });
 export const quotationListResponseSchema = listResponseSchema(quotationRowSchema);

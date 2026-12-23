@@ -9,6 +9,10 @@
  * Every company starts with `DEFAULT_LEAD_STAGES`. A new lead without a stage gets the first
  * active OPEN stage. An inactive stage keeps its leads but cannot be chosen again. At least one
  * OPEN stage stays active.
+ *
+ * At most one OPEN stage per company is the QUOTATION STAGE (owner, 2026-12-23): creating a
+ * quotation for a lead moves the lead there, forward only. It is a mark on the stage, not its
+ * name, so a renamed stage still works. No marked stage, or an inactive one: leads do not move.
  */
 import { z } from 'zod';
 
@@ -21,11 +25,15 @@ export const leadStageKindSchema = z.enum(['OPEN', 'WON', 'LOST']);
 export type LeadStageKind = z.infer<typeof leadStageKindSchema>;
 
 /** The stages every company starts with, in order. */
-export const DEFAULT_LEAD_STAGES: readonly { name: string; kind: LeadStageKind }[] = [
+export const DEFAULT_LEAD_STAGES: readonly {
+  name: string;
+  kind: LeadStageKind;
+  isQuotationStage?: true;
+}[] = [
   { name: 'New', kind: 'OPEN' },
   { name: 'Contacted', kind: 'OPEN' },
   { name: 'Qualified', kind: 'OPEN' },
-  { name: 'Proposal', kind: 'OPEN' },
+  { name: 'Proposal', kind: 'OPEN', isQuotationStage: true },
   { name: 'Negotiation', kind: 'OPEN' },
   { name: 'Won', kind: 'WON' },
   { name: 'Lost', kind: 'LOST' },
@@ -43,6 +51,13 @@ export const leadStageOrderInputSchema = z.object({
 });
 export type LeadStageOrderInput = z.input<typeof leadStageOrderInputSchema>;
 
+/**
+ * `PUT /api/crm/lead-stages/quotation-stage`: the OPEN, active stage a lead moves to when a
+ * quotation is created for it; null = do not move leads. Answers the whole pipeline.
+ */
+export const leadQuotationStageInputSchema = z.object({ stageId: z.uuid().nullable() });
+export type LeadQuotationStageInput = z.input<typeof leadQuotationStageInputSchema>;
+
 /** A stage as lists, dropdowns, the lead and the board show it. */
 export const leadStageRefSchema = z.object({
   id: z.uuid(),
@@ -54,6 +69,8 @@ export type LeadStageRef = z.infer<typeof leadStageRefSchema>;
 export const leadStageSchema = leadStageRefSchema.extend({
   sortOrder: z.number().int(),
   isActive: z.boolean(),
+  /** Leads move here when a quotation is created for them (at most one stage). */
+  isQuotationStage: z.boolean(),
   /** Leads currently in this stage (shown before deactivating). */
   leadCount: z.number().int(),
 });

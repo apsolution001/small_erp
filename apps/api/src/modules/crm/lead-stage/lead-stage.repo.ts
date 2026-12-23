@@ -7,7 +7,7 @@
  * row of the company, so two concurrent writes that renumber the pipeline run one after the other.
  */
 import type { LeadStageKind } from '@erp/shared';
-import { and, asc, count, eq, sql } from 'drizzle-orm';
+import { and, asc, count, eq, or, sql } from 'drizzle-orm';
 import { leads, leadStages } from '../../../db/schema/index.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 
@@ -20,6 +20,7 @@ export interface LeadStageRow {
   kind: LeadStageKind;
   sortOrder: number;
   isActive: boolean;
+  isQuotationStage: boolean;
 }
 
 export interface LeadStageWithCount extends LeadStageRow {
@@ -33,6 +34,7 @@ const columns = {
   kind: sql<LeadStageKind>`${leadStages.kind}`,
   sortOrder: leadStages.sortOrder,
   isActive: leadStages.isActive,
+  isQuotationStage: leadStages.isQuotationStage,
 };
 
 const inCompany = (t: TenantTx) => eq(leadStages.companyId, t.companyId);
@@ -84,6 +86,24 @@ export async function findFirstOpenStage(t: TenantTx): Promise<LeadStageRow | nu
   return row ?? null;
 }
 
+/**
+ * The company's quotation stage (null when none is marked) and the stage `currentId`, read in ONE
+ * statement so a concurrent reorder can never mix the old and the new `sort_order`.
+ */
+export async function findQuotationStageAnd(
+  t: TenantTx,
+  currentId: string,
+): Promise<{ quotation: LeadStageRow | null; current: LeadStageRow | null }> {
+  const rows = await t.tx
+    .select(columns)
+    .from(leadStages)
+    .where(and(inCompany(t), or(leadStages.isQuotationStage, eq(leadStages.id, currentId))));
+  return {
+    quotation: rows.find((row) => row.isQuotationStage) ?? null,
+    current: rows.find((row) => row.id === currentId) ?? null,
+  };
+}
+
 export async function insertLeadStage(
   t: TenantTx,
   values: { name: string; kind: LeadStageKind; sortOrder: number },
@@ -100,7 +120,12 @@ export async function insertLeadStage(
 export async function updateLeadStage(
   t: TenantTx,
   id: string,
-  values: Partial<{ name: string; sortOrder: number; isActive: boolean }>,
+  values: Partial<{
+    name: string;
+    sortOrder: number;
+    isActive: boolean;
+    isQuotationStage: boolean;
+  }>,
   userId: string,
 ): Promise<void> {
   const updated = await t.tx
