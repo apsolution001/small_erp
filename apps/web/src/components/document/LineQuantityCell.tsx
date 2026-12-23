@@ -1,17 +1,11 @@
 import type { AnyFormApi } from '@tanstack/react-form';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { SearchableSelect } from '@/core/options/SearchableSelect';
 import type { DocumentItemRef } from './document-items';
 import { mainQuantityNote, type LineUnit } from './document-line-units';
 import { CellError, LineNumberCell } from './LineCells';
 import { useLineField } from './use-line-field';
 
-/** The main unit as a Select value (the form holds it as `null`). */
+/** The main unit as a dropdown value (the form holds it as `null`). */
 const MAIN_UNIT_VALUE = 'main';
 const valueOf = (unit: LineUnit) => unit.uomId ?? MAIN_UNIT_VALUE;
 
@@ -36,34 +30,23 @@ function LineUnitCell({
   const props = useLineField<string | null>(form, name);
   return (
     <div className="flex flex-col gap-1">
-      <Select
+      <SearchableSelect
+        id={props.id}
+        aria-label={label}
+        invalid={props.invalid}
+        describedBy={props.errorId}
+        width="fit"
+        placeholder="Unit"
+        options={units.map((entry) => ({ value: valueOf(entry), label: entry.code }))}
         name={props.name}
         value={unit === undefined ? '' : valueOf(unit)}
-        onValueChange={(value) => {
-          // Radix may report '' while the options change: that is not a choice.
+        onChange={(value) => {
+          // Only a unit of this line, other than the present one, is a choice.
           const next = units.find((entry) => valueOf(entry) === value);
           if (next !== undefined && next.uomId !== unit?.uomId) onChange(next);
         }}
-        onOpenChange={(open) => {
-          if (!open) props.onBlur();
-        }}
-      >
-        <SelectTrigger
-          id={props.id}
-          aria-label={label}
-          aria-invalid={props.invalid || undefined}
-          aria-describedby={props.errorId}
-        >
-          <SelectValue placeholder="Unit">{unit?.code}</SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {units.map((entry) => (
-            <SelectItem key={valueOf(entry)} value={valueOf(entry)}>
-              {entry.code}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        onBlur={props.onBlur}
+      />
       <CellError props={props} />
     </div>
   );

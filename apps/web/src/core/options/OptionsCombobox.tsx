@@ -77,6 +77,7 @@ export function OptionsCombobox({
   const choose = (option: Option | null) => {
     setKnown(option);
     onChange(option?.id ?? null, option);
+    setSearch('');
     setOpen(false);
   };
 

@@ -1,14 +1,8 @@
 import type { ActiveFilter } from '@erp/shared';
 import type { RowData, Table } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { ACTIVE_FILTER_OPTIONS } from '@/core/active-status/active-status';
+import { SearchableSelect } from '@/core/options/SearchableSelect';
 import type { DataTableFeatures } from './columns';
 import { DataTableColumnsMenu } from './DataTableColumnsMenu';
 import { DataTableSearch } from './DataTableSearch';
@@ -42,23 +36,15 @@ export function DataTableToolbar<TData extends RowData, S extends string>({
         />
       )}
       {!hideStatusFilter && (
-        <Select
+        <SearchableSelect
+          aria-label="Status"
+          width="fit"
+          options={ACTIVE_FILTER_OPTIONS}
           value={list.state.status}
-          onValueChange={(status) => {
+          onChange={(status) => {
             list.update({ status: status as ActiveFilter });
           }}
-        >
-          <SelectTrigger aria-label="Status">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {ACTIVE_FILTER_OPTIONS.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        />
       )}
       {filters}
       <div className="ml-auto">

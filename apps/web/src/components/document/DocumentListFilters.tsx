@@ -1,18 +1,12 @@
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import type { ListController } from '@/components/data-table/use-list-state';
 import { recordOptions } from '@/core/forms/select-options';
 import { OptionsCombobox } from '@/core/options/OptionsCombobox';
+import { SearchableSelect } from '@/core/options/SearchableSelect';
 import type { OptionsSource } from '@/core/options/options';
 import type { UrlFilters } from './use-document-list';
 
-/** Radix Select has no empty value, so "no filter" is this sentinel (never sent to the API). */
+/** The dropdown's value for "no filter" (never sent to the API). */
 const ALL = 'all';
 
 /**
@@ -35,24 +29,15 @@ export function DocumentStatusFilter<S extends string>({
   labels: Readonly<Record<string, string>>;
 }) {
   return (
-    <Select
+    <SearchableSelect
+      aria-label="Status"
+      width="fit"
+      options={[{ value: ALL, label: 'All statuses' }, ...recordOptions(labels)]}
       value={list.state.filters.status ?? ALL}
-      onValueChange={(value) => {
+      onChange={(value) => {
         list.update({ filters: { status: value === ALL ? null : value } });
       }}
-    >
-      <SelectTrigger aria-label="Status">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL}>All statuses</SelectItem>
-        {recordOptions(labels).map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    />
   );
 }
 

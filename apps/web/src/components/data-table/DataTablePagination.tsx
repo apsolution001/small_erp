@@ -1,13 +1,7 @@
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { SearchableSelect } from '@/core/options/SearchableSelect';
 import { pageCount, PAGE_SIZE_OPTIONS } from './list-state';
 import type { ListController } from './use-list-state';
 
@@ -37,23 +31,19 @@ export function DataTablePagination<S extends string>({
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2">
           <Label htmlFor="data-table-page-size">Rows per page</Label>
-          <Select
+          <SearchableSelect
+            id="data-table-page-size"
+            size="sm"
+            width="fit"
+            options={PAGE_SIZE_OPTIONS.map((size) => ({
+              value: String(size),
+              label: String(size),
+            }))}
             value={String(pageSize)}
-            onValueChange={(value) => {
+            onChange={(value) => {
               list.update({ pageSize: Number(value) });
             }}
-          >
-            <SelectTrigger id="data-table-page-size" size="sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PAGE_SIZE_OPTIONS.map((size) => (
-                <SelectItem key={size} value={String(size)}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          />
         </div>
         <span>
           Page {page} of {known ? pages : '…'}

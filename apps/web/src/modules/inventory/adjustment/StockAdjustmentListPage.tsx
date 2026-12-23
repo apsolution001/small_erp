@@ -2,13 +2,6 @@ import { ADJUSTMENT_REASONS, DOCUMENT_STATUSES } from '@erp/shared';
 import { Download, Plus } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { dataTableColumnHelper } from '@/components/data-table/columns';
 import { DataTable } from '@/components/data-table/DataTable';
 import type { ListController } from '@/components/data-table/use-list-state';
@@ -24,6 +17,7 @@ import { useDocumentList } from '@/components/document/use-document-list';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { recordOptions } from '@/core/forms/select-options';
 import { serverFormErrors } from '@/core/forms/server-errors';
+import { SearchableSelect } from '@/core/options/SearchableSelect';
 import { PageHeader } from '@/core/page/PageHeader';
 import { Can } from '@/core/permissions/Can';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
@@ -66,31 +60,22 @@ const COLUMNS = column.columns([
   }),
 ]);
 
-/** Radix Select has no empty value, so "every reason" is this sentinel (never sent to the API). */
+/** The dropdown's value for "every reason" (never sent to the API). */
 const ALL_REASONS = 'all';
 const REASON_OPTIONS = recordOptions(ADJUSTMENT_REASONS);
 
 /** The Reason filter, kept in the URL as `?reason=DAMAGE`; options from the backend's fixed list. */
 function ReasonFilter<S extends string>({ list }: { list: ListController<S> }) {
   return (
-    <Select
+    <SearchableSelect
+      aria-label="Reason"
+      width="fit"
+      options={[{ value: ALL_REASONS, label: 'All reasons' }, ...REASON_OPTIONS]}
       value={list.state.filters.reason ?? ALL_REASONS}
-      onValueChange={(value) => {
+      onChange={(value) => {
         list.update({ filters: { reason: value === ALL_REASONS ? null : value } });
       }}
-    >
-      <SelectTrigger aria-label="Reason">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL_REASONS}>All reasons</SelectItem>
-        {REASON_OPTIONS.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    />
   );
 }
 

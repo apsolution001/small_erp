@@ -7,11 +7,11 @@
  * through the props the editor gave them and reads the values from the form.
  */
 import type { Item } from '@erp/shared';
-import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/core/api/api-error';
 import { useAppForm } from '@/core/forms/app-form';
 import { applyServerFieldErrors, type ServerErrorForm } from '@/core/forms/field-errors';
+import type { SelectOption } from '@/core/forms/select-options';
 import { itemApi } from '@/modules/masters/item/item.api';
 import { renderClient, serveApi, unmountPages, type ClientPage } from './client-render-test-utils';
 import { documentFormErrors } from './document-errors';
@@ -26,10 +26,14 @@ interface InputProps {
   onChange: (event: { target: { value: string } }) => void;
 }
 interface SelectProps {
+  id: string;
   name: string;
   value: string;
-  onValueChange: (value: string) => void;
-  children: ReactNode;
+  onChange: (value: string) => void;
+  options: readonly SelectOption[];
+  invalid?: boolean;
+  describedBy?: string;
+  'aria-label'?: string;
 }
 interface ComboboxProps {
   id: string;
@@ -51,24 +55,28 @@ vi.mock('@/components/ui/input', () => ({
   },
 }));
 /** A dropdown as its trigger and a plain list of its options, `<ul id="lines[0].uomId-options">`. */
-vi.mock('@/components/ui/select', async () => {
-  const { createElement } = await import('react');
+vi.mock('@/core/options/SearchableSelect', async () => {
+  const { createElement, Fragment } = await import('react');
   return {
-    Select: (props: SelectProps) => {
+    SearchableSelect: (props: SelectProps) => {
       seen.selects.set(props.name, props);
-      return createElement('ul', { id: `${props.name}-options` }, props.children);
+      return createElement(
+        Fragment,
+        null,
+        createElement('button', {
+          type: 'button',
+          id: props.id,
+          'aria-label': props['aria-label'],
+          'aria-invalid': props.invalid === true ? true : undefined,
+          'aria-describedby': props.describedBy,
+        }),
+        createElement(
+          'ul',
+          { id: `${props.name}-options` },
+          props.options.map((option) => createElement('li', { key: option.value }, option.label)),
+        ),
+      );
     },
-    SelectTrigger: ({ id, ...props }: Record<string, unknown>) =>
-      createElement('button', {
-        type: 'button',
-        id,
-        'aria-label': props['aria-label'],
-        'aria-invalid': props['aria-invalid'],
-        'aria-describedby': props['aria-describedby'],
-      }),
-    SelectValue: () => null,
-    SelectContent: ({ children }: { children: ReactNode }) => children,
-    SelectItem: ({ children }: { children: ReactNode }) => createElement('li', null, children),
   };
 });
 vi.mock('@/core/options/OptionsCombobox', () => ({
@@ -173,7 +181,7 @@ function chooseItem(id: string): void {
   propsOf(seen.comboboxes, 'lines[0].itemId').onChange(id);
 }
 async function chooseUnit(value: string): Promise<void> {
-  propsOf(seen.selects, UNIT).onValueChange(value);
+  propsOf(seen.selects, UNIT).onChange(value);
   await vi.waitFor(() => {
     expect(propsOf(seen.selects, UNIT).value).toBe(value);
   });
@@ -229,9 +237,9 @@ describe('the unit choice', () => {
     });
   });
 
-  it('ignores the empty value Radix reports while the options change', async () => {
+  it('ignores a value that is not one of its units', async () => {
     await open(TWO_BOX_LINE);
-    propsOf(seen.selects, UNIT).onValueChange('');
+    propsOf(seen.selects, UNIT).onChange('');
     expect(line()).toEqual(TWO_BOX_LINE);
   });
 
@@ -239,7 +247,7 @@ describe('the unit choice', () => {
     const page = await open(TWO_BOX_LINE, { units: UNITS }, { ...SCREW_ITEM, id: NAIL_ITEM.id });
     expect(offered(page)).toEqual(['PCS']);
     expect(propsOf(seen.selects, UNIT).value).toBe('');
-    propsOf(seen.selects, UNIT).onValueChange(MAIN);
+    propsOf(seen.selects, UNIT).onChange(MAIN);
     expect(line().uomId).toBeNull();
     await vi.waitFor(() => {
       expect(offered(page)).toBeNull();

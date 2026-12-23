@@ -1,11 +1,5 @@
 import type { ReactNode } from 'react';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { SearchableSelect } from '../options/SearchableSelect';
 import { FieldShell } from './FieldShell';
 import type { SelectOption } from './select-options';
 import { useFieldProps } from './use-field-props';
@@ -31,39 +25,26 @@ export function SelectField({
   disabled?: boolean;
 }) {
   const props = useFieldProps<string | number | null | undefined>(description !== undefined);
-  // Radix Select works with strings; '' shows the placeholder.
+  // The dropdown works with strings; '' shows the placeholder.
   const value = props.value === null || props.value === undefined ? '' : String(props.value);
 
   return (
     <FieldShell props={props} label={label} description={description}>
-      <Select
+      <SearchableSelect
+        id={props.id}
+        invalid={props.invalid}
+        describedBy={props.describedBy}
+        placeholder={placeholder}
+        options={options}
         name={props.name}
         value={value}
         required={required}
         disabled={disabled}
-        onValueChange={(next) => {
+        onChange={(next) => {
           props.onChange(next);
         }}
-        onOpenChange={(open) => {
-          if (!open) props.onBlur();
-        }}
-      >
-        <SelectTrigger
-          id={props.id}
-          className="w-full"
-          aria-invalid={props.invalid || undefined}
-          aria-describedby={props.describedBy}
-        >
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        onBlur={props.onBlur}
+      />
     </FieldShell>
   );
 }

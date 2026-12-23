@@ -7,7 +7,7 @@
  * through the props the form gave them and reads the values from the form.
  */
 import type { Item } from '@erp/shared';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent } from 'react';
 import type * as ReactRouter from 'react-router';
 import type { RouteObject } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +21,7 @@ import {
 } from '@/components/document/client-render-test-utils';
 import { testSession } from '@/components/document/document-screen-test-utils';
 import type * as FormElementModule from '@/core/forms/FormElement';
+import type { SelectOption } from '@/core/forms/select-options';
 import { submitForm, type SubmittableForm } from '@/core/forms/submit-form';
 import type { ItemFormValues } from './item-form-values';
 import { PLAIN_ITEM } from './item-test-data';
@@ -36,8 +37,8 @@ interface SelectProps {
   name: string;
   value: string;
   disabled?: boolean;
-  onValueChange: (value: string) => void;
-  children: ReactNode;
+  onChange: (value: string) => void;
+  options: readonly SelectOption[];
 }
 
 const seen = vi.hoisted(() => ({
@@ -73,17 +74,17 @@ vi.mock('@/components/ui/input', () => ({
 }));
 
 /** A dropdown as a plain list of its options, `<ul id="gstRate-options">`. */
-vi.mock('@/components/ui/select', async () => {
+vi.mock('@/core/options/SearchableSelect', async () => {
   const { createElement } = await import('react');
   return {
-    Select: (props: SelectProps) => {
+    SearchableSelect: (props: SelectProps) => {
       seen.selects.set(props.name, props);
-      return createElement('ul', { id: `${props.name}-options` }, props.children);
+      return createElement(
+        'ul',
+        { id: `${props.name}-options` },
+        props.options.map((option) => createElement('li', { key: option.value }, option.label)),
+      );
     },
-    SelectTrigger: () => null,
-    SelectValue: () => null,
-    SelectContent: ({ children }: { children: ReactNode }) => children,
-    SelectItem: ({ children }: { children: ReactNode }) => createElement('li', null, children),
   };
 });
 
@@ -163,15 +164,15 @@ describe('tax type and GST rate', () => {
     expect(values()).toMatchObject({ taxType: 'TAXABLE', gstRate: '' });
     expect(select('gstRate').disabled).toBe(false);
 
-    select('gstRate').onValueChange('18');
-    select('taxType').onValueChange('EXEMPT');
+    select('gstRate').onChange('18');
+    select('taxType').onChange('EXEMPT');
     await vi.waitFor(() => {
       expect(select('gstRate')).toMatchObject({ value: '0', disabled: true });
     });
     expect(values()).toMatchObject({ taxType: 'EXEMPT', gstRate: '0' });
     expect(page.text()).toContain('Always 0% because the tax type is Exempt.');
 
-    select('taxType').onValueChange('TAXABLE');
+    select('taxType').onChange('TAXABLE');
     await vi.waitFor(() => {
       expect(select('gstRate')).toMatchObject({ value: '', disabled: false });
     });
@@ -198,7 +199,7 @@ describe('tax type and GST rate', () => {
     await vi.waitFor(() => {
       expect(page.text()).toContain(message);
     });
-    select('taxType').onValueChange('NIL_RATED');
+    select('taxType').onChange('NIL_RATED');
     await vi.waitFor(() => {
       expect(page.text()).not.toContain(message);
     });
@@ -239,7 +240,7 @@ describe('HSN reminder', () => {
     await vi.waitFor(() => {
       expect(page.text()).toContain(REMINDER);
     });
-    select('taxType').onValueChange('NON_GST');
+    select('taxType').onChange('NON_GST');
     await vi.waitFor(() => {
       expect(page.text()).not.toContain(REMINDER);
     });

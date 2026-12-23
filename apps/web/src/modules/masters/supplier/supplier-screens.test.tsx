@@ -134,8 +134,8 @@ const withRecord = (supplier: SupplierDetail) => (client: QueryClient) => {
 };
 
 /**
- * The State select's trigger. Radix renders the chosen label only in the browser, so on the
- * server a chosen state shows as a trigger without `data-placeholder`.
+ * The State dropdown's trigger. Without a chosen state it shows the placeholder and carries
+ * `data-placeholder`.
  */
 function stateTrigger(html: string): string {
   return /<button[^>]*id="address\.stateCode"[^>]*>/.exec(html)?.[0] ?? '';

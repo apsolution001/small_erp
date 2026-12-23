@@ -361,14 +361,12 @@ describe('Login audit page', () => {
       ] as const) {
         const props = seen.selects.get(name);
         if (props === undefined) throw new Error(`no ${name} filter`);
-        const { onValueChange } = propsOf<{ onValueChange: (value: string) => void }>(
-          Select(props),
-        );
-        onValueChange(value);
+        const { onChange } = propsOf<{ onChange: (value: string) => void }>(Select(props));
+        onChange(value);
         expect(lastWrite().get(name)).toBe(value);
         expect(lastWrite().has('page')).toBe(false);
         // "All …" clears the filter.
-        onValueChange('all');
+        onChange('all');
         expect(lastWrite().has(name)).toBe(false);
       }
     });

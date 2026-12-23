@@ -3,15 +3,9 @@ import { CircleAlert } from 'lucide-react';
 import { useId } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Field, FieldDescription, FieldLabel, FieldTitle } from '@/components/ui/field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { serverFormErrors } from '@/core/forms/server-errors';
+import { SearchableSelect } from '@/core/options/SearchableSelect';
 import { usePermission } from '@/core/permissions/use-permission';
 import { leadStageApi } from '@/modules/crm/lead-stage/lead-stage.api';
 import { NO_QUOTATION_STAGE, quotationStage, quotationStageOptions } from './quotation-stage';
@@ -50,24 +44,16 @@ export function QuotationStageField({ stages }: { stages: readonly LeadStage[] }
         {canEdit ? (
           <>
             <FieldLabel htmlFor={id}>{LABEL}</FieldLabel>
-            <Select
+            <SearchableSelect
+              id={id}
+              describedBy={helpId}
+              options={options}
               value={value}
               disabled={save.isPending}
-              onValueChange={(next) => {
+              onChange={(next) => {
                 save.mutate({ stageId: next === NO_QUOTATION_STAGE ? null : next });
               }}
-            >
-              <SelectTrigger id={id} className="w-full" aria-describedby={helpId}>
-                <SelectValue>{label}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {options.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
           </>
         ) : (
           <>

@@ -252,7 +252,7 @@ describe('Project form page', () => {
     }
     expect(html).toContain('value="PRJ-0003"');
     expect(html).toContain('Suggested automatically; you can change it.');
-    // Radix Select does not render its chosen label on the server; Planned is checked in project-form.test.ts.
+    expect(html).toContain('Planned');
     expect(html).toContain('Ravi Kumar');
     expect(html).toContain('href="/projects"');
   });

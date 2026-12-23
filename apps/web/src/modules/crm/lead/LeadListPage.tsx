@@ -2,13 +2,6 @@ import { LEAD_SOURCES, LEAD_STAGE_KINDS, type Lead, type LeadStage } from '@erp/
 import { Download, Plus } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { dataTableColumnHelper } from '@/components/data-table/columns';
 import { DataTable } from '@/components/data-table/DataTable';
 import { formatAmount, formatDate } from '@/components/document/document-format';
@@ -16,6 +9,7 @@ import { useListState, type ListController } from '@/components/data-table/use-l
 import { FormAlert } from '@/core/forms/FormAlert';
 import { recordOptions } from '@/core/forms/select-options';
 import { serverFormErrors } from '@/core/forms/server-errors';
+import { SearchableSelect } from '@/core/options/SearchableSelect';
 import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
 import { Can } from '@/core/permissions/Can';
@@ -71,7 +65,7 @@ const SOURCE_OPTIONS = recordOptions(LEAD_SOURCES);
 const LEAD_URL_FILTERS = { stageId: isUuid, assignedToId: isUuid };
 type LeadUrlFilters = UrlFilters<keyof typeof LEAD_URL_FILTERS>;
 
-/** Radix Select has no empty value, so "every stage" is this sentinel (never sent to the API). */
+/** The dropdown's value for "every stage" (never sent to the API). */
 const ALL_STAGES = 'all';
 
 /** The Stage filter (`?stageId=`): the company's active stages, plus the filtered one if inactive. */
@@ -85,24 +79,15 @@ function StageFilter({
   const selectedId = urlFilters.values.stageId;
   const selected = stages.find((stage) => stage.id === selectedId) ?? null;
   return (
-    <Select
+    <SearchableSelect
+      aria-label="Stage"
+      width="fit"
+      options={[{ value: ALL_STAGES, label: 'All stages' }, ...leadStageOptions(stages, selected)]}
       value={selected === null ? ALL_STAGES : selected.id}
-      onValueChange={(value) => {
+      onChange={(value) => {
         urlFilters.set({ stageId: value === ALL_STAGES ? null : value });
       }}
-    >
-      <SelectTrigger aria-label="Stage">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL_STAGES}>All stages</SelectItem>
-        {leadStageOptions(stages, selected).map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    />
   );
 }
 

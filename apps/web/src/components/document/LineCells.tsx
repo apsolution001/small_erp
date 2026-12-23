@@ -8,15 +8,9 @@ import {
   InputGroupInput,
   InputGroupText,
 } from '@/components/ui/input-group';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import type { SelectOption } from '@/core/forms/select-options';
 import { OptionsCombobox } from '@/core/options/OptionsCombobox';
+import { SearchableSelect } from '@/core/options/SearchableSelect';
 import type { OptionsSource } from '@/core/options/options';
 import { itemApi } from '@/modules/masters/item/item.api';
 import type { DocumentItemRef } from './document-items';
@@ -208,31 +202,18 @@ export function LineSelectCell({
   const props = useLineField<string>(form, name);
   return (
     <div className="flex flex-col gap-1">
-      <Select
+      <SearchableSelect
+        id={props.id}
+        aria-label={label}
+        invalid={props.invalid}
+        describedBy={props.errorId}
+        placeholder={placeholder}
+        options={options}
         name={props.name}
         value={props.value}
-        onValueChange={props.onChange}
-        onOpenChange={(open) => {
-          if (!open) props.onBlur();
-        }}
-      >
-        <SelectTrigger
-          id={props.id}
-          className="w-full"
-          aria-label={label}
-          aria-invalid={props.invalid || undefined}
-          aria-describedby={props.errorId}
-        >
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        onChange={props.onChange}
+        onBlur={props.onBlur}
+      />
       <CellError props={props} />
     </div>
   );

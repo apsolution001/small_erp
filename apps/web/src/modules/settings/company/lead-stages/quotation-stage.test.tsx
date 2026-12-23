@@ -1,37 +1,46 @@
 /**
  * Company settings → CRM: "Move the lead here when a quotation is created", without a browser
  * (server render, as in `crm-settings-card.test.tsx`). The web tests have no DOM, so the choice is
- * made by calling the handler the page gave its Select, and the closed list is drawn by plain
- * stand-ins (Radix renders it only in a browser).
+ * made by calling the handler the page gave its dropdown, and the options of the closed
+ * list are drawn after it by plain stand-ins (the real list shows only once it is open).
  */
 import type { LeadStage, PermissionKey } from '@erp/shared';
 import type { QueryClient } from '@tanstack/react-query';
-import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPage, testSession } from '@/components/document/document-screen-test-utils';
-import type * as SelectModule from '@/components/ui/select';
 import { ApiError } from '@/core/api/api-error';
+import type * as SearchableSelectModule from '@/core/options/SearchableSelect';
+import type { SearchableSelectProps } from '@/core/options/SearchableSelect';
 import { leadStageApi } from '@/modules/crm/lead-stage/lead-stage.api';
 import { CrmSettingsCard } from './CrmSettingsCard';
 import { quotationStage, quotationStageOptions } from './quotation-stage';
 
-type SelectProps = ComponentProps<typeof SelectModule.Select>;
-
 const seen = vi.hoisted(() => ({ selects: [] as unknown[] }));
 
-vi.mock('@/components/ui/select', async (importOriginal) => {
-  const actual = await importOriginal<typeof SelectModule>();
-  const { createElement } = await import('react');
+vi.mock('@/core/options/SearchableSelect', async (importOriginal) => {
+  const actual = await importOriginal<typeof SearchableSelectModule>();
+  const { createElement, Fragment } = await import('react');
   return {
     ...actual,
-    Select: (props: SelectProps) => {
+    SearchableSelect: (props: SearchableSelectProps) => {
       seen.selects.push(props);
-      return createElement(actual.Select, props);
+      return createElement(
+        Fragment,
+        null,
+        createElement(actual.SearchableSelect, props),
+        createElement(
+          'div',
+          { role: 'listbox' },
+          props.options.map((option) =>
+            createElement(
+              'div',
+              { key: option.value, role: 'option', 'data-value': option.value },
+              option.label,
+            ),
+          ),
+        ),
+      );
     },
-    SelectContent: ({ children }: ComponentProps<typeof SelectModule.SelectContent>) =>
-      createElement('div', { role: 'listbox' }, children),
-    SelectItem: ({ children, value }: ComponentProps<typeof SelectModule.SelectItem>) =>
-      createElement('div', { role: 'option', 'data-value': value }, children),
   };
 });
 
@@ -98,9 +107,9 @@ const optionTexts = (html: string) =>
 function choose(html: string, text: string): void {
   const value = new RegExp(`<div role="option" data-value="([^"]*)">${text}</div>`).exec(html)?.[1];
   if (value === undefined) throw new Error(`No option "${text}".`);
-  const select = seen.selects.at(-1) as SelectProps | undefined;
-  if (select?.onValueChange === undefined) throw new Error('The dropdown has no handler.');
-  select.onValueChange(value);
+  const select = seen.selects.at(-1) as SearchableSelectProps | undefined;
+  if (select === undefined) throw new Error('The page has no dropdown.');
+  select.onChange(value);
 }
 
 const json = (status: number, body: unknown) =>

@@ -1,11 +1,5 @@
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { OptionsCombobox } from '@/core/options/OptionsCombobox';
+import { SearchableSelect } from '@/core/options/SearchableSelect';
 import type { ContactOwnerFilter } from './contact.api';
 import {
   CONTACT_OWNER_KINDS,
@@ -14,7 +8,7 @@ import {
   ownerTypeLabel,
 } from './contact-owners';
 
-/** Radix Select has no empty value, so "every owner type" is this sentinel (never sent to the API). */
+/** The dropdown's value for "every owner type" (never sent to the API). */
 const ALL = 'all';
 
 /**
@@ -32,24 +26,15 @@ export function ContactOwnerFilters({
   const { ownerType } = filter;
   return (
     <>
-      <Select
+      <SearchableSelect
+        aria-label="Belongs to"
+        width="fit"
+        options={[{ value: ALL, label: 'Everyone' }, ...OWNER_TYPE_OPTIONS]}
         value={ownerType ?? ALL}
-        onValueChange={(value) => {
+        onChange={(value) => {
           onChange({ ownerType: isContactOwnerType(value) ? value : null, ownerId: null });
         }}
-      >
-        <SelectTrigger aria-label="Belongs to">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>Everyone</SelectItem>
-          {OWNER_TYPE_OPTIONS.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      />
       {ownerType !== null && (
         <div className="w-64">
           <OptionsCombobox

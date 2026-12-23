@@ -7,7 +7,7 @@ import type { SelectOption } from '@/core/forms/select-options';
 import { leadStageOptions } from '@/modules/crm/lead-stage/lead-stage-display';
 import { openStages } from './lead-stage-order';
 
-/** The dropdown's value for "no quotation stage" (Radix Select has no empty value). */
+/** The dropdown's value for "no quotation stage" (an empty value would show the placeholder). */
 export const NO_QUOTATION_STAGE = 'none';
 
 /** The marked stage, active or not; `null` when leads are not moved. */

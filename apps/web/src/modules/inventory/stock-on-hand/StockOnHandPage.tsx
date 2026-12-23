@@ -4,13 +4,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldLabel } from '@/components/ui/field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { dataTableColumnHelper } from '@/components/data-table/columns';
 import { DataTable } from '@/components/data-table/DataTable';
 import type { ListController } from '@/components/data-table/use-list-state';
@@ -19,6 +12,7 @@ import { useDocumentList } from '@/components/document/use-document-list';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { recordOptions } from '@/core/forms/select-options';
 import { serverFormErrors } from '@/core/forms/server-errors';
+import { SearchableSelect } from '@/core/options/SearchableSelect';
 import { PageHeader } from '@/core/page/PageHeader';
 import { Can } from '@/core/permissions/Can';
 import { usePermission } from '@/core/permissions/use-permission';
@@ -58,31 +52,22 @@ const COLUMNS = column.columns([
   }),
 ]);
 
-/** Radix Select has no empty value, so "every type" is this sentinel (never sent to the API). */
+/** The dropdown's value for "every type" (never sent to the API). */
 const ALL_TYPES = 'all';
 const TYPE_OPTIONS = recordOptions(ITEM_TYPES);
 
 /** The item type filter (`?itemType=RM`), options from the backend's fixed list. */
 function ItemTypeFilter<S extends string>({ list }: { list: ListController<S> }) {
   return (
-    <Select
+    <SearchableSelect
+      aria-label="Item type"
+      width="fit"
+      options={[{ value: ALL_TYPES, label: 'All types' }, ...TYPE_OPTIONS]}
       value={list.state.filters.itemType ?? ALL_TYPES}
-      onValueChange={(value) => {
+      onChange={(value) => {
         list.update({ filters: { itemType: value === ALL_TYPES ? null : value } });
       }}
-    >
-      <SelectTrigger aria-label="Item type">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL_TYPES}>All types</SelectItem>
-        {TYPE_OPTIONS.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    />
   );
 }
 

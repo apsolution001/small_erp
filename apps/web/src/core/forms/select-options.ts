@@ -29,3 +29,12 @@ export function listOptions<T extends string | number>(
 ): SelectOption[] {
   return values.map((value) => ({ value: String(value), label: label(value) }));
 }
+
+/** Whether a label has every word of the search text, in any order and letter case. */
+export function matchesSearch(label: string, search: string): boolean {
+  const text = label.toLowerCase();
+  return search
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => text.includes(word));
+}

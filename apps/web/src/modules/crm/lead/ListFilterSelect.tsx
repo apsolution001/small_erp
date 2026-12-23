@@ -1,14 +1,8 @@
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import type { ListController } from '@/components/data-table/use-list-state';
 import type { SelectOption } from '@/core/forms/select-options';
+import { SearchableSelect } from '@/core/options/SearchableSelect';
 
-/** Radix Select has no empty value, so "no filter" is this sentinel (never sent to the API). */
+/** The dropdown's value for "no filter" (never sent to the API). */
 const ALL = 'all';
 
 /**
@@ -32,23 +26,14 @@ export function ListFilterSelect<S extends string>({
   options: readonly SelectOption[];
 }) {
   return (
-    <Select
+    <SearchableSelect
+      aria-label={label}
+      width="fit"
+      options={[{ value: ALL, label: allLabel }, ...options]}
       value={list.state.filters[name] ?? ALL}
-      onValueChange={(value) => {
+      onChange={(value) => {
         list.update({ filters: { [name]: value === ALL ? null : value } });
       }}
-    >
-      <SelectTrigger aria-label={label}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL}>{allLabel}</SelectItem>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    />
   );
 }
