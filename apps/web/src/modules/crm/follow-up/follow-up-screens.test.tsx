@@ -208,6 +208,43 @@ describe('follow-up form pages', () => {
     expect(html).toContain(`href="/crm/leads/${LEAD_ID}"`);
   });
 
+  it('Cancel goes back to a valid ?returnTo= (path and search); an unsafe one is ignored', () => {
+    const routes: RouteObject[] = [
+      { path: '/crm/activities/new', element: <FollowUpCreatePage /> },
+      { path: '/crm/activities/:id/edit', element: <FollowUpEditPage /> },
+    ];
+    const back = `/crm/leads/${LEAD_ID}?tab=timeline`;
+    const created = render(
+      `/crm/activities/new?leadId=${LEAD_ID}&returnTo=${encodeURIComponent(back)}`,
+      session([], true),
+      routes,
+    );
+    expect(created).toContain(`href="/crm/leads/${LEAD_ID}?tab=timeline"`);
+
+    const edited = render(
+      `/crm/activities/${CALL.id}/edit?returnTo=${encodeURIComponent('/crm/activities?status=DONE')}`,
+      session([], true),
+      routes,
+      (client) => {
+        client.setQueryData(followUpApi.keys.detail(CALL.id), CALL);
+      },
+    );
+    expect(edited).toContain('href="/crm/activities?status=DONE"');
+
+    for (const unsafe of ['//evil.com', 'https://evil.com', '/\\evil.com']) {
+      const html = render(
+        `/crm/activities/${CALL.id}/edit?returnTo=${encodeURIComponent(unsafe)}`,
+        session([], true),
+        routes,
+        (client) => {
+          client.setQueryData(followUpApi.keys.detail(CALL.id), CALL);
+        },
+      );
+      expect(html, unsafe).toContain(`href="/crm/activities/${CALL.id}"`);
+      expect(html, unsafe).not.toContain('evil.com"');
+    }
+  });
+
   it('prefills the customer from ?customerId=', () => {
     const routes: RouteObject[] = [
       { path: '/crm/activities/new', element: <FollowUpCreatePage /> },

@@ -2,8 +2,16 @@
  * Smoke test of the lead screens without a browser (same style as the master screens): pages
  * rendered to HTML with react-dom/server, the query cache pre-filled.
  */
-import type { FollowUp, LeadDetail, PermissionKey, SessionResponse } from '@erp/shared';
+import type {
+  FollowUp,
+  LeadDetail,
+  LeadStage,
+  LeadTimelineEvent,
+  PermissionKey,
+  SessionResponse,
+} from '@erp/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { format } from 'date-fns';
 import { renderToString } from 'react-dom/server';
 import { createMemoryRouter, type RouteObject } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
@@ -13,7 +21,9 @@ import { defaultListState } from '@/components/data-table/list-state';
 import { SessionContext } from '@/core/auth/session-context';
 import { customerApi } from '@/modules/masters/customer/customer.api';
 import { followUpApi } from '../follow-up/follow-up.api';
+import { leadStageApi } from '../lead-stage/lead-stage.api';
 import { leadApi } from './lead.api';
+import { leadTimelineApi } from './lead-timeline.api';
 import { LeadConvertPage } from './LeadConvertPage';
 import { LeadCreatePage, LeadEditPage } from './LeadFormPage';
 import { LeadListPage } from './LeadListPage';
@@ -310,5 +320,170 @@ describe('convert to customer page', () => {
     });
     expect(html).toContain('Already a customer');
     expect(html).not.toContain('id="code"');
+  });
+});
+
+const STAGE_LIST: LeadStage[] = [
+  {
+    id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
+    name: 'New',
+    kind: 'OPEN',
+    sortOrder: 1,
+    isActive: false,
+    leadCount: 0,
+  },
+  {
+    id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e',
+    name: 'Contacted',
+    kind: 'OPEN',
+    sortOrder: 2,
+    isActive: true,
+    leadCount: 0,
+  },
+  { ...AMIT.stage, sortOrder: 3, isActive: true, leadCount: 1 },
+  { ...NEHA.stage, sortOrder: 4, isActive: true, leadCount: 1 },
+];
+
+describe('lead stage pieces on the lead screens', () => {
+  const viewRoutes: RouteObject[] = [{ path: '/crm/leads/:id', element: <LeadViewPage /> }];
+  const withStages = (stages: LeadStage[]) => (client: QueryClient) => {
+    client.setQueryData(leadApi.keys.detail(AMIT.id), AMIT);
+    client.setQueryData(leadStageApi.keys.list, { items: stages });
+  };
+  const moveButton = (html: string) =>
+    /<button[^>]*aria-label="Move Amit Shah to another stage"[^>]*>/.exec(html)?.[0] ?? null;
+
+  it('offers "Move to…" to a lead editor while another active stage exists', () => {
+    const html = render(
+      `/crm/leads/${AMIT.id}`,
+      session([], true),
+      viewRoutes,
+      withStages(STAGE_LIST),
+    );
+    const button = moveButton(html);
+    expect(button).not.toBeNull();
+    expect(button).not.toContain('disabled=""');
+    expect(html).toContain('Move to…');
+  });
+
+  it('disables "Move to…" when no OTHER active stage exists (inactive ones are never offered)', () => {
+    const onlyCurrent = STAGE_LIST.map((stage) =>
+      stage.id === AMIT.stage.id ? stage : { ...stage, isActive: false },
+    );
+    const html = render(
+      `/crm/leads/${AMIT.id}`,
+      session([], true),
+      viewRoutes,
+      withStages(onlyCurrent),
+    );
+    expect(moveButton(html)).toContain('disabled=""');
+  });
+
+  it('hides "Move to…" without crm.lead.edit', () => {
+    const html = render(
+      `/crm/leads/${AMIT.id}`,
+      session(['crm.lead.view']),
+      viewRoutes,
+      withStages(STAGE_LIST),
+    );
+    expect(moveButton(html)).toBeNull();
+  });
+
+  it('the create form names the first ACTIVE open stage as the default', () => {
+    const routes: RouteObject[] = [{ path: '/crm/leads/new', element: <LeadCreatePage /> }];
+    const html = render('/crm/leads/new', session([], true), routes, (client) => {
+      client.setQueryData(leadStageApi.keys.list, { items: STAGE_LIST });
+    });
+    expect(html).toContain('Contacted (first open stage)');
+    expect(html).not.toContain('New (first open stage)');
+  });
+});
+
+describe('lead timeline card', () => {
+  const routes: RouteObject[] = [{ path: '/crm/leads/:id', element: <LeadViewPage /> }];
+  const USER = { id: ME, name: 'Ravi Kumar' };
+  const CUSTOMER_ID = '7e8f9a0b-1c2d-4e3f-8a5b-6c7d8e9f0a1b';
+  const EVENTS: LeadTimelineEvent[] = [
+    {
+      id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c51',
+      kind: 'LEAD_WON',
+      at: '2026-12-23T12:40:00.000Z',
+      by: USER,
+      title: 'Marked as won',
+      details: [],
+      link: null,
+    },
+    {
+      id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c52',
+      kind: 'LEAD_STAGE_CHANGED',
+      at: '2026-12-23T12:10:00.000Z',
+      by: null,
+      title: 'Stage changed from New to Qualified',
+      details: [
+        { label: 'Notes', from: 'old note', to: null },
+        { label: 'Mobile', from: '9876543210', to: '9123456780' },
+      ],
+      link: null,
+    },
+    {
+      id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c53',
+      kind: 'LEAD_CONVERTED',
+      at: '2026-12-20T12:00:00.000Z',
+      by: USER,
+      title: 'Converted to customer CUS-0009 Neha Patel',
+      details: [{ label: 'Person name', from: null, to: 'Amit Shah' }],
+      link: { type: 'CUSTOMER', id: CUSTOMER_ID },
+    },
+  ];
+  const withTimeline =
+    (items: LeadTimelineEvent[], nextCursor: string | null = null) =>
+    (client: QueryClient) => {
+      client.setQueryData(leadApi.keys.detail(AMIT.id), AMIT);
+      client.setQueryData(leadTimelineApi.keys.timeline(AMIT.id), {
+        pages: [{ items, nextCursor }],
+        pageParams: [null],
+      });
+    };
+  const view = (permissions: PermissionKey[], fill: (client: QueryClient) => void) =>
+    render(`/crm/leads/${AMIT.id}`, session(permissions, permissions.length === 0), routes, fill);
+  const dayOf = (iso: string) => format(new Date(iso), 'dd MMM yyyy');
+  const sectionDays = (html: string) =>
+    [...html.matchAll(/<section[^>]*aria-label="([^"]*)"/g)].map((found) => found[1]);
+
+  it('groups the events by day (one heading per day), newest first; "System" without a user', () => {
+    const html = view([], withTimeline(EVENTS));
+    expect(html).toContain('Timeline');
+    const days = [...new Set(EVENTS.map((event) => dayOf(event.at)))];
+    expect(sectionDays(html).filter((day) => days.includes(day ?? ''))).toEqual(days);
+    const order = EVENTS.map((event) => html.indexOf(event.title));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
+    expect(html).toContain('System');
+    expect(html).not.toContain('Load more');
+  });
+
+  it('writes each detail as "Label: from → to" ("empty" when cleared, no "from" when first set)', () => {
+    const html = view([], withTimeline(EVENTS));
+    expect(html).toContain('Notes: old note → empty');
+    expect(html).toContain('Mobile: 9876543210 → 9123456780');
+    expect(html).toContain('Person name: Amit Shah');
+    expect(html).not.toContain('Person name: empty');
+  });
+
+  it('links the event’s record (back to this lead) only with that page’s permission', () => {
+    const admin = view([], withTimeline(EVENTS));
+    expect(admin).toContain('Open customer');
+    expect(admin).toContain(
+      `href="/masters/customers/${CUSTOMER_ID}?returnTo=%2Fcrm%2Fleads%2F${AMIT.id}"`,
+    );
+    const viewer = view(['crm.lead.view'], withTimeline(EVENTS));
+    expect(viewer).toContain('Converted to customer CUS-0009 Neha Patel');
+    expect(viewer).not.toContain('Open customer');
+  });
+
+  it('offers "Load more" while an older page exists; says so when nothing happened yet', () => {
+    const cursor = '1766491200000000.a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c53';
+    expect(view([], withTimeline(EVENTS, cursor))).toContain('Load more');
+    expect(view([], withTimeline([]))).toContain('Nothing has happened on this lead yet.');
   });
 });

@@ -1,7 +1,13 @@
-import { customerInputSchema, leadInputSchema, type LeadDetail } from '@erp/shared';
+import {
+  customerInputSchema,
+  leadInputSchema,
+  type CustomerDetail,
+  type LeadDetail,
+} from '@erp/shared';
 import { describe, expect, it } from 'vitest';
 import { toCustomerRequest } from '@/modules/masters/customer/customer-form';
 import {
+  customerPrefill,
   emptyLeadValues,
   toConvertCustomerValues,
   toLeadFormValues,
@@ -176,5 +182,66 @@ describe('convert to customer prefill', () => {
     expect(customerInputSchema.safeParse(toCustomerRequest(values)).success).toBe(false);
     const withState = { ...values, billing: { ...values.billing, stateCode: '27' } };
     expect(customerInputSchema.safeParse(toCustomerRequest(withState)).success).toBe(true);
+  });
+});
+
+describe('customerPrefill (lead for an existing customer)', () => {
+  /** Only what the prefill reads; the rest of the customer does not matter here. */
+  const customer = (
+    fields: Pick<CustomerDetail, 'name' | 'mobile' | 'email' | 'contactPersons'>,
+  ): CustomerDetail => fields as CustomerDetail;
+  const EMPTY = { personName: '', companyName: '', mobile: '', email: '' };
+  const PRIMARY = { ...SEEMA, isPrimary: true, mobile: '9000000001', email: 'seema@acme.in' };
+
+  it('fills the empty fields from the primary person, the company from the customer name', () => {
+    const acme = customer({
+      name: 'Acme Traders',
+      mobile: '9111111111',
+      email: 'office@acme.in',
+      contactPersons: [RAJ, PRIMARY],
+    });
+    expect(customerPrefill(EMPTY, acme)).toEqual({
+      personName: 'Seema Shah',
+      companyName: 'Acme Traders',
+      mobile: '9000000001',
+      email: 'seema@acme.in',
+    });
+  });
+
+  it('falls back to the customer’s own mobile and email when the primary has none', () => {
+    const acme = customer({
+      name: 'Acme Traders',
+      mobile: '9111111111',
+      email: 'office@acme.in',
+      contactPersons: [{ ...PRIMARY, mobile: null, email: null }],
+    });
+    expect(customerPrefill(EMPTY, acme)).toMatchObject({
+      mobile: '9111111111',
+      email: 'office@acme.in',
+    });
+  });
+
+  it('never overwrites typing: only fields still empty (blank counts as empty)', () => {
+    const acme = customer({
+      name: 'Acme Traders',
+      mobile: '9111111111',
+      email: null,
+      contactPersons: [PRIMARY],
+    });
+    const typed = { personName: 'Amit', companyName: '  ', mobile: '98765', email: '' };
+    expect(customerPrefill(typed, acme)).toEqual({
+      companyName: 'Acme Traders',
+      email: 'seema@acme.in',
+    });
+  });
+
+  it('without a primary person, fills no person name and nothing the customer lacks', () => {
+    const plain = customer({
+      name: 'Plain Co',
+      mobile: null,
+      email: null,
+      contactPersons: [RAJ],
+    });
+    expect(customerPrefill(EMPTY, plain)).toEqual({ companyName: 'Plain Co' });
   });
 });

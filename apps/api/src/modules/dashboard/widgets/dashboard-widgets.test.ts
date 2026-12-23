@@ -11,6 +11,7 @@ import {
   chartWidgetDataSchema,
   DASHBOARD_WIDGET_IDS,
   DASHBOARD_WIDGETS,
+  leadStageListResponseSchema,
   listWidgetDataSchema,
   lowStockCountSchema,
   outstandingResponseSchema,
@@ -501,13 +502,19 @@ describe.skipIf(testDatabaseUrl() === null)('dashboard widgets (needs the test d
     expect(data.rows.every((row) => row.subtitle === 'CALL')).toBe(true);
   });
 
-  it('pipeline: value per open stage, every open stage present', async () => {
+  it('pipeline: value per OPEN stage in stage order (key = stage id), Won / Lost never', async () => {
+    const stages = leadStageListResponseSchema.parse(
+      (await co.admin.browser.get('/api/crm/lead-stages')).json(),
+    ).items;
+    const id = (name: string) => stages.find((stage) => stage.name === name)?.id;
     expect(await chart(co.admin, 'pipeline')).toEqual({
       unit: 'money',
       points: [
-        { key: 'NEW', label: 'New', value: '1500.50' },
-        { key: 'PROPOSAL', label: 'Proposal', value: '2000.00' },
-        { key: 'NEGOTIATION', label: 'Negotiation', value: '0.00' },
+        { key: id('New'), label: 'New', value: '1500.50' },
+        { key: id('Contacted'), label: 'Contacted', value: '0.00' },
+        { key: id('Qualified'), label: 'Qualified', value: '0.00' },
+        { key: id('Proposal'), label: 'Proposal', value: '2000.00' },
+        { key: id('Negotiation'), label: 'Negotiation', value: '0.00' },
       ],
     });
   });

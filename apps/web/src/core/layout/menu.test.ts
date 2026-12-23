@@ -163,6 +163,32 @@ describe('the menu config', () => {
     expect(SCREENS['masters.company'].label).not.toBe('Subscription');
   });
 
+  it('shows Contact persons in Masters (after Suppliers) and Activities in CRM, no Opportunities', () => {
+    const groups = visibleMenu(user([], true));
+    const masters = groups.find((group) => group.id === 'masters');
+    const crm = groups.find((group) => group.id === 'crm');
+    expect(masters?.items.slice(0, 3).map((item) => [item.label, item.path])).toEqual([
+      [SCREENS['masters.customer'].label, '/masters/customers'],
+      [SCREENS['masters.supplier'].label, '/masters/suppliers'],
+      ['Contact persons', '/masters/contact-persons'],
+    ]);
+    expect(crm?.items.map((item) => [item.label, item.path])).toEqual([
+      ['Leads', '/crm/leads'],
+      ['Activities', '/crm/activities'],
+    ]);
+    const paths = groups.flatMap((group) => group.items.map((item) => item.path));
+    expect(paths.some((path) => path.includes('opportunit') || path.includes('follow-up'))).toBe(
+      false,
+    );
+  });
+
+  it('Contact persons follow crm.contact.view; they open the Masters group', () => {
+    const groups = visibleMenu(user(['crm.contact.view']));
+    expect(shape(groups)).toEqual([['masters', ['crm.contact']]]);
+    expect(activeMenuGroup(groups, '/masters/contact-persons/new')).toBe('masters');
+    expect(activeMenuGroup(visibleMenu(user([], true)), '/crm/activities/7/edit')).toBe('crm');
+  });
+
   it('shows the sales documents in sales order, filtered by view permission', () => {
     const [sales] = visibleMenu(
       user(['sales.order.view', 'sales.invoice.view', 'sales.return.create']),
