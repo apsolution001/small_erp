@@ -28,7 +28,7 @@ const COLUMNS = column.columns([
 export function PaymentTermListPage() {
   const list = useListState(PAYMENT_TERM_LIST);
   const query = paymentTermApi.useList(toListQuery(list.state));
-  const exportCsv = paymentTermApi.useExport();
+  const exportExcel = paymentTermApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -40,13 +40,13 @@ export function PaymentTermListPage() {
             <Can permission="masters.paymentTerm.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(toListQuery(list.state, { paging: false }));
+                  exportExcel.mutate(toListQuery(list.state, { paging: false }));
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <ImportExcelButton target="paymentTerm" invalidate={paymentTermApi.keys.all} />
@@ -62,7 +62,9 @@ export function PaymentTermListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

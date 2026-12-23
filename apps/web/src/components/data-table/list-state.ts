@@ -158,7 +158,7 @@ export function isFiltered(state: ListState): boolean {
 export type ListQueryParams = Record<string, string | number | undefined>;
 
 /**
- * The API query of a list (`GET /api/<feature>?…`). Without paging for the CSV export, which takes
+ * The API query of a list (`GET /api/<feature>?…`). Without paging for the Excel export, which takes
  * the same filters but returns every matching row.
  */
 export function toListQuery(state: ListState, options: { paging?: boolean } = {}): ListQueryParams {

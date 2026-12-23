@@ -37,7 +37,7 @@ export const openingStockApi = createDocumentApi<OpeningStock, OpeningStockRow, 
   key: ['inventory', 'openingStock'],
   recordSchema: openingStockSchema,
   listSchema: openingStockListResponseSchema,
-  exportFileName: 'opening-stock.csv',
+  exportFileName: 'opening-stock.xlsx',
   related: [['inventory']],
 });
 

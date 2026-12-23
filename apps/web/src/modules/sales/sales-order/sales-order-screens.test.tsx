@@ -164,7 +164,7 @@ describe('Sales order list page', () => {
     expect(html).toContain('Partly delivered');
     expect(html).toContain('1,681.50');
     expect(html).toContain('New sales order');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
   });
 
   it('asks the API for the quotation, status and customer in the URL', () => {
@@ -187,7 +187,7 @@ describe('Sales order list page', () => {
     const html = renderPage('/sales/orders', testSession(['sales.order.view']), routes, withList);
     expect(html).toContain('SOR-1226-0003');
     expect(html).not.toContain('New sales order');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

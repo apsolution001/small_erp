@@ -17,7 +17,7 @@ export const uomApi = createMasterApi<Uom, UomInput>({
   key: ['masters', 'uom'],
   recordSchema: uomSchema,
   listSchema: uomListResponseSchema,
-  exportFileName: 'units.csv',
+  exportFileName: 'units.xlsx',
 });
 
 type UomSort = NonNullable<ReturnType<typeof uomListQuerySchema.parse>['sort']>;

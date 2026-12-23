@@ -66,7 +66,7 @@ export function DeliveryChallanListPage() {
     DELIVERY_CHALLAN_URL_FILTERS,
   );
   const rows = deliveryChallanApi.useList(query);
-  const exportCsv = deliveryChallanApi.useExport();
+  const exportExcel = deliveryChallanApi.useExport();
   const forOrder = urlFilters.values.salesOrderId !== undefined;
 
   return (
@@ -79,13 +79,13 @@ export function DeliveryChallanListPage() {
             <Can permission="sales.deliveryChallan.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(exportQuery);
+                  exportExcel.mutate(exportQuery);
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="sales.deliveryChallan.create">
@@ -100,7 +100,9 @@ export function DeliveryChallanListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

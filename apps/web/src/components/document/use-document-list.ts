@@ -23,7 +23,7 @@ export interface DocumentListController<S extends string, K extends string> {
   readonly urlFilters: UrlFilters<K>;
   /** The API query of the current page (`<feature>Api.useList(query)`). */
   readonly query: ListQueryParams;
-  /** The same filters without paging, for the CSV export. */
+  /** The same filters without paging, for the Excel export. */
   readonly exportQuery: ListQueryParams;
 }
 

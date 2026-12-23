@@ -48,7 +48,7 @@ export function LowStockPage() {
     [list.state],
   );
   const rows = lowStockApi.useReport(query, withRowIds);
-  const exportCsv = lowStockApi.useExport();
+  const exportExcel = lowStockApi.useExport();
   const canOpenLedger = usePermission('inventory.stockLedger.view');
 
   return (
@@ -60,19 +60,21 @@ export function LowStockPage() {
           <Can permission="inventory.lowStock.export">
             <Button
               variant="outline"
-              disabled={exportCsv.isPending}
+              disabled={exportExcel.isPending}
               onClick={() => {
-                exportCsv.mutate(exportQuery);
+                exportExcel.mutate(exportQuery);
               }}
             >
               <Download />
-              {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+              {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
             </Button>
           </Can>
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

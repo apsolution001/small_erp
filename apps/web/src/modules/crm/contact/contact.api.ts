@@ -10,7 +10,7 @@
  *   GET   /crm/contacts/:id                                                one    → useRecord
  *   POST  /crm/contacts | PATCH /crm/contacts/:id                          save   → useCreate / useUpdate
  *   POST  /crm/contacts/:id/deactivate | activate                          status → useSetActive
- *   GET   /crm/contacts/export?…                                           CSV    → useExport
+ *   GET   /crm/contacts/export?…                                           Excel  → useExport
  *
  * Saving a primary person clears the old primary of that owner on the server, so after a primary
  * save every cached contact person is refreshed (not only the saved one). Every change also
@@ -49,7 +49,7 @@ const masterApi = createMasterApi<Contact, ContactRequest>({
   key: CONTACT_PERSONS_QUERY_KEY,
   recordSchema: contactSchema,
   listSchema: contactListResponseSchema,
-  exportFileName: 'contact-persons.csv',
+  exportFileName: 'contact-persons.xlsx',
 });
 
 /** The owners show their people: refresh every customer, supplier and lead query. */

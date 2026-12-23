@@ -98,7 +98,7 @@ describe('Opening stock list page', () => {
     expect(html).toContain('Main store');
     expect(html).toContain('Posted');
     expect(html).toContain('New opening stock');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
     expect(html).toContain('aria-label="Status"');
     expect(html).toContain('All warehouses');
     expect(html).toContain('aria-label="From date"');
@@ -111,7 +111,7 @@ describe('Opening stock list page', () => {
       routes,
     );
     expect(html).not.toContain('New opening stock');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

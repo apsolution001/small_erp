@@ -117,7 +117,7 @@ describe('follow-up list page', () => {
     expect(html).toContain('aria-label="Due from"');
     expect(html).toContain('aria-label="Due to"');
     expect(html).toContain('New activity');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
   });
 
   it('"My follow-ups" filters by the signed-in user from the URL', () => {
@@ -135,7 +135,7 @@ describe('follow-up list page', () => {
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('Lead: Amit Shah');
     expect(html).not.toContain('New activity');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

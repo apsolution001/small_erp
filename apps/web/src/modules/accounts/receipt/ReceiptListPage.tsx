@@ -81,7 +81,7 @@ export function ReceiptListPage() {
     RECEIPT_URL_FILTERS,
   );
   const rows = receiptApi.useList(query);
-  const exportCsv = receiptApi.useExport();
+  const exportExcel = receiptApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -93,13 +93,13 @@ export function ReceiptListPage() {
             <Can permission="accounts.receipt.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(exportQuery);
+                  exportExcel.mutate(exportQuery);
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="accounts.receipt.create">
@@ -114,7 +114,9 @@ export function ReceiptListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

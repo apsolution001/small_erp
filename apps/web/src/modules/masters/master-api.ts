@@ -8,7 +8,7 @@
  *   POST   /masters/<plural>                                   create    → useCreate
  *   PATCH  /masters/<plural>/:id                               edit      → useUpdate
  *   POST   /masters/<plural>/:id/deactivate | activate         status    → useSetActive
- *   GET    /masters/<plural>/export?q&sort&dir&status          CSV       → useExport
+ *   GET    /masters/<plural>/export?q&sort&dir&status          Excel     → useExport
  *
  * Saving or (de)activating refreshes the master's lists and dropdown options and puts the saved
  * record straight into the cache, so its View page shows it without another request.
@@ -44,7 +44,7 @@ export interface MasterApiConfig<TRecord extends MasterRecord> {
   /** Shared response schemas (`uomSchema`, `uomListResponseSchema`). */
   readonly recordSchema: z.ZodType<TRecord>;
   readonly listSchema: z.ZodType<MasterListPage<TRecord>>;
-  /** File name of the CSV export when the server sends none, e.g. `units.csv`. */
+  /** File name of the Excel export when the server sends none, e.g. `units.xlsx`. */
   readonly exportFileName: string;
   /**
    * Query-key prefixes of other screens that show what a save of this master writes (a
@@ -159,7 +159,7 @@ export function createMasterApi<
       });
     },
 
-    /** Downloads the CSV of the current filters (`toListQuery(state, { paging: false })`). */
+    /** Downloads the Excel file of the current filters (`toListQuery(state, { paging: false })`). */
     useExport() {
       return useMutation({
         mutationFn: async (query: ListQueryParams) => {

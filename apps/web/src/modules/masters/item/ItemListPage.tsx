@@ -75,7 +75,7 @@ function ItemTypeFilter<S extends string>({ list }: { list: ListController<S> })
 export function ItemListPage() {
   const list = useListState(ITEM_LIST);
   const query = itemApi.useList(toListQuery(list.state));
-  const exportCsv = itemApi.useExport();
+  const exportExcel = itemApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -87,13 +87,13 @@ export function ItemListPage() {
             <Can permission="masters.item.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(toListQuery(list.state, { paging: false }));
+                  exportExcel.mutate(toListQuery(list.state, { paging: false }));
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <ImportExcelButton target="item" invalidate={itemApi.keys.all} />
@@ -109,7 +109,9 @@ export function ItemListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

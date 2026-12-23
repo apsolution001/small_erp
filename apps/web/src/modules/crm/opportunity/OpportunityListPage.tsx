@@ -80,7 +80,7 @@ export function OpportunityListPage() {
   const list = useListState(OPPORTUNITY_LIST);
   const [ownerId, setOwnerId] = useOwnerFilter();
   const query = opportunityApi.useList(opportunityListQuery(list.state, ownerId));
-  const exportCsv = opportunityApi.useExport();
+  const exportExcel = opportunityApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -92,13 +92,13 @@ export function OpportunityListPage() {
             <Can permission="crm.opportunity.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(opportunityListQuery(list.state, ownerId, { paging: false }));
+                  exportExcel.mutate(opportunityListQuery(list.state, ownerId, { paging: false }));
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="crm.opportunity.create">
@@ -114,7 +114,9 @@ export function OpportunityListPage() {
       />
       <PipelineViewToggle view="list" ownerId={ownerId} />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

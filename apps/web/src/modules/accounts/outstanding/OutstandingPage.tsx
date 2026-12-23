@@ -132,7 +132,7 @@ export function OutstandingPage() {
   const type = sideOf(urlFilters.values.partyType);
   const side = PARTY_SIDES[type];
   const report = outstandingApi.useReport(query);
-  const exportCsv = outstandingApi.useExport();
+  const exportExcel = outstandingApi.useExport();
   const answer = report.data?.partyType === type ? report.data : undefined;
   const what = type === 'SUPPLIER' ? 'Unpaid bills' : 'Unpaid invoices';
 
@@ -149,19 +149,21 @@ export function OutstandingPage() {
           <Can permission="accounts.outstanding.export">
             <Button
               variant="outline"
-              disabled={exportCsv.isPending}
+              disabled={exportExcel.isPending}
               onClick={() => {
-                exportCsv.mutate(exportQuery);
+                exportExcel.mutate(exportQuery);
               }}
             >
               <Download />
-              {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+              {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
             </Button>
           </Can>
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <Tabs
         value={type}

@@ -44,7 +44,7 @@ const documentApi = createDocumentApi<SalesReturn, SalesReturnRow, SalesReturnIn
   key: ['sales', 'return'],
   recordSchema: salesReturnSchema,
   listSchema: salesReturnListResponseSchema,
-  exportFileName: 'sales-returns.csv',
+  exportFileName: 'sales-returns.xlsx',
   related: [[...DELIVERY_CHALLAN_KEY], ['inventory']],
 });
 

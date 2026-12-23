@@ -66,7 +66,7 @@ export function QuotationListPage() {
     QUOTATION_URL_FILTERS,
   );
   const rows = quotationApi.useList(query);
-  const exportCsv = quotationApi.useExport();
+  const exportExcel = quotationApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -78,13 +78,13 @@ export function QuotationListPage() {
             <Can permission="sales.quotation.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(exportQuery);
+                  exportExcel.mutate(exportQuery);
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="sales.quotation.create">
@@ -99,7 +99,9 @@ export function QuotationListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

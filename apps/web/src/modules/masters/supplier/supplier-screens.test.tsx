@@ -159,14 +159,14 @@ describe('Supplier list page', () => {
     expect(html).toContain('Inactive');
     expect(html).toContain('2 records');
     expect(html).toContain('New supplier');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
   });
 
   it('hides New and Export without their permissions', () => {
     const html = render('/masters/suppliers', session(['masters.supplier.view']), routes, withList);
     expect(html).toContain('Shree Steel Traders');
     expect(html).not.toContain('New supplier');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 
   it('shows loading rows before the first answer', () => {

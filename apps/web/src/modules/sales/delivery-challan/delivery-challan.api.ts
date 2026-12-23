@@ -50,7 +50,7 @@ export const deliveryChallanApi = createDocumentApi<
   key: ['sales', 'deliveryChallan'],
   recordSchema: deliveryChallanSchema,
   listSchema: deliveryChallanListResponseSchema,
-  exportFileName: 'delivery-challans.csv',
+  exportFileName: 'delivery-challans.xlsx',
   related: [['sales', 'order'], ['inventory']],
 });
 

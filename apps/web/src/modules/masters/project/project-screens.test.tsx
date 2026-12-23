@@ -148,14 +148,14 @@ describe('Project list page', () => {
     expect(html).toContain('All owners');
     expect(html).toContain('aria-label="Overdue"');
     expect(html).toContain('New project');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
   });
 
   it('hides New and Export from a view-only user', () => {
     const html = render('/projects', session(['projects.project.view']), routes, withList);
     expect(html).toContain('Warehouse fit-out');
     expect(html).not.toContain('New project');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

@@ -164,7 +164,7 @@ describe('Contact persons list page', () => {
     expect(html).toContain('aria-label="Status"');
     expect(html).toContain('New contact person');
     expect(html).toContain(`href="${contactPaths.create}"`);
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
   });
 
   it('reads ?ownerType=&ownerId= from the URL, asks the API for it and prefills New', () => {
@@ -213,7 +213,7 @@ describe('Contact persons list page', () => {
     );
     expect(html).toContain('Priya Shah');
     expect(html).not.toContain('New contact person');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

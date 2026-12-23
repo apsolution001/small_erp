@@ -41,7 +41,7 @@ export const purchaseBillApi = createDocumentApi<PurchaseBill, PurchaseBillRow, 
   key: ['purchase', 'bill'],
   recordSchema: purchaseBillSchema,
   listSchema: purchaseBillListResponseSchema,
-  exportFileName: 'purchase-bills.csv',
+  exportFileName: 'purchase-bills.xlsx',
   related: [['purchase', 'receipt']],
 });
 

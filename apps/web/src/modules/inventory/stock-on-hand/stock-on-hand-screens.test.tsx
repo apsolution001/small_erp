@@ -67,7 +67,7 @@ describe('Stock on hand page', () => {
     expect(html).toContain('aria-label="Item type"');
     expect(html).toContain('Below reorder only');
     expect(html).toContain('All warehouses');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 
   it('reads the item type and below-reorder filters from the URL', () => {
@@ -82,7 +82,7 @@ describe('Stock on hand page', () => {
     );
     expect(html).toContain('ITEM-0002 — Bolt');
     expect(html).toContain('data-state="checked"');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
   });
 });
 

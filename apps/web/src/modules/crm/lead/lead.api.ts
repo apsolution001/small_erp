@@ -7,7 +7,7 @@
  *   POST  /crm/leads                                                       create   → useCreate
  *   PATCH /crm/leads/:id                                                   edit     → useUpdate
  *   POST  /crm/leads/:id/convert   (body = customer input) → { lead, customer }    → useConvert
- *   GET   /crm/leads/export?<list filters>                                 CSV      → useExport
+ *   GET   /crm/leads/export?<list filters>                                 Excel    → useExport
  *
  * Leads have no active state, so this is not a `createMasterApi` master; the hooks follow the same
  * shape. One lead (GET /:id, create, update) comes with its other contact persons
@@ -140,11 +140,11 @@ export const leadApi = {
     });
   },
 
-  /** Downloads the CSV of the current filters (the list query without paging). */
+  /** Downloads the Excel file of the current filters (the list query without paging). */
   useExport() {
     return useMutation({
       mutationFn: async (query: ListQueryParams) => {
-        saveFile(await api.download(`${PATH}/export`, 'leads.csv', { query }));
+        saveFile(await api.download(`${PATH}/export`, 'leads.xlsx', { query }));
       },
     });
   },

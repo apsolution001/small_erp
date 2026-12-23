@@ -8,7 +8,7 @@
  *   GET   /crm/opportunities/:id                                      one           → useRecord
  *   POST  /crm/opportunities | PATCH /crm/opportunities/:id           save          → useCreate / useUpdate
  *   PATCH /crm/opportunities/:id/stage  { stage }                     move a card   → useMoveStage
- *   GET   /crm/opportunities/export?…                                 CSV           → useExport
+ *   GET   /crm/opportunities/export?…                                 Excel         → useExport
  *   GET   /settings/users/options?q&include                           owner dropdown → userOptions
  *   GET   /crm/leads/options?q&include                                lead dropdown  → leadOptions
  *   GET   /crm/opportunities/options?q&include                        opportunity dropdown (quotation) → options
@@ -175,11 +175,11 @@ export const opportunityApi = {
     });
   },
 
-  /** Downloads the CSV of the current filters (`opportunityListQuery(…, { paging: false })`). */
+  /** Downloads the Excel file of the current filters (`opportunityListQuery(…, { paging: false })`). */
   useExport() {
     return useMutation({
       mutationFn: async (query: ListQueryParams) => {
-        saveFile(await api.download(`${PATH}/export`, 'opportunities.csv', { query }));
+        saveFile(await api.download(`${PATH}/export`, 'opportunities.xlsx', { query }));
       },
     });
   },

@@ -27,7 +27,7 @@ export const itemApi = createMasterApi<Item, ItemInput>({
   key: ['masters', 'item'],
   recordSchema: itemSchema,
   listSchema: itemListResponseSchema,
-  exportFileName: 'items.csv',
+  exportFileName: 'items.xlsx',
 });
 
 /** Query key of the suggested next code (below the item key, so item invalidations reach it). */

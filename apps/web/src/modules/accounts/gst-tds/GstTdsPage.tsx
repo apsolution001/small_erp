@@ -1,4 +1,4 @@
-import type { GstTdsSection, GstTdsSummary } from '@erp/shared';
+import type { GstTdsSummary } from '@erp/shared';
 import { Download } from 'lucide-react';
 import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
@@ -180,21 +180,8 @@ export function GstTdsPage() {
     dateTo: urlFilters.values.dateTo ?? fallback.dateTo,
   };
   const report = gstTdsApi.useReport(period);
-  const exportCsv = gstTdsApi.useExport();
+  const exportExcel = gstTdsApi.useExport();
   const answer = report.data;
-
-  const exportButton = (section: GstTdsSection, label: string) => (
-    <Button
-      variant="outline"
-      disabled={exportCsv.isPending}
-      onClick={() => {
-        exportCsv.mutate({ ...period, section });
-      }}
-    >
-      <Download />
-      {label}
-    </Button>
-  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -203,15 +190,23 @@ export function GstTdsPage() {
         description="Output GST on sales invoices, input GST on purchase bills, and TDS on receipts and payments, month by month. For your records; nothing is filed."
         actions={
           <Can permission="accounts.gstTds.export">
-            {exportButton('outputGst', 'Output GST CSV')}
-            {exportButton('gst', 'Input GST CSV')}
-            {exportButton('customerTds', 'Customer TDS CSV')}
-            {exportButton('tds', 'TDS CSV')}
+            <Button
+              variant="outline"
+              disabled={exportExcel.isPending}
+              onClick={() => {
+                exportExcel.mutate(period);
+              }}
+            >
+              <Download />
+              {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
+            </Button>
           </Can>
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <div className="flex flex-wrap items-center gap-2">
         <DateRangeFilter urlFilters={urlFilters} />

@@ -139,7 +139,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
     delete: <S extends z.ZodType>(path: string, schema: S, opts?: RequestOptions) =>
       request('DELETE', path, schema, opts),
     /**
-     * `GET` of a file (CSV export): the body as a Blob and the file name from
+     * `GET` of a file (Excel export): the body as a Blob and the file name from
      * `Content-Disposition` (else `fallbackName`). Errors are the usual `ApiError`.
      */
     download: async (

@@ -22,7 +22,7 @@ describe('toWorkListQuery', () => {
     expect(leadListQuerySchema.safeParse(query).success).toBe(true);
   });
 
-  it('drops paging for the CSV export', () => {
+  it('drops paging for the Excel export', () => {
     const query = toWorkListQuery(defaultListState(), {}, { paging: false });
     expect(query).not.toHaveProperty('page');
     expect(query).not.toHaveProperty('pageSize');

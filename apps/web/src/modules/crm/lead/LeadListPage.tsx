@@ -91,7 +91,7 @@ export function LeadListPage() {
   const list = useListState(LEAD_LIST);
   const urlFilters = useUrlFilters(LEAD_URL_FILTERS);
   const query = leadApi.useList(toWorkListQuery(list.state, urlFilters.values));
-  const exportCsv = leadApi.useExport();
+  const exportExcel = leadApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -103,15 +103,15 @@ export function LeadListPage() {
             <Can permission="crm.lead.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(
+                  exportExcel.mutate(
                     toWorkListQuery(list.state, urlFilters.values, { paging: false }),
                   );
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="crm.lead.create">
@@ -126,7 +126,9 @@ export function LeadListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

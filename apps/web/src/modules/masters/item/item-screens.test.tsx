@@ -122,7 +122,7 @@ describe('Item list page', () => {
     expect(html).toContain('Inactive');
     expect(html).toContain('2 records');
     expect(html).toContain('New item');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
   });
 
   it('offers the item type filter next to the status filter', () => {
@@ -147,7 +147,7 @@ describe('Item list page', () => {
     const html = render('/masters/items', session(['masters.item.view']), routes, withList);
     expect(html).toContain('Hex bolt M10');
     expect(html).not.toContain('New item');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

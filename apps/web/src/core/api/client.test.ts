@@ -74,27 +74,32 @@ describe('api client', () => {
   });
 });
 
-const CSV = 'code,name\nKG,Kilogram\n';
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+/** The start of a real .xlsx (a ZIP: `PK\x03\x04`) plus bytes that are not valid UTF-8 text. */
+const XLSX_BYTES = new Uint8Array([
+  0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x08, 0xff, 0xfe, 0x80,
+]);
 
 describe('api client download', () => {
-  it('returns the file and its name, sending the query', async () => {
+  it('returns the binary file unchanged and its name, sending the query', async () => {
     const calls: string[] = [];
     const api = clientAnswering(
       () =>
-        new Response(CSV, {
+        new Response(XLSX_BYTES, {
           status: 200,
           headers: {
-            'content-type': 'text/csv',
-            'content-disposition': 'attachment; filename="units-2026-12-09.csv"',
+            'content-type': XLSX_TYPE,
+            'content-disposition': 'attachment; filename="units-2026-12-09.xlsx"',
           },
         }),
       calls,
     );
-    const file = await api.download('/masters/uoms/export', 'units.csv', {
+    const file = await api.download('/masters/uoms/export', 'units.xlsx', {
       query: { status: 'all', q: 'k' },
     });
-    expect(file.filename).toBe('units-2026-12-09.csv');
-    expect(await file.blob.text()).toBe(CSV);
+    expect(file.filename).toBe('units-2026-12-09.xlsx');
+    expect(file.blob.type).toBe(XLSX_TYPE);
+    expect(new Uint8Array(await file.blob.arrayBuffer())).toEqual(XLSX_BYTES);
     expect(calls).toEqual(['http://api.test/api/masters/uoms/export?status=all&q=k']);
   });
 
@@ -102,7 +107,7 @@ describe('api client download', () => {
     const api = clientAnswering(() =>
       jsonResponse(403, { error: { code: 'forbidden', message: 'No permission.' } }),
     );
-    await expect(api.download('/masters/uoms/export', 'units.csv')).rejects.toMatchObject({
+    await expect(api.download('/masters/uoms/export', 'units.xlsx')).rejects.toMatchObject({
       code: 'forbidden',
       status: 403,
     });
@@ -111,17 +116,17 @@ describe('api client download', () => {
 
 describe('filenameFromDisposition', () => {
   it.each([
-    [null, 'units.csv'],
-    ['attachment', 'units.csv'],
-    ['attachment; filename="a.csv"', 'a.csv'],
-    ['attachment; filename=b.csv', 'b.csv'],
-    ['attachment; filename*=UTF-8\'\'%E0%A4%85.csv; filename="x.csv"', 'अ.csv'],
-    ["attachment; filename*=UTF-8''%E0%A4", 'units.csv'],
+    [null, 'units.xlsx'],
+    ['attachment', 'units.xlsx'],
+    ['attachment; filename="a.xlsx"', 'a.xlsx'],
+    ['attachment; filename=b.xlsx', 'b.xlsx'],
+    ['attachment; filename*=UTF-8\'\'%E0%A4%85.xlsx; filename="x.xlsx"', 'अ.xlsx'],
+    ["attachment; filename*=UTF-8''%E0%A4", 'units.xlsx'],
     ['attachment; filename="../../etc/passwd"', 'passwd'],
     ['attachment; filename="..\\..\\boot.ini"', 'boot.ini'],
-    ['attachment; filename=".."', 'units.csv'],
-    ['attachment; filename=""', 'units.csv'],
+    ['attachment; filename=".."', 'units.xlsx'],
+    ['attachment; filename=""', 'units.xlsx'],
   ])('%j → %j', (header, expected) => {
-    expect(filenameFromDisposition(header, 'units.csv')).toBe(expected);
+    expect(filenameFromDisposition(header, 'units.xlsx')).toBe(expected);
   });
 });

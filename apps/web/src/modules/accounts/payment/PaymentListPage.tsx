@@ -81,7 +81,7 @@ export function PaymentListPage() {
     PAYMENT_URL_FILTERS,
   );
   const rows = paymentApi.useList(query);
-  const exportCsv = paymentApi.useExport();
+  const exportExcel = paymentApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -93,13 +93,13 @@ export function PaymentListPage() {
             <Can permission="accounts.payment.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(exportQuery);
+                  exportExcel.mutate(exportQuery);
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="accounts.payment.create">
@@ -114,7 +114,9 @@ export function PaymentListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

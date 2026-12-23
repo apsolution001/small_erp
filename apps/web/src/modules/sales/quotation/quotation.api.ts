@@ -37,7 +37,7 @@ export const quotationApi = createDocumentApi<Quotation, QuotationRow, Quotation
   key: ['sales', 'quotation'],
   recordSchema: quotationSchema,
   listSchema: quotationListResponseSchema,
-  exportFileName: 'quotations.csv',
+  exportFileName: 'quotations.xlsx',
 });
 
 /** Sortable columns and the status filter come from the shared list query schema. */

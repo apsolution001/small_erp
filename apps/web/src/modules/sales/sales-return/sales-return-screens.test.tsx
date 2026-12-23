@@ -157,7 +157,7 @@ describe('Sales return list page', () => {
     ]);
     expect(html).toContain('Sales returns');
     expect(html).not.toContain('New sales return');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

@@ -37,7 +37,7 @@ const COLUMNS = column.columns([
 export function SupplierListPage() {
   const list = useListState(SUPPLIER_LIST);
   const query = supplierApi.useList(toListQuery(list.state));
-  const exportCsv = supplierApi.useExport();
+  const exportExcel = supplierApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -49,13 +49,13 @@ export function SupplierListPage() {
             <Can permission="masters.supplier.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(toListQuery(list.state, { paging: false }));
+                  exportExcel.mutate(toListQuery(list.state, { paging: false }));
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <ImportExcelButton target="supplier" invalidate={supplierApi.keys.all} />
@@ -71,7 +71,9 @@ export function SupplierListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

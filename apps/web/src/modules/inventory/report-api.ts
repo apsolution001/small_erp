@@ -1,6 +1,6 @@
 /**
  * TanStack Query hooks of an inventory report (Stock Ledger, Stock on Hand, Low Stock): one paged,
- * filtered read and its CSV export, both under `['inventory', <report>]`. Every document that moves
+ * filtered read and its Excel export, both under `['inventory', <report>]`. Every document that moves
  * stock (GRN, purchase return, opening stock, adjustment) refreshes the `['inventory']` prefix after
  * post / cancel, so the reports never show stock from before the action.
  *
@@ -24,7 +24,7 @@ export interface ReportApiConfig<TAnswer> {
   readonly name: string;
   /** The shared answer schema (`stockOnHandResponseSchema`). */
   readonly schema: z.ZodType<TAnswer>;
-  /** File name of the CSV export when the server sends none. */
+  /** File name of the Excel export when the server sends none. */
   readonly exportFileName: string;
 }
 
@@ -62,7 +62,7 @@ export function createReportApi<TAnswer>(config: ReportApiConfig<TAnswer>) {
       });
     },
 
-    /** Downloads the CSV of the current filters (the report query without paging). */
+    /** Downloads the Excel file of the current filters (the report query without paging). */
     useExport() {
       return useMutation({
         mutationFn: async (query: ListQueryParams) => {

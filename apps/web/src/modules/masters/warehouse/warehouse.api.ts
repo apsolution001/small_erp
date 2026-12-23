@@ -19,7 +19,7 @@ export const warehouseApi = createMasterApi<Warehouse, WarehouseInput>({
   key: ['masters', 'warehouse'],
   recordSchema: warehouseSchema,
   listSchema: warehouseListResponseSchema,
-  exportFileName: 'warehouses.csv',
+  exportFileName: 'warehouses.xlsx',
 });
 
 /** Query key of the suggested next code (`GET /masters/warehouses/next-code`). */

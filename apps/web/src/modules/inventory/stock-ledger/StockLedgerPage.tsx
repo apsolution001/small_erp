@@ -141,7 +141,7 @@ export function StockLedgerPage() {
   );
   const { itemId, dateFrom } = urlFilters.values;
   const report = stockLedgerApi.useReport(itemId === undefined ? null : query);
-  const exportCsv = stockLedgerApi.useExport();
+  const exportExcel = stockLedgerApi.useExport();
   const answer = report.data;
   const uomCode = answer?.item.uomCode ?? '';
   const uomDecimals = answer?.item.uomDecimals ?? 3;
@@ -187,19 +187,21 @@ export function StockLedgerPage() {
           <Can permission="inventory.stockLedger.export">
             <Button
               variant="outline"
-              disabled={itemId === undefined || exportCsv.isPending}
+              disabled={itemId === undefined || exportExcel.isPending}
               onClick={() => {
-                exportCsv.mutate(exportQuery);
+                exportExcel.mutate(exportQuery);
               }}
             >
               <Download />
-              {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+              {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
             </Button>
           </Can>
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       {body}
     </div>

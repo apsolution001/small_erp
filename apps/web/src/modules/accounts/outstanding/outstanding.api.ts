@@ -17,7 +17,7 @@ export const outstandingApi = createAccountsReportApi({
   path: '/accounts/outstanding',
   name: 'outstanding',
   schema: outstandingResponseSchema,
-  exportFileName: 'outstanding.csv',
+  exportFileName: 'outstanding.xlsx',
 });
 
 type OutstandingSort = NonNullable<ReturnType<typeof outstandingQuerySchema.parse>['sort']>;

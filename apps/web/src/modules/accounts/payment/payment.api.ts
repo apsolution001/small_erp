@@ -41,7 +41,7 @@ export const paymentApi = createDocumentApi<Payment, PaymentRow, PaymentInput>({
   key: ['accounts', 'payment'],
   recordSchema: paymentSchema,
   listSchema: paymentListResponseSchema,
-  exportFileName: 'payments.csv',
+  exportFileName: 'payments.xlsx',
   related: [['purchase', 'bill'], ACCOUNTS_KEY],
 });
 

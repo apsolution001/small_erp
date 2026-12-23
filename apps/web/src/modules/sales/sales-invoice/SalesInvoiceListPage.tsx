@@ -83,7 +83,7 @@ export function SalesInvoiceListPage() {
     SALES_INVOICE_URL_FILTERS,
   );
   const rows = salesInvoiceApi.useList(query);
-  const exportCsv = salesInvoiceApi.useExport();
+  const exportExcel = salesInvoiceApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -95,13 +95,13 @@ export function SalesInvoiceListPage() {
             <Can permission="sales.invoice.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(exportQuery);
+                  exportExcel.mutate(exportQuery);
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="sales.invoice.create">
@@ -116,7 +116,9 @@ export function SalesInvoiceListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

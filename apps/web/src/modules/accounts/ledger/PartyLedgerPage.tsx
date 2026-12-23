@@ -149,7 +149,7 @@ export function PartyLedgerPage() {
   const { partyId, dateFrom } = urlFilters.values;
   const partyType = sideOf(urlFilters.values.partyType);
   const report = partyLedgerApi.useReport(partyId === undefined ? null : query);
-  const exportCsv = partyLedgerApi.useExport();
+  const exportExcel = partyLedgerApi.useExport();
   const answer = report.data;
   const nature: Nature = partyType === 'CUSTOMER' ? 'RECEIVABLE' : 'PAYABLE';
 
@@ -195,19 +195,21 @@ export function PartyLedgerPage() {
           <Can permission="accounts.ledger.export">
             <Button
               variant="outline"
-              disabled={partyId === undefined || exportCsv.isPending}
+              disabled={partyId === undefined || exportExcel.isPending}
               onClick={() => {
-                exportCsv.mutate(exportQuery);
+                exportExcel.mutate(exportQuery);
               }}
             >
               <Download />
-              {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+              {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
             </Button>
           </Can>
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       {body}
     </div>

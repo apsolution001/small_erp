@@ -1,6 +1,6 @@
 /**
  * TanStack Query hooks of an accounts report (Party Ledger, Outstanding, GST & TDS summary): one
- * filtered read and its CSV export, under `['accounts', <report>]`. Posting or cancelling a payment
+ * filtered read and its Excel export, under `['accounts', <report>]`. Posting or cancelling a payment
  * (and a purchase bill) refreshes the `['accounts']` prefix, so a report never shows money from
  * before the action.
  *
@@ -23,7 +23,7 @@ export interface AccountsReportConfig<TAnswer> {
   /** Second query-key part, e.g. `ledger`. */
   readonly name: string;
   readonly schema: z.ZodType<TAnswer>;
-  /** File name of the CSV export when the server sends none. */
+  /** File name of the Excel export when the server sends none. */
   readonly exportFileName: string;
 }
 
@@ -57,7 +57,7 @@ export function createAccountsReportApi<TAnswer>(config: AccountsReportConfig<TA
       });
     },
 
-    /** Downloads the CSV of the current filters. */
+    /** Downloads the Excel file of the current filters. */
     useExport() {
       return useMutation({
         mutationFn: async (query: ListQueryParams) => {

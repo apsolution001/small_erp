@@ -165,7 +165,7 @@ describe('Sales invoice list page', () => {
     expect(html).toContain('Posted');
     expect(html).toContain('1,127.50');
     expect(html).toContain('New sales invoice');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
     expect(html).toContain('All customers');
   });
 
@@ -185,7 +185,7 @@ describe('Sales invoice list page', () => {
     );
     expect(html).toContain('No sales invoices yet.');
     expect(html).not.toContain('New sales invoice');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

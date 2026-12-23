@@ -9,7 +9,7 @@
  *   DELETE <path>/:id            (DRAFT only)                        delete        → useDelete
  *   POST   <path>/:id/post       (number + stock)                    post          → usePost
  *   POST   <path>/:id/cancel     (reverses stock)                    cancel        → useCancel
- *   GET    <path>/export?<list filters>                              CSV           → useExport
+ *   GET    <path>/export?<list filters>                              Excel         → useExport
  *
  * Saving caches the saved document. Delete, post and cancel refresh the document and its lists,
  * plus `related` keys: data the action changes elsewhere (a GRN post changes the PO's received
@@ -41,7 +41,7 @@ export interface DocumentApiConfig<TRecord extends DocumentRecord, TRow extends 
   /** Shared answer schemas (`purchaseOrderSchema`, `purchaseOrderListResponseSchema`). */
   readonly recordSchema: z.ZodType<TRecord>;
   readonly listSchema: z.ZodType<DocumentListPage<TRow>>;
-  /** File name of the CSV export when the server sends none, e.g. `purchase-orders.csv`. */
+  /** File name of the Excel export when the server sends none, e.g. `purchase-orders.xlsx`. */
   readonly exportFileName: string;
   /** Other query-key prefixes to refresh after delete / post / cancel. */
   readonly related?: readonly (readonly unknown[])[];
@@ -152,7 +152,7 @@ export function createDocumentApi<
       return useAction('cancel', id);
     },
 
-    /** Downloads the CSV of the current filters (the list query without paging). */
+    /** Downloads the Excel file of the current filters (the list query without paging). */
     useExport() {
       return useMutation({
         mutationFn: async (query: ListQueryParams) => {

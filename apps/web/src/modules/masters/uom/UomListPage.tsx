@@ -29,7 +29,7 @@ const COLUMNS = column.columns([
 export function UomListPage() {
   const list = useListState(UOM_LIST);
   const query = uomApi.useList(toListQuery(list.state));
-  const exportCsv = uomApi.useExport();
+  const exportExcel = uomApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -41,13 +41,13 @@ export function UomListPage() {
             <Can permission="masters.uom.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(toListQuery(list.state, { paging: false }));
+                  exportExcel.mutate(toListQuery(list.state, { paging: false }));
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <ImportExcelButton target="uom" invalidate={uomApi.keys.all} />
@@ -63,7 +63,9 @@ export function UomListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

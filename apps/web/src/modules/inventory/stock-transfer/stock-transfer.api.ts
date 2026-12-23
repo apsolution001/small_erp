@@ -42,7 +42,7 @@ export const stockTransferApi = createDocumentApi<
   key: ['inventory', 'stockTransfer'],
   recordSchema: stockTransferSchema,
   listSchema: stockTransferListResponseSchema,
-  exportFileName: 'stock-transfers.csv',
+  exportFileName: 'stock-transfers.xlsx',
   related: [['inventory']],
 });
 

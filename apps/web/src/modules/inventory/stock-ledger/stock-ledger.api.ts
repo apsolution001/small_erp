@@ -17,7 +17,7 @@ export const stockLedgerApi = createReportApi({
   path: '/inventory/stock-ledger',
   name: 'stockLedger',
   schema: stockLedgerResponseSchema,
-  exportFileName: 'stock-ledger.csv',
+  exportFileName: 'stock-ledger.xlsx',
 });
 
 type StockLedgerSort = NonNullable<ReturnType<typeof stockLedgerQuerySchema.parse>['sort']>;

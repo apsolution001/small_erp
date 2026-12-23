@@ -111,7 +111,7 @@ describe('Quotation list page', () => {
     expect(html).toContain('Sent');
     expect(html).toContain('1,681.50');
     expect(html).toContain('New quotation');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
   });
 
   it('offers status, customer and date filters, not the active filter', () => {
@@ -148,7 +148,7 @@ describe('Quotation list page', () => {
     );
     expect(html).toContain('QUO-1226-0007');
     expect(html).not.toContain('New quotation');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

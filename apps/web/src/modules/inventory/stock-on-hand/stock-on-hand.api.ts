@@ -16,7 +16,7 @@ export const stockOnHandApi = createReportApi({
   path: '/inventory/stock-on-hand',
   name: 'stockOnHand',
   schema: stockOnHandResponseSchema,
-  exportFileName: 'stock-on-hand.csv',
+  exportFileName: 'stock-on-hand.xlsx',
 });
 
 type StockOnHandAnswer = z.infer<typeof stockOnHandResponseSchema>;

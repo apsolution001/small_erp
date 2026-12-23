@@ -8,7 +8,7 @@
  *   PATCH /settings/roles/:id                               edit       → useUpdate
  *   POST  /settings/roles/:id/deactivate | activate         status     → useSetActive
  *
- * Same shape as a master (`modules/masters/master-api.ts`) minus CSV export, which roles don't
+ * Same shape as a master (`modules/masters/master-api.ts`) minus Excel export, which roles don't
  * have. Saving or (de)activating refreshes the role lists and the role dropdown, and caches the
  * saved role so its View page shows it without another request.
  */

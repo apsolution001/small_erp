@@ -117,14 +117,14 @@ describe('Opportunity list page', () => {
     expect(html).not.toContain('aria-label="Status"');
     expect(html).toContain('href="/crm/opportunities/board"');
     expect(html).toContain('New opportunity');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
   });
 
   it('hides New and Export without their permissions', () => {
     const html = render('/crm/opportunities', session(['crm.opportunity.view']), routes, withList);
     expect(html).toContain('Steel rods for plant 2');
     expect(html).not.toContain('New opportunity');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

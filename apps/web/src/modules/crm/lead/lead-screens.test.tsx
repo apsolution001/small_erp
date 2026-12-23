@@ -147,14 +147,14 @@ describe('lead list page', () => {
     expect(html).not.toContain('>Active<');
     expect(html).toContain('2 records');
     expect(html).toContain('New lead');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
   });
 
   it('hides New and Export without their permissions', () => {
     const html = render('/crm/leads', session(['crm.lead.view']), routes, withList);
     expect(html).toContain('Amit Shah');
     expect(html).not.toContain('New lead');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

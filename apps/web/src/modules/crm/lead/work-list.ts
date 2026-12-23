@@ -61,7 +61,7 @@ export function writeUrlFilters(
 /**
  * The API query of a CRM list: the list state without the master active filter, plus the URL
  * filters and any fixed filter of the screen (e.g. `leadId` on a lead's page). Without paging for
- * the CSV export.
+ * the Excel export.
  */
 export function toWorkListQuery(
   state: ListState,

@@ -113,7 +113,7 @@ export function StockOnHandPage() {
     STOCK_ON_HAND_URL_FILTERS,
   );
   const rows = stockOnHandApi.useReport(query, withRowIds);
-  const exportCsv = stockOnHandApi.useExport();
+  const exportExcel = stockOnHandApi.useExport();
   const canOpenLedger = usePermission('inventory.stockLedger.view');
 
   return (
@@ -125,19 +125,21 @@ export function StockOnHandPage() {
           <Can permission="inventory.stockOnHand.export">
             <Button
               variant="outline"
-              disabled={exportCsv.isPending}
+              disabled={exportExcel.isPending}
               onClick={() => {
-                exportCsv.mutate(exportQuery);
+                exportExcel.mutate(exportQuery);
               }}
             >
               <Download />
-              {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+              {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
             </Button>
           </Can>
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

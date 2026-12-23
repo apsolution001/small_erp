@@ -32,7 +32,7 @@ const COLUMNS = column.columns([
 export function WarehouseListPage() {
   const list = useListState(WAREHOUSE_LIST);
   const query = warehouseApi.useList(toListQuery(list.state));
-  const exportCsv = warehouseApi.useExport();
+  const exportExcel = warehouseApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -44,13 +44,13 @@ export function WarehouseListPage() {
             <Can permission="masters.warehouse.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(toListQuery(list.state, { paging: false }));
+                  exportExcel.mutate(toListQuery(list.state, { paging: false }));
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <ImportExcelButton target="warehouse" invalidate={warehouseApi.keys.all} />
@@ -66,7 +66,9 @@ export function WarehouseListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

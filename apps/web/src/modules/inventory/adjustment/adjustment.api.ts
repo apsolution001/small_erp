@@ -43,7 +43,7 @@ export const stockAdjustmentApi = createDocumentApi<
   key: ['inventory', 'adjustment'],
   recordSchema: stockAdjustmentSchema,
   listSchema: stockAdjustmentListResponseSchema,
-  exportFileName: 'stock-adjustments.csv',
+  exportFileName: 'stock-adjustments.xlsx',
   related: [['inventory']],
 });
 

@@ -58,7 +58,7 @@ export function OpeningStockListPage() {
     OPENING_STOCK_URL_FILTERS,
   );
   const rows = openingStockApi.useList(query);
-  const exportCsv = openingStockApi.useExport();
+  const exportExcel = openingStockApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -70,13 +70,13 @@ export function OpeningStockListPage() {
             <Can permission="inventory.openingStock.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(exportQuery);
+                  exportExcel.mutate(exportQuery);
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             {/* The import creates and posts documents, so it needs both rights too. */}
@@ -97,7 +97,9 @@ export function OpeningStockListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

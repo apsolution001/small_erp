@@ -10,7 +10,7 @@
  *   POST  /settings/users/:id/deactivate | activate         status          → useSetActive
  *   GET   /settings/roles/options?q&include                 role dropdown   → roleOptions
  *
- * Users have no CSV export and no options endpoint, so this is not a `createMasterApi` master; the
+ * Users have no Excel export and no options endpoint, so this is not a `createMasterApi` master; the
  * hooks follow the same shape. Every action answers with the saved user, which goes straight into
  * the cache (the View page shows it without another request); user lists and the roles screens
  * (role user counts) are refreshed.

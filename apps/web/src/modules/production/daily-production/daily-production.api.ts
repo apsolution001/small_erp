@@ -39,7 +39,7 @@ export const dailyProductionApi = createDocumentApi<
   key: ['production', 'dailyProduction'],
   recordSchema: dailyProductionSchema,
   listSchema: dailyProductionListResponseSchema,
-  exportFileName: 'daily-production.csv',
+  exportFileName: 'daily-production.xlsx',
   related: [['inventory']],
 });
 

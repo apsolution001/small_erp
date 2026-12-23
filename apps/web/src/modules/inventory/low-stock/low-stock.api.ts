@@ -15,7 +15,7 @@ export const lowStockApi = createReportApi({
   path: '/inventory/low-stock',
   name: 'lowStock',
   schema: lowStockResponseSchema,
-  exportFileName: 'low-stock.csv',
+  exportFileName: 'low-stock.xlsx',
 });
 
 /** Query key of the menu badge count, below the report's key (refreshed with the stock). */

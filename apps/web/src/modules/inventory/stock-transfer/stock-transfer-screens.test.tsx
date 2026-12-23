@@ -113,7 +113,7 @@ describe('Stock transfer list page', () => {
     expect(html).toContain('Back yard');
     expect(html).toContain('Draft');
     expect(html).toContain('New stock transfer');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
     expect(html).toContain('From: all warehouses');
     expect(html).toContain('To: all warehouses');
     expect(html).toContain('aria-label="Status"');
@@ -126,7 +126,7 @@ describe('Stock transfer list page', () => {
       routes,
     );
     expect(html).not.toContain('New stock transfer');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

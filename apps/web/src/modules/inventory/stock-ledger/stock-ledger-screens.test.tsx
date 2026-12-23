@@ -105,7 +105,7 @@ describe('Stock ledger page', () => {
     // Sales invoice: no screen yet, so no link.
     expect(html).toContain('Sales Invoice INV-1226-0001');
     // Export needs its own permission.
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 
   it('reads the warehouse and dates from the URL and names the balance date', () => {
@@ -124,7 +124,7 @@ describe('Stock ledger page', () => {
     expect(html).toContain('Balance before 01 Dec 2026');
     expect(html).toContain('10.000 KG');
     expect(html).toContain(`href="/inventory/opening-stock/${OPS_ID}"`);
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
   });
 });
 

@@ -59,7 +59,7 @@ export function ContactListPage() {
   const [params, setParams] = useSearchParams();
   const owner = readOwnerParams(params);
   const query = contactApi.useList(withOwnerQuery(toListQuery(list.state), owner));
-  const exportCsv = contactApi.useExport();
+  const exportExcel = contactApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -71,15 +71,15 @@ export function ContactListPage() {
             <Can permission="crm.contact.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(
+                  exportExcel.mutate(
                     withOwnerQuery(toListQuery(list.state, { paging: false }), owner),
                   );
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="crm.contact.create">
@@ -100,7 +100,9 @@ export function ContactListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

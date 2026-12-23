@@ -45,7 +45,7 @@ const documentApi = createDocumentApi<SalesOrder, SalesOrderRow, SalesOrderInput
   key: ['sales', 'order'],
   recordSchema: salesOrderSchema,
   listSchema: salesOrderListResponseSchema,
-  exportFileName: 'sales-orders.csv',
+  exportFileName: 'sales-orders.xlsx',
 });
 
 /**

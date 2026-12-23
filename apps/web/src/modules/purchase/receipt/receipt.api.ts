@@ -37,7 +37,7 @@ export const goodsReceiptApi = createDocumentApi<GoodsReceipt, GoodsReceiptRow, 
   key: ['purchase', 'receipt'],
   recordSchema: goodsReceiptSchema,
   listSchema: goodsReceiptListResponseSchema,
-  exportFileName: 'goods-receipts.csv',
+  exportFileName: 'goods-receipts.xlsx',
   related: [['purchase', 'order'], ['inventory']],
 });
 

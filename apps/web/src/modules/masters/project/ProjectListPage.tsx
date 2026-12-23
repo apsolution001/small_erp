@@ -60,7 +60,7 @@ export function ProjectListPage() {
   const list = useListState(PROJECT_LIST);
   const urlFilters = useProjectUrlFilters();
   const query = projectApi.useList(projectListQuery(list.state, urlFilters.values));
-  const exportCsv = projectApi.useExport();
+  const exportExcel = projectApi.useExport();
   // Search, status and the fixed filters are handled by the DataTable; the URL filters here.
   const byUrlFilter = Object.keys(urlFilters.values).length > 0;
 
@@ -74,15 +74,15 @@ export function ProjectListPage() {
             <Can permission="projects.project.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(
+                  exportExcel.mutate(
                     projectListQuery(list.state, urlFilters.values, { paging: false }),
                   );
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="projects.project.create">
@@ -97,7 +97,9 @@ export function ProjectListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

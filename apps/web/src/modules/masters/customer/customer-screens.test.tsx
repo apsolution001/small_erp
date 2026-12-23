@@ -143,14 +143,14 @@ describe('customer list page', () => {
     expect(html).toContain('Inactive');
     expect(html).toContain('2 records');
     expect(html).toContain('New customer');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
   });
 
   it('hides New and Export without their permissions', () => {
     const html = render('/masters/customers', session(['masters.customer.view']), routes, withList);
     expect(html).toContain('Shree Traders');
     expect(html).not.toContain('New customer');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

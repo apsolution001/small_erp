@@ -40,7 +40,7 @@ const masterApi = createMasterApi<Supplier, SupplierRequest, SupplierDetail>({
   detailSchema: supplierDetailSchema,
   relatedKeys: [CONTACT_PERSONS_QUERY_KEY],
   listSchema: supplierListResponseSchema,
-  exportFileName: 'suppliers.csv',
+  exportFileName: 'suppliers.xlsx',
 });
 
 const nextCodeKey = [...masterApi.keys.all, 'next-code'] as const;

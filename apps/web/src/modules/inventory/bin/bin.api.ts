@@ -28,7 +28,7 @@ export const binApi = createMasterApi<Bin, BinInput>({
   key: ['inventory', 'bin'],
   recordSchema: binSchema,
   listSchema: binListResponseSchema,
-  exportFileName: 'bins.csv',
+  exportFileName: 'bins.xlsx',
 });
 
 /** Combobox source of ONE warehouse's active bins (saved value added with `include`). */

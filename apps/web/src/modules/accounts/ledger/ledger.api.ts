@@ -18,7 +18,7 @@ export const partyLedgerApi = createAccountsReportApi({
   path: '/accounts/ledger',
   name: 'ledger',
   schema: partyLedgerResponseSchema,
-  exportFileName: 'party-ledger.csv',
+  exportFileName: 'party-ledger.xlsx',
 });
 
 type LedgerSort = NonNullable<ReturnType<typeof partyLedgerQuerySchema.parse>['sort']>;

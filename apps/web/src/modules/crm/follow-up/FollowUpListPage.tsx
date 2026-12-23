@@ -94,7 +94,7 @@ export function FollowUpListPage() {
   const list = useListState(FOLLOW_UP_LIST);
   const urlFilters = useUrlFilters(FOLLOW_UP_URL_FILTERS);
   const query = followUpApi.useList(toWorkListQuery(list.state, urlFilters.values));
-  const exportCsv = followUpApi.useExport();
+  const exportExcel = followUpApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -106,15 +106,15 @@ export function FollowUpListPage() {
             <Can permission="crm.followUp.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(
+                  exportExcel.mutate(
                     toWorkListQuery(list.state, urlFilters.values, { paging: false }),
                   );
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="crm.followUp.create">
@@ -129,7 +129,9 @@ export function FollowUpListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={FOLLOW_UP_COLUMNS}

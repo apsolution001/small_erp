@@ -41,7 +41,7 @@ const documentApi = createDocumentApi<PurchaseReturn, PurchaseReturnRow, Purchas
   key: ['purchase', 'return'],
   recordSchema: purchaseReturnSchema,
   listSchema: purchaseReturnListResponseSchema,
-  exportFileName: 'purchase-returns.csv',
+  exportFileName: 'purchase-returns.xlsx',
   related: [['purchase', 'receipt'], ['inventory']],
 });
 

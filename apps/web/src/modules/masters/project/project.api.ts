@@ -9,7 +9,7 @@
  *   GET   /projects/:id                               one       → useRecord
  *   POST  /projects | PATCH /projects/:id             save      → useCreate / useUpdate
  *   POST  /projects/:id/deactivate | activate         status    → useSetActive
- *   GET   /projects/export?…                          CSV       → useExport
+ *   GET   /projects/export?…                          Excel     → useExport
  *   GET   /settings/users/options?q&include           owner / assignee dropdown → userOptions
  *
  * The tasks of a project are in `project-task.api.ts`.
@@ -42,7 +42,7 @@ export const projectApi = createMasterApi<Project, ProjectInput>({
   key: ['projects', 'project'],
   recordSchema: projectSchema,
   listSchema: projectListResponseSchema,
-  exportFileName: 'projects.csv',
+  exportFileName: 'projects.xlsx',
 });
 
 /**

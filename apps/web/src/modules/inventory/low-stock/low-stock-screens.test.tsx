@@ -42,7 +42,7 @@ describe('Low stock page', () => {
     expect(html).toContain('12.500 KG');
     expect(html).toContain('50.000 KG');
     expect(html).toContain('37.500 KG');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
     expect(html).not.toContain('aria-label="Status"');
   });
 

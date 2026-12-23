@@ -184,7 +184,7 @@ describe('Delivery challan list page', () => {
       routes,
     );
     expect(html).not.toContain('New delivery challan');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

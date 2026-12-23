@@ -42,7 +42,7 @@ const documentApi = createDocumentApi<PurchaseOrder, PurchaseOrderRow, PurchaseO
   key: ['purchase', 'order'],
   recordSchema: purchaseOrderSchema,
   listSchema: purchaseOrderListResponseSchema,
-  exportFileName: 'purchase-orders.csv',
+  exportFileName: 'purchase-orders.xlsx',
 });
 
 /**

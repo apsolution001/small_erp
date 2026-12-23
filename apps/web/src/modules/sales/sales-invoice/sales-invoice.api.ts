@@ -38,7 +38,7 @@ export const salesInvoiceApi = createDocumentApi<SalesInvoice, SalesInvoiceRow, 
   key: ['sales', 'invoice'],
   recordSchema: salesInvoiceSchema,
   listSchema: salesInvoiceListResponseSchema,
-  exportFileName: 'sales-invoices.csv',
+  exportFileName: 'sales-invoices.xlsx',
 });
 
 /** Sortable columns and the status filter come from the shared list query schema. */

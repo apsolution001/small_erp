@@ -65,7 +65,7 @@ export function SalesReturnListPage() {
     SALES_RETURN_URL_FILTERS,
   );
   const rows = salesReturnApi.useList(query);
-  const exportCsv = salesReturnApi.useExport();
+  const exportExcel = salesReturnApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -77,13 +77,13 @@ export function SalesReturnListPage() {
             <Can permission="sales.return.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(exportQuery);
+                  exportExcel.mutate(exportQuery);
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="sales.return.create">
@@ -98,7 +98,9 @@ export function SalesReturnListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

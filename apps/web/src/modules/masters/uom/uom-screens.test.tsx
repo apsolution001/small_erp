@@ -163,14 +163,14 @@ describe('UOM list page', () => {
     expect(html).toContain('2 records');
     expect(html).toContain('Page 1 of 1');
     expect(html).toContain('New unit');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
   });
 
   it('hides New and Export without their permissions', () => {
     const html = render('/masters/uoms', session(['masters.uom.view']), routes, withList);
     expect(html).toContain('Kilogram');
     expect(html).not.toContain('New unit');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 
   it('shows loading rows before the first answer', () => {

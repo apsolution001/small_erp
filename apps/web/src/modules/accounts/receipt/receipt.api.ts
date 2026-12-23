@@ -41,7 +41,7 @@ export const receiptApi = createDocumentApi<Receipt, ReceiptRow, ReceiptInput>({
   key: ['accounts', 'receipt'],
   recordSchema: receiptSchema,
   listSchema: receiptListResponseSchema,
-  exportFileName: 'receipts.csv',
+  exportFileName: 'receipts.xlsx',
   related: [['sales', 'invoice'], ACCOUNTS_KEY],
 });
 

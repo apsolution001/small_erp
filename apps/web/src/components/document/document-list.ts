@@ -85,7 +85,7 @@ export function documentListConfig<S extends string>(schema: {
 /**
  * The API query of a document list: the list state without the master active filter, the
  * document status (from the list filters), the URL filters and any fixed filter of the screen.
- * Without paging for the CSV export.
+ * Without paging for the Excel export.
  */
 export function toDocumentListQuery(
   state: ListState,

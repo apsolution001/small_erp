@@ -3,7 +3,7 @@
  * `gstTdsQuerySchema` / `gstTdsSummarySchema`). Calculation only — no filing.
  *
  *   GET /accounts/gst-tds?dateFrom&dateTo                   → useReport
- *   GET /accounts/gst-tds/export?dateFrom&dateTo&section    → useExport (section gst | outputGst | tds | customerTds)
+ *   GET /accounts/gst-tds/export?dateFrom&dateTo            → useExport (one .xlsx, a worksheet per section)
  */
 import { gstTdsSummarySchema } from '@erp/shared';
 import { isIsoDate } from '@/components/document/document-list';
@@ -13,7 +13,7 @@ export const gstTdsApi = createAccountsReportApi({
   path: '/accounts/gst-tds',
   name: 'gstTds',
   schema: gstTdsSummarySchema,
-  exportFileName: 'gst-tds-summary.csv',
+  exportFileName: 'gst-tds-summary.xlsx',
 });
 
 /** Filters kept in the URL: the period. */

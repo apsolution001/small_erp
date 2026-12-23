@@ -104,7 +104,7 @@ export function StockAdjustmentListPage() {
     STOCK_ADJUSTMENT_URL_FILTERS,
   );
   const rows = stockAdjustmentApi.useList(query);
-  const exportCsv = stockAdjustmentApi.useExport();
+  const exportExcel = stockAdjustmentApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -116,13 +116,13 @@ export function StockAdjustmentListPage() {
             <Can permission="inventory.adjustment.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(exportQuery);
+                  exportExcel.mutate(exportQuery);
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="inventory.adjustment.create">
@@ -137,7 +137,9 @@ export function StockAdjustmentListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

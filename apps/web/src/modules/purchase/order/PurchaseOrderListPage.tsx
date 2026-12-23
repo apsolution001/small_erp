@@ -62,7 +62,7 @@ export function PurchaseOrderListPage() {
     PURCHASE_ORDER_URL_FILTERS,
   );
   const rows = purchaseOrderApi.useList(query);
-  const exportCsv = purchaseOrderApi.useExport();
+  const exportExcel = purchaseOrderApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -74,13 +74,13 @@ export function PurchaseOrderListPage() {
             <Can permission="purchase.order.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(exportQuery);
+                  exportExcel.mutate(exportQuery);
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="purchase.order.create">
@@ -95,7 +95,9 @@ export function PurchaseOrderListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

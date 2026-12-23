@@ -14,7 +14,7 @@ export const paymentTermApi = createMasterApi<PaymentTerm, PaymentTermInput>({
   key: ['masters', 'paymentTerm'],
   recordSchema: paymentTermSchema,
   listSchema: paymentTermListResponseSchema,
-  exportFileName: 'payment-terms.csv',
+  exportFileName: 'payment-terms.xlsx',
 });
 
 type PaymentTermSort = NonNullable<ReturnType<typeof paymentTermListQuerySchema.parse>['sort']>;

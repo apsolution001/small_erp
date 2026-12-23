@@ -44,7 +44,7 @@ const masterApi = createMasterApi<Customer, CustomerRequest, CustomerDetail>({
   detailSchema: customerDetailSchema,
   relatedKeys: [CONTACT_PERSONS_QUERY_KEY],
   listSchema: customerListResponseSchema,
-  exportFileName: 'customers.csv',
+  exportFileName: 'customers.xlsx',
 });
 
 const nextCodeKey = [...masterApi.keys.all, 'next-code'] as const;

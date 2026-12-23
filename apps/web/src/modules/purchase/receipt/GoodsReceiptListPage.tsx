@@ -65,7 +65,7 @@ export function GoodsReceiptListPage() {
     GOODS_RECEIPT_URL_FILTERS,
   );
   const rows = goodsReceiptApi.useList(query);
-  const exportCsv = goodsReceiptApi.useExport();
+  const exportExcel = goodsReceiptApi.useExport();
   const forOrder = urlFilters.values.purchaseOrderId !== undefined;
 
   return (
@@ -78,13 +78,13 @@ export function GoodsReceiptListPage() {
             <Can permission="purchase.receipt.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(exportQuery);
+                  exportExcel.mutate(exportQuery);
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="purchase.receipt.create">
@@ -99,7 +99,9 @@ export function GoodsReceiptListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

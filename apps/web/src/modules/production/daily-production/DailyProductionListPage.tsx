@@ -113,7 +113,7 @@ export function DailyProductionListPage() {
     DAILY_PRODUCTION_URL_FILTERS,
   );
   const rows = dailyProductionApi.useList(query);
-  const exportCsv = dailyProductionApi.useExport();
+  const exportExcel = dailyProductionApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -125,13 +125,13 @@ export function DailyProductionListPage() {
             <Can permission="production.dailyProduction.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate(exportQuery);
+                  exportExcel.mutate(exportQuery);
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="production.dailyProduction.create">
@@ -146,7 +146,9 @@ export function DailyProductionListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

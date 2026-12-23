@@ -101,7 +101,7 @@ describe('warehouse list page', () => {
     expect(html).toContain('Inactive');
     expect(html).toContain('2 records');
     expect(html).toContain('New warehouse');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
   });
 
   it('hides New and Export without their permissions', () => {
@@ -113,7 +113,7 @@ describe('warehouse list page', () => {
     );
     expect(html).toContain('Main store');
     expect(html).not.toContain('New warehouse');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

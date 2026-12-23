@@ -7,7 +7,7 @@
  *   GET   /crm/follow-ups/:id                                one     → useRecord
  *   POST  /crm/follow-ups                                    create  → useCreate
  *   PATCH /crm/follow-ups/:id                                edit    → useUpdate (full input)
- *   GET   /crm/follow-ups/export?<list filters>              CSV     → useExport
+ *   GET   /crm/follow-ups/export?<list filters>              Excel   → useExport
  *
  * Activities have no active state, so this is not a `createMasterApi` master; the hooks follow the
  * same shape. Every save answers with the saved activity, which goes straight into the cache.
@@ -95,11 +95,11 @@ export const followUpApi = {
     });
   },
 
-  /** Downloads the CSV of the current filters (the list query without paging). */
+  /** Downloads the Excel file of the current filters (the list query without paging). */
   useExport() {
     return useMutation({
       mutationFn: async (query: ListQueryParams) => {
-        saveFile(await api.download(`${PATH}/export`, 'activities.csv', { query }));
+        saveFile(await api.download(`${PATH}/export`, 'activities.xlsx', { query }));
       },
     });
   },

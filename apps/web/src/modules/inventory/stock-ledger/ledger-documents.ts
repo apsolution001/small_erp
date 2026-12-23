@@ -40,7 +40,7 @@ function isDocumentType(value: string): value is DocumentType {
   return Object.hasOwn(DOCUMENT_TYPES, value);
 }
 
-/** "Goods Receipt" for `goodsReceipt`; an unknown key is shown as it came (like the CSV export). */
+/** "Goods Receipt" for `goodsReceipt`; an unknown key is shown as it came (like the Excel export). */
 export function documentTypeLabel(documentType: string): string {
   return isDocumentType(documentType) ? DOCUMENT_TYPES[documentType].label : documentType;
 }

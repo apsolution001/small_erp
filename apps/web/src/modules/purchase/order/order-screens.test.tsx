@@ -114,7 +114,7 @@ describe('Purchase order list page', () => {
     expect(html).toContain('Partly received');
     expect(html).toContain('1,062.00');
     expect(html).toContain('New purchase order');
-    expect(html).toContain('Export CSV');
+    expect(html).toContain('Export Excel');
   });
 
   it('offers status, supplier and date filters, not the active filter', () => {
@@ -151,7 +151,7 @@ describe('Purchase order list page', () => {
     );
     expect(html).toContain('POR-1226-0007');
     expect(html).not.toContain('New purchase order');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 });
 

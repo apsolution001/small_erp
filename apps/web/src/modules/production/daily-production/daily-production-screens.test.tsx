@@ -171,7 +171,7 @@ describe('Daily production list page', () => {
     expect(html).toContain(`href="${dailyProductionPaths.copy(POSTED.id)}"`);
     expect(html).toContain('New production entry');
     expect(html).toContain('All items');
-    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Export Excel');
   });
 
   it('hides Copy to New and New without the create permission', () => {

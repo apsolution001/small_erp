@@ -37,7 +37,7 @@ export function BinListPage() {
     [list.state, warehouseId],
   );
   const rows = binApi.useList(query);
-  const exportCsv = binApi.useExport();
+  const exportExcel = binApi.useExport();
 
   return (
     <div className="flex flex-col gap-4">
@@ -49,16 +49,16 @@ export function BinListPage() {
             <Can permission="inventory.bin.export">
               <Button
                 variant="outline"
-                disabled={exportCsv.isPending}
+                disabled={exportExcel.isPending}
                 onClick={() => {
-                  exportCsv.mutate({
+                  exportExcel.mutate({
                     ...toListQuery(list.state, { paging: false }),
                     ...(warehouseId === undefined ? {} : { warehouseId }),
                   });
                 }}
               >
                 <Download />
-                {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+                {exportExcel.isPending ? 'Exporting…' : 'Export Excel'}
               </Button>
             </Can>
             <Can permission="inventory.bin.create">
@@ -73,7 +73,9 @@ export function BinListPage() {
         }
       />
       <FormAlert
-        message={exportCsv.isError ? serverFormErrors(exportCsv.error, { fields: [] }).form : null}
+        message={
+          exportExcel.isError ? serverFormErrors(exportExcel.error, { fields: [] }).form : null
+        }
       />
       <DataTable
         columns={COLUMNS}

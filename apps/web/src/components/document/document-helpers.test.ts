@@ -265,7 +265,7 @@ describe('document list query', () => {
     });
   });
 
-  it('leaves paging out for the CSV export', () => {
+  it('leaves paging out for the Excel export', () => {
     const query = toDocumentListQuery(defaultListState(), {}, { paging: false });
     expect(query).not.toHaveProperty('page');
     expect(query).not.toHaveProperty('pageSize');
