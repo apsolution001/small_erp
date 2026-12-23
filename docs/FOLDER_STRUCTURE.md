@@ -45,7 +45,7 @@ small_erp/
 │  │  │  │  ├─ audit/              audit.ts: writeAudit (same transaction), changedFields, secret stripping
 │  │  │  │  ├─ list/               list-page.ts (search / status / sort / paging / all rows), options.ts (dropdowns)
 │  │  │  │  ├─ masters/            next-code.ts (CUST-0001 …), active-reference.ts (inactive / other-company refs)
-│  │  │  │  ├─ export/             csv.ts (CSV export, formula-injection safe)
+│  │  │  │  ├─ export/             xlsx.ts (Excel export: every list / report download, never CSV), test-support.ts (reads an .xlsx back in tests)
 │  │  │  │  ├─ pdf/                document printing (headless Chromium via Playwright)
 │  │  │  │  │  ├─ pdf-renderer.ts        HTML → PDF: one shared browser, a context per print, JS + network off, slots + timeout
 │  │  │  │  │  ├─ pdf.plugin.ts          `app.pdf` (injectable like db / redis) + sendPdf()

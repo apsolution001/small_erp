@@ -40,7 +40,7 @@
 | Login | **Our own auth** in our API (Better Auth) | Users stay in our PostgreSQL. No outside login service |
 | Roles and permissions | Built in, stored in PostgreSQL, checked in the API on every request | Default part of the product |
 | PDF (invoice, PO, challan) | Headless Chromium (Playwright) with HTML/CSS templates | Templates with the organization's logo |
-| Excel import / export | exceljs | Upload masters and opening stock (Basic ERP feature) |
+| Excel import / export | exceljs | Upload masters and opening stock (Basic ERP feature). **Every export is Excel (.xlsx), never CSV** (owner, 2026-12-23) |
 | File storage (logos, PDFs, uploads) | **Our own server disk** | No Cloudflare R2, no AWS S3 |
 | File upload | **@fastify/multipart** (official Fastify plugin, exact version) | Company logo now; Excel import and attachments later. Size and type limits set per route |
 | Tests | Vitest (unit + integration) + Playwright (e2e) | Same tools for frontend and API |
@@ -83,7 +83,7 @@ Versions: the latest stable version at build time, pinned in `package.json`.
 | Projects | Projects (basic) | React, Fastify API, PostgreSQL |
 | Notifications | Email only | BullMQ jobs. **SMTP through nodemailer**, one platform-level SMTP account set in the Cipherverse panel (Google, ZeptoMail or any provider). No WhatsApp / SMS (owner, 2026-12-14) |
 | Document printing | PDF templates with logo | Playwright, server disk |
-| Import / Export | Excel upload | exceljs, BullMQ |
+| Import / Export | Excel upload and Excel (.xlsx) download, no CSV | exceljs, BullMQ |
 
 ## Fixed product rules that shape the code
 
@@ -156,3 +156,4 @@ Versions: the latest stable version at build time, pinned in `package.json`.
 | 2026-12-14 | **Deploy files** (owner: "only make the Docker files"; images on GHCR, owner deploys on own VPS). **GitHub Actions** (gate + image build) and **GHCR** (image registry, images only: no data leaves the VPS) added. Images: API on `node:24-bookworm-slim` + Playwright's Chromium headless shell + Noto fonts; web on `nginx:alpine` (SPA, gzip, proxies `/api`). Both non-root. `docker-compose.prod.yml` runs web, api, a one-shot `migrate`, PostgreSQL 17 and Redis 7. |
 | 2026-12-15 | **react-grid-layout** (^2.4.0) and **Recharts** (3.8.0, the version shadcn's Chart component installs, via `shadcn add chart`) added for the dashboard (REMAINING-WORK item 7), **approved by the owner 2026-12-15**. Predefined widgets (cards, charts, lists) that each user arranges by drag and drop and resize; layout saved per user on the server. Both load only with the dashboard (lazy chunk). |
 | 2026-12-16 | **nodemailer** (10.6.7, exact; ships its own types, so no `@types/nodemailer`), **owner approved, replaces the zeptomail SDK, one SMTP path for Google / ZeptoMail / any provider**. The SMTP settings (host, port, STARTTLS / SSL / none, username, password, from address and name) are ONE platform row (`platform_email_settings`) saved in the Cipherverse panel, not env vars; the password is encrypted with AES-256-GCM (`node:crypto`, key `SETTINGS_ENCRYPTION_KEY`, required at boot) and never returned by the API. The transporter is rebuilt when the settings change (no restart). Removed: the `zeptomail` package (and its `axios`), `ZEPTOMAIL_TOKEN`, `ZEPTOMAIL_URL`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`. Code: `apps/api/src/core/email/`, `apps/api/src/core/crypto/`, `apps/api/src/modules/platform/email-settings/`. |
+| 2026-12-23 | **Exports are Excel only** (owner: "export as Excel, not CSV"). Every list and report export sends a real `.xlsx` built with **exceljs** (already approved, no new library) through `apps/api/src/core/export/xlsx.ts`: bold frozen header, amount / quantity columns as real numbers, codes and phone numbers kept as text, values never written as formulas. GST & TDS is one file with one sheet per section. `core/export/csv.ts` is removed; do not add CSV exports. |

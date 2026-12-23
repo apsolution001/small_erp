@@ -159,7 +159,7 @@ const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
  * Runs after `checkAccess`, so a user without the permission still gets (and audits) `forbidden`.
  *
  * Not refused, by design:
- * - reads: lists, details, reports, CSV exports and prints are all GET routes;
+ * - reads: lists, details, reports, Excel exports and prints are all GET routes;
  * - `'public'` routes (login, logout, sign-up, health);
  * - `'session'` routes: the user's own session and change password (a forced password change must
  *   stay possible, or a user with a temporary password could never get in to view);
