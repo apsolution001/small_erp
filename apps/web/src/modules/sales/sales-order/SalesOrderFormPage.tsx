@@ -30,6 +30,7 @@ import { customerApi } from '@/modules/masters/customer/customer.api';
 import { paymentTermApi } from '@/modules/masters/payment-term/payment-term.api';
 import { salesFormTexts, type SalesFormWords } from '../sales-form-texts';
 import { useSalesPosting } from '../use-sales-posting';
+import { useStaysEditable } from '../use-stays-editable';
 import {
   quotationForOrderQuery,
   sentQuotationOptions,
@@ -106,8 +107,13 @@ export function SalesOrderEditPage() {
   if (id === null || query.data === undefined) {
     return <PageQueryState query={id === null ? null : query} {...BACK} />;
   }
-  const order = query.data;
-  if (!order.editable) {
+  // Keyed by id: the form starts from this order and is not reset by refetches.
+  return <EditSalesOrder key={query.data.id} order={query.data} />;
+}
+
+function EditSalesOrder({ order }: { order: SalesOrder }) {
+  const showForm = useStaysEditable(order.editable);
+  if (!showForm) {
     return (
       <DocumentNotEditable
         viewTo={salesOrderPaths.view(order.id)}
@@ -117,8 +123,6 @@ export function SalesOrderEditPage() {
   }
   return (
     <SalesOrderForm
-      // Keyed by id: the form starts from this order and is not reset by refetches.
-      key={order.id}
       order={order}
       defaults={toSalesOrderFormValues(order)}
       knownQuotation={savedQuotationOf(order)}

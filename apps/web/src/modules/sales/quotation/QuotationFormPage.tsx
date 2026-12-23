@@ -34,6 +34,7 @@ import { customerApi } from '@/modules/masters/customer/customer.api';
 import { paymentTermApi } from '@/modules/masters/payment-term/payment-term.api';
 import { salesFormTexts, type SalesFormWords } from '../sales-form-texts';
 import { useSalesPosting } from '../use-sales-posting';
+import { useStaysEditable } from '../use-stays-editable';
 import {
   QUOTATION_LEAD_PARAM,
   quotationApi,
@@ -146,22 +147,21 @@ export function QuotationEditPage() {
   if (id === null || query.data === undefined) {
     return <PageQueryState query={id === null ? null : query} {...BACK} />;
   }
-  if (!query.data.editable) {
+  // Keyed by id: the form starts from this quotation and is not reset by refetches.
+  return <EditQuotation key={query.data.id} quotation={query.data} />;
+}
+
+function EditQuotation({ quotation }: { quotation: Quotation }) {
+  const showForm = useStaysEditable(quotation.editable);
+  if (!showForm) {
     return (
       <DocumentNotEditable
-        viewTo={quotationPaths.view(query.data.id)}
-        reason={quotationLockedReason(query.data)}
+        viewTo={quotationPaths.view(quotation.id)}
+        reason={quotationLockedReason(quotation)}
       />
     );
   }
-  // Keyed by id: the form starts from this quotation and is not reset by refetches.
-  return (
-    <QuotationForm
-      key={query.data.id}
-      quotation={query.data}
-      defaults={toQuotationFormValues(query.data)}
-    />
-  );
+  return <QuotationForm quotation={quotation} defaults={toQuotationFormValues(quotation)} />;
 }
 
 /** Create + edit form. After saving, the quotation's View page opens. */
