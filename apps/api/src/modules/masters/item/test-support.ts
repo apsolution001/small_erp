@@ -77,7 +77,7 @@ export function addWarehouse(co: ItemCompany, code: string): Promise<Warehouse> 
 
 export async function deactivate(
   co: ItemCompany,
-  master: 'items' | 'suppliers' | 'warehouses',
+  master: 'items' | 'suppliers' | 'uoms' | 'warehouses',
   id: string,
 ): Promise<void> {
   expectStatus(await co.admin.browser.post(`/api/masters/${master}/${id}/deactivate`), 200);
@@ -131,11 +131,13 @@ function inputOf(item: Item): ItemInput {
     brand: item.brand ?? '',
     partNumber: item.partNumber ?? '',
     barcode: item.barcode ?? '',
+    secondUomId: item.secondUom?.id ?? null,
+    secondUomFactor: item.secondUomFactor,
   };
 }
 
 /** `PATCH /:id` with the item as saved plus the changes; the raw response. */
-export function patchItem(co: ItemCompany, item: Item, changes: Partial<ItemInput>) {
+export function patchItem(co: Pick<ItemCompany, 'admin'>, item: Item, changes: Partial<ItemInput>) {
   return co.admin.browser.request({
     method: 'PATCH',
     url: `${ITEMS_URL}/${item.id}`,
@@ -144,7 +146,7 @@ export function patchItem(co: ItemCompany, item: Item, changes: Partial<ItemInpu
 }
 
 export async function editItem(
-  co: ItemCompany,
+  co: Pick<ItemCompany, 'admin'>,
   item: Item,
   changes: Partial<ItemInput>,
 ): Promise<Item> {

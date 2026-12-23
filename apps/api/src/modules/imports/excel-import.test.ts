@@ -135,6 +135,8 @@ describe.skipIf(testDatabaseUrl() === null)('Excel import (needs the test databa
         'Brand',
         'Part number',
         'Barcode',
+        'Second unit',
+        'Main units in second unit',
         'Description',
       ]);
       expect(sheet?.getCell('C2').dataValidation).toMatchObject({ type: 'list' });

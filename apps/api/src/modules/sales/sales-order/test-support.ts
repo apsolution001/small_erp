@@ -37,7 +37,8 @@ export function fromQuotation(quotation: Quotation): Partial<SalesOrderInput> {
     quotationId: quotation.id,
     lines: quotation.lines.map((line) => ({
       itemId: line.item.id,
-      qty: line.qty,
+      qty: line.enteredQty,
+      uomId: line.enteredUom.id,
       rate: line.rate,
       discountPct: line.discountPct,
       gstRate: line.gstRate,

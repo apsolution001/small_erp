@@ -661,6 +661,8 @@ describe.skipIf(testDatabaseUrl() === null)('delivery challans (needs the test d
           item: steelLine?.item,
           bin: steelLine?.bin,
           returnableQty: '1.500',
+          enteredUom: { id: a.steel.uom.id, code: 'KG', decimals: 3 },
+          uomFactor: '1.000',
         },
       ]);
     });

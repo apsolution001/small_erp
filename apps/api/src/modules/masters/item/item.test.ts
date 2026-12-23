@@ -181,6 +181,8 @@ describe.skipIf(testDatabaseUrl() === null)('Item master (needs the test databas
         brand: null,
         partNumber: null,
         barcode: null,
+        secondUom: null,
+        secondUomFactor: null,
         photoUpdatedAt: null,
       });
     });
@@ -541,6 +543,8 @@ describe.skipIf(testDatabaseUrl() === null)('Item master (needs the test databas
         'Name',
         'Item type',
         'Unit',
+        'Second unit',
+        'Main units in second unit',
         'HSN code',
         'GST rate',
         'Tax type',
@@ -563,6 +567,8 @@ describe.skipIf(testDatabaseUrl() === null)('Item master (needs the test databas
         'Raw 1',
         'Raw material',
         'NOS',
+        '',
+        '',
         '',
         '18',
         'Taxable',

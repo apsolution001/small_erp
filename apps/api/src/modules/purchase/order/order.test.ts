@@ -430,8 +430,22 @@ describe.skipIf(testDatabaseUrl() === null)('purchase orders (needs the test dat
           purchaseOrderLineId: sent.lines[0]?.id,
           item: sent.lines[0]?.item,
           pendingQty: '10.000',
+          enteredUom: { id: a.steel.uom.id, code: 'KG', decimals: 3 },
+          uomFactor: '1.000',
+          rate: '100.00',
+          discountPct: '5.00',
+          gstRate: 18,
         },
-        { purchaseOrderLineId: sent.lines[1]?.id, item: sent.lines[1]?.item, pendingQty: '3.000' },
+        {
+          purchaseOrderLineId: sent.lines[1]?.id,
+          item: sent.lines[1]?.item,
+          pendingQty: '3.000',
+          enteredUom: { id: a.bolt.uom.id, code: 'NOS', decimals: 0 },
+          uomFactor: '1.000',
+          rate: '33.33',
+          discountPct: '0.00',
+          gstRate: 12,
+        },
       ]);
     });
   });

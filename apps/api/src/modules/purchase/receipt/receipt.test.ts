@@ -648,6 +648,8 @@ describe.skipIf(testDatabaseUrl() === null)('goods receipts (needs the test data
           item: steelLine?.item,
           bin: steelLine?.bin,
           returnableQty: '1.500',
+          enteredUom: { id: a.steel.uom.id, code: 'KG', decimals: 3 },
+          uomFactor: '1.000',
         },
       ]);
     });

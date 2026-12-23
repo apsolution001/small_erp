@@ -239,6 +239,9 @@ describe.skipIf(testDatabaseUrl() === null)('sales orders (needs the test databa
         lineNo: 1,
         item: { id: a.steel.id, code: 'STEEL', name: 'Steel Rod', uomCode: 'KG', uomDecimals: 3 },
         qty: '10.000',
+        enteredQty: '10.000',
+        enteredUom: { id: a.steel.uom.id, code: 'KG', decimals: 3 },
+        uomFactor: '1.000',
         deliveredQty: '0.000',
         pendingQty: '10.000',
         quotationLineId: null,
@@ -572,8 +575,26 @@ describe.skipIf(testDatabaseUrl() === null)('sales orders (needs the test databa
           (await a.admin.browser.get(`${BASE}/${order.id}/pending`)).json(),
         );
       expect((await pendingOf()).lines).toEqual([
-        { salesOrderLineId: order.lines[0]?.id, item: order.lines[0]?.item, pendingQty: '10.000' },
-        { salesOrderLineId: order.lines[1]?.id, item: order.lines[1]?.item, pendingQty: '4.000' },
+        {
+          salesOrderLineId: order.lines[0]?.id,
+          item: order.lines[0]?.item,
+          pendingQty: '10.000',
+          enteredUom: { id: a.steel.uom.id, code: 'KG', decimals: 3 },
+          uomFactor: '1.000',
+          rate: '150.00',
+          discountPct: '5.00',
+          gstRate: 18,
+        },
+        {
+          salesOrderLineId: order.lines[1]?.id,
+          item: order.lines[1]?.item,
+          pendingQty: '4.000',
+          enteredUom: { id: a.bolt.uom.id, code: 'NOS', decimals: 0 },
+          uomFactor: '1.000',
+          rate: '12.50',
+          discountPct: '0.00',
+          gstRate: 12,
+        },
       ]);
 
       await deliver(a, order, ['6', '4']);
@@ -586,7 +607,16 @@ describe.skipIf(testDatabaseUrl() === null)('sales orders (needs the test databa
       const pending = await pendingOf();
       expect(pending.salesOrder).toMatchObject({ id: order.id, status: 'PARTLY_DELIVERED' });
       expect(pending.lines).toEqual([
-        { salesOrderLineId: order.lines[0]?.id, item: order.lines[0]?.item, pendingQty: '4.000' },
+        {
+          salesOrderLineId: order.lines[0]?.id,
+          item: order.lines[0]?.item,
+          pendingQty: '4.000',
+          enteredUom: { id: a.steel.uom.id, code: 'KG', decimals: 3 },
+          uomFactor: '1.000',
+          rate: '150.00',
+          discountPct: '5.00',
+          gstRate: 18,
+        },
       ]);
 
       await deliver(a, order, ['4', '0']);
