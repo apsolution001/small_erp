@@ -29,6 +29,7 @@ import { receiptRoutes } from './accounts/receipt/receipt.routes.js';
 import { partyLedgerRoutes } from './accounts/ledger/ledger.routes.js';
 import { outstandingRoutes } from './accounts/outstanding/outstanding.routes.js';
 import { gstTdsRoutes } from './accounts/gst-tds/gst-tds.routes.js';
+import { contactDuplicateRoutes } from './masters/contact-duplicates/contact-duplicates.routes.js';
 import { customerRoutes } from './masters/customer/customer.routes.js';
 import { itemRoutes } from './masters/item/item.routes.js';
 import { paymentTermRoutes } from './masters/payment-term/payment-term.routes.js';
@@ -65,6 +66,7 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   await app.register(customerRoutes);
   await app.register(supplierRoutes);
   await app.register(itemRoutes);
+  await app.register(contactDuplicateRoutes);
   // CRM
   await app.register(leadRoutes);
   await app.register(contactRoutes);
