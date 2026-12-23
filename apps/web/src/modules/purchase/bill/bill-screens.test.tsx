@@ -135,6 +135,7 @@ const BOLT_ITEM: Item = {
   code: BOLT.code,
   name: BOLT.name,
   itemType: 'RM',
+  isSales: true,
   uom: { id: 'aa9b0c1d-2e3f-4a4b-9c5d-6e7f8a9b0c1d', code: 'NOS', name: 'Numbers', decimals: 0 },
   hsnCode: null,
   gstRate: 12,

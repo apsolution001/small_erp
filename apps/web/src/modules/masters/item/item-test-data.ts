@@ -16,6 +16,7 @@ export const PLAIN_ITEM: Item = {
   code: 'ITEM-0001',
   name: 'Steel rod',
   itemType: 'RM',
+  isSales: true,
   uom: KG,
   hsnCode: null,
   gstRate: 18,

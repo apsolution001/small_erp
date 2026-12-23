@@ -84,6 +84,7 @@ function DetailsCard({ item }: { item: Item }) {
           <DetailItem label="Code">{item.code}</DetailItem>
           <DetailItem label="Name">{item.name}</DetailItem>
           <DetailItem label="Item type">{itemTypeLabel(item.itemType)}</DetailItem>
+          <DetailItem label="Sales item">{item.isSales ? 'Yes' : 'No'}</DetailItem>
           <DetailItem label="Unit (UOM)">{codeAndName(item.uom)}</DetailItem>
           <DetailItem label="Second unit">{secondUnit(item)}</DetailItem>
           <DetailItem label="Brand">{item.brand}</DetailItem>

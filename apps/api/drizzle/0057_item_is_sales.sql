@@ -1,0 +1,1 @@
+ALTER TABLE "items" ADD COLUMN "is_sales" boolean DEFAULT true NOT NULL;

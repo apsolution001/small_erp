@@ -71,6 +71,15 @@ export const ItemDetailsCard = withForm({
                 )}
               </form.AppField>
             </div>
+            <form.AppField name="isSales">
+              {(field) => (
+                <field.SwitchField
+                  control="checkbox"
+                  label="Sales item"
+                  description="Can be chosen on a sales order."
+                />
+              )}
+            </form.AppField>
             <SecondUnitFields form={form} />
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <form.AppField name="brand">

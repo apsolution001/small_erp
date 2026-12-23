@@ -9,6 +9,8 @@ export interface ItemFormValues {
   code: string;
   name: string;
   itemType: string;
+  /** Can be chosen on a sales order. */
+  isSales: boolean;
   uomId: string;
   /** `''` = none. */
   secondUomId: string;
@@ -40,6 +42,7 @@ export function emptyItemValues(code: string): ItemFormValues {
     code,
     name: '',
     itemType: '',
+    isSales: true,
     uomId: '',
     secondUomId: '',
     secondUomFactor: '',
@@ -67,6 +70,7 @@ export function toItemFormValues(item: Item): ItemFormValues {
     code: item.code,
     name: item.name,
     itemType: item.itemType,
+    isSales: item.isSales,
     uomId: item.uom.id,
     secondUomId: item.secondUom?.id ?? '',
     secondUomFactor: item.secondUomFactor === null ? '' : formatQuantity(item.secondUomFactor, 0),

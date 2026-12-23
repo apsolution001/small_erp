@@ -27,6 +27,7 @@ import { validateMasterRows } from '../../../core/import/master-rows.js';
 import {
   duplicateIssues,
   lowerKey,
+  parseYesNo,
   rowIssuesFromFields,
   rowIssuesFromZod,
 } from '../../../core/import/row-checks.js';
@@ -39,6 +40,7 @@ type Key =
   | 'code'
   | 'name'
   | 'itemType'
+  | 'isSales'
   | 'uom'
   | 'hsnCode'
   | 'gstRate'
@@ -85,6 +87,15 @@ const COLUMNS: readonly SheetColumn<Key>[] = [
     list: ITEM_TYPE_CODES,
     hint: 'RM (raw material), FG (finished good) or SCRAP. Pick from the list.',
     example: 'RM',
+  },
+  {
+    key: 'isSales',
+    header: 'Sales item',
+    required: false,
+    format: 'text',
+    list: ['Yes', 'No'],
+    hint: 'Optional (blank = Yes). Yes: the item can be chosen on a sales order.',
+    example: 'Yes',
   },
   {
     key: 'uom',
@@ -223,6 +234,7 @@ const columnOf = columnMap({
   code: 'code',
   name: 'name',
   itemType: 'itemType',
+  isSales: 'isSales',
   uomId: 'uom',
   hsnCode: 'hsnCode',
   gstRate: 'gstRate',
@@ -385,10 +397,15 @@ function parseItemRow(refs: ItemRefs, row: SheetRow<Key>, issues: RowIssue[]): I
   const { rowNumber, values: v } = row;
   const rowIssues: RowIssue[] = [];
   const { unit, secondUnit, supplier, warehouse } = rowRefs(refs, row, rowIssues);
+  const isSales = parseYesNo(v.isSales, true);
+  if (isSales === null) {
+    rowIssues.push({ row: rowNumber, column: 'isSales', message: 'Use Yes or No.' });
+  }
   const parsed = itemInputSchema.safeParse({
     code: v.code,
     name: v.name,
     itemType: itemTypeOf(v.itemType),
+    isSales: isSales ?? true,
     uomId: unit?.id ?? UNUSABLE_UNIT,
     hsnCode: v.hsnCode,
     gstRate: gstText(v.gstRate),

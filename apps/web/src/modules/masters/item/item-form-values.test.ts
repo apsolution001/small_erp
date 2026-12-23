@@ -16,6 +16,7 @@ describe('toItemInput', () => {
     ...emptyItemValues('ITEM-9'),
     name: 'Washer',
     itemType: 'FG',
+    isSales: true,
     uomId: KG.id,
     gstRate: '18',
   };
@@ -60,6 +61,12 @@ describe('toItemFormValues', () => {
       defaultWarehouseId: FULL_ITEM.defaultWarehouse?.id,
       barcode: '8901234567894',
     });
+  });
+
+  it('keeps an item that is not for sale; a new item is for sale', () => {
+    const values = toItemFormValues({ ...PLAIN_ITEM, isSales: false });
+    expect(itemInputSchema.parse(sentBody(values)).isSales).toBe(false);
+    expect(emptyItemValues('ITEM-1').isSales).toBe(true);
   });
 
   it('shows nothing for empty fields', () => {

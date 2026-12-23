@@ -52,6 +52,7 @@ const EXPORT_COLUMNS: readonly XlsxColumn<ItemRow>[] = [
   { header: 'Code', value: (row) => row.code },
   { header: 'Name', value: (row) => row.name },
   { header: 'Item type', value: (row) => itemTypeLabel(row.itemType) },
+  { header: 'Sales item', value: (row) => (row.isSales ? 'Yes' : 'No') },
   { header: 'Unit', value: (row) => row.uom.code },
   { header: 'Second unit', value: (row) => row.secondUom?.code ?? null },
   { header: 'Main units in second unit', value: (row) => row.secondUomFactor, numeric: true },

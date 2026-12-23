@@ -29,6 +29,7 @@ import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
 import { usePermission } from '@/core/permissions/use-permission';
 import { customerApi } from '@/modules/masters/customer/customer.api';
+import { salesItemOptions } from '@/modules/masters/item/item.api';
 import { paymentTermApi } from '@/modules/masters/payment-term/payment-term.api';
 import { salesFormTexts, type SalesFormWords } from '../sales-form-texts';
 import { useSalesPosting } from '../use-sales-posting';
@@ -374,6 +375,7 @@ function SalesOrderForm({
                       <DocumentLinesEditor<SalesOrderLineValues>
                         mode="priced"
                         newLine={emptySalesOrderLine}
+                        itemSource={salesItemOptions}
                         taxMode={taxMode}
                         knownItems={knownItems}
                         isItemLocked={(line) => line.quotationLineId !== null}

@@ -241,6 +241,8 @@ export const items = pgTable(
     code: text('code').notNull(),
     name: text('name').notNull(),
     itemType: text('item_type').notNull(),
+    /** Can be chosen on a sales order. */
+    isSales: boolean('is_sales').notNull().default(true),
     uomId: uuid('uom_id')
       .notNull()
       .references(() => uoms.id),

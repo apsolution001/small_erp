@@ -79,6 +79,16 @@ export const itemOptionsByType: Readonly<Record<ItemType, OptionsSource>> = {
   SCRAP: itemOptionsOfType('SCRAP'),
 };
 
+/** Sales items only (`GET /masters/items/options?isSales=true`): the sales order's item picker. */
+export const salesItemOptions: OptionsSource = {
+  key: [...itemApi.keys.options, 'sales'],
+  fetch: (query, signal) =>
+    api.get(`${PATH}/options`, optionsResponseSchema, {
+      query: { ...query, isSales: 'true' },
+      signal,
+    }),
+};
+
 /** `RM` → "Raw material" (the backend's fixed list). */
 export function itemTypeLabel(type: ItemType): string {
   return ITEM_TYPES[type];

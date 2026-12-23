@@ -169,6 +169,7 @@ describe.skipIf(testDatabaseUrl() === null)('Item master (needs the test databas
     it('optional fields default to empty / zero', async () => {
       const bare = await create(admin, 'BARE');
       expect(bare).toMatchObject({
+        isSales: true,
         hsnCode: null,
         salePrice: '0.00',
         purchasePrice: '0.00',
@@ -542,6 +543,7 @@ describe.skipIf(testDatabaseUrl() === null)('Item master (needs the test databas
         'Code',
         'Name',
         'Item type',
+        'Sales item',
         'Unit',
         'Second unit',
         'Main units in second unit',
@@ -566,6 +568,7 @@ describe.skipIf(testDatabaseUrl() === null)('Item master (needs the test databas
         'I001',
         'Raw 1',
         'Raw material',
+        'Yes',
         'NOS',
         '',
         '',

@@ -77,6 +77,8 @@ export const itemInputSchema = z
     code: masterCodeSchema,
     name: masterNameSchema,
     itemType: itemTypeSchema,
+    /** Can be chosen on a sales order. Turning it off never touches saved orders. */
+    isSales: z.boolean().prefault(true),
     uomId: z.uuid('Choose a unit.'),
     hsnCode: hsnSchema.prefault(''),
     gstRate: requiredNumber('Choose a GST rate.').pipe(gstRateSchema),
@@ -118,6 +120,7 @@ export const itemSchema = z.object({
   code: z.string(),
   name: z.string(),
   itemType: itemTypeSchema,
+  isSales: z.boolean(),
   uom: itemUomRefSchema,
   hsnCode: z.string().nullable(),
   gstRate: z.number(),
@@ -149,8 +152,10 @@ export const itemListResponseSchema = listResponseSchema(itemSchema);
 
 /**
  * Item dropdown (`GET /masters/items/options`): the common options query plus an optional item type,
- * so a picker can offer only FG, RM or SCRAP items (Daily Production sections).
+ * so a picker can offer only FG, RM or SCRAP items (Daily Production sections). `isSales=true` offers
+ * only sales items (sales order).
  */
 export const itemOptionsQuerySchema = optionsQuerySchema.extend({
   itemType: itemTypeSchema.optional(),
+  isSales: z.literal('true').optional(),
 });

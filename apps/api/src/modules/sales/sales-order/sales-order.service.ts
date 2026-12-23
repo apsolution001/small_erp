@@ -35,7 +35,7 @@ import {
   writeAudit,
   type AuditEvent,
 } from '../../../core/audit/audit.js';
-import { AppError } from '../../../core/http/app-error.js';
+import { AppError, type FieldIssue } from '../../../core/http/app-error.js';
 import type { ListPage } from '../../../core/list/list-page.js';
 import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js';
 import { milliToNumeric, numericToMilli } from '../../../core/stock/quantity.js';
@@ -47,6 +47,7 @@ import { findPaymentTermReference } from '../../masters/payment-term/payment-ter
 import { findSalesPosting } from '../../settings/company/sales-posting.repo.js';
 import {
   documentLineIssues,
+  type DocumentItem,
   normalisePricedLine,
   pricedLineAudit,
   priceLines,
@@ -288,6 +289,29 @@ function savedValues(row: SalesOrderHeaderRow, lines: readonly SalesOrderLineRow
   };
 }
 
+/**
+ * A newly chosen item must be a sales item (`items.is_sales`). An item already on the saved order,
+ * or taken over from the quotation line, stays allowed.
+ */
+function salesItemIssues(
+  lines: SalesOrderValues['lines'],
+  found: ReadonlyMap<string, DocumentItem>,
+  saved: SavedOrder | null,
+): FieldIssue[] {
+  const savedItemIds = new Set(saved?.lines.map((line) => line.itemId));
+  return lines.flatMap((line, index) => {
+    const item = found.get(line.itemId);
+    if (!item || item.isSales || line.quotationLineId || savedItemIds.has(item.id)) return [];
+    return [
+      {
+        path: `lines.${String(index)}.itemId`,
+        code: 'not_sales_item',
+        message: `${item.code} is not a sales item. Choose another item, or turn on "Sales item" in the item master.`,
+      },
+    ];
+  });
+}
+
 /** Each line's quantities (a box on the quotation line stays the same box here) and issues. */
 async function checkLines(t: TenantTx, input: SalesOrderValues, saved: SavedOrder | null) {
   const sources = await loadSourceUnits(
@@ -296,7 +320,9 @@ async function checkLines(t: TenantTx, input: SalesOrderValues, saved: SavedOrde
     input.lines.map((line) => line.quotationLineId),
   );
   const lines = input.lines.map((line) => ({ ...line, sourceLineId: line.quotationLineId }));
-  return documentLineIssues(t, lines, { saved: saved?.lines, sources });
+  const checked = await documentLineIssues(t, lines, { saved: saved?.lines, sources });
+  const salesIssues = salesItemIssues(input.lines, checked.items, saved);
+  return { ...checked, issues: [...checked.issues, ...salesIssues] };
 }
 
 /**

@@ -58,6 +58,7 @@ const columns = {
   code: items.code,
   name: items.name,
   itemType: items.itemType,
+  isSales: items.isSales,
   uom: { id: uoms.id, code: uoms.code, name: uoms.name, decimals: uoms.decimals },
   hsnCode: items.hsnCode,
   gstRate: items.gstRate,
@@ -99,6 +100,7 @@ export interface ItemRow {
   name: string;
   /** Guarded by the `items_item_type_ck` check constraint. */
   itemType: string;
+  isSales: boolean;
   uom: { id: string; code: string; name: string; decimals: number };
   hsnCode: string | null;
   gstRate: string;
@@ -128,6 +130,7 @@ export interface ItemValues {
   code: string;
   name: string;
   itemType: ItemType;
+  isSales: boolean;
   uomId: string;
   hsnCode: string | null;
   gstRate: number;
@@ -233,19 +236,21 @@ function optionsOrder(q: string | undefined): SQL[] {
   return [exactFirst, ...byCode];
 }
 
-/** Parsed `itemOptionsQuerySchema`: search, the saved value, and an optional item type. */
+/** Parsed `itemOptionsQuerySchema`: search, the saved value, an optional item type, sales items only. */
 export interface ItemOptionsQuery {
   q?: string | undefined;
   include?: string | undefined;
   itemType?: ItemType | undefined;
+  isSales?: 'true' | undefined;
 }
 
 /**
- * Active items for a dropdown, optionally of one type only (FG / RM / SCRAP pickers). `include`
- * still returns the saved item whatever its type or status, so a form can show its name.
+ * Active items for a dropdown, optionally of one type only (FG / RM / SCRAP pickers) or sales
+ * items only (sales order). `include` still returns the saved item whatever its type or status, so a form can show its name.
  */
 export function itemOptions(t: TenantTx, query: ItemOptionsQuery): Promise<OptionsResponse> {
   const byType = query.itemType === undefined ? undefined : eq(items.itemType, query.itemType);
+  const salesOnly = query.isSales === undefined ? undefined : eq(items.isSales, true);
   return optionsPage(query, {
     search: (limit) =>
       t.tx
@@ -256,6 +261,7 @@ export function itemOptions(t: TenantTx, query: ItemOptionsQuery): Promise<Optio
             inCompany(t),
             eq(items.isActive, true),
             byType,
+            salesOnly,
             searchCondition(spec.search, query.q),
           ),
         )

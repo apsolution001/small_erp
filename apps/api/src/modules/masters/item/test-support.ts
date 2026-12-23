@@ -117,6 +117,7 @@ function inputOf(item: Item): ItemInput {
     code: item.code,
     name: item.name,
     itemType: item.itemType,
+    isSales: item.isSales,
     uomId: item.uom.id,
     hsnCode: item.hsnCode ?? '',
     gstRate: item.gstRate,

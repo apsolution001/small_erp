@@ -25,6 +25,7 @@ export const NAIL_ITEM: Item = {
   code: 'ITEM-0007',
   name: 'Wire nail',
   itemType: 'RM',
+  isSales: true,
   uom: PCS,
   hsnCode: '7317',
   gstRate: 18,
