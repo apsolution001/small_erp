@@ -94,7 +94,7 @@ export interface MenuEntry {
   /** Only for a second page of a screen; otherwise the label is the screen's, from SCREENS. */
   readonly label?: string;
   readonly icon: LucideIcon;
-  /** False until the screen's routes exist; unbuilt screens never show. */
+  /** False until the screen's routes exist, or while the owner keeps it out of the menu. */
   readonly built: boolean;
   /** Optional count shown on the menu entry (a hook; undefined or 0 = no badge). */
   readonly useBadge?: () => number | undefined;
@@ -175,7 +175,8 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
     icon: Factory,
     built: true,
   },
-  { screen: 'projects.project', path: '/projects', icon: FolderKanban, built: true },
+  // Not in the menu (owner, 2026-12-23): not needed now. The screen itself still exists.
+  { screen: 'projects.project', path: '/projects', icon: FolderKanban, built: false },
   { screen: 'masters.company', path: '/settings/company', icon: Building2, built: true },
   {
     screen: 'masters.company',

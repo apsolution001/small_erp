@@ -99,7 +99,7 @@ describe('the menu config', () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
-  it('shows every built screen to an Admin: masters, CRM, sales, projects and settings', () => {
+  it('shows every built screen to an Admin: masters, CRM, sales and settings (Projects is out of the menu)', () => {
     const paths = visibleMenu(user([], true)).flatMap((group) => group.items.map((i) => i.path));
     expect(paths).toEqual(
       expect.arrayContaining([
@@ -139,10 +139,9 @@ describe('the menu config', () => {
         '/accounts/outstanding',
         '/accounts/gst-tds',
         '/production/daily-production',
-        '/projects',
       ]),
     );
-    expect(paths).toHaveLength(37);
+    expect(paths).toHaveLength(36);
   });
 
   it('uses the label override for a second page of a screen, sharing its view permission', () => {
@@ -233,7 +232,6 @@ describe('activeMenuGroup', () => {
     ['/inventory/bins', 'inventory'],
     ['/accounts/gst-tds', 'accounts'],
     ['/production/daily-production', 'production'],
-    ['/projects/3', 'projects'],
     ['/settings/company', 'settings'],
     ['/settings/roles/1/edit', 'settings'],
   ])('%s opens the %s group', (pathname, group) => {

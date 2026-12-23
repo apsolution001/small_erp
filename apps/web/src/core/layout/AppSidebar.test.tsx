@@ -99,11 +99,11 @@ const openLabels = (html: string) =>
     .filter((group) => group.state === 'open')
     .map((group) => group.label);
 
-/** Admin's accordion groups. Production and Projects hold one screen each, so they have none. */
+/** Admin's accordion groups. Production holds one screen, so it has none. */
 const ALL_LABELS = ['Masters', 'CRM', 'Sales', 'Purchase', 'Inventory', 'Accounts', 'Settings'];
 
 /** Admin's single-screen groups, shown as plain links after the Dashboard. */
-const SINGLE_LINKS = ['/production/daily-production', '/projects'];
+const SINGLE_LINKS = ['/production/daily-production'];
 
 describe('AppSidebar menu groups', () => {
   it('shows every multi-screen group as a closed accordion on the home page', () => {
@@ -149,8 +149,6 @@ describe('AppSidebar menu groups', () => {
   it.each([
     ['/production/daily-production', '/production/daily-production'],
     ['/production/daily-production/4/edit', '/production/daily-production'],
-    ['/projects', '/projects'],
-    ['/projects/3', '/projects'],
   ])('on %s the single-screen link is active and every accordion stays closed', (url, href) => {
     const html = render(url);
     expect(openLabels(html)).toEqual([]);
