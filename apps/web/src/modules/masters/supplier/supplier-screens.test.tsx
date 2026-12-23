@@ -207,8 +207,10 @@ describe('Supplier view page', () => {
       routes,
       withRecord(STEEL),
     );
-    expect(html).toContain(`href="/crm/contacts/${ANIL.id}"`);
-    expect(html).toContain(`href="/crm/contacts/new?ownerType=SUPPLIER&amp;ownerId=${STEEL.id}"`);
+    expect(html).toContain(`href="/masters/contact-persons/${ANIL.id}"`);
+    expect(html).toContain(
+      `href="/masters/contact-persons/new?ownerType=SUPPLIER&amp;ownerId=${STEEL.id}"`,
+    );
   });
 
   it('shows "—" for empty optional fields and neither action to a view-only user', () => {

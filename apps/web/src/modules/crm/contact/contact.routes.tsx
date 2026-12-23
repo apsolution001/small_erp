@@ -4,11 +4,11 @@ import { RequirePermission } from '@/core/permissions/RequirePermission';
 import type { RouteHandle } from '@/core/layout/breadcrumbs';
 
 /**
- * `/crm/contacts/*`, registered in core/router.tsx. Each page is lazy-loaded (its own chunk); each
+ * `/masters/contact-persons/*`, registered in core/router.tsx. Each page is lazy-loaded (its own chunk); each
  * route checks its permission (view / create / edit) and shows the 403 page without it.
  */
 export const contactRoutes: RouteObject = {
-  path: 'contacts',
+  path: 'contact-persons',
   handle: { breadcrumb: SCREENS['crm.contact'].label } satisfies RouteHandle,
   element: <RequirePermission permission="crm.contact.view" />,
   children: [

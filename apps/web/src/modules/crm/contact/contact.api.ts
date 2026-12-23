@@ -164,11 +164,11 @@ export function withOwnerQuery(
 }
 
 export const contactPaths = {
-  list: '/crm/contacts',
-  create: '/crm/contacts/new',
+  list: '/masters/contact-persons',
+  create: '/masters/contact-persons/new',
   /** New contact person with the owner already chosen (e.g. from a customer's page). */
   createFor: (ownerType: ContactOwnerType, ownerId: string | null) =>
-    `/crm/contacts/new?${withOwnerParams(new URLSearchParams(), { ownerType, ownerId }).toString()}`,
-  view: (id: string) => `/crm/contacts/${id}`,
-  edit: (id: string) => `/crm/contacts/${id}/edit`,
+    `/masters/contact-persons/new?${withOwnerParams(new URLSearchParams(), { ownerType, ownerId }).toString()}`,
+  view: (id: string) => `/masters/contact-persons/${id}`,
+  edit: (id: string) => `/masters/contact-persons/${id}/edit`,
 };

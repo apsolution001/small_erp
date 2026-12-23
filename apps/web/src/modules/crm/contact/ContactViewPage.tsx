@@ -15,7 +15,7 @@ import { contactApi, contactPaths } from './contact.api';
 import { CONTACT_OWNER_KINDS, ownerLabel, ownerTypeLabel } from './contact-owners';
 
 /**
- * `/crm/contacts/:id`: one contact person and who it belongs to (linked to the owner's page), with
+ * `/masters/contact-persons/:id`: one contact person and who it belongs to (linked to the owner's page), with
  * Edit and Deactivate / Activate per permission.
  */
 export function ContactViewPage() {

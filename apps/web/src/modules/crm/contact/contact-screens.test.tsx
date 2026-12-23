@@ -139,10 +139,12 @@ const withZoyaOption = (client: QueryClient) => {
 };
 
 describe('Contact persons list page', () => {
-  const routes: RouteObject[] = [{ path: '/crm/contacts', element: <ContactListPage /> }];
+  const routes: RouteObject[] = [
+    { path: '/masters/contact-persons', element: <ContactListPage /> },
+  ];
 
   it('renders the rows with who they belong to, designation, Primary badge and status', () => {
-    const html = render('/crm/contacts', session([], true), routes, withList);
+    const html = render('/masters/contact-persons', session([], true), routes, withList);
     expect(html).toContain('Contact persons');
     expect(html).toContain('Belongs to');
     expect(html).toContain('Priya Shah');
@@ -166,7 +168,7 @@ describe('Contact persons list page', () => {
   });
 
   it('reads ?ownerType=&ownerId= from the URL, asks the API for it and prefills New', () => {
-    const url = `/crm/contacts?ownerType=CUSTOMER&ownerId=${ACME.id}`;
+    const url = `/masters/contact-persons?ownerType=CUSTOMER&ownerId=${ACME.id}`;
     const html = render(url, session([], true), routes, (client) => {
       client.setQueryData(
         contactApi.keys.list(withOwnerQuery(toListQuery(defaultListState()), ACME_FILTER)),
@@ -178,25 +180,37 @@ describe('Contact persons list page', () => {
     expect(html).not.toContain('Amit Rao');
     expect(html).not.toContain('Imran Ali');
     expect(html).toContain('CUS-0001 — Acme Traders');
-    expect(html).toContain(`href="/crm/contacts/new?ownerType=CUSTOMER&amp;ownerId=${ACME.id}"`);
+    expect(html).toContain(
+      `href="/masters/contact-persons/new?ownerType=CUSTOMER&amp;ownerId=${ACME.id}"`,
+    );
   });
 
   it('filters by a type alone: every lead’s people, New prefilled with the type', () => {
     const filter = { ownerType: 'LEAD', ownerId: null } as const;
-    const html = render('/crm/contacts?ownerType=LEAD', session([], true), routes, (client) => {
-      client.setQueryData(
-        contactApi.keys.list(withOwnerQuery(toListQuery(defaultListState()), filter)),
-        page([IMRAN]),
-      );
-    });
+    const html = render(
+      '/masters/contact-persons?ownerType=LEAD',
+      session([], true),
+      routes,
+      (client) => {
+        client.setQueryData(
+          contactApi.keys.list(withOwnerQuery(toListQuery(defaultListState()), filter)),
+          page([IMRAN]),
+        );
+      },
+    );
     expect(html).toContain('Imran Ali');
     expect(html).not.toContain('Priya Shah');
     expect(html).toContain('Every lead');
-    expect(html).toContain('href="/crm/contacts/new?ownerType=LEAD"');
+    expect(html).toContain('href="/masters/contact-persons/new?ownerType=LEAD"');
   });
 
   it('hides New and Export without their permissions', () => {
-    const html = render('/crm/contacts', session(['crm.contact.view']), routes, withList);
+    const html = render(
+      '/masters/contact-persons',
+      session(['crm.contact.view']),
+      routes,
+      withList,
+    );
     expect(html).toContain('Priya Shah');
     expect(html).not.toContain('New contact person');
     expect(html).not.toContain('Export CSV');
@@ -204,14 +218,16 @@ describe('Contact persons list page', () => {
 });
 
 describe('Contact person view page', () => {
-  const routes: RouteObject[] = [{ path: '/crm/contacts/:id', element: <ContactViewPage /> }];
+  const routes: RouteObject[] = [
+    { path: '/masters/contact-persons/:id', element: <ContactViewPage /> },
+  ];
   const withRecord = (contact: Contact) => (client: QueryClient) => {
     client.setQueryData(contactApi.keys.detail(contact.id), contact);
   };
 
   it('shows the fields and who it belongs to (linked), with Edit and Deactivate', () => {
     const html = render(
-      `/crm/contacts/${PRIYA.id}`,
+      `/masters/contact-persons/${PRIYA.id}`,
       session([
         'crm.contact.view',
         'crm.contact.edit',
@@ -228,12 +244,12 @@ describe('Contact person view page', () => {
     expect(html).toContain('Primary contact person');
     expect(html).toContain(`href="/masters/customers/${ACME.id}"`);
     expect(html).toContain('Deactivate');
-    expect(html).toContain(`href="/crm/contacts/${PRIYA.id}/edit"`);
+    expect(html).toContain(`href="/masters/contact-persons/${PRIYA.id}/edit"`);
   });
 
   it('shows no action and no owner link to a contacts-only viewer', () => {
     const html = render(
-      `/crm/contacts/${PRIYA.id}`,
+      `/masters/contact-persons/${PRIYA.id}`,
       session(['crm.contact.view']),
       routes,
       withRecord(PRIYA),
@@ -246,7 +262,7 @@ describe('Contact person view page', () => {
 
   it('a lead’s person: belongs to the lead (linked with lead view), no Primary row', () => {
     const html = render(
-      `/crm/contacts/${IMRAN.id}`,
+      `/masters/contact-persons/${IMRAN.id}`,
       session(['crm.contact.view', 'crm.lead.view']),
       routes,
       withRecord(IMRAN),
@@ -259,23 +275,23 @@ describe('Contact person view page', () => {
   });
 
   it('shows "not found" for a malformed id without calling the API', () => {
-    const html = render('/crm/contacts/not-an-id', session([], true), routes);
+    const html = render('/masters/contact-persons/not-an-id', session([], true), routes);
     expect(html).toContain('Not found');
   });
 });
 
 describe('Contact person form page', () => {
   const createRoutes: RouteObject[] = [
-    { path: '/crm/contacts/new', element: <ContactCreatePage /> },
+    { path: '/masters/contact-persons/new', element: <ContactCreatePage /> },
   ];
   const editRoutes: RouteObject[] = [
-    { path: '/crm/contacts/:id/edit', element: <ContactEditPage /> },
+    { path: '/masters/contact-persons/:id/edit', element: <ContactEditPage /> },
   ];
   const ownerTypeTrigger = (html: string) => tagWith(html, 'id="ownerType"');
 
   it('opens New with every field, the primary hint and the owner from ?ownerType=&ownerId=', () => {
     const html = render(
-      `/crm/contacts/new?ownerType=CUSTOMER&ownerId=${ACME.id}`,
+      `/masters/contact-persons/new?ownerType=CUSTOMER&ownerId=${ACME.id}`,
       session([], true),
       createRoutes,
       withAcmeOption,
@@ -300,11 +316,11 @@ describe('Contact person form page', () => {
     expect(html).toContain(
       'Saving makes this the only primary contact person of its customer or supplier.',
     );
-    expect(html).toContain('href="/crm/contacts"');
+    expect(html).toContain('href="/masters/contact-persons"');
   });
 
   it('opens New with no owner: the type first, no owner dropdown until one is chosen', () => {
-    const html = render('/crm/contacts/new', session([], true), createRoutes);
+    const html = render('/masters/contact-persons/new', session([], true), createRoutes);
     expect(ownerTypeTrigger(html)).toContain(' data-placeholder=""');
     expect(html).toContain('Customer, supplier or lead');
     expect(html).not.toContain('id="ownerId"');
@@ -313,7 +329,7 @@ describe('Contact person form page', () => {
 
   it('ignores a malformed type or id in the URL', () => {
     const badType = render(
-      `/crm/contacts/new?ownerType=PARTNER&ownerId=${ACME.id}`,
+      `/masters/contact-persons/new?ownerType=PARTNER&ownerId=${ACME.id}`,
       session([], true),
       createRoutes,
     );
@@ -321,7 +337,7 @@ describe('Contact person form page', () => {
     expect(badType).not.toContain('id="ownerId"');
 
     const badId = render(
-      '/crm/contacts/new?ownerType=SUPPLIER&ownerId=nope',
+      '/masters/contact-persons/new?ownerType=SUPPLIER&ownerId=nope',
       session([], true),
       createRoutes,
     );
@@ -331,7 +347,7 @@ describe('Contact person form page', () => {
 
   it('a lead owner: its dropdown, and no Primary switch (a lead’s people are never primary)', () => {
     const html = render(
-      `/crm/contacts/new?ownerType=LEAD&ownerId=${ZOYA.id}`,
+      `/masters/contact-persons/new?ownerType=LEAD&ownerId=${ZOYA.id}`,
       session([], true),
       createRoutes,
       withZoyaOption,
@@ -344,7 +360,7 @@ describe('Contact person form page', () => {
 
   it('opens Edit with the saved values', () => {
     const html = render(
-      `/crm/contacts/${PRIYA.id}/edit`,
+      `/masters/contact-persons/${PRIYA.id}/edit`,
       session([], true),
       editRoutes,
       (client) => {
@@ -357,12 +373,12 @@ describe('Contact person form page', () => {
     expect(html).toContain('value="Purchase manager"');
     expect(html).toContain('CUS-0001 — Acme Traders');
     expect(tagWith(html, 'id="isPrimary"')).toContain('aria-checked="true"');
-    expect(html).toContain(`href="/crm/contacts/${PRIYA.id}"`);
+    expect(html).toContain(`href="/masters/contact-persons/${PRIYA.id}"`);
   });
 
   it('opens Edit of a lead’s person without the Primary switch', () => {
     const html = render(
-      `/crm/contacts/${IMRAN.id}/edit`,
+      `/masters/contact-persons/${IMRAN.id}/edit`,
       session([], true),
       editRoutes,
       (client) => {
@@ -420,9 +436,11 @@ describe('owner filter helpers', () => {
 
   it('builds the New link with the owner chosen', () => {
     expect(contactPaths.createFor('CUSTOMER', ACME.id)).toBe(
-      `/crm/contacts/new?ownerType=CUSTOMER&ownerId=${ACME.id}`,
+      `/masters/contact-persons/new?ownerType=CUSTOMER&ownerId=${ACME.id}`,
     );
-    expect(contactPaths.createFor('LEAD', null)).toBe('/crm/contacts/new?ownerType=LEAD');
+    expect(contactPaths.createFor('LEAD', null)).toBe(
+      '/masters/contact-persons/new?ownerType=LEAD',
+    );
   });
 });
 

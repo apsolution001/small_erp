@@ -104,6 +104,7 @@ export interface MenuEntry {
 export const MENU_ENTRIES: readonly MenuEntry[] = [
   { screen: 'masters.customer', path: '/masters/customers', icon: UserRound, built: true },
   { screen: 'masters.supplier', path: '/masters/suppliers', icon: Truck, built: true },
+  { screen: 'crm.contact', path: '/masters/contact-persons', icon: Contact, built: true },
   { screen: 'masters.item', path: '/masters/items', icon: Package, built: true },
   { screen: 'masters.uom', path: '/masters/uoms', icon: Ruler, built: true },
   { screen: 'masters.warehouse', path: '/masters/warehouses', icon: Warehouse, built: true },
@@ -114,7 +115,6 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
     built: true,
   },
   { screen: 'crm.lead', path: '/crm/leads', icon: Target, built: true },
-  { screen: 'crm.contact', path: '/crm/contacts', icon: Contact, built: true },
   { screen: 'crm.followUp', path: '/crm/follow-ups', icon: CalendarClock, built: true },
   { screen: 'crm.opportunity', path: '/crm/opportunities', icon: Kanban, built: true },
   { screen: 'sales.quotation', path: '/sales/quotations', icon: FileText, built: true },

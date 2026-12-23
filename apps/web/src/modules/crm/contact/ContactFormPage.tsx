@@ -27,13 +27,13 @@ import {
 
 const NO_OWNER: ContactOwnerFilter = { ownerType: null, ownerId: null };
 
-/** `/crm/contacts/new` (`?ownerType=CUSTOMER&ownerId=…` chooses the owner). */
+/** `/masters/contact-persons/new` (`?ownerType=CUSTOMER&ownerId=…` chooses the owner). */
 export function ContactCreatePage() {
   const [params] = useSearchParams();
   return <ContactForm contact={null} owner={readOwnerParams(params)} />;
 }
 
-/** `/crm/contacts/:id/edit`: loads the contact person, then the same form. */
+/** `/masters/contact-persons/:id/edit`: loads the contact person, then the same form. */
 export function ContactEditPage() {
   const id = useRecordId();
   const query = contactApi.useRecord(id);

@@ -185,9 +185,11 @@ describe('lead view page', () => {
     expect(html).toContain('Seema Shah');
     expect(html).toContain('Accounts');
     expect(html).toContain('seema@shree.in');
-    expect(html).toContain(`href="/crm/contacts/${SEEMA.id}"`);
+    expect(html).toContain(`href="/masters/contact-persons/${SEEMA.id}"`);
     expect(html).not.toContain('>Primary<');
-    expect(html).toContain(`href="/crm/contacts/new?ownerType=LEAD&amp;ownerId=${AMIT.id}"`);
+    expect(html).toContain(
+      `href="/masters/contact-persons/new?ownerType=LEAD&amp;ownerId=${AMIT.id}"`,
+    );
   });
 
   it('needs customer create too for Convert; hides follow-ups without their permission', () => {

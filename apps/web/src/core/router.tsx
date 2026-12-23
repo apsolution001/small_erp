@@ -115,6 +115,7 @@ export const routes: RouteObject[] = [
                   itemRoutes,
                   customerRoutes,
                   supplierRoutes,
+                  contactRoutes,
                   paymentTermRoutes,
                   warehouseRoutes,
                 ],
@@ -126,7 +127,6 @@ export const routes: RouteObject[] = [
                 children: [
                   { index: true, element: <NotFoundPage /> },
                   leadRoutes,
-                  contactRoutes,
                   followUpRoutes,
                   opportunityRoutes,
                 ],

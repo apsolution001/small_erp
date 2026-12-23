@@ -51,7 +51,7 @@ const COLUMNS = column.columns([
 ]);
 
 /**
- * `/crm/contacts`: the contact persons of every customer, supplier and lead (typed in their
+ * `/masters/contact-persons`: the contact persons of every customer, supplier and lead (typed in their
  * owner's form), searched, filtered, sorted and paged on the server.
  */
 export function ContactListPage() {

@@ -179,7 +179,7 @@ describe('customer view page', () => {
     expect(html).toContain('Owner');
     expect(html).toContain('Neha Joshi');
     expect(html).toContain('>Primary<');
-    expect(html).not.toContain(`href="/crm/contacts/${AMIT_SHAH.id}"`);
+    expect(html).not.toContain(`href="/masters/contact-persons/${AMIT_SHAH.id}"`);
     expect(html).not.toContain('Add contact person');
   });
 
@@ -190,10 +190,12 @@ describe('customer view page', () => {
       routes,
       withRecord(SHREE),
     );
-    expect(html).toContain(`href="/crm/contacts/${AMIT_SHAH.id}"`);
-    expect(html).toContain(`href="/crm/contacts/${NEHA_JOSHI.id}"`);
+    expect(html).toContain(`href="/masters/contact-persons/${AMIT_SHAH.id}"`);
+    expect(html).toContain(`href="/masters/contact-persons/${NEHA_JOSHI.id}"`);
     expect(html).toContain('Add contact person');
-    expect(html).toContain(`href="/crm/contacts/new?ownerType=CUSTOMER&amp;ownerId=${SHREE.id}"`);
+    expect(html).toContain(
+      `href="/masters/contact-persons/new?ownerType=CUSTOMER&amp;ownerId=${SHREE.id}"`,
+    );
   });
 
   it('says so when the customer has no contact persons', () => {
