@@ -215,6 +215,12 @@ describe('company settings view page', () => {
     expect(html).toContain('href="/settings/company/edit"');
   });
 
+  it('has the Sales card with the two posting settings', () => {
+    const html = render('/settings/company', session([], true));
+    expect(html).toContain('Post quotations before using them');
+    expect(html).toContain('Post sales orders before using them');
+  });
+
   it('hides Edit from a view-only user', () => {
     const html = render('/settings/company', session(['masters.company.view']));
     expect(html).toContain('Ravi Steel');

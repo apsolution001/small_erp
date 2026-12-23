@@ -1,6 +1,7 @@
 /**
  * Sales order screens without a browser (pages rendered to HTML, cache pre-filled), plus the form
- * value mapping, quotation → order lines and the sent-quotation dropdown options.
+ * value mapping, quotation → order lines and the sent-quotation dropdown options. The form opened
+ * from a quotation changes after its first render: see `sales-order-form-client.test.tsx`.
  */
 import type { Quotation, SalesOrder } from '@erp/shared';
 import type { QueryClient } from '@tanstack/react-query';
@@ -10,7 +11,6 @@ import { defaultListState } from '@/components/data-table/list-state';
 import { todayIso } from '@/components/document/document-format';
 import { toDocumentListQuery } from '@/components/document/document-list';
 import { renderPage, testSession } from '@/components/document/document-screen-test-utils';
-import { quotationApi } from '@/modules/sales/quotation/quotation.api';
 import { toSentQuotationOptions } from './order-quotation';
 import {
   emptySalesOrderValues,
@@ -311,23 +311,6 @@ describe('Sales order form page', () => {
     expect(html).toContain(`value="${todayIso()}"`);
     expect(html).toContain('Grand total (preview)');
     expect(html).toContain('Save draft');
-  });
-
-  it('starts from the quotation in ?quotationId= (its lines and amounts)', () => {
-    const html = renderPage(
-      `/sales/orders/new?quotationId=${QUOTATION.id}`,
-      testSession([], true),
-      createRoutes,
-      (client) => {
-        client.setQueryData(quotationApi.keys.detail(QUOTATION.id), QUOTATION);
-      },
-    );
-    expect(html).toContain('New sales order');
-    expect(html).toContain('value="10.000"');
-    expect(html).toContain('value="150.00"');
-    expect(html).toContain('value="5.00"');
-    expect(html).toContain('KG');
-    expect(html).toContain('1,681.50');
   });
 
   it('opens a draft with its lines', () => {
