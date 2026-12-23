@@ -272,16 +272,20 @@ export function itemOptions(t: TenantTx, query: ItemOptionsQuery): Promise<Optio
 }
 
 /**
- * One item of the company with its linked masters, or null. `forUpdate` locks the item row (not
- * the masters) until the transaction ends.
+ * One item of the company with its linked masters, or null. `forUpdate` locks the item row only
+ * (not the masters), in a statement of its own BEFORE the joined read: after waiting for an edit that
+ * changed a linked master, a locking join would re-check the old one and lose the link or the row.
  */
 export async function findItem(
   t: TenantTx,
   id: string,
   options: { forUpdate?: boolean } = {},
 ): Promise<ItemRow | null> {
-  const query = selectItems(t).where(and(inCompany(t), eq(items.id, id)));
-  const [row] = options.forUpdate === true ? await query.for('update', { of: items }) : await query;
+  const thisItem = and(inCompany(t), eq(items.id, id));
+  if (options.forUpdate === true) {
+    await t.tx.select({ id: items.id }).from(items).where(thisItem).for('update');
+  }
+  const [row] = await selectItems(t).where(thisItem);
   return row ?? null;
 }
 

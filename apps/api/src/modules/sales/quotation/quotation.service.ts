@@ -472,7 +472,9 @@ async function requireNoLiveOrder(t: TenantTx, row: QuotationHeaderRow): Promise
   const first =
     order.number === null
       ? 'a draft sales order. Delete that draft first.'
-      : `sales order ${order.number}. Cancel that order first.`;
+      : order.status === 'CONFIRMED'
+        ? `sales order ${order.number}. Cancel that order first.`
+        : `sales order ${order.number}, and goods were already delivered against it.`;
   throw new AppError(
     'not_allowed',
     `Quotation ${row.number ?? ''} can't be cancelled because it has ${first}`,
