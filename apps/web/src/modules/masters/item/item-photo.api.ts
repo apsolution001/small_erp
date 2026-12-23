@@ -21,6 +21,16 @@ import { itemApi } from './item.api';
 /** The multipart field the API reads the file from. */
 export const ITEM_PHOTO_FIELD = 'photo';
 
+/** Router state of the View page after a new item was saved but its photo was not. */
+export interface ItemPhotoState {
+  readonly photoError: string;
+}
+
+export function photoErrorOf(state: unknown): string | null {
+  if (typeof state !== 'object' || state === null || !('photoError' in state)) return null;
+  return typeof state.photoError === 'string' ? state.photoError : null;
+}
+
 function photoPath(itemId: string): string {
   return `/masters/items/${itemId}/photo`;
 }

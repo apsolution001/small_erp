@@ -1,7 +1,8 @@
 /** The cards of the item form, one per group of fields (create and edit). */
 import { ITEM_TAX_TYPES, ITEM_TYPES } from '@erp/shared';
 import { useSelector } from '@tanstack/react-form';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import type { ReactNode } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { withForm } from '@/core/forms/app-form';
 import { setFieldFromCode } from '@/core/forms/field-errors';
@@ -22,20 +23,16 @@ const FORM_SHAPE = { defaultValues: emptyItemValues('') };
 
 export const ItemDetailsCard = withForm({
   ...FORM_SHAPE,
-  props: { isNew: true, codeHint: '' },
-  render: function ItemDetailsCard({ form, isNew, codeHint }) {
+  props: { isNew: true, codeHint: '', photo: null as ReactNode },
+  render: function ItemDetailsCard({ form, isNew, codeHint, photo }) {
     return (
       <Card>
         <CardHeader>
           <CardTitle>Details</CardTitle>
-          {isNew && (
-            <CardDescription>
-              You can add a photo on the item&apos;s page after saving.
-            </CardDescription>
-          )}
         </CardHeader>
         <CardContent>
           <FieldGroup>
+            {photo}
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <form.AppField name="code">
                 {(field) => (

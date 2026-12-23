@@ -1,5 +1,8 @@
 import type { Item } from '@erp/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { imageUploadError } from '@/components/image-upload/image-upload';
 import { useAppForm } from '@/core/forms/app-form';
 import { applyServerFieldErrors } from '@/core/forms/field-errors';
 import { FormAlert } from '@/core/forms/FormAlert';
@@ -7,12 +10,15 @@ import { serverFormErrors, type ServerFormErrorOptions } from '@/core/forms/serv
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
+import { usePermission } from '@/core/permissions/use-permission';
 import {
   ItemDetailsCard,
   ItemPricesCard,
   ItemStockCard,
   ItemTaxCard,
 } from './components/ItemFormCards';
+import { ItemPhoto } from './components/ItemPhoto';
+import { NewItemPhoto, type ChosenPhoto } from './components/NewItemPhoto';
 import { itemApi, itemPaths, useItemNextCode } from './item.api';
 import {
   emptyItemValues,
@@ -20,6 +26,12 @@ import {
   toItemFormValues,
   toItemInput,
 } from './item-form-values';
+import {
+  afterItemPhotoChange,
+  ITEM_PHOTO_FIELD,
+  uploadItemPhoto,
+  type ItemPhotoState,
+} from './item-photo.api';
 import { itemGstRateOptions } from './item-tax';
 
 const ERRORS: ServerFormErrorOptions = { fields: ITEM_FORM_FIELDS };
@@ -58,9 +70,15 @@ export function ItemEditPage() {
 /**
  * Create + edit form in two parts side by side on a wide screen: what the item is (left); tax,
  * prices and stock (right). After saving, the item's View page opens.
+ *
+ * The photo of a new item is sent right after the item is created; if that fails the item stays saved
+ * and its View page says so. On a saved item a photo is stored as soon as it is chosen.
  */
 function ItemForm({ item, suggestedCode }: { item: Item | null; suggestedCode: string | null }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const canUploadPhoto = usePermission('masters.item.edit');
+  const [photo, setPhoto] = useState<ChosenPhoto | null>(null);
   const create = itemApi.useCreate();
   const update = itemApi.useUpdate(item?.id ?? '');
   const save = item === null ? create : update;
@@ -74,7 +92,15 @@ function ItemForm({ item, suggestedCode }: { item: Item | null; suggestedCode: s
         applyServerFieldErrors(formApi, serverFormErrors(error, ERRORS).fields);
         return;
       }
-      await navigate(itemPaths.view(saved.id), { replace: true });
+      let state: ItemPhotoState | undefined;
+      if (item === null && photo !== null) {
+        try {
+          afterItemPhotoChange(queryClient, await uploadItemPhoto(saved.id, photo.file));
+        } catch (error) {
+          state = { photoError: imageUploadError(error, ITEM_PHOTO_FIELD) };
+        }
+      }
+      await navigate(itemPaths.view(saved.id), { replace: true, state });
     },
   });
   const formError = save.isError ? serverFormErrors(save.error, ERRORS).form : null;
@@ -91,7 +117,18 @@ function ItemForm({ item, suggestedCode }: { item: Item | null; suggestedCode: s
           <div className="flex flex-col gap-4">
             <FormAlert message={formError} />
             <div className="grid items-start gap-4 xl:grid-cols-2">
-              <ItemDetailsCard form={form} isNew={item === null} codeHint={codeHint} />
+              <ItemDetailsCard
+                form={form}
+                isNew={item === null}
+                codeHint={codeHint}
+                photo={
+                  item !== null ? (
+                    <ItemPhoto item={item} />
+                  ) : (
+                    canUploadPhoto && <NewItemPhoto photo={photo} onChange={setPhoto} />
+                  )
+                }
+              />
               <div className="flex flex-col gap-4">
                 <ItemTaxCard form={form} gstOptions={itemGstRateOptions(item?.gstRate ?? null)} />
                 <ItemPricesCard form={form} />

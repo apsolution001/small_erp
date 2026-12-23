@@ -1,11 +1,12 @@
 import type { Item } from '@erp/shared';
 import { Pencil } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { formatQuantity } from '@/components/document/document-format';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ActiveBadge } from '@/core/active-status/ActiveBadge';
 import { ActiveToggleButton } from '@/core/active-status/ActiveToggleButton';
+import { FormAlert } from '@/core/forms/FormAlert';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
@@ -15,12 +16,14 @@ import { Can } from '@/core/permissions/Can';
 import { HsnReminder } from './components/HsnReminder';
 import { ItemPhoto } from './components/ItemPhoto';
 import { itemApi, itemPaths, itemTypeLabel } from './item.api';
+import { photoErrorOf } from './item-photo.api';
 import { isHsnMissing, itemTaxTypeLabel } from './item-tax';
 
 /** `/masters/items/:id`: one item, with Edit and Deactivate / Activate per permission. */
 export function ItemViewPage() {
   const id = useRecordId();
   const query = itemApi.useRecord(id);
+  const photoError = photoErrorOf(useLocation().state);
   const setActive = itemApi.useSetActive(id ?? '');
 
   if (id === null || query.data === undefined) {
@@ -59,6 +62,13 @@ export function ItemViewPage() {
               </Button>
             </Can>
           </>
+        }
+      />
+      <FormAlert
+        message={
+          photoError !== null && item.photoUpdatedAt === null
+            ? `The item is saved, but its photo is not. ${photoError} Upload it again below.`
+            : null
         }
       />
       <DetailsCard item={item} />

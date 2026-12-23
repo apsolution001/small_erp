@@ -20,6 +20,18 @@ export const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp';
 /** The API's rule for every stored image, shown next to the Upload button. */
 export const IMAGE_RULE_HINT = 'PNG, JPEG or WebP, up to 1 MB.';
 
+const IMAGE_MAX_BYTES = 1024 * 1024;
+
+/**
+ * Why a chosen file cannot be an image of ours, or null. Only for a file that is sent later (a new
+ * item's photo), so the user hears it at once; the API checks every upload itself.
+ */
+export function imageFileProblem(file: Pick<File, 'size' | 'type'>): string | null {
+  const isUsable =
+    IMAGE_ACCEPT.split(',').includes(file.type) && file.size > 0 && file.size <= IMAGE_MAX_BYTES;
+  return isUsable ? null : `Choose another file: ${IMAGE_RULE_HINT}`;
+}
+
 /**
  * The image URL for an `<img>`; `?v=<updatedAt>` makes a new upload a new URL, so the browser's
  * cache never shows the old image. Null when there is no image.
