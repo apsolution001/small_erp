@@ -8,6 +8,7 @@ export * from './core/list.js';
 export * from './core/permissions.js';
 export * from './masters/common.js';
 export * from './masters/company.js';
+export * from './masters/contact-duplicates.js';
 export * from './masters/item.js';
 export * from './masters/parties.js';
 export * from './masters/projects.js';
