@@ -30,6 +30,8 @@ export const PLAIN_ITEM: Item = {
   brand: null,
   partNumber: null,
   barcode: null,
+  secondUom: null,
+  secondUomFactor: null,
   photoUpdatedAt: null,
   isActive: true,
   createdAt: '2026-12-09T10:00:00.000Z',

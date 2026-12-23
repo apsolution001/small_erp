@@ -85,6 +85,7 @@ function DetailsCard({ item }: { item: Item }) {
           <DetailItem label="Name">{item.name}</DetailItem>
           <DetailItem label="Item type">{itemTypeLabel(item.itemType)}</DetailItem>
           <DetailItem label="Unit (UOM)">{codeAndName(item.uom)}</DetailItem>
+          <DetailItem label="Second unit">{secondUnit(item)}</DetailItem>
           <DetailItem label="Brand">{item.brand}</DetailItem>
           <DetailItem label="Part number">{item.partNumber}</DetailItem>
           <DetailItem label="Barcode">{item.barcode}</DetailItem>
@@ -134,11 +135,6 @@ function PricesCard({ item }: { item: Item }) {
 }
 
 function StockCard({ item }: { item: Item }) {
-  // 0 = the item has no minimum.
-  const minOrderQty =
-    Number(item.minOrderQty) === 0
-      ? null
-      : `${formatQuantity(item.minOrderQty, item.uom.decimals)} ${item.uom.code}`;
   return (
     <Card>
       <CardHeader>
@@ -146,14 +142,30 @@ function StockCard({ item }: { item: Item }) {
       </CardHeader>
       <CardContent>
         <DetailList>
-          <DetailItem label="Reorder level">{`${item.reorderLevel} ${item.uom.code}`}</DetailItem>
-          <DetailItem label="Minimum order quantity">{minOrderQty}</DetailItem>
+          <DetailItem label="Reorder level">
+            {quantityOrNone(item.reorderLevel, item.uom)}
+          </DetailItem>
+          <DetailItem label="Minimum order quantity">
+            {quantityOrNone(item.minOrderQty, item.uom)}
+          </DetailItem>
           <DetailItem label="Default supplier">{codeAndName(item.defaultSupplier)}</DetailItem>
           <DetailItem label="Default warehouse">{codeAndName(item.defaultWarehouse)}</DetailItem>
         </DetailList>
       </CardContent>
     </Card>
   );
+}
+
+/** `20 PCS`; 0 = the item has no reorder level or no minimum. */
+function quantityOrNone(quantity: string, uom: Item['uom']): string | null {
+  return Number(quantity) === 0 ? null : `${formatQuantity(quantity, uom.decimals)} ${uom.code}`;
+}
+
+/** `BOX (1 BOX = 12 PCS)`, or `null` when the item has only its main unit. */
+function secondUnit({ uom, secondUom, secondUomFactor }: Item): string | null {
+  if (secondUom === null || secondUomFactor === null) return null;
+  const size = formatQuantity(secondUomFactor, 0);
+  return `${secondUom.code} (1 ${secondUom.code} = ${size} ${uom.code})`;
 }
 
 function codeAndName(ref: { code: string; name: string } | null): string | null {

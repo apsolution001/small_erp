@@ -3,12 +3,17 @@
  * from it. Pure, unit-tested; the backend trims, upper-cases and validates everything.
  */
 import type { Item, ItemInput } from '@erp/shared';
+import { formatQuantity } from '@/components/document/document-format';
 
 export interface ItemFormValues {
   code: string;
   name: string;
   itemType: string;
   uomId: string;
+  /** `''` = none. */
+  secondUomId: string;
+  /** Main units in one second unit; `''` without a second unit. */
+  secondUomFactor: string;
   description: string;
   brand: string;
   partNumber: string;
@@ -36,6 +41,8 @@ export function emptyItemValues(code: string): ItemFormValues {
     name: '',
     itemType: '',
     uomId: '',
+    secondUomId: '',
+    secondUomFactor: '',
     description: '',
     brand: '',
     partNumber: '',
@@ -61,6 +68,8 @@ export function toItemFormValues(item: Item): ItemFormValues {
     name: item.name,
     itemType: item.itemType,
     uomId: item.uom.id,
+    secondUomId: item.secondUom?.id ?? '',
+    secondUomFactor: item.secondUomFactor === null ? '' : formatQuantity(item.secondUomFactor, 0),
     description: item.description ?? '',
     brand: item.brand ?? '',
     partNumber: item.partNumber ?? '',
@@ -85,11 +94,14 @@ function amountOrDefault(text: string): string | undefined {
 /**
  * The request body (POST, and PATCH, which takes the full input too). A GST rate not chosen is left
  * out rather than sent as `''`, so the backend answers a field error on `gstRate` and a 0% rate the
- * user never picked is never saved. A supplier or warehouse not chosen is `null` (none).
+ * user never picked is never saved. A supplier, warehouse or second unit not chosen is `null` (none);
+ * the second unit and its size are always sent, because leaving them out would clear them.
  */
 export function toItemInput(values: ItemFormValues): ItemInput {
   return {
     ...values,
+    secondUomId: values.secondUomId === '' ? null : values.secondUomId,
+    secondUomFactor: values.secondUomFactor.trim() === '' ? null : values.secondUomFactor,
     // Not a client check: the backend validates both lists; the casts only type the chosen text.
     itemType: values.itemType as ItemInput['itemType'],
     taxType: values.taxType as ItemInput['taxType'],

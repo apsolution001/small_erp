@@ -12,6 +12,7 @@ import { warehouseApi } from '../../warehouse/warehouse.api';
 import { emptyItemValues } from '../item-form-values';
 import { gstRateForTaxType } from '../item-tax';
 import { HsnField } from './HsnField';
+import { SecondUnitFields } from './SecondUnitFields';
 
 const TYPE_OPTIONS = recordOptions(ITEM_TYPES);
 const TAX_TYPE_OPTIONS = recordOptions(ITEM_TAX_TYPES);
@@ -62,6 +63,7 @@ export const ItemDetailsCard = withForm({
                 />
               )}
             </form.AppField>
+            <SecondUnitFields form={form} />
             <form.AppField name="description">
               {(field) => <field.TextareaField label="Description" />}
             </form.AppField>

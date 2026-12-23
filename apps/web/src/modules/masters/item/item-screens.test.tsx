@@ -44,6 +44,8 @@ const BOLT: Item = {
   brand: null,
   partNumber: null,
   barcode: null,
+  secondUom: null,
+  secondUomFactor: null,
   photoUpdatedAt: null,
   isActive: true,
   createdAt: '2026-12-09T10:00:00.000Z',
@@ -276,6 +278,8 @@ describe('toItemInput', () => {
     brand: '',
     partNumber: '',
     barcode: '',
+    secondUomId: '',
+    secondUomFactor: '',
   };
 
   it('sends what the user typed, amounts as text', () => {
@@ -283,6 +287,8 @@ describe('toItemInput', () => {
       ...values,
       defaultSupplierId: null,
       defaultWarehouseId: null,
+      secondUomId: null,
+      secondUomFactor: null,
     });
   });
 
