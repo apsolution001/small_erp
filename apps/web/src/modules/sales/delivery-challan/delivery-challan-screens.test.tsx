@@ -13,7 +13,11 @@ import { renderPage, testSession } from '@/components/document/document-screen-t
 import { optionsQuery } from '@/core/options/options';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
 import { IN_KG } from '../sales-test-data';
-import { DeliveryChallanCreatePage, DeliveryChallanEditPage } from './DeliveryChallanFormPage';
+import {
+  DeliveryChallanCreatePage,
+  NewDeliveryChallan,
+  DeliveryChallanEditPage,
+} from './DeliveryChallanFormPage';
 import { DeliveryChallanListPage } from './DeliveryChallanListPage';
 import { DeliveryChallanViewPage } from './DeliveryChallanViewPage';
 import {
@@ -25,6 +29,8 @@ import {
 import {
   emptyDeliveryChallanValues,
   linesFromPending,
+  nothingLeftMessage,
+  remainingAfter,
   toDeliveryChallanFormValues,
   toDeliveryChallanInput,
   unlinkLines,
@@ -332,10 +338,35 @@ describe('Delivery challan form page', () => {
     expect(html).not.toContain('id="lines[0].rate"');
     expect(html).toContain(`value="${todayIso()}"`);
     expect(html).toContain('MAIN — Main store');
-    expect(html).not.toContain('Pending on SO');
+    expect(html).not.toContain('Remaining on SO');
   });
 
   it('opened from an SO, fills the SO lines with their pending quantity', () => {
+    const html = renderPage(
+      deliveryChallanPaths.createFromOrder(SO_ID),
+      testSession([], true),
+      [
+        {
+          path: '/sales/delivery-challans/new',
+          element: <NewDeliveryChallan fromOrder={PENDING} />,
+        },
+      ],
+      (client) => {
+        withOneWarehouse(client);
+        client.setQueryData(salesOrderPendingQuery(SO_ID).queryKey, PENDING);
+      },
+    );
+    expect(html).toContain('value="6.000"');
+    expect(html).toContain('ITEM-0001 — Steel rod');
+    expect(html).toContain('Remaining on SO');
+    // The whole rest is filled in, so nothing stays after this challan.
+    expect(html).toContain('0.000 KG after this');
+    expect(html).toContain('6.000 KG');
+    // The SO line's item is fixed: shown as text, no item picker for that line.
+    expect(html).not.toContain('Choose an item');
+  });
+
+  it('opened from an SO, never fills the form with remembered quantities', () => {
     const html = renderPage(
       deliveryChallanPaths.createFromOrder(SO_ID),
       testSession([], true),
@@ -345,12 +376,33 @@ describe('Delivery challan form page', () => {
         client.setQueryData(salesOrderPendingQuery(SO_ID).queryKey, PENDING);
       },
     );
-    expect(html).toContain('value="6.000"');
-    expect(html).toContain('ITEM-0001 — Steel rod');
-    expect(html).toContain('Pending on SO');
-    expect(html).toContain('6.000 KG');
-    // The SO line's item is fixed: shown as text, no item picker for that line.
-    expect(html).not.toContain('Choose an item');
+    expect(html).not.toContain('value="6.000"');
+  });
+
+  it('works out what stays on the SO after the typed quantity', () => {
+    expect(remainingAfter('900.000', '100')).toBe('800.000');
+    expect(remainingAfter('900.000', null)).toBe('900.000');
+    expect(remainingAfter('900.000', '900')).toBe('0.000');
+    expect(remainingAfter('900.000', '901')).toBe('-1.000');
+    expect(remainingAfter('0.300', '0.1')).toBe('0.200');
+  });
+
+  it('says why no lines are filled when nothing is left on the SO', () => {
+    const nothing = { ...PENDING, lines: [] };
+    const html = renderPage(
+      '/sales/delivery-challans/new',
+      testSession([], true),
+      [
+        {
+          path: '/sales/delivery-challans/new',
+          element: <NewDeliveryChallan fromOrder={nothing} />,
+        },
+      ],
+      withOneWarehouse,
+    );
+    expect(html).toContain('Nothing is left to deliver on');
+    expect(nothingLeftMessage(PENDING)).toBeNull();
+    expect(nothingLeftMessage(null)).toBeNull();
   });
 
   it('refuses to edit a posted challan and opens a draft with its values', () => {

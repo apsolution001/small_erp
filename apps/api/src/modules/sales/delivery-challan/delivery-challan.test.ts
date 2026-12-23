@@ -10,6 +10,7 @@ import {
   deliveryChallanListResponseSchema,
   deliveryChallanReturnableSchema,
   deliveryChallanSchema,
+  salesOrderPendingSchema,
   type DeliveryChallan,
   type DeliveryChallanInput,
 } from '@erp/shared';
@@ -135,6 +136,16 @@ describe.skipIf(testDatabaseUrl() === null)('delivery challans (needs the test d
     const response = await co.admin.browser.post(BASE, body);
     expectStatus(response, 201);
     return deliveryChallanSchema.parse(response.json());
+  }
+
+  /** Drafts saved before a draft held its quantity: together more than the SO has. */
+  async function setDraftQty(drafts: readonly DeliveryChallan[], qty: string): Promise<void> {
+    for (const draft of drafts) {
+      await tdb.db
+        .update(deliveryChallanLines)
+        .set({ qty, enteredQty: qty })
+        .where(eq(deliveryChallanLines.documentId, draft.id));
+    }
   }
 
   async function postDc(co: SalesCompany, id: string): Promise<DeliveryChallan> {
@@ -479,10 +490,61 @@ describe.skipIf(testDatabaseUrl() === null)('delivery challans (needs the test d
       ]);
     });
 
-    it('re-checks the pending qty under lock when posting (drafts saved before another posted)', async () => {
+    it('a draft holds its quantity: of 1000 with 100 on a challan, the next takes at most 900', async () => {
+      const so = await confirmedSo(a, '1000');
+      const steelLeft = async (exceptChallanId?: string) => {
+        const query = exceptChallanId === undefined ? '' : `?exceptChallanId=${exceptChallanId}`;
+        const response = await a.admin.browser.get(`/api/sales/orders/${so.id}/pending${query}`);
+        expectStatus(response, 200);
+        const { lines } = salesOrderPendingSchema.parse(response.json());
+        return lines.find((line) => line.salesOrderLineId === so.lineIds[0])?.pendingQty;
+      };
+      const draft = await createDc(a, soInput(a, so, '100'));
+      expect(await steelLeft()).toBe('900.000');
+      expect(await steelLeft(draft.id)).toBe('1000.000');
+
+      expect(fieldsOf(await a.admin.browser.post(BASE, soInput(a, so, '901')))).toEqual([
+        {
+          path: 'lines.0.qty',
+          code: 'over_delivery',
+          message: `Only 900 KG is left on sales order ${so.number}: 100 KG is already on other draft delivery challans.`,
+        },
+      ]);
+      const rest = await createDc(a, soInput(a, so, '900'));
+      expect(await steelLeft()).toBeUndefined();
+
+      // A draft's own quantity is not counted against itself, the other draft's is.
+      expect((await patch(a.admin, draft.id, soInput(a, so, '50'))).statusCode).toBe(200);
+      expect((await patch(a.admin, draft.id, soInput(a, so, '100'))).statusCode).toBe(200);
+      expect((await patch(a.admin, draft.id, soInput(a, so, '101'))).statusCode).toBe(400);
+
+      // Posted: still 900 at most, now as delivered. Deleting the other draft frees its quantity.
+      await postDc(a, draft.id);
+      expect(await steelLeft()).toBeUndefined();
+      const removed = await a.admin.browser.request({
+        method: 'DELETE',
+        url: `${BASE}/${rest.id}`,
+      });
+      expect(removed.statusCode).toBeLessThan(300);
+      expect(await steelLeft()).toBe('900.000');
+      expect(fieldsOf(await a.admin.browser.post(BASE, soInput(a, so, '901')))).toEqual([
+        expect.objectContaining({ path: 'lines.0.qty', code: 'over_delivery' }),
+      ]);
+    });
+
+    it('drafts saved at the same moment cannot take the same goods', async () => {
       const so = await confirmedSo(a);
-      const one = await createDc(a, soInput(a, so, '6'));
-      const two = await createDc(a, soInput(a, so, '6'));
+      const saves = await Promise.all(
+        [0, 1, 2].map(() => a.admin.browser.post(BASE, soInput(a, so, '6'))),
+      );
+      expect(saves.map((r) => r.statusCode).sort()).toEqual([201, 400, 400]);
+    });
+
+    it('re-checks the pending qty under lock when posting (drafts over the order in old data)', async () => {
+      const so = await confirmedSo(a);
+      const one = await createDc(a, soInput(a, so, '3'));
+      const two = await createDc(a, soInput(a, so, '3'));
+      await setDraftQty([one, two], '6');
       await postDc(a, one.id);
       const response = await a.admin.browser.post(`${BASE}/${two.id}/post`);
       expect(response.statusCode).toBe(409);
@@ -503,7 +565,8 @@ describe.skipIf(testDatabaseUrl() === null)('delivery challans (needs the test d
     it('three challans posting at the same moment against one SO: only one wins', async () => {
       const co = await stockedCompany('DC Race Co');
       const so = await confirmedSo(co);
-      const drafts = await Promise.all([0, 1, 2].map(() => createDc(co, soInput(co, so, '6'))));
+      const drafts = await Promise.all([0, 1, 2].map(() => createDc(co, soInput(co, so, '3'))));
+      await setDraftQty(drafts, '6');
       const results = await Promise.all(
         drafts.map((draft) => co.admin.browser.post(`${BASE}/${draft.id}/post`)),
       );

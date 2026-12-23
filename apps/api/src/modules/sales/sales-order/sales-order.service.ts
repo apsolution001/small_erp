@@ -38,7 +38,7 @@ import {
 import { AppError } from '../../../core/http/app-error.js';
 import type { ListPage } from '../../../core/list/list-page.js';
 import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js';
-import { numericToMilli } from '../../../core/stock/quantity.js';
+import { milliToNumeric, numericToMilli } from '../../../core/stock/quantity.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { pgErrorOf, PG_CODES } from '../../../db/pg-errors.js';
@@ -75,7 +75,12 @@ import {
   requireDraftToPost,
   requirePostedToCancel,
 } from '../../documents/document-state.js';
-import { DELIVERABLE_STATUSES, pendingQtyOf } from '../sales-common/sales-order-delivery.js';
+import {
+  DELIVERABLE_STATUSES,
+  draftQtyByOrderLine,
+  freeToDeliver,
+  pendingQtyOf,
+} from '../sales-common/sales-order-delivery.js';
 import { salesOrderEditRefusal } from './sales-order-editable.js';
 import { quotationLinkIssues, requireQuotationOpenToPost } from './sales-order-quotation.js';
 import {
@@ -392,23 +397,28 @@ export async function getSalesOrder(ctx: ServiceContext, id: string): Promise<Sa
 }
 
 /**
- * Lines still to deliver (main unit), for a new delivery challan, with the unit and price of the
- * order line. Only a CONFIRMED or PARTLY_DELIVERED order
+ * Lines still free for a delivery challan (main unit; quantities on draft challans are taken, except
+ * those of `exceptChallanId`, the draft being edited), with the unit and price of the order line. Only a CONFIRMED or PARTLY_DELIVERED order
  * can be delivered against; any other status answers with no lines.
  */
-export function getSalesOrderPending(ctx: ServiceContext, id: string): Promise<SalesOrderPending> {
+export function getSalesOrderPending(
+  ctx: ServiceContext,
+  id: string,
+  exceptChallanId: string | null,
+): Promise<SalesOrderPending> {
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const row = await findSalesOrder(t, id);
     if (!row) throw new AppError('not_found', NOT_FOUND);
     const lines = DELIVERABLE_STATUSES.has(row.status) ? await findSalesOrderLines(t, id) : [];
+    const onDrafts = await draftQtyByOrderLine(t, id, exceptChallanId);
     return {
       salesOrder: toSalesOrderRow(row),
       lines: lines
-        .filter((line) => numericToMilli(line.qty) > numericToMilli(line.deliveredQty))
+        .filter((line) => freeToDeliver(line, onDrafts) > 0n)
         .map((line) => ({
           salesOrderLineId: line.id,
           item: itemRefOf(line),
-          pendingQty: pendingQtyOf(line),
+          pendingQty: milliToNumeric(freeToDeliver(line, onDrafts)),
           ...lineUnitRef(line),
           rate: line.rate,
           discountPct: line.discountPct,

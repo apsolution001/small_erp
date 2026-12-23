@@ -27,6 +27,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { useBinColumn } from '@/modules/inventory/bin/bin.api';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
+import { cn } from '@/core/lib/cn';
 import { customerApi } from '@/modules/masters/customer/customer.api';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
 import {
@@ -42,6 +43,8 @@ import {
   emptyDeliveryChallanLine,
   emptyDeliveryChallanValues,
   linesFromPending,
+  nothingLeftMessage,
+  remainingAfter,
   toDeliveryChallanFormValues,
   toDeliveryChallanInput,
   unlinkLines,
@@ -59,19 +62,27 @@ const BACK = { backTo: deliveryChallanPaths.list, backLabel: 'All delivery chall
 export function DeliveryChallanCreatePage() {
   const [params] = useSearchParams();
   const salesOrderId = parseRecordId(params.get('salesOrderId') ?? undefined);
-  const warehouse = useSingleWarehouse();
   const pending = useSalesOrderPending(salesOrderId);
 
   if (salesOrderId !== null && pending.data === undefined) {
     return <PageQueryState query={pending} {...BACK} />;
   }
+  // Never the remembered quantities: they are from before the last challan. `isFetchedAfterMount`
+  // stays true, so a later refetch never closes the open form.
+  if (salesOrderId !== null && !pending.isFetchedAfterMount) return <DocumentFormLoading />;
+  return <NewDeliveryChallan fromOrder={pending.data ?? null} />;
+}
+
+/** The new challan form once the SO's quantities (if any) are loaded. */
+export function NewDeliveryChallan({ fromOrder }: { fromOrder: SalesOrderPending | null }) {
+  const warehouse = useSingleWarehouse();
   if (warehouse.isPending) return <DocumentFormLoading />;
-  const fromOrder = pending.data ?? null;
   return (
     <DeliveryChallanForm
       challan={null}
       defaults={emptyDeliveryChallanValues(todayIso(), warehouse.warehouseId, fromOrder)}
       knownOrder={knownOrderOf(fromOrder)}
+      initialMessage={nothingLeftMessage(fromOrder)}
     />
   );
 }
@@ -110,17 +121,19 @@ function DeliveryChallanForm({
   challan,
   defaults,
   knownOrder,
+  initialMessage = null,
 }: {
   challan: DeliveryChallan | null;
   defaults: DeliveryChallanFormValues;
   knownOrder: KnownSalesOrder | null;
+  initialMessage?: string | null;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const create = deliveryChallanApi.useCreate();
   const update = deliveryChallanApi.useUpdate(challan?.id ?? '');
   const save = challan === null ? create : update;
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(initialMessage);
 
   const form = useAppForm({
     defaultValues: defaults,
@@ -153,7 +166,7 @@ function DeliveryChallanForm({
     }
     let pending: SalesOrderPending;
     try {
-      pending = await queryClient.query(salesOrderPendingQuery(orderId));
+      pending = await queryClient.query(salesOrderPendingQuery(orderId, challan?.id));
     } catch (error) {
       setFormError(serverFormErrors(error, { fields: [] }).form);
       return;
@@ -161,7 +174,7 @@ function DeliveryChallanForm({
     // The user may have picked another SO meanwhile.
     if (form.getFieldValue('salesOrderId') !== orderId) return;
     clearServerErrors(form);
-    setFormError(null);
+    setFormError(nothingLeftMessage(pending));
     form.setFieldValue('customerId', pending.salesOrder.customer.id, { dontRunListeners: true });
     form.setFieldValue('lines', linesFromPending(pending), { dontRunListeners: true });
   };
@@ -184,7 +197,7 @@ function DeliveryChallanForm({
     () => openSalesOrderOptions(customerId, knownOrder),
     [customerId, knownOrder],
   );
-  const pending = useSalesOrderPending(orderId === '' ? null : orderId);
+  const pending = useSalesOrderPending(orderId === '' ? null : orderId, challan?.id);
   const knownItems = useMemo<DocumentItemRef[]>(
     () => [
       ...(challan?.lines.map((line) => line.item) ?? []),
@@ -304,7 +317,29 @@ function DeliveryChallanForm({
   );
 }
 
-/** "Pending on SO" next to each line linked to an SO line (none without an SO). */
+/** What is left on the SO line, and what stays after the quantity typed next to it. */
+function RemainingQuantity({
+  line,
+  typedQty,
+}: {
+  line: SalesOrderPending['lines'][number];
+  typedQty: string | null;
+}) {
+  const show = (qty: string) =>
+    `${formatQuantity(qty, line.item.uomDecimals)} ${line.item.uomCode}`;
+  const after = remainingAfter(line.pendingQty, typedQty);
+  const tooMany = after.startsWith('-');
+  return (
+    <div className="flex flex-col">
+      <span>{show(line.pendingQty)}</span>
+      <span className={cn('text-sm', tooMany ? 'text-destructive' : 'text-muted-foreground')}>
+        {tooMany ? `${show(after.slice(1))} too many` : `${show(after)} after this`}
+      </span>
+    </div>
+  );
+}
+
+/** "Remaining on SO" next to each line linked to an SO line (none without an SO). */
 function pendingColumn(
   pending: SalesOrderPending | undefined,
 ): DocumentLineExtraColumn<DeliveryChallanLineValues>[] {
@@ -312,13 +347,13 @@ function pendingColumn(
   const byLine = new Map(pending.lines.map((line) => [line.salesOrderLineId, line]));
   return [
     {
-      header: 'Pending on SO',
+      header: 'Remaining on SO',
       align: 'end',
-      cell: (line) => {
+      cell: (line, _index, typedQty) => {
         const found =
           line.salesOrderLineId === null ? undefined : byLine.get(line.salesOrderLineId);
         if (found === undefined) return '—';
-        return `${formatQuantity(found.pendingQty, found.item.uomDecimals)} ${found.item.uomCode}`;
+        return <RemainingQuantity line={found} typedQty={typedQty} />;
       },
     },
   ];

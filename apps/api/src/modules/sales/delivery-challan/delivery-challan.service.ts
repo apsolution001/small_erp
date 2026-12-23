@@ -210,6 +210,7 @@ function savedSnapshot(row: DeliveryChallanHeaderRow, lines: readonly DeliveryCh
 }
 
 interface SavedDraft {
+  id: string;
   customerId: string;
   warehouseId: string;
   lines: readonly (SavedUnitLine & { binId: string | null })[];
@@ -255,7 +256,7 @@ async function prepare(t: TenantTx, input: DeliveryChallanValues, saved: SavedDr
   issues.push(...lineIssues);
   // Order rules only make sense against a valid customer.
   if (!issues.some((issue) => issue.path === 'customerId')) {
-    const orderIssues = await salesOrderIssues(t, input, lines);
+    const orderIssues = await salesOrderIssues(t, input, lines, saved?.id ?? null);
     issues.push(...withoutRefusedQuantities(orderIssues, lineIssues));
   }
   throwIssues(issues);
@@ -402,6 +403,7 @@ export function updateDeliveryChallan(
     requireDraftToChange(before.status, LABEL, 'edit');
     const beforeLines = await findDeliveryChallanLines(t, id);
     const prepared = await prepare(t, input, {
+      id,
       customerId: before.customerId,
       warehouseId: before.warehouseId,
       lines: beforeLines.map((line) => ({ ...line, sourceLineId: line.salesOrderLineId })),

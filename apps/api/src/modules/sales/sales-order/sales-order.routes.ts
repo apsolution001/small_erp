@@ -24,6 +24,7 @@ import {
   salesOrderInputSchema,
   salesOrderListQuerySchema,
   salesOrderListResponseSchema,
+  salesOrderPendingQuerySchema,
   salesOrderPendingSchema,
   salesOrderSchema,
 } from '@erp/shared';
@@ -107,9 +108,18 @@ export const salesOrderRoutes: FastifyPluginCallback = (app, _options, done) => 
     `${BASE}/:id/pending`,
     {
       config: { access: { permission: 'sales.order.view' } },
-      schema: { params: idParamsSchema, response: { 200: salesOrderPendingSchema } },
+      schema: {
+        params: idParamsSchema,
+        querystring: salesOrderPendingQuerySchema,
+        response: { 200: salesOrderPendingSchema },
+      },
     },
-    (request) => getSalesOrderPending(serviceContext(request), request.params.id),
+    (request) =>
+      getSalesOrderPending(
+        serviceContext(request),
+        request.params.id,
+        request.query.exceptChallanId ?? null,
+      ),
   );
 
   routes.post(

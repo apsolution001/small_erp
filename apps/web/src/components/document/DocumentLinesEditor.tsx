@@ -41,6 +41,7 @@ import {
   type DocumentLineUnits,
   type LineUnit,
   type RateBasis,
+  typedMainQty,
 } from './document-line-units';
 import type { DocumentLineMode, DocumentLineValues } from './document-lines';
 import { toGstLineInput } from './document-math';
@@ -65,7 +66,8 @@ export interface DocumentLineBinColumn {
 /** A read-only column a screen adds after the item (e.g. "Pending" on a GRN made from a PO). */
 export interface DocumentLineExtraColumn<TLine> {
   readonly header: string;
-  readonly cell: (line: TLine, index: number) => ReactNode;
+  /** `mainQty`: the quantity as typed, in the item's main unit; null while it is not valid. */
+  readonly cell: (line: TLine, index: number, mainQty: string | null) => ReactNode;
   readonly align?: 'start' | 'end';
 }
 
@@ -327,6 +329,9 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
     if (prefillRate !== undefined) prefillItemRate(chosen, chosen[prefillRate]);
   };
 
+  const factor = unitSource === undefined ? MAIN_UNIT_FACTOR : unit?.uomFactor;
+  const typedQty = factor === undefined ? null : typedMainQty(line.qty, factor);
+
   // Without a known unit the quantity can't be compared with the minimum (in the main unit).
   const minOrder =
     showMinOrderHint && (unitSource === undefined || unit !== undefined)
@@ -366,7 +371,7 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
       ))}
       {extraColumns.map((column) => (
         <TableCell key={column.header} className={cn(column.align === 'end' && 'text-right')}>
-          {column.cell(line, index)}
+          {column.cell(line, index, typedQty)}
         </TableCell>
       ))}
       {mode === 'qty-direction' && (

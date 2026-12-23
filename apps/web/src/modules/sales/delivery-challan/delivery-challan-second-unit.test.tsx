@@ -15,7 +15,7 @@ import { optionsQuery } from '@/core/options/options';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
 import { CUSTOMER } from '../sales-test-data';
 import { BOX, CLIP, IN_BOX, IN_PCS, PARTLY_DELIVERED_BOX_ORDER } from '../second-unit-test-data';
-import { DeliveryChallanCreatePage, DeliveryChallanEditPage } from './DeliveryChallanFormPage';
+import { NewDeliveryChallan, DeliveryChallanEditPage } from './DeliveryChallanFormPage';
 import { DeliveryChallanViewPage } from './DeliveryChallanViewPage';
 import {
   deliveryChallanApi,
@@ -82,7 +82,6 @@ const POSTED: DeliveryChallan = {
 const DRAFT: DeliveryChallan = { ...POSTED, number: null, status: 'DRAFT', postedAt: null };
 
 const routes: RouteObject[] = [
-  { path: '/sales/delivery-challans/new', element: <DeliveryChallanCreatePage /> },
   { path: '/sales/delivery-challans/:id', element: <DeliveryChallanViewPage /> },
   { path: '/sales/delivery-challans/:id/edit', element: <DeliveryChallanEditPage /> },
 ];
@@ -95,13 +94,18 @@ const withRecord = (challan: DeliveryChallan) => (client: QueryClient) => {
 
 /** The new challan page opened from the order with this much pending. */
 const openFromOrder = (order: SalesOrderPending) =>
-  render(deliveryChallanPaths.createFromOrder(ORDER.id), (client) => {
-    const options = { items: [{ ...WAREHOUSE, isActive: true }], truncated: false };
-    for (const chosen of [null, WAREHOUSE.id]) {
-      client.setQueryData([...warehouseApi.options.key, optionsQuery('', chosen)], options);
-    }
-    client.setQueryData(salesOrderPendingQuery(ORDER.id).queryKey, order);
-  });
+  renderPage(
+    deliveryChallanPaths.createFromOrder(ORDER.id),
+    testSession([], true),
+    [{ path: '/sales/delivery-challans/new', element: <NewDeliveryChallan fromOrder={order} /> }],
+    (client) => {
+      const options = { items: [{ ...WAREHOUSE, isActive: true }], truncated: false };
+      for (const chosen of [null, WAREHOUSE.id]) {
+        client.setQueryData([...warehouseApi.options.key, optionsQuery('', chosen)], options);
+      }
+      client.setQueryData(salesOrderPendingQuery(ORDER.id).queryKey, order);
+    },
+  );
 
 describe('sales order in boxes → delivery challan', () => {
   it.each([
@@ -134,8 +138,8 @@ describe('sales order in boxes → delivery challan', () => {
     const html = openFromOrder(pending('24.000'));
     expect(html).toContain('value="2"');
     expect(html).toContain('aria-label="Unit, line 1"');
-    // Pending on SO, then the note under the quantity.
-    expect(pageText(html)).toContain('Pipe clip 24 PCS = 24 PCS');
+    // Remaining on SO (now and after this challan), then the note under the quantity.
+    expect(pageText(html)).toMatch(/Pipe clip 24 PCS\s*0 PCS after this\s*= 24 PCS/);
   });
 
   it('the form shows a part box in pieces and still offers the box', () => {

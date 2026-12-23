@@ -105,7 +105,13 @@ export const salesOrderListQuerySchema = documentListQuerySchema([
 });
 export const salesOrderListResponseSchema = listResponseSchema(salesOrderRowSchema);
 
-/** `GET /api/sales/orders/:id/pending`: SO lines with qty still to deliver (new challan). */
+/**
+ * `GET /api/sales/orders/:id/pending?exceptChallanId`: `exceptChallanId` is the draft challan being
+ * edited, whose own quantities don't count as taken.
+ */
+export const salesOrderPendingQuerySchema = z.object({ exceptChallanId: z.uuid().optional() });
+
+/** SO lines with qty still free for a challan: ordered − delivered − on draft challans. */
 export const salesOrderPendingSchema = z.object({
   salesOrder: salesOrderRowSchema,
   lines: z.array(

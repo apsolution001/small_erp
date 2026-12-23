@@ -184,20 +184,22 @@ describe.skipIf(testDatabaseUrl() === null)(
       expect(await stock(item)).toBe('93.000');
     });
 
-    it('order in pieces, delivered in boxes; the limit is checked again when posting', async () => {
+    it('order in pieces, delivered in boxes; a draft holds its pieces', async () => {
       const item = await stocked('100');
       const order = await confirmedOrder(item, '24', '10');
       const boxed = await create(a, DELIVERY_CHALLAN, against(order, item, '1', box));
       expect(first(boxed.lines)).toMatchObject({ qty: '12.000', ...unitOf(box, '12.000') });
-      const pieces = await create(a, DELIVERY_CHALLAN, against(order, item, '13'));
-      await act(a, DELIVERY_CHALLAN, boxed.id, 'post');
+      expect(await pendingOf(order)).toMatchObject([{ pendingQty: '12.000' }]);
 
-      const refused = await tryAct(a, DELIVERY_CHALLAN, pieces.id, 'post');
-      expect(refused.statusCode).toBe(409);
-      expect(errorOf(refused).details).toMatchObject({
-        lines: [{ path: 'lines.0.qty', pendingQty: '12.000', requestedQty: '13.000' }],
-      });
-      expect(await ledgerOf(tdb.db, pieces.id)).toEqual([]);
+      const refused = await tryCreate(a, DELIVERY_CHALLAN, against(order, item, '13'));
+      expect(fieldsOf(refused)).toEqual([
+        {
+          path: 'lines.0.qty',
+          code: 'over_delivery',
+          message: `Only 12 NOS is left on sales order ${order.number ?? ''}: 12 NOS is already on other draft delivery challans.`,
+        },
+      ]);
+      await act(a, DELIVERY_CHALLAN, boxed.id, 'post');
       expect(await stock(item)).toBe('88.000');
     });
 

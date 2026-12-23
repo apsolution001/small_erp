@@ -57,22 +57,30 @@ export const deliveryChallanApi = createDocumentApi<
 });
 
 /**
- * `GET /sales/orders/:id/pending`: the SO's lines with quantity still to deliver (a new challan).
- * Always asked afresh (`staleTime` 0): another challan may have been posted meanwhile. Also used
+ * `GET /sales/orders/:id/pending`: the SO's lines with quantity still free for a challan. Goods on
+ * draft challans are taken, except on `exceptChallanId`, the draft being edited.
+ * Always asked afresh (`staleTime` 0): another challan may have been saved meanwhile. Also used
  * with `queryClient.query(...)` when the challan form picks an SO.
  */
-export function salesOrderPendingQuery(id: string) {
+export function salesOrderPendingQuery(id: string, exceptChallanId?: string) {
   return {
-    queryKey: ['sales', 'order', 'pending', id] as const,
+    queryKey: ['sales', 'order', 'pending', id, exceptChallanId ?? null] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get(`/sales/orders/${id}/pending`, salesOrderPendingSchema, { signal }),
+      api.get(`/sales/orders/${id}/pending`, salesOrderPendingSchema, {
+        query: { exceptChallanId },
+        signal,
+      }),
     staleTime: 0,
   };
 }
 
 /** The pending lines of an SO; `null` requests nothing. */
-export function useSalesOrderPending(id: string | null) {
-  return useQuery({ ...salesOrderPendingQuery(id ?? ''), enabled: id !== null });
+export function useSalesOrderPending(id: string | null, exceptChallanId?: string) {
+  return useQuery({
+    ...salesOrderPendingQuery(id ?? '', exceptChallanId),
+    enabled: id !== null,
+    refetchOnMount: 'always',
+  });
 }
 
 /** Sortable columns and the status filter come from the shared list query schema. */

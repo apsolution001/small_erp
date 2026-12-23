@@ -14,13 +14,19 @@
  * then its lines (`FOR UPDATE`, id order). Two challans posting against one SO at the same moment
  * therefore queue on the SO row, and the second sees the first one's delivered quantities. The SO's
  * own edit and cancel take the same header lock, so they can never slip between a challan's check
- * and write. A challan DRAFT save takes `FOR SHARE` on the header for the same reason.
+ * and write. A challan DRAFT save takes that lock too: a draft holds its quantity
+ * (`draftQtyByOrderLine`), so two drafts saved at once can't both take the same goods.
  * `sales_order_lines_delivered_ck` is the database's second safety net.
  *
  * Every query filters by `t.companyId` (RLS is the second net).
  */
-import { and, asc, eq, sql } from 'drizzle-orm';
-import { salesOrderLines, salesOrders } from '../../../db/schema/index.js';
+import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import {
+  deliveryChallanLines,
+  deliveryChallans,
+  salesOrderLines,
+  salesOrders,
+} from '../../../db/schema/index.js';
 import { AppError } from '../../../core/http/app-error.js';
 import {
   milliToDisplay,
@@ -50,7 +56,7 @@ export function deliveredStatusOf(
   return anyDelivered ? 'PARTLY_DELIVERED' : 'CONFIRMED';
 }
 
-// ---------- reads (a draft save shares the header lock; post / cancel lock it and the lines) ----
+// ---------- reads (a draft save locks the header; post / cancel lock it and the lines) ----------
 
 /** The SO header fields a challan needs. */
 export interface SalesOrderForDelivery {
@@ -70,14 +76,12 @@ export interface SalesOrderDeliveryLine {
 }
 
 /**
- * The SO of the company, or null, locked until the transaction ends: `update` for post / cancel of
- * a challan; `share` for a draft save, which must insert its own rows before the SO can be edited
- * (the edit then sees the challan and is refused) while other draft saves go on side by side.
+ * The SO of the company, or null, locked until the transaction ends: every challan save, post and
+ * cancel on one SO waits for the one before it, and so does an edit of the SO.
  */
 export async function findSalesOrderForDelivery(
   t: TenantTx,
   id: string,
-  lock: 'update' | 'share',
 ): Promise<SalesOrderForDelivery | null> {
   const [row] = await t.tx
     .select({
@@ -88,7 +92,7 @@ export async function findSalesOrderForDelivery(
     })
     .from(salesOrders)
     .where(and(eq(salesOrders.companyId, t.companyId), eq(salesOrders.id, id)))
-    .for(lock);
+    .for('update');
   return row ?? null;
 }
 
@@ -119,6 +123,46 @@ export function findSalesOrderDeliveryLines(
 /** Pending qty of an SO line (qty − delivered), as `numeric` text. */
 export function pendingQtyOf(line: { qty: string; deliveredQty: string }): string {
   return milliToNumeric(numericToMilli(line.qty) - numericToMilli(line.deliveredQty));
+}
+
+/**
+ * Quantity (milli) held by DRAFT challans per SO line. `exceptChallanId`: the draft being edited,
+ * whose own saved quantities are about to be replaced.
+ */
+export async function draftQtyByOrderLine(
+  t: TenantTx,
+  salesOrderId: string,
+  exceptChallanId: string | null,
+): Promise<Map<string, bigint>> {
+  const rows = await t.tx
+    .select({
+      lineId: salesOrderLines.id,
+      qty: sql<string>`sum(${deliveryChallanLines.qty})::text`,
+    })
+    .from(deliveryChallanLines)
+    .innerJoin(deliveryChallans, eq(deliveryChallans.id, deliveryChallanLines.documentId))
+    .innerJoin(salesOrderLines, eq(salesOrderLines.id, deliveryChallanLines.salesOrderLineId))
+    .where(
+      and(
+        eq(deliveryChallanLines.companyId, t.companyId),
+        eq(deliveryChallans.companyId, t.companyId),
+        eq(deliveryChallans.salesOrderId, salesOrderId),
+        eq(deliveryChallans.status, 'DRAFT'),
+        exceptChallanId === null ? undefined : ne(deliveryChallans.id, exceptChallanId),
+      ),
+    )
+    .groupBy(salesOrderLines.id);
+  return new Map(rows.map((row) => [row.lineId, numericToMilli(row.qty)]));
+}
+
+/** What a challan may still take of an SO line (milli): ordered − delivered − on drafts, never < 0. */
+export function freeToDeliver(
+  line: { id: string; qty: string; deliveredQty: string },
+  onDrafts: ReadonlyMap<string, bigint>,
+): bigint {
+  const free =
+    numericToMilli(line.qty) - numericToMilli(line.deliveredQty) - (onDrafts.get(line.id) ?? 0n);
+  return free > 0n ? free : 0n;
 }
 
 // ---------- writes (locked rows only) ----------
@@ -178,7 +222,7 @@ function soName(so: SalesOrderForDelivery): string {
 }
 
 async function lockedOrder(t: TenantTx, salesOrderId: string): Promise<SalesOrderForDelivery> {
-  const so = await findSalesOrderForDelivery(t, salesOrderId, 'update');
+  const so = await findSalesOrderForDelivery(t, salesOrderId);
   // The challan's foreign key + same-company save checks make this a data-integrity fault.
   if (!so) throw new Error(`Sales order ${salesOrderId} of a delivery challan is missing`);
   return so;

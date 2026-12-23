@@ -3,8 +3,9 @@
  *
  * - Customer, optional sales order (same customer, CONFIRMED or PARTLY_DELIVERED), warehouse
  *   (required), vehicle no (≤ 30), transporter (≤ 100).
- * - Quantity-only lines in the item's main or second unit, each optionally against a sales order line (qty ≤ the line's pending
- *   qty, checked on save and again under lock on post). `returnedQty` = posted sales returns.
+ * - Quantity-only lines in the item's main or second unit, each optionally against a sales order line.
+ *   Its qty ≤ ordered − delivered − on other DRAFT challans (checked under lock on save; posting
+ *   checks ordered − delivered again). `returnedQty` = posted sales returns.
  * - Life cycle: DRAFT → POSTED (number `DCH-MMYY-NNNN`, stock OUT through the stock engine,
  *   negative stock blocked) → CANCELLED (stock back in; refused while a non-cancelled invoice or
  *   return refers to the challan).

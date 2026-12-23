@@ -67,6 +67,21 @@ export function linesFromPending(pending: SalesOrderPending): DeliveryChallanLin
   });
 }
 
+/**
+ * What stays on the SO line after this challan (main unit; negative = more than is left). `typedQty`
+ * is null while the quantity is empty or not valid: nothing is taken yet.
+ */
+export function remainingAfter(pendingQty: string, typedQty: string | null): string {
+  return (Number(pendingQty) - Number(typedQty ?? 0)).toFixed(3);
+}
+
+/** Why an SO chosen for a challan fills no lines; null when something is left to deliver. */
+export function nothingLeftMessage(pending: SalesOrderPending | null): string | null {
+  if (pending === null || pending.lines.length > 0) return null;
+  const order = pending.salesOrder.number ?? 'this sales order';
+  return `Nothing is left to deliver on ${order}. If a draft delivery challan holds the rest, post, change or delete that draft.`;
+}
+
 /** A new challan: dated `today`, the only active warehouse if there is one, an SO's lines if given. */
 export function emptyDeliveryChallanValues(
   today: string,
