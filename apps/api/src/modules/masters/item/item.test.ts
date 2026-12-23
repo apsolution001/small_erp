@@ -2,7 +2,8 @@
  * Item master (copied from the UOM reference test): CRUD with the unit embedded, duplicate code
  * (any case), the unit rules (active, same company, saved inactive unit may stay), the reorder
  * level's decimals vs. the unit, list filters (itemType / status / search / sort / paging),
- * options, Excel export, next code, cross-company isolation and permissions.
+ * options, Excel export, next code, cross-company isolation and permissions. GST rates and tax
+ * types, buying defaults, barcodes and the photo have their own test files in this folder.
  */
 import {
   apiErrorBodySchema,
@@ -35,6 +36,7 @@ import {
   type SignedInUser,
 } from '../../settings/users/test-support.js';
 import { decimalsMessage, toScale, usedDecimals } from './item.service.js';
+import { insertOldRateItem } from './test-support.js';
 
 const BASE = '/api/masters/items';
 const UOMS = '/api/masters/uoms';
@@ -156,6 +158,8 @@ describe.skipIf(testDatabaseUrl() === null)('Item master (needs the test databas
           gstRate: { to: 18 },
           salePrice: { to: '120.50' },
           reorderLevel: { to: '12.250' },
+          taxType: { to: 'TAXABLE' },
+          minOrderQty: { to: '0.000' },
         },
       });
       const [row] = await tdb.db.select().from(items).where(eq(items.id, steel.id));
@@ -170,6 +174,14 @@ describe.skipIf(testDatabaseUrl() === null)('Item master (needs the test databas
         purchasePrice: '0.00',
         reorderLevel: '0.000',
         description: null,
+        taxType: 'TAXABLE',
+        defaultSupplier: null,
+        minOrderQty: '0.000',
+        defaultWarehouse: null,
+        brand: null,
+        partNumber: null,
+        barcode: null,
+        photoUpdatedAt: null,
       });
     });
 
@@ -218,7 +230,13 @@ describe.skipIf(testDatabaseUrl() === null)('Item master (needs the test databas
     });
 
     it('updates, audits only real changes, and saving the same values writes nothing', async () => {
-      const pipe = await create(admin, 'PIPE', { uomId: mtr.id, salePrice: '100', gstRate: 12 });
+      // Saved before 12% ended: a new item can't take that rate any more.
+      const pipe = await insertOldRateItem(tdb.db, admin, {
+        code: 'PIPE',
+        uomId: mtr.id,
+        gstRate: 12,
+        salePrice: '100',
+      });
       // Same values in another text form ("100.0" vs stored "100.00", 12 vs "12.00"): no change.
       const same = await patch(
         admin,
@@ -525,14 +543,21 @@ describe.skipIf(testDatabaseUrl() === null)('Item master (needs the test databas
         'Unit',
         'HSN code',
         'GST rate',
+        'Tax type',
         'Sale price',
         'Purchase price',
         'Reorder level',
+        'Minimum order quantity',
+        'Default supplier',
+        'Default warehouse',
+        'Brand',
+        'Part number',
+        'Barcode',
         'Description',
         'Status',
       ]);
       expect(rows).toHaveLength(1 + OPTIONS_LIMIT + 5);
-      // GST rate, prices and reorder level are number cells ('0.00' reads back as 0).
+      // GST rate, prices and quantities are number cells ('0.00' reads back as 0).
       expect(rows[1]).toEqual([
         'I001',
         'Raw 1',
@@ -540,9 +565,16 @@ describe.skipIf(testDatabaseUrl() === null)('Item master (needs the test databas
         'NOS',
         '',
         '18',
+        'Taxable',
         '0',
         '0',
         '0',
+        '0',
+        '',
+        '',
+        '',
+        '',
+        '',
         '',
         'Active',
       ]);

@@ -6,7 +6,11 @@ import type { RouteObject } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { defaultListState } from '@/components/data-table/list-state';
 import { toDocumentListQuery } from '@/components/document/document-list';
-import { renderPage, testSession } from '@/components/document/document-screen-test-utils';
+import {
+  pageText,
+  renderPage,
+  testSession,
+} from '@/components/document/document-screen-test-utils';
 import { lowStockApi, lowStockCountKey, withRowIds } from './low-stock.api';
 import { LowStockPage } from './LowStockPage';
 import { useLowStockCount } from './use-low-stock-count';
@@ -53,6 +57,34 @@ describe('Low stock page', () => {
     expect(html).toContain('37.500 KG');
     expect(html).toContain('Export Excel');
     expect(html).not.toContain('aria-label="Status"');
+  });
+
+  it('shows the usual supplier and the minimum order, a dash for none', () => {
+    const [row] = ANSWER.items;
+    if (row === undefined) throw new Error('The answer has no row.');
+    const supplier = {
+      id: '5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e',
+      code: 'SUP-0001',
+      name: 'Steel Traders',
+    };
+    const show = (item: typeof row) =>
+      pageText(
+        renderPage(
+          '/inventory/low-stock',
+          testSession(['inventory.lowStock.view']),
+          routes,
+          (client) => {
+            client.setQueryData(lowStockApi.keys.page(toDocumentListQuery(defaultListState())), {
+              ...ANSWER,
+              items: [item],
+            });
+          },
+        ),
+      );
+    const filled = show({ ...row, defaultSupplier: supplier, minOrderQty: '25.000' });
+    expect(filled).toContain('Default supplier Minimum order');
+    expect(filled).toContain('37.500 KG SUP-0001 — Steel Traders 25.000 KG');
+    expect(show(row)).toContain('37.500 KG — —');
   });
 
   it('gives each row the item id', () => {

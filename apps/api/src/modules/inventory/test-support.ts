@@ -102,6 +102,9 @@ export async function inventoryKit(admin: SignedInUser) {
     options: {
       uom?: 'KG' | 'NOS';
       reorderLevel?: string;
+      minOrderQty?: string;
+      defaultSupplierId?: string;
+      brand?: string;
       itemType?: ItemType;
       active?: boolean;
     } = {},
@@ -115,6 +118,9 @@ export async function inventoryKit(admin: SignedInUser) {
         uomId: options.uom === 'NOS' ? nos.id : kg.id,
         gstRate: 18,
         reorderLevel: options.reorderLevel ?? '0',
+        minOrderQty: options.minOrderQty ?? '0',
+        defaultSupplierId: options.defaultSupplierId ?? null,
+        brand: options.brand ?? '',
       },
       (json) => itemSchema.parse(json),
     );

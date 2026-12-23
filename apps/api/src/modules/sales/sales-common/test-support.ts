@@ -54,7 +54,7 @@ export interface SalesCompany {
   paymentTermId: string;
   /** KG: 3 decimals; FG, GST 18 %, sale price 150.00. */
   steel: Item;
-  /** NOS: no decimals; FG, GST 12 %, sale price 12.50. */
+  /** NOS: no decimals; FG, GST 18 %, sale price 12.50. */
   bolt: Item;
   warehouse: Warehouse;
 }
@@ -110,7 +110,7 @@ export async function setUpSalesCompany(
     customerGj: await customer('CUS-GJ', 'Surat Traders', stateCode === '24' ? '27' : '24'),
     paymentTermId: term.id,
     steel: await item('STEEL', 'Steel Rod', kg.id, 18, '150'),
-    bolt: await item('BOLT', 'Hex Bolt', nos.id, 12, '12.5'),
+    bolt: await item('BOLT', 'Hex Bolt', nos.id, 18, '12.5'),
     warehouse: await created(
       admin,
       '/api/masters/warehouses',

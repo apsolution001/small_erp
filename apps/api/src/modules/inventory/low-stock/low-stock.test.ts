@@ -1,9 +1,14 @@
 /**
  * Low Stock report: active items with a reorder level above 0 whose total across all warehouses
  * is below it (exactly at the level is not low; no stock at all counts as 0), shortage math,
- * sorting, search, the badge count, Excel export (audited), isolation and permissions.
+ * the default supplier and minimum order, sorting, search, the badge count, Excel export (audited), isolation and permissions.
  */
-import { lowStockCountSchema, lowStockResponseSchema } from '@erp/shared';
+import {
+  lowStockCountSchema,
+  lowStockResponseSchema,
+  supplierSchema,
+  type Supplier,
+} from '@erp/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -31,6 +36,7 @@ describe.skipIf(testDatabaseUrl() === null)('low stock report (needs the test da
   let admin: SignedInUser;
   let other: SignedInUser;
   let kit: InventoryKit;
+  let supplier: Supplier;
   let split: string;
   let empty: string;
 
@@ -42,8 +48,21 @@ describe.skipIf(testDatabaseUrl() === null)('low stock report (needs the test da
     kit = await inventoryKit(admin);
     await inventoryKit(other);
 
+    const created = await admin.browser.post('/api/masters/suppliers', {
+      code: 'SUP-LOW',
+      name: 'Low Metals',
+      address: { stateCode: '27' },
+    });
+    expectStatus(created, 201);
+    supplier = supplierSchema.parse(created.json());
+
     // Low: 12.5 across two warehouses < 20 → shortage 7.5.
-    split = await kit.item('Split Stock', { reorderLevel: '20' });
+    split = await kit.item('Split Stock', {
+      reorderLevel: '20',
+      minOrderQty: '25',
+      defaultSupplierId: supplier.id,
+      brand: 'Tata',
+    });
     // Low: nothing at all → total 0, shortage 4.
     empty = await kit.item('Empty Shelf', { reorderLevel: '4', uom: 'NOS' });
     // Not low: above, exactly at, no reorder level, inactive.
@@ -86,23 +105,28 @@ describe.skipIf(testDatabaseUrl() === null)('low stock report (needs the test da
         totalQty: '12.500',
         reorderLevel: '20.000',
         shortage: '7.500',
+        defaultSupplier: { id: supplier.id, code: 'SUP-LOW', name: 'Low Metals' },
+        minOrderQty: '25.000',
       }),
       expect.objectContaining({
         item: expect.objectContaining({ id: empty, uomDecimals: 0 }) as unknown,
         totalQty: '0.000',
         reorderLevel: '4.000',
         shortage: '4.000',
+        defaultSupplier: null,
+        minOrderQty: '0.000',
       }),
     ]);
   });
 
-  it('sorts by shortage, searches by code or name, pages', async () => {
+  it('sorts by shortage, searches by code, name or brand, pages', async () => {
     const asc = await lowStock('?sort=shortage');
     expect(asc.items.map((row) => row.shortage)).toEqual(['4.000', '7.500']);
     const desc = await lowStock('?sort=shortage&dir=desc&pageSize=1');
     expect(desc).toMatchObject({ total: 2, pageSize: 1 });
     expect(desc.items.map((row) => row.item.id)).toEqual([split]);
     expect((await lowStock('?q=empty')).items.map((row) => row.item.id)).toEqual([empty]);
+    expect((await lowStock('?q=tata')).items.map((row) => row.item.id)).toEqual([split]);
   });
 
   it('counts the low items for the badge, and follows stock changes', async () => {
@@ -127,16 +151,25 @@ describe.skipIf(testDatabaseUrl() === null)('low stock report (needs the test da
       'Total stock',
       'Reorder level',
       'Shortage',
+      'Supplier code',
+      'Supplier name',
+      'Minimum order quantity',
     ]);
     expect(rows).toHaveLength(2);
     expect(rows[1]?.[1]).toBe('Split Stock');
-    // Total stock, reorder level and shortage are number cells ('12.500' reads back as 12.5).
-    expect(rows[1]?.slice(3)).toEqual(['12.5', '20', '7.5']);
+    // The quantities are number cells ('12.500' reads back as 12.5).
+    expect(rows[1]?.slice(3)).toEqual(['12.5', '20', '7.5', 'SUP-LOW', 'Low Metals', '25']);
     const audits = await tdb.db
       .select()
       .from(auditLog)
       .where(eq(auditLog.action, 'inventory.lowStock.export'));
     expect(audits).toHaveLength(1);
+  });
+
+  it('still names a default supplier that was deactivated', async () => {
+    const url = `/api/masters/suppliers/${supplier.id}`;
+    expectStatus(await admin.browser.post(`${url}/deactivate`), 200);
+    expect((await lowStock('?q=split')).items[0]?.defaultSupplier?.code).toBe('SUP-LOW');
   });
 
   it("shows only the session company's items", async () => {

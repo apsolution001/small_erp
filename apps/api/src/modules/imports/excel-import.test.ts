@@ -5,18 +5,13 @@
  * whole), audit rows, permission denials and file checks.
  */
 import {
-  apiErrorBodySchema,
   customerDetailSchema,
   IMPORT_MAX_FILE_BYTES,
   IMPORT_TARGET_DEFINITIONS,
-  importPreviewSchema,
-  importRefusedDetailsSchema,
-  importResultSchema,
   itemSchema,
   paymentTermSchema,
   uomSchema,
   warehouseSchema,
-  type ImportPreview,
 } from '@erp/shared';
 import ExcelJS from 'exceljs';
 import { and, eq, sql } from 'drizzle-orm';
@@ -40,61 +35,16 @@ import {
 } from '../../db/testing/test-database.js';
 import { buildTestApp } from '../../core/testing.js';
 import { addRole } from '../inventory/test-support.js';
-import { multipartBody } from '../settings/company/company-logo.test-support.js';
 import { signInWithRole, signUpAdmin, type SignedInUser } from '../settings/users/test-support.js';
-
-type Cell = string | number | Date | null;
-
-const BASE = '/api/imports';
-
-async function xlsx(sheet: string, rows: readonly Cell[][]): Promise<Buffer> {
-  const book = new ExcelJS.Workbook();
-  const ws = book.addWorksheet(sheet);
-  for (const row of rows) ws.addRow(row);
-  return Buffer.from(await book.xlsx.writeBuffer());
-}
-
-function send(
-  as: SignedInUser,
-  url: string,
-  bytes: Buffer,
-  fileName = 'data.xlsx',
-): Promise<LightMyRequestResponse> {
-  const body = multipartBody([
-    {
-      name: 'file',
-      filename: fileName,
-      contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      data: bytes,
-    },
-  ]);
-  return as.browser.request({ method: 'POST', url, payload: body.payload, headers: body.headers });
-}
-
-function errorOf(response: LightMyRequestResponse) {
-  return apiErrorBodySchema.parse(response.json()).error;
-}
-
-async function preview(as: SignedInUser, path: string, bytes: Buffer): Promise<ImportPreview> {
-  const response = await send(as, `${BASE}/${path}/preview`, bytes);
-  expect(response.statusCode, response.body).toBe(200);
-  return importPreviewSchema.parse(response.json());
-}
-
-async function imported(as: SignedInUser, path: string, bytes: Buffer, fileName?: string) {
-  const response = await send(as, `${BASE}/${path}`, bytes, fileName);
-  expect(response.statusCode, response.body).toBe(200);
-  return importResultSchema.parse(response.json());
-}
-
-/** The preview carried by a refused import (400 `validation_failed`). */
-async function refused(as: SignedInUser, path: string, bytes: Buffer): Promise<ImportPreview> {
-  const response = await send(as, `${BASE}/${path}`, bytes);
-  expect(response.statusCode, response.body).toBe(400);
-  const error = errorOf(response);
-  expect(error.code).toBe('validation_failed');
-  return importRefusedDetailsSchema.parse(error.details).import;
-}
+import {
+  errorOf,
+  imported,
+  IMPORTS_URL as BASE,
+  preview,
+  refused,
+  send,
+  xlsx,
+} from './test-support.js';
 
 describe.skipIf(testDatabaseUrl() === null)('Excel import (needs the test database)', () => {
   let tdb: TestDatabase;
@@ -175,16 +125,28 @@ describe.skipIf(testDatabaseUrl() === null)('Excel import (needs the test databa
         'Unit *',
         'HSN code',
         'GST rate *',
+        'Tax type',
         'Sale price',
         'Purchase price',
         'Reorder level',
+        'Minimum order quantity',
+        'Default supplier',
+        'Default warehouse',
+        'Brand',
+        'Part number',
+        'Barcode',
         'Description',
       ]);
       expect(sheet?.getCell('C2').dataValidation).toMatchObject({ type: 'list' });
       expect(sheet?.getCell('F2').dataValidation).toMatchObject({ type: 'list' });
+      expect(sheet?.getCell('G2').dataValidation).toMatchObject({ type: 'list' });
       const lists = book.getWorksheet('Lists');
       expect(['A2', 'A3', 'A4'].map((a) => lists?.getCell(a).value)).toEqual(['RM', 'FG', 'SCRAP']);
-      expect(['B2', 'B6'].map((a) => lists?.getCell(a).value)).toEqual(['0', '28']);
+      // Today's rates only: 12% and 28% ended.
+      const rates = ['B2', 'B3', 'B4', 'B5', 'B6'].map((a) => lists?.getCell(a).value);
+      expect(rates).toEqual(['0', '5', '18', '40', null]);
+      const taxTypes = ['C2', 'C3', 'C4', 'C5'].map((a) => lists?.getCell(a).value);
+      expect(taxTypes).toEqual(['Taxable', 'Nil-rated', 'Exempt', 'Non-GST']);
     });
   });
 
@@ -284,7 +246,7 @@ describe.skipIf(testDatabaseUrl() === null)('Excel import (needs the test databa
       const bytes = await xlsx('Items', [
         ['Code', 'Name', 'Item type', 'Unit', 'GST rate', 'Reorder level'],
         ['RM-1', 'Steel', 'Raw material', 'kg', '18%', '10.5'],
-        ['RM-2', 'Cartons', 'RM', 'BOX', 12, ''],
+        ['RM-2', 'Cartons', 'RM', 'BOX', 18, ''],
         ['FG-1', 'Bolt', 'fg', 'NOS', 5, '2.5'],
         ['SC-1', 'Swarf', 'Junk', 'KG', 7, ''],
       ]);

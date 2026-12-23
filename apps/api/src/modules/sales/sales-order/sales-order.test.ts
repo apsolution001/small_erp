@@ -18,7 +18,7 @@ import {
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { auditLog, salesOrders, stockLedger } from '../../../db/schema/index.js';
+import { auditLog, quotations, salesOrders, stockLedger } from '../../../db/schema/index.js';
 import {
   acquireTestDatabase,
   DB_HOOK_TIMEOUT_MS,
@@ -436,10 +436,15 @@ describe.skipIf(testDatabaseUrl() === null)('sales orders (needs the test databa
       ]);
     });
 
+    // The API no longer cancels a quotation with a draft order (quotation-cancel.test.ts); one that
+    // was cancelled before that rule is still refused.
     it('refuses to post when the quotation was cancelled after the draft was saved', async () => {
       const q = await quotation(a);
       const order = await createOrder(a, orderInput(a, { quotationId: q.id, lines: linesFrom(q) }));
-      expectStatus(await a.admin.browser.post(`${QUOTATIONS}/${q.id}/cancel`), 200);
+      await tdb.db
+        .update(quotations)
+        .set({ status: 'CANCELLED', cancelledAt: new Date() })
+        .where(eq(quotations.id, q.id));
       const response = await a.admin.browser.post(`${BASE}/${order.id}/post`);
       expect(response.statusCode).toBe(409);
       expect(errorOf(response)).toMatchObject({
