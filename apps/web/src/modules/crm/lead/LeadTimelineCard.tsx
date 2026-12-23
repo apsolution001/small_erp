@@ -5,20 +5,12 @@ import type {
   LeadTimelineLink,
   PermissionKey,
 } from '@erp/shared';
+import { format } from 'date-fns';
 import { CalendarClock, CircleAlert, Contact, Kanban, Target } from 'lucide-react';
 import { Link } from 'react-router';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from '@/components/ui/item';
 import { Skeleton } from '@/components/ui/skeleton';
 import { isApiError } from '@/core/api/api-error';
 import { UNEXPECTED_ERROR_MESSAGE } from '@/core/forms/server-errors';
@@ -75,35 +67,76 @@ function EventLink({ link }: { link: LeadTimelineLink }) {
   const linkBack = useLinkWithReturnTo();
   if (!allowed) return null;
   return (
-    <ItemActions>
-      <Button variant="outline" size="sm" asChild>
-        <Link to={linkBack(target.path(link.id))}>{target.label}</Link>
-      </Button>
-    </ItemActions>
+    <Button variant="link" size="sm" className="h-auto self-start p-0" asChild>
+      <Link to={linkBack(target.path(link.id))}>{target.label}</Link>
+    </Button>
   );
 }
 
+/** The day an event happened (`23 Dec 2026`), the heading its events are grouped under. */
+function dayOf(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : format(date, 'dd MMM yyyy');
+}
+
+function timeOf(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : format(date, 'HH:mm');
+}
+
+/** Events in list order (newest first), split into runs of the same day. */
+function byDay(
+  events: readonly LeadTimelineEvent[],
+): { day: string; events: LeadTimelineEvent[] }[] {
+  const days: { day: string; events: LeadTimelineEvent[] }[] = [];
+  for (const event of events) {
+    const day = dayOf(event.at);
+    const last = days.at(-1);
+    if (last?.day === day) last.events.push(event);
+    else days.push({ day, events: [event] });
+  }
+  return days;
+}
+
+/** One point on the line: the kind's icon on the rail, then what happened, who and when. */
 function TimelineEvent({ event }: { event: LeadTimelineEvent }) {
   return (
-    <Item role="listitem" variant="outline">
-      <ItemMedia variant="icon">
+    <li className="relative flex flex-col gap-1 pb-6 pl-8 last:pb-0">
+      <span className="absolute top-0 -left-3 flex size-6 items-center justify-center rounded-full border bg-background text-muted-foreground [&_svg]:size-3.5">
         <KindIcon kind={event.kind} />
-      </ItemMedia>
-      <ItemContent>
-        {/* Full text: a history line must not be cut off (the Item defaults clamp it). */}
-        <ItemTitle className="line-clamp-none">{event.title}</ItemTitle>
-        <ItemDescription>
-          by {event.by?.name ?? 'System'} ·{' '}
-          <time dateTime={event.at}>{formatDateTime(event.at)}</time>
-        </ItemDescription>
-        {event.details.map((detail, index) => (
-          <ItemDescription key={`${detail.label}-${String(index)}`} className="line-clamp-none">
-            {detailText(detail)}
-          </ItemDescription>
-        ))}
-      </ItemContent>
+      </span>
+      <p className="text-sm font-medium">{event.title}</p>
+      <p className="text-sm text-muted-foreground">
+        <time dateTime={event.at} title={formatDateTime(event.at)}>
+          {timeOf(event.at)}
+        </time>{' '}
+        · {event.by?.name ?? 'System'}
+      </p>
+      {event.details.map((detail, index) => (
+        <p key={`${detail.label}-${String(index)}`} className="text-sm text-muted-foreground">
+          {detailText(detail)}
+        </p>
+      ))}
       {event.link !== null && <EventLink link={event.link} />}
-    </Item>
+    </li>
+  );
+}
+
+/** The vertical timeline: a day heading, then that day's events on one continuous rail. */
+function Timeline({ events }: { events: readonly LeadTimelineEvent[] }) {
+  return (
+    <div className="flex flex-col gap-4">
+      {byDay(events).map(({ day, events: dayEvents }) => (
+        <section key={day} className="flex flex-col gap-3" aria-label={day}>
+          <h3 className="text-xs font-medium text-muted-foreground uppercase">{day}</h3>
+          <ol className="ml-3 border-l">
+            {dayEvents.map((event) => (
+              <TimelineEvent key={event.id} event={event} />
+            ))}
+          </ol>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -138,11 +171,7 @@ export function LeadTimelineCard({ leadId }: { leadId: string }) {
         ) : events.length === 0 ? (
           <p className="text-muted-foreground">Nothing has happened on this lead yet.</p>
         ) : (
-          <ItemGroup>
-            {events.map((event) => (
-              <TimelineEvent key={event.id} event={event} />
-            ))}
-          </ItemGroup>
+          <Timeline events={events} />
         )}
         {query.isError && (
           <Button
