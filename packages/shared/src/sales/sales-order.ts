@@ -73,7 +73,11 @@ export const salesOrderLineSchema = pricedLineAmountsSchema.extend({
   lineNo: z.int(),
   item: documentItemRefSchema,
   ...lineQuantitiesSchema.shape,
+  /** On posted delivery challans. */
   deliveredQty: z.string(),
+  /** On draft delivery challans: not dispatched yet, but no longer free for another challan. */
+  onDraftQty: z.string(),
+  /** Ordered − delivered − on drafts: what a new challan can take. */
   pendingQty: z.string(),
   quotationLineId: z.uuid().nullable(),
 });

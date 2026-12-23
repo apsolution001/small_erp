@@ -11,6 +11,7 @@ import {
   deliveryChallanReturnableSchema,
   deliveryChallanSchema,
   salesOrderPendingSchema,
+  salesOrderSchema,
   type DeliveryChallan,
   type DeliveryChallanInput,
 } from '@erp/shared';
@@ -502,6 +503,14 @@ describe.skipIf(testDatabaseUrl() === null)('delivery challans (needs the test d
       const draft = await createDc(a, soInput(a, so, '100'));
       expect(await steelLeft()).toBe('900.000');
       expect(await steelLeft(draft.id)).toBe('1000.000');
+      // The order page shows the same 900, and where the other 100 is.
+      const page = await a.admin.browser.get(`/api/sales/orders/${so.id}`);
+      expect(salesOrderSchema.parse(page.json()).lines[0]).toMatchObject({
+        qty: '1000.000',
+        deliveredQty: '0.000',
+        onDraftQty: '100.000',
+        pendingQty: '900.000',
+      });
 
       expect(fieldsOf(await a.admin.browser.post(BASE, soInput(a, so, '901')))).toEqual([
         {

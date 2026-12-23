@@ -79,7 +79,6 @@ import {
   DELIVERABLE_STATUSES,
   draftQtyByOrderLine,
   freeToDeliver,
-  pendingQtyOf,
 } from '../sales-common/sales-order-delivery.js';
 import { salesOrderEditRefusal } from './sales-order-editable.js';
 import { quotationLinkIssues, requireQuotationOpenToPost } from './sales-order-quotation.js';
@@ -173,6 +172,7 @@ function toSalesOrder(
   row: SalesOrderHeaderRow,
   lines: readonly SalesOrderLineRow[],
   editable: boolean,
+  onDrafts: ReadonlyMap<string, bigint>,
 ): SalesOrder {
   return {
     ...toSalesOrderRow(row),
@@ -183,7 +183,8 @@ function toSalesOrder(
       item: itemRefOf(line),
       ...lineQuantities(line),
       deliveredQty: line.deliveredQty,
-      pendingQty: pendingQtyOf(line),
+      onDraftQty: milliToNumeric(onDrafts.get(line.id) ?? 0n),
+      pendingQty: milliToNumeric(freeToDeliver(line, onDrafts)),
       quotationLineId: line.quotationLineId,
       rate: line.rate,
       discountPct: line.discountPct,
@@ -212,7 +213,12 @@ async function postingRequired(t: TenantTx): Promise<boolean> {
 /** The detail answer of a header: its lines and whether it may be edited. */
 async function detail(t: TenantTx, row: SalesOrderHeaderRow): Promise<SalesOrder> {
   const refusal = await salesOrderEditRefusal(t, row, await postingRequired(t));
-  return toSalesOrder(row, await findSalesOrderLines(t, row.id), refusal === null);
+  return toSalesOrder(
+    row,
+    await findSalesOrderLines(t, row.id),
+    refusal === null,
+    await draftQtyByOrderLine(t, row.id, null),
+  );
 }
 
 async function reload(t: TenantTx, id: string): Promise<SalesOrder> {

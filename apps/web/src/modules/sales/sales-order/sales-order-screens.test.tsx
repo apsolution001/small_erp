@@ -116,6 +116,7 @@ const PARTLY: SalesOrder = {
       enteredQty: '10.000',
       ...IN_KG,
       deliveredQty: '6.000',
+      onDraftQty: '0.000',
       pendingQty: '4.000',
       quotationLineId: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
       ...AMOUNTS,

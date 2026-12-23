@@ -170,6 +170,7 @@ function SalesOrderLines({ order }: { order: SalesOrder }) {
             <TableHead>Item</TableHead>
             <TableHead className="text-right">Ordered</TableHead>
             <TableHead className="text-right">Delivered</TableHead>
+            <TableHead className="text-right">On draft challans</TableHead>
             <TableHead className="text-right">Pending</TableHead>
             <TableHead className="text-right">Rate</TableHead>
             <TableHead className="text-right">Discount %</TableHead>
@@ -190,6 +191,7 @@ function SalesOrderLines({ order }: { order: SalesOrder }) {
                   <EnteredQuantity line={line} />
                 </TableCell>
                 <TableCell className="text-right">{qty(line.deliveredQty)}</TableCell>
+                <TableCell className="text-right">{qty(line.onDraftQty)}</TableCell>
                 <TableCell className="text-right">{qty(line.pendingQty)}</TableCell>
                 <TableCell className="text-right">
                   <EnteredRate line={line} />

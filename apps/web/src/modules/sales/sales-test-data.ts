@@ -119,6 +119,7 @@ export const CONFIRMED_ORDER: SalesOrder = {
       ...LINE,
       id: '2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a',
       deliveredQty: '0.000',
+      onDraftQty: '0.000',
       pendingQty: '10.000',
       quotationLineId: LINE.id,
     },

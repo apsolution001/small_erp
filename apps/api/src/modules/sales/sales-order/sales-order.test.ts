@@ -243,6 +243,7 @@ describe.skipIf(testDatabaseUrl() === null)('sales orders (needs the test databa
         enteredUom: { id: a.steel.uom.id, code: 'KG', decimals: 3 },
         uomFactor: '1.000',
         deliveredQty: '0.000',
+        onDraftQty: '0.000',
         pendingQty: '10.000',
         quotationLineId: null,
         rate: '150.00',

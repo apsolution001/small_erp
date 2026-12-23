@@ -120,11 +120,6 @@ export function findSalesOrderDeliveryLines(
   return options.lock === true ? query.for('update') : query;
 }
 
-/** Pending qty of an SO line (qty − delivered), as `numeric` text. */
-export function pendingQtyOf(line: { qty: string; deliveredQty: string }): string {
-  return milliToNumeric(numericToMilli(line.qty) - numericToMilli(line.deliveredQty));
-}
-
 /**
  * Quantity (milli) held by DRAFT challans per SO line. `exceptChallanId`: the draft being edited,
  * whose own saved quantities are about to be replaced.

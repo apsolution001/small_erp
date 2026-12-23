@@ -76,6 +76,7 @@ export const DRAFT_BOX_QUOTATION: Quotation = {
 const ORDER_LINK = {
   id: '5b6a7988-7766-4554-8e3f-2a1b0c9d8e7f',
   deliveredQty: '0.000',
+  onDraftQty: '0.000',
   pendingQty: '24.000',
   quotationLineId: QUOTATION_LINE_ID,
 };
