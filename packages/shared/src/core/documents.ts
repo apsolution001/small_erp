@@ -44,10 +44,31 @@ export const percentSchema = z
 
 export const documentNotesSchema = optionalText(2000);
 
-/** A priced line (PO, bill): item, quantity, rate, discount %, GST % (prefilled from the item). */
+/**
+ * The quantity of a purchase or sales line AS ENTERED: `qty` in the unit `uomId`, which is the
+ * item's main or second unit; null or left out = the main unit. The API works out the main-unit
+ * quantity with the factor it holds itself (item, saved line or source line); a factor is never
+ * read from the request. Field errors: `qty` (too many decimals for the unit, or for the main unit
+ * once converted) and `uomId` (`unit_not_of_item`).
+ *
+ * Careful when an answer goes back into a form: an answer's `qty` is in the MAIN unit. The input's
+ * `qty` is the answer's `enteredQty`, and `uomId` is its `enteredUom.id`.
+ */
+const enteredQtyInput = {
+  qty: quantitySchema.refine((value) => Number(value) > 0, 'Enter a quantity above 0.'),
+  uomId: z.uuid('Choose a unit.').nullable().prefault(null),
+};
+
+/** The entered quantity of a line without its own item (a return line: the item is its source's). */
+export const enteredQtyInputSchema = z.object(enteredQtyInput);
+
+/**
+ * A priced line (PO, bill, quotation, sales order, invoice): item, quantity and unit, rate PER THAT
+ * UNIT, discount %, GST % (prefilled from the item).
+ */
 export const pricedLineInputSchema = z.object({
   itemId: z.uuid('Choose an item.'),
-  qty: quantitySchema.refine((value) => Number(value) > 0, 'Enter a quantity above 0.'),
+  ...enteredQtyInput,
   rate: moneySchema,
   discountPct: percentSchema,
   gstRate: requiredNumber('Choose a GST rate.').pipe(gstRateSchema),
@@ -61,7 +82,7 @@ export type PricedLineInput = z.input<typeof pricedLineInputSchema>;
  */
 export const binIdInputSchema = z.uuid('Choose a bin.').nullable().prefault(null);
 
-/** A quantity-only line (GRN, opening stock…). */
+/** A quantity-only line of a stock document (opening stock, adjustment…), in the main unit. */
 export const qtyLineInputSchema = z.object({
   itemId: z.uuid('Choose an item.'),
   qty: quantitySchema.refine((value) => Number(value) > 0, 'Enter a quantity above 0.'),
@@ -69,6 +90,9 @@ export const qtyLineInputSchema = z.object({
 
 /** A quantity-only stock line with its bin (opening stock, adjustment, production). */
 export const binQtyLineInputSchema = qtyLineInputSchema.extend({ binId: binIdInputSchema });
+
+/** A quantity-only line that may be entered in the item's second unit (GRN, delivery challan). */
+export const enteredQtyLineInputSchema = qtyLineInputSchema.extend(enteredQtyInput);
 
 export function linesSchema<T extends z.ZodType>(line: T) {
   return z
@@ -79,6 +103,7 @@ export function linesSchema<T extends z.ZodType>(line: T) {
 
 // ---------- answers ----------
 
+/** `uomCode` / `uomDecimals` are the item's MAIN unit. */
 export const documentItemRefSchema = z.object({
   id: z.uuid(),
   code: z.string(),
@@ -90,6 +115,30 @@ export const codeNameRefSchema = z.object({ id: z.uuid(), code: z.string(), name
 /** The bin of a saved stock line; null in a warehouse without bins. */
 export const binRefSchema = codeNameRefSchema.nullable();
 export const nameRefSchema = z.object({ id: z.uuid(), name: z.string() });
+
+/** The unit a line was entered in. */
+export const lineUomRefSchema = z.object({ id: z.uuid(), code: z.string(), decimals: z.int() });
+
+/**
+ * The unit of a purchase or sales line, kept with the line when it is saved: changing the item's
+ * second unit or its factor later never changes an old document.
+ */
+export const lineUnitSchema = z.object({
+  enteredUom: lineUomRefSchema,
+  /** Main units in one `enteredUom` ("12.000"); "1.000" when entered in the main unit. */
+  uomFactor: z.string(),
+});
+
+/**
+ * The quantities of a purchase or sales line. Pending, received, delivered, returned and billed
+ * quantities are in the main unit, like `qty`. Money is `enteredQty` × `rate`, never `qty` × `rate`.
+ */
+export const lineQuantitiesSchema = lineUnitSchema.extend({
+  /** In the item's MAIN unit (`item.uomCode`): exactly `enteredQty` × `uomFactor`. */
+  qty: z.string(),
+  /** As typed, in `enteredUom`. Show this one (with `enteredUom.code`) next to the rate. */
+  enteredQty: z.string(),
+});
 
 /** Header fields every document answer carries. */
 export const documentMetaSchema = z.object({
@@ -108,6 +157,7 @@ export const taxModeSchema = z.enum(['INTRA', 'INTER']);
 
 /** Line amounts as computed by `core/gst.ts` (the API computes; the web only shows). */
 export const pricedLineAmountsSchema = z.object({
+  /** Per `enteredUom` of the line (per box for a line in boxes), never per main unit. */
   rate: z.string(),
   discountPct: z.string(),
   gstRate: z.number(),

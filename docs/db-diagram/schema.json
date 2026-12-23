@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-23T11:27:50.566Z",
-  "migration": "0055_item_master_fields",
+  "generatedAt": "2026-12-23T11:42:22.046Z",
+  "migration": "0056_item_second_unit",
   "tables": [
     {
       "name": "payment_allocations",
@@ -5502,6 +5502,22 @@
           "unique": false
         },
         {
+          "name": "second_uom_id",
+          "type": "uuid",
+          "nullable": true,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "second_uom_factor",
+          "type": "numeric(15, 3)",
+          "nullable": true,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
           "name": "photo_file_name",
           "type": "text",
           "nullable": true,
@@ -5558,6 +5574,17 @@
             "default_warehouse_id"
           ],
           "refTable": "warehouses",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "no action"
+        },
+        {
+          "name": "items_second_uom_id_uoms_id_fk",
+          "columns": [
+            "second_uom_id"
+          ],
+          "refTable": "uoms",
           "refColumns": [
             "id"
           ],
@@ -5669,6 +5696,13 @@
           "unique": false
         },
         {
+          "name": "items_second_uom_id_idx",
+          "columns": [
+            "second_uom_id"
+          ],
+          "unique": false
+        },
+        {
           "name": "items_uom_id_idx",
           "columns": [
             "uom_id"
@@ -5692,6 +5726,10 @@
         {
           "name": "items_min_order_qty_ck",
           "sql": "\"items\".\"min_order_qty\" >= 0"
+        },
+        {
+          "name": "items_second_uom_ck",
+          "sql": "(\"items\".\"second_uom_id\" is null and \"items\".\"second_uom_factor\" is null) or (\"items\".\"second_uom_id\" is not null and \"items\".\"second_uom_factor\" is not null and \"items\".\"second_uom_factor\" > 0 and \"items\".\"second_uom_id\" <> \"items\".\"uom_id\")"
         },
         {
           "name": "items_tax_type_ck",
@@ -7901,6 +7939,30 @@
           "unique": false
         },
         {
+          "name": "entered_qty",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "entered_uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "uom_factor",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
           "name": "bin_id",
           "type": "uuid",
           "nullable": true,
@@ -7960,6 +8022,17 @@
           "onDelete": "cascade"
         },
         {
+          "name": "goods_receipt_lines_entered_uom_id_uoms_id_fk",
+          "columns": [
+            "entered_uom_id"
+          ],
+          "refTable": "uoms",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "no action"
+        },
+        {
           "name": "goods_receipt_lines_item_id_items_id_fk",
           "columns": [
             "item_id"
@@ -8007,6 +8080,10 @@
         {
           "name": "goods_receipt_lines_returned_ck",
           "sql": "\"goods_receipt_lines\".\"returned_qty\" <= \"goods_receipt_lines\".\"qty\""
+        },
+        {
+          "name": "goods_receipt_lines_unit_ck",
+          "sql": "\"goods_receipt_lines\".\"entered_qty\" > 0 and \"goods_receipt_lines\".\"uom_factor\" > 0 and \"goods_receipt_lines\".\"qty\" = \"goods_receipt_lines\".\"entered_qty\" * \"goods_receipt_lines\".\"uom_factor\""
         }
       ],
       "policies": [
@@ -8437,6 +8514,30 @@
           "unique": false
         },
         {
+          "name": "entered_qty",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "entered_uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "uom_factor",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
           "name": "rate",
           "type": "numeric(15, 2)",
           "nullable": false,
@@ -8533,6 +8634,17 @@
           "onDelete": "cascade"
         },
         {
+          "name": "purchase_bill_lines_entered_uom_id_uoms_id_fk",
+          "columns": [
+            "entered_uom_id"
+          ],
+          "refTable": "uoms",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "no action"
+        },
+        {
           "name": "purchase_bill_lines_goods_receipt_line_id_goods_receipt_lines_id_fk",
           "columns": [
             "goods_receipt_line_id"
@@ -8569,6 +8681,10 @@
         {
           "name": "purchase_bill_lines_qty_ck",
           "sql": "\"purchase_bill_lines\".\"qty\" > 0"
+        },
+        {
+          "name": "purchase_bill_lines_unit_ck",
+          "sql": "\"purchase_bill_lines\".\"entered_qty\" > 0 and \"purchase_bill_lines\".\"uom_factor\" > 0 and \"purchase_bill_lines\".\"qty\" = \"purchase_bill_lines\".\"entered_qty\" * \"purchase_bill_lines\".\"uom_factor\""
         }
       ],
       "policies": [
@@ -8991,6 +9107,30 @@
           "unique": false
         },
         {
+          "name": "entered_qty",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "entered_uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "uom_factor",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
           "name": "rate",
           "type": "numeric(15, 2)",
           "nullable": false,
@@ -9087,6 +9227,17 @@
           "onDelete": "cascade"
         },
         {
+          "name": "purchase_order_lines_entered_uom_id_uoms_id_fk",
+          "columns": [
+            "entered_uom_id"
+          ],
+          "refTable": "uoms",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "no action"
+        },
+        {
           "name": "purchase_order_lines_item_id_items_id_fk",
           "columns": [
             "item_id"
@@ -9124,6 +9275,10 @@
         {
           "name": "purchase_order_lines_received_ck",
           "sql": "\"purchase_order_lines\".\"received_qty\" <= \"purchase_order_lines\".\"qty\""
+        },
+        {
+          "name": "purchase_order_lines_unit_ck",
+          "sql": "\"purchase_order_lines\".\"entered_qty\" > 0 and \"purchase_order_lines\".\"uom_factor\" > 0 and \"purchase_order_lines\".\"qty\" = \"purchase_order_lines\".\"entered_qty\" * \"purchase_order_lines\".\"uom_factor\""
         }
       ],
       "policies": [
@@ -9499,6 +9654,30 @@
           "unique": false
         },
         {
+          "name": "entered_qty",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "entered_uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "uom_factor",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
           "name": "bin_id",
           "type": "uuid",
           "nullable": true,
@@ -9550,6 +9729,17 @@
           "onDelete": "cascade"
         },
         {
+          "name": "purchase_return_lines_entered_uom_id_uoms_id_fk",
+          "columns": [
+            "entered_uom_id"
+          ],
+          "refTable": "uoms",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "no action"
+        },
+        {
           "name": "purchase_return_lines_goods_receipt_line_id_goods_receipt_lines_id_fk",
           "columns": [
             "goods_receipt_line_id"
@@ -9586,6 +9776,10 @@
         {
           "name": "purchase_return_lines_qty_ck",
           "sql": "\"purchase_return_lines\".\"qty\" > 0"
+        },
+        {
+          "name": "purchase_return_lines_unit_ck",
+          "sql": "\"purchase_return_lines\".\"entered_qty\" > 0 and \"purchase_return_lines\".\"uom_factor\" > 0 and \"purchase_return_lines\".\"qty\" = \"purchase_return_lines\".\"entered_qty\" * \"purchase_return_lines\".\"uom_factor\""
         }
       ],
       "policies": [
@@ -9921,6 +10115,30 @@
           "unique": false
         },
         {
+          "name": "entered_qty",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "entered_uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "uom_factor",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
           "name": "bin_id",
           "type": "uuid",
           "nullable": true,
@@ -9980,6 +10198,17 @@
           "onDelete": "cascade"
         },
         {
+          "name": "delivery_challan_lines_entered_uom_id_uoms_id_fk",
+          "columns": [
+            "entered_uom_id"
+          ],
+          "refTable": "uoms",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "no action"
+        },
+        {
           "name": "delivery_challan_lines_item_id_items_id_fk",
           "columns": [
             "item_id"
@@ -10027,6 +10256,10 @@
         {
           "name": "delivery_challan_lines_returned_ck",
           "sql": "\"delivery_challan_lines\".\"returned_qty\" <= \"delivery_challan_lines\".\"qty\""
+        },
+        {
+          "name": "delivery_challan_lines_unit_ck",
+          "sql": "\"delivery_challan_lines\".\"entered_qty\" > 0 and \"delivery_challan_lines\".\"uom_factor\" > 0 and \"delivery_challan_lines\".\"qty\" = \"delivery_challan_lines\".\"entered_qty\" * \"delivery_challan_lines\".\"uom_factor\""
         }
       ],
       "policies": [
@@ -10384,6 +10617,30 @@
           "unique": false
         },
         {
+          "name": "entered_qty",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "entered_uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "uom_factor",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
           "name": "rate",
           "type": "numeric(15, 2)",
           "nullable": false,
@@ -10472,6 +10729,17 @@
           "onDelete": "cascade"
         },
         {
+          "name": "quotation_lines_entered_uom_id_uoms_id_fk",
+          "columns": [
+            "entered_uom_id"
+          ],
+          "refTable": "uoms",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "no action"
+        },
+        {
           "name": "quotation_lines_item_id_items_id_fk",
           "columns": [
             "item_id"
@@ -10505,6 +10773,10 @@
         {
           "name": "quotation_lines_qty_ck",
           "sql": "\"quotation_lines\".\"qty\" > 0"
+        },
+        {
+          "name": "quotation_lines_unit_ck",
+          "sql": "\"quotation_lines\".\"entered_qty\" > 0 and \"quotation_lines\".\"uom_factor\" > 0 and \"quotation_lines\".\"qty\" = \"quotation_lines\".\"entered_qty\" * \"quotation_lines\".\"uom_factor\""
         }
       ],
       "policies": [
@@ -10994,6 +11266,30 @@
           "unique": false
         },
         {
+          "name": "entered_qty",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "entered_uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "uom_factor",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
           "name": "rate",
           "type": "numeric(15, 2)",
           "nullable": false,
@@ -11101,6 +11397,17 @@
           "onDelete": "cascade"
         },
         {
+          "name": "sales_invoice_lines_entered_uom_id_uoms_id_fk",
+          "columns": [
+            "entered_uom_id"
+          ],
+          "refTable": "uoms",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "no action"
+        },
+        {
           "name": "sales_invoice_lines_item_id_items_id_fk",
           "columns": [
             "item_id"
@@ -11133,6 +11440,10 @@
         {
           "name": "sales_invoice_lines_qty_ck",
           "sql": "\"sales_invoice_lines\".\"qty\" > 0"
+        },
+        {
+          "name": "sales_invoice_lines_unit_ck",
+          "sql": "\"sales_invoice_lines\".\"entered_qty\" > 0 and \"sales_invoice_lines\".\"uom_factor\" > 0 and \"sales_invoice_lines\".\"qty\" = \"sales_invoice_lines\".\"entered_qty\" * \"sales_invoice_lines\".\"uom_factor\""
         }
       ],
       "policies": [
@@ -11546,6 +11857,30 @@
           "unique": false
         },
         {
+          "name": "entered_qty",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "entered_uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "uom_factor",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
           "name": "rate",
           "type": "numeric(15, 2)",
           "nullable": false,
@@ -11650,6 +11985,17 @@
           "onDelete": "cascade"
         },
         {
+          "name": "sales_order_lines_entered_uom_id_uoms_id_fk",
+          "columns": [
+            "entered_uom_id"
+          ],
+          "refTable": "uoms",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "no action"
+        },
+        {
           "name": "sales_order_lines_item_id_items_id_fk",
           "columns": [
             "item_id"
@@ -11705,6 +12051,10 @@
         {
           "name": "sales_order_lines_qty_ck",
           "sql": "\"sales_order_lines\".\"qty\" > 0 and \"sales_order_lines\".\"delivered_qty\" >= 0"
+        },
+        {
+          "name": "sales_order_lines_unit_ck",
+          "sql": "\"sales_order_lines\".\"entered_qty\" > 0 and \"sales_order_lines\".\"uom_factor\" > 0 and \"sales_order_lines\".\"qty\" = \"sales_order_lines\".\"entered_qty\" * \"sales_order_lines\".\"uom_factor\""
         }
       ],
       "policies": [
@@ -12122,6 +12472,30 @@
           "unique": false
         },
         {
+          "name": "entered_qty",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "entered_uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "uom_factor",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
           "name": "bin_id",
           "type": "uuid",
           "nullable": true,
@@ -12184,6 +12558,17 @@
           "onDelete": "cascade"
         },
         {
+          "name": "sales_return_lines_entered_uom_id_uoms_id_fk",
+          "columns": [
+            "entered_uom_id"
+          ],
+          "refTable": "uoms",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "no action"
+        },
+        {
           "name": "sales_return_lines_item_id_items_id_fk",
           "columns": [
             "item_id"
@@ -12216,6 +12601,10 @@
         {
           "name": "sales_return_lines_qty_ck",
           "sql": "\"sales_return_lines\".\"qty\" > 0"
+        },
+        {
+          "name": "sales_return_lines_unit_ck",
+          "sql": "\"sales_return_lines\".\"entered_qty\" > 0 and \"sales_return_lines\".\"uom_factor\" > 0 and \"sales_return_lines\".\"qty\" = \"sales_return_lines\".\"entered_qty\" * \"sales_return_lines\".\"uom_factor\""
         }
       ],
       "policies": [
@@ -14292,6 +14681,17 @@
     {
       "from": "items",
       "fromColumns": [
+        "second_uom_id"
+      ],
+      "to": "uoms",
+      "toColumns": [
+        "id"
+      ],
+      "name": "items_second_uom_id_uoms_id_fk"
+    },
+    {
+      "from": "items",
+      "fromColumns": [
         "uom_id"
       ],
       "to": "uoms",
@@ -14765,6 +15165,17 @@
     {
       "from": "goods_receipt_lines",
       "fromColumns": [
+        "entered_uom_id"
+      ],
+      "to": "uoms",
+      "toColumns": [
+        "id"
+      ],
+      "name": "goods_receipt_lines_entered_uom_id_uoms_id_fk"
+    },
+    {
+      "from": "goods_receipt_lines",
+      "fromColumns": [
         "item_id"
       ],
       "to": "items",
@@ -14930,6 +15341,17 @@
     {
       "from": "purchase_bill_lines",
       "fromColumns": [
+        "entered_uom_id"
+      ],
+      "to": "uoms",
+      "toColumns": [
+        "id"
+      ],
+      "name": "purchase_bill_lines_entered_uom_id_uoms_id_fk"
+    },
+    {
+      "from": "purchase_bill_lines",
+      "fromColumns": [
         "goods_receipt_line_id"
       ],
       "to": "goods_receipt_lines",
@@ -15062,6 +15484,17 @@
     {
       "from": "purchase_order_lines",
       "fromColumns": [
+        "entered_uom_id"
+      ],
+      "to": "uoms",
+      "toColumns": [
+        "id"
+      ],
+      "name": "purchase_order_lines_entered_uom_id_uoms_id_fk"
+    },
+    {
+      "from": "purchase_order_lines",
+      "fromColumns": [
         "item_id"
       ],
       "to": "items",
@@ -15179,6 +15612,17 @@
         "id"
       ],
       "name": "purchase_return_lines_document_id_purchase_returns_id_fk"
+    },
+    {
+      "from": "purchase_return_lines",
+      "fromColumns": [
+        "entered_uom_id"
+      ],
+      "to": "uoms",
+      "toColumns": [
+        "id"
+      ],
+      "name": "purchase_return_lines_entered_uom_id_uoms_id_fk"
     },
     {
       "from": "purchase_return_lines",
@@ -15326,6 +15770,17 @@
     {
       "from": "delivery_challan_lines",
       "fromColumns": [
+        "entered_uom_id"
+      ],
+      "to": "uoms",
+      "toColumns": [
+        "id"
+      ],
+      "name": "delivery_challan_lines_entered_uom_id_uoms_id_fk"
+    },
+    {
+      "from": "delivery_challan_lines",
+      "fromColumns": [
         "item_id"
       ],
       "to": "items",
@@ -15454,6 +15909,17 @@
         "id"
       ],
       "name": "quotation_lines_document_id_quotations_id_fk"
+    },
+    {
+      "from": "quotation_lines",
+      "fromColumns": [
+        "entered_uom_id"
+      ],
+      "to": "uoms",
+      "toColumns": [
+        "id"
+      ],
+      "name": "quotation_lines_entered_uom_id_uoms_id_fk"
     },
     {
       "from": "quotation_lines",
@@ -15623,6 +16089,17 @@
     {
       "from": "sales_invoice_lines",
       "fromColumns": [
+        "entered_uom_id"
+      ],
+      "to": "uoms",
+      "toColumns": [
+        "id"
+      ],
+      "name": "sales_invoice_lines_entered_uom_id_uoms_id_fk"
+    },
+    {
+      "from": "sales_invoice_lines",
+      "fromColumns": [
         "item_id"
       ],
       "to": "items",
@@ -15740,6 +16217,17 @@
         "id"
       ],
       "name": "sales_order_lines_document_id_sales_orders_id_fk"
+    },
+    {
+      "from": "sales_order_lines",
+      "fromColumns": [
+        "entered_uom_id"
+      ],
+      "to": "uoms",
+      "toColumns": [
+        "id"
+      ],
+      "name": "sales_order_lines_entered_uom_id_uoms_id_fk"
     },
     {
       "from": "sales_order_lines",
@@ -15894,6 +16382,17 @@
         "id"
       ],
       "name": "sales_return_lines_document_id_sales_returns_id_fk"
+    },
+    {
+      "from": "sales_return_lines",
+      "fromColumns": [
+        "entered_uom_id"
+      ],
+      "to": "uoms",
+      "toColumns": [
+        "id"
+      ],
+      "name": "sales_return_lines_entered_uom_id_uoms_id_fk"
     },
     {
       "from": "sales_return_lines",

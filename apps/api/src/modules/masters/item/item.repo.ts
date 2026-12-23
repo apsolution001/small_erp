@@ -4,7 +4,8 @@
  * (RLS is the second safety net, not the only one).
  *
  * Every read joins the item's unit (`uoms`) so the record carries `{ id, code, name, decimals }`,
- * and its optional default supplier and warehouse as `{ id, code, name }` or null. Each join
+ * its optional second unit likewise, and its optional default supplier and warehouse as
+ * `{ id, code, name }` or null. Each join
  * condition also pins the record to the same company: a foreign key skips RLS, so the company
  * filter on the joined table is stated explicitly rather than assumed.
  *
@@ -12,6 +13,7 @@
  */
 import type { ItemTaxType, ItemType, OptionsResponse } from '@erp/shared';
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { items, suppliers, uoms, warehouses } from '../../../db/schema/index.js';
 import {
   allRows,
@@ -48,6 +50,9 @@ export const ITEM_CODE_COLUMNS: CodeColumns = {
   companyId: items.companyId,
 };
 
+/** The units table once more, for the item's second unit (`uoms` is its main unit). */
+export const secondUoms = alias(uoms, 'second_uoms');
+
 const columns = {
   id: items.id,
   code: items.code,
@@ -67,6 +72,13 @@ const columns = {
   brand: items.brand,
   partNumber: items.partNumber,
   barcode: items.barcode,
+  secondUom: {
+    id: secondUoms.id,
+    code: secondUoms.code,
+    name: secondUoms.name,
+    decimals: secondUoms.decimals,
+  },
+  secondUomFactor: items.secondUomFactor,
   photoUpdatedAt: items.photoUpdatedAt,
   isActive: items.isActive,
   createdAt: items.createdAt,
@@ -102,6 +114,9 @@ export interface ItemRow {
   brand: string | null;
   partNumber: string | null;
   barcode: string | null;
+  secondUom: { id: string; code: string; name: string; decimals: number } | null;
+  /** Main units in one second unit; null exactly when there is none (`items_second_uom_ck`). */
+  secondUomFactor: string | null;
   photoUpdatedAt: Date | null;
   isActive: boolean;
   createdAt: Date;
@@ -127,6 +142,8 @@ export interface ItemValues {
   brand: string | null;
   partNumber: string | null;
   barcode: string | null;
+  secondUomId: string | null;
+  secondUomFactor: string | null;
 }
 
 export type ItemSort = 'code' | 'name' | 'itemType';
@@ -147,18 +164,23 @@ const inCompany = (t: TenantTx) => eq(items.companyId, t.companyId);
 /** The item's unit, in the same company (explicit, because foreign keys skip RLS). */
 const unitJoin = (t: TenantTx) => and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId));
 
+/** The item's optional second unit, in the same company. */
+export const secondUnitJoin = (t: TenantTx) =>
+  and(eq(secondUoms.id, items.secondUomId), eq(secondUoms.companyId, t.companyId));
+
 const supplierJoin = (t: TenantTx) =>
   and(eq(suppliers.id, items.defaultSupplierId), eq(suppliers.companyId, t.companyId));
 
 const warehouseJoin = (t: TenantTx) =>
   and(eq(warehouses.id, items.defaultWarehouseId), eq(warehouses.companyId, t.companyId));
 
-/** `items` with its unit, default supplier and default warehouse, all of the same company. */
+/** `items` with its units, default supplier and default warehouse, all of the same company. */
 function selectItems(t: TenantTx) {
   return t.tx
     .select(columns)
     .from(items)
     .innerJoin(uoms, unitJoin(t))
+    .leftJoin(secondUoms, secondUnitJoin(t))
     .leftJoin(suppliers, supplierJoin(t))
     .leftJoin(warehouses, warehouseJoin(t));
 }

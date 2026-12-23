@@ -393,6 +393,13 @@
       "when": 1798024910974,
       "tag": "0055_item_master_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798026113667,
+      "tag": "0056_item_second_unit",
+      "breakpoints": true
     }
   ]
 }

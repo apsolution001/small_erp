@@ -4,7 +4,7 @@
  * stock OUT through the stock engine; DRAFT: no number, no stock; CANCELLED: stock reversed).
  * The return tests use these instead of the challan service, so they depend only on the tables.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import { deliveryChallanLines, deliveryChallans } from '../../../db/schema/index.js';
 import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js';
@@ -64,6 +64,9 @@ export async function seedDeliveryChallan(
           lineNo: index + 1,
           itemId: line.itemId,
           qty: line.qty,
+          enteredQty: line.qty,
+          enteredUomId: sql`(select uom_id from items where id = ${line.itemId})`,
+          uomFactor: '1',
         })),
       )
       .returning({ id: deliveryChallanLines.id, lineNo: deliveryChallanLines.lineNo });

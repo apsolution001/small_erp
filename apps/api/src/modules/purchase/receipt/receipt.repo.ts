@@ -25,6 +25,12 @@ import {
   type ListPage,
 } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
+import {
+  lineUnitValuesOf,
+  type LineUnitRow,
+  type LineUnitValues,
+} from '../../documents/line-units.js';
+import { enteredUomJoin, enteredUoms, lineUnitColumns } from '../../documents/line-units.repo.js';
 
 // ---------- rows ----------
 
@@ -51,7 +57,7 @@ export interface GoodsReceiptHeaderRow {
   supplierDocNo: string | null;
 }
 
-export interface GoodsReceiptLineRow {
+export interface GoodsReceiptLineRow extends LineUnitRow {
   id: string;
   lineNo: number;
   itemId: string;
@@ -62,7 +68,6 @@ export interface GoodsReceiptLineRow {
   binId: string | null;
   binCode: string | null;
   binName: string | null;
-  qty: string;
   returnedQty: string;
   purchaseOrderLineId: string | null;
 }
@@ -76,10 +81,9 @@ export interface GoodsReceiptHeaderValues {
   notes: string | null;
 }
 
-export interface GoodsReceiptLineValues {
+export interface GoodsReceiptLineValues extends LineUnitValues {
   itemId: string;
   binId: string | null;
-  qty: string;
   purchaseOrderLineId: string | null;
 }
 
@@ -230,13 +234,14 @@ export function findGoodsReceiptLines(
       binId: goodsReceiptLines.binId,
       binCode: bins.code,
       binName: bins.name,
-      qty: goodsReceiptLines.qty,
+      ...lineUnitColumns(goodsReceiptLines),
       returnedQty: goodsReceiptLines.returnedQty,
       purchaseOrderLineId: goodsReceiptLines.purchaseOrderLineId,
     })
     .from(goodsReceiptLines)
     .innerJoin(items, and(eq(items.id, goodsReceiptLines.itemId), eq(items.companyId, t.companyId)))
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .innerJoin(enteredUoms, enteredUomJoin(t, goodsReceiptLines))
     .leftJoin(bins, and(eq(bins.id, goodsReceiptLines.binId), eq(bins.companyId, t.companyId)))
     .where(
       and(
@@ -298,7 +303,7 @@ export async function replaceGoodsReceiptLines(
       lineNo: index + 1,
       itemId: line.itemId,
       binId: line.binId,
-      qty: line.qty,
+      ...lineUnitValuesOf(line),
       purchaseOrderLineId: line.purchaseOrderLineId,
     })),
   );

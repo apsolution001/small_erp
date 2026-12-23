@@ -4,7 +4,8 @@
  * - the GRN must be of this company and POSTED (not a draft, not cancelled); the return's
  *   supplier and warehouse are copied from it (never sent by the browser);
  * - each line's `goodsReceiptLineId` must be a line of THAT GRN; the item comes from the GRN line;
- * - a line quantity may not use more decimals than the item's unit allows;
+ * - a line is entered in the item's main or second unit, a box as on the GRN line
+ *   (`documents/line-units.ts`); the limits below count its main-unit quantity;
  * - per GRN line, the return's quantity may not exceed received − already returned (by posted
  *   returns). Checked on every save, and again at post time with the GRN lines locked, so two
  *   returns posting at the same time can never over-return;
@@ -16,6 +17,9 @@ import { fieldErrors, type FieldIssue } from '../../../core/http/app-error.js';
 import { assertStockBins, lineBinChecks } from '../../../core/stock/bin-rules.js';
 import { milliToDisplay, milliToNumeric, numericToMilli } from '../../../core/stock/quantity.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
+import { goodsReceiptLines } from '../../../db/schema/index.js';
+import { returnLineUnits, unitOf } from '../../documents/document-lines.js';
+import { lineUnitValuesOf, type SavedUnitLine } from '../../documents/line-units.js';
 import { decimalsMessage, toScale, usedDecimals } from '../../masters/item/item.service.js';
 import {
   findGoodsReceiptForReturn,
@@ -37,6 +41,7 @@ export interface PreparedReturn {
 interface ReturnableLine {
   path: string;
   goodsReceiptLineId: string;
+  /** In the main unit. */
   qty: string;
 }
 
@@ -114,11 +119,39 @@ function lineIssues(
   return issues;
 }
 
+/** A line of the draft being edited: its bin and unit stay allowed. */
+type SavedReturnLine = SavedUnitLine & { binId: string | null; goodsReceiptLineId: string };
+
+/** Each line's stored quantities; throws one error with every unit, link and quantity issue. */
+async function checkedUnits(
+  t: TenantTx,
+  input: ReturnData,
+  grnLines: ReadonlyMap<string, GoodsReceiptLineForReturn>,
+  grnNumber: string,
+  saved: readonly SavedReturnLine[],
+) {
+  const { units, issues, refused } = await returnLineUnits(
+    t,
+    goodsReceiptLines,
+    input.lines.map((line) => ({ ...line, sourceLineId: line.goodsReceiptLineId })),
+    saved.map((line) => ({ ...line, sourceLineId: line.goodsReceiptLineId })),
+  );
+  // A line refused for its unit or decimals has its message already; an unknown GRN line has not.
+  const toCheck = input.lines.flatMap((line, index) =>
+    refused.has(index) && grnLines.has(line.goodsReceiptLineId)
+      ? []
+      : [{ ...line, qty: unitOf(units, index).qty, path: `lines.${String(index)}` }],
+  );
+  const all = [...issues, ...lineIssues(toCheck, grnLines, grnNumber)];
+  if (all.length > 0) throw fieldErrors(all);
+  return units;
+}
+
 /** Validates a draft save against the GRN and returns what to store. */
 export async function prepareReturn(
   t: TenantTx,
   input: ReturnData,
-  savedBinIds: readonly (string | null)[] = [],
+  saved: readonly SavedReturnLine[] = [],
 ): Promise<PreparedReturn> {
   const grn = await findGoodsReceiptForReturn(t, input.goodsReceiptId);
   const issue = goodsReceiptIssue(grn);
@@ -127,13 +160,9 @@ export async function prepareReturn(
   const grnLines = await goodsReceiptLinesForReturn(t, grn.id, [
     ...new Set(input.lines.map((line) => line.goodsReceiptLineId)),
   ]);
-  const issues = lineIssues(
-    input.lines.map((line, index) => ({ ...line, path: `lines.${String(index)}` })),
-    grnLines,
-    grn.number ?? 'the goods receipt',
-  );
-  if (issues.length > 0) throw fieldErrors(issues);
+  const units = await checkedUnits(t, input, grnLines, grn.number ?? 'the goods receipt', saved);
   // The goods leave from a bin of the GRN's warehouse (required when it uses bins).
+  const savedBinIds = saved.map((line) => line.binId);
   await assertStockBins(t, lineBinChecks(grn.warehouseId, input.lines, savedBinIds));
   return {
     header: {
@@ -144,14 +173,14 @@ export async function prepareReturn(
       reason: input.reason,
       notes: input.notes,
     },
-    lines: input.lines.map((line) => {
+    lines: input.lines.map((line, index) => {
       const grnLine = grnLines.get(line.goodsReceiptLineId);
       if (!grnLine) throw new Error('GRN line check passed without the line');
       return {
         goodsReceiptLineId: grnLine.id,
         itemId: grnLine.itemId,
         binId: line.binId,
-        qty: toScale(line.qty, QUANTITY_SCALE),
+        ...lineUnitValuesOf(unitOf(units, index)),
       };
     }),
   };

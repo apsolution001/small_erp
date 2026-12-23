@@ -28,6 +28,7 @@ import {
   binColumn,
   documentColumns,
   lineBase,
+  lineUnitCheck,
   pricedLineColumns,
   statusCheck,
   taxModeCheck,
@@ -72,6 +73,7 @@ export const quotationLines = pgTable(
   },
   (t) => [
     uniqueIndex('quotation_lines_doc_line_uq').on(t.documentId, t.lineNo),
+    lineUnitCheck('quotation_lines', t),
     index('quotation_lines_item_idx').on(t.companyId, t.itemId),
     check('quotation_lines_qty_ck', sql`${t.qty} > 0`),
   ],
@@ -120,6 +122,7 @@ export const salesOrderLines = pgTable(
   },
   (t) => [
     uniqueIndex('sales_order_lines_doc_line_uq').on(t.documentId, t.lineNo),
+    lineUnitCheck('sales_order_lines', t),
     index('sales_order_lines_item_idx').on(t.companyId, t.itemId),
     index('sales_order_lines_quotation_line_idx').on(t.quotationLineId),
     check('sales_order_lines_qty_ck', sql`${t.qty} > 0 and ${t.deliveredQty} >= 0`),
@@ -164,6 +167,7 @@ export const deliveryChallanLines = pgTable(
   },
   (t) => [
     uniqueIndex('delivery_challan_lines_doc_line_uq').on(t.documentId, t.lineNo),
+    lineUnitCheck('delivery_challan_lines', t),
     index('delivery_challan_lines_so_line_idx').on(t.salesOrderLineId),
     check('delivery_challan_lines_qty_ck', sql`${t.qty} > 0 and ${t.returnedQty} >= 0`),
     check('delivery_challan_lines_returned_ck', sql`${t.returnedQty} <= ${t.qty}`),
@@ -218,6 +222,7 @@ export const salesInvoiceLines = pgTable(
   },
   (t) => [
     uniqueIndex('sales_invoice_lines_doc_line_uq').on(t.documentId, t.lineNo),
+    lineUnitCheck('sales_invoice_lines', t),
     index('sales_invoice_lines_dc_line_idx').on(t.deliveryChallanLineId),
     check('sales_invoice_lines_qty_ck', sql`${t.qty} > 0`),
   ],
@@ -282,6 +287,7 @@ export const salesReturnLines = pgTable(
   },
   (t) => [
     uniqueIndex('sales_return_lines_doc_line_uq').on(t.documentId, t.lineNo),
+    lineUnitCheck('sales_return_lines', t),
     index('sales_return_lines_dc_line_idx').on(t.deliveryChallanLineId),
     check('sales_return_lines_qty_ck', sql`${t.qty} > 0`),
   ],

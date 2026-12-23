@@ -21,6 +21,7 @@ import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { assertBillHasNoPayments } from '../../accounts/payment/payment-guards.js';
+import { lineQuantities, lineUnitValuesOf } from '../../documents/line-units.js';
 import {
   allBills,
   billGoodsReceipts,
@@ -120,7 +121,7 @@ function toBill(
         uomCode: line.uomCode,
         uomDecimals: line.uomDecimals,
       },
-      qty: line.qty,
+      ...lineQuantities(line),
       rate: line.rate,
       discountPct: line.discountPct,
       gstRate: Number(line.gstRate),
@@ -197,7 +198,7 @@ function headerOf(row: BillRow): BillHeaderValues {
 function lineValuesOf(line: BillLineValues): BillLineValues {
   return {
     itemId: line.itemId,
-    qty: line.qty,
+    ...lineUnitValuesOf(line),
     rate: line.rate,
     discountPct: line.discountPct,
     gstRate: line.gstRate,
@@ -214,7 +215,7 @@ function lineValuesOf(line: BillLineValues): BillLineValues {
 function auditLines(lines: readonly BillLineValues[]) {
   return lines.map((line) => ({
     itemId: line.itemId,
-    qty: line.qty,
+    ...lineUnitValuesOf(line),
     rate: line.rate,
     discountPct: line.discountPct,
     gstRate: line.gstRate,
@@ -334,7 +335,7 @@ export function updateBillDraft(
       {
         supplierId: before.row.supplierId,
         paymentTermId: before.row.paymentTermId,
-        itemIds: new Set(before.lines.map((line) => line.itemId)),
+        lines: before.lines.map((line) => ({ ...line, sourceLineId: line.goodsReceiptLineId })),
       },
       id,
     );

@@ -257,6 +257,9 @@ export const items = pgTable(
     brand: text('brand'),
     partNumber: text('part_number'),
     barcode: text('barcode'),
+    /** Optional unit the item is also bought or sold in; one of it holds `second_uom_factor` main units. */
+    secondUomId: uuid('second_uom_id').references(() => uoms.id),
+    secondUomFactor: numeric('second_uom_factor', { precision: 15, scale: 3 }),
     // Photo file on our server disk (FILE_STORAGE_DIR/<companyId>/<photoFileName>); null = none.
     photoFileName: text('photo_file_name'),
     photoUpdatedAt: timestamp('photo_updated_at', { withTimezone: true }),
@@ -270,6 +273,7 @@ export const items = pgTable(
     index('items_part_number_trgm_idx').using('gin', t.partNumber.op('gin_trgm_ops')),
     index('items_barcode_trgm_idx').using('gin', t.barcode.op('gin_trgm_ops')),
     index('items_uom_id_idx').on(t.uomId),
+    index('items_second_uom_id_idx').on(t.secondUomId),
     index('items_default_supplier_idx').on(t.defaultSupplierId),
     index('items_default_warehouse_idx').on(t.defaultWarehouseId),
     uniqueIndex('items_company_barcode_uq')
@@ -281,6 +285,10 @@ export const items = pgTable(
     check('items_tax_type_ck', sql`${t.taxType} in ('TAXABLE', 'NIL_RATED', 'EXEMPT', 'NON_GST')`),
     check('items_tax_type_rate_ck', sql`${t.taxType} = 'TAXABLE' or ${t.gstRate} = 0`),
     check('items_min_order_qty_ck', sql`${t.minOrderQty} >= 0`),
+    check(
+      'items_second_uom_ck',
+      sql`(${t.secondUomId} is null and ${t.secondUomFactor} is null) or (${t.secondUomId} is not null and ${t.secondUomFactor} is not null and ${t.secondUomFactor} > 0 and ${t.secondUomId} <> ${t.uomId})`,
+    ),
     check(
       'items_amounts_ck',
       sql`${t.salePrice} >= 0 and ${t.purchasePrice} >= 0 and ${t.reorderLevel} >= 0`,

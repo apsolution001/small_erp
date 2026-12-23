@@ -6,6 +6,9 @@
  * Money is handled as integer paise and quantities as integer thousandths, so there is no
  * floating-point drift. Inputs and outputs are decimal strings, exactly as the API stores them.
  *
+ * A line may be entered in the item's second unit (BOX): `qty` is then the quantity AS ENTERED and
+ * `rate` is per that same unit. Never mix a main-unit quantity with a rate per box.
+ *
  * Per line: gross = qty × rate; discount = gross × discount% ; taxable = gross − discount;
  * tax = taxable × GST%; INTRA: CGST = round(tax / 2), SGST = tax − CGST (they always add up);
  * INTER: IGST = tax. Each amount is rounded half-up to the paisa; document totals are the sums of
@@ -15,9 +18,9 @@
 export type TaxMode = 'INTRA' | 'INTER';
 
 export interface GstLineInput {
-  /** Quantity, up to 3 decimals ("12.5"). */
+  /** Quantity as entered, in the unit the rate is per; up to 3 decimals ("12.5"). */
   qty: string;
-  /** Rate per unit, up to 2 decimals ("120.50"). */
+  /** Rate per that unit, up to 2 decimals ("120.50"). */
   rate: string;
   /** Discount percent, up to 2 decimals ("0", "5.5"). */
   discountPct: string;

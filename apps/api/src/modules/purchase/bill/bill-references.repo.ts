@@ -1,6 +1,6 @@
 /**
  * Read-only lookups a purchase bill needs from other tables (supplier, company, payment term, PO,
- * GRNs, items) plus the locks that make the post-time checks safe. Every query filters by
+ * GRNs) plus the locks that make the post-time checks safe. Every query filters by
  * `t.companyId` (RLS is the second net), so another company's id simply is "not found".
  *
  * Lock order of a bill post (kept the same everywhere to avoid deadlocks): the bill row → the
@@ -12,13 +12,11 @@ import {
   companies,
   goodsReceiptLines,
   goodsReceipts,
-  items,
   paymentTerms,
   purchaseBillLines,
   purchaseBills,
   purchaseOrders,
   suppliers,
-  uoms,
 } from '../../../db/schema/index.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 
@@ -56,15 +54,6 @@ export interface GoodsReceiptLineRef {
   itemId: string;
   /** Received quantity (`numeric` text, 3 decimals). */
   qty: string;
-}
-
-export interface ItemRef {
-  id: string;
-  code: string;
-  name: string;
-  isActive: boolean;
-  uomCode: string;
-  uomDecimals: number;
 }
 
 export async function findSupplierRef(t: TenantTx, id: string): Promise<SupplierRef | null> {
@@ -210,26 +199,6 @@ export async function billedQtyByGoodsReceiptLine(
     if (row.goodsReceiptLineId !== null) billed.set(row.goodsReceiptLineId, row.qty);
   }
   return billed;
-}
-
-export async function findItemRefs(
-  t: TenantTx,
-  ids: readonly string[],
-): Promise<Map<string, ItemRef>> {
-  if (ids.length === 0) return new Map();
-  const rows = await t.tx
-    .select({
-      id: items.id,
-      code: items.code,
-      name: items.name,
-      isActive: items.isActive,
-      uomCode: uoms.code,
-      uomDecimals: uoms.decimals,
-    })
-    .from(items)
-    .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
-    .where(and(eq(items.companyId, t.companyId), inArray(items.id, [...ids])));
-  return new Map(rows.map((row) => [row.id, row]));
 }
 
 /**

@@ -26,6 +26,8 @@ import {
   type ListPage,
 } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
+import { type LineUnitRow, type LineUnitValues } from '../../documents/line-units.js';
+import { enteredUomJoin, enteredUoms, lineUnitColumns } from '../../documents/line-units.repo.js';
 
 export type DocumentStatus = 'DRAFT' | 'POSTED' | 'CANCELLED';
 export type TaxMode = 'INTRA' | 'INTER';
@@ -67,9 +69,8 @@ export interface BillHeaderValues extends BillTotals {
   notes: string | null;
 }
 
-export interface BillLineValues {
+export interface BillLineValues extends LineUnitValues {
   itemId: string;
-  qty: string;
   rate: string;
   discountPct: string;
   gstRate: string;
@@ -98,7 +99,7 @@ export interface BillRow extends BillHeaderValues {
   cancelledAt: Date | null;
 }
 
-export interface BillLineRow extends BillLineValues {
+export interface BillLineRow extends BillLineValues, LineUnitRow {
   id: string;
   lineNo: number;
   itemCode: string;
@@ -250,7 +251,7 @@ export function billLines(t: TenantTx, billId: string): Promise<BillLineRow[]> {
       itemName: items.name,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
-      qty: purchaseBillLines.qty,
+      ...lineUnitColumns(purchaseBillLines),
       rate: purchaseBillLines.rate,
       discountPct: purchaseBillLines.discountPct,
       gstRate: purchaseBillLines.gstRate,
@@ -264,6 +265,7 @@ export function billLines(t: TenantTx, billId: string): Promise<BillLineRow[]> {
     .from(purchaseBillLines)
     .innerJoin(items, and(eq(items.id, purchaseBillLines.itemId), eq(items.companyId, t.companyId)))
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .innerJoin(enteredUoms, enteredUomJoin(t, purchaseBillLines))
     .where(
       and(eq(purchaseBillLines.companyId, t.companyId), eq(purchaseBillLines.documentId, billId)),
     )

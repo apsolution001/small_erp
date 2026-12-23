@@ -42,16 +42,26 @@ import { numericToMilli } from '../../../core/stock/quantity.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { pgErrorOf, PG_CODES } from '../../../db/pg-errors.js';
+import { quotationLines } from '../../../db/schema/index.js';
 import { findPaymentTermReference } from '../../masters/payment-term/payment-term.repo.js';
 import { findSalesPosting } from '../../settings/company/sales-posting.repo.js';
 import {
-  lineItemIssues,
+  documentLineIssues,
   normalisePricedLine,
   pricedLineAudit,
   priceLines,
   referenceIssues,
   throwIssues,
+  unitOf,
+  type PricedLineValues,
 } from '../../documents/document-lines.js';
+import {
+  lineQuantities,
+  lineUnitRef,
+  lineUnitValuesOf,
+  type SavedUnitLine,
+} from '../../documents/line-units.js';
+import { loadSourceUnits } from '../../documents/line-units.repo.js';
 import {
   companyStateCode,
   customerCheck,
@@ -95,11 +105,10 @@ export type SalesOrderValues = z.output<typeof salesOrderInputSchema>;
 export type SalesOrderRow = Omit<SalesOrder, 'lines' | 'editable'>;
 export interface SalesOrderPending {
   salesOrder: SalesOrderRow;
-  lines: {
-    salesOrderLineId: string;
-    item: SalesOrder['lines'][number]['item'];
-    pendingQty: string;
-  }[];
+  lines: ({ salesOrderLineId: string } & Pick<
+    SalesOrder['lines'][number],
+    'item' | 'pendingQty' | 'enteredUom' | 'uomFactor' | 'rate' | 'discountPct' | 'gstRate'
+  >)[];
 }
 
 // ---------- mapping ----------
@@ -167,7 +176,7 @@ function toSalesOrder(
       id: line.id,
       lineNo: line.lineNo,
       item: itemRefOf(line),
-      qty: line.qty,
+      ...lineQuantities(line),
       deliveredQty: line.deliveredQty,
       pendingQty: pendingQtyOf(line),
       quotationLineId: line.quotationLineId,
@@ -207,14 +216,7 @@ async function reload(t: TenantTx, id: string): Promise<SalesOrder> {
   return detail(t, row);
 }
 
-interface AuditLine {
-  itemId: string;
-  qty: string;
-  rate: string;
-  discountPct: string;
-  gstRate: number;
-  quotationLineId: string | null;
-}
+type AuditLine = PricedLineValues & { quotationLineId: string | null };
 
 /** One line in a short text form; the quotation line is named when there is one. */
 function lineAudit(line: AuditLine): string {
@@ -243,7 +245,7 @@ function savedSnapshot(row: SalesOrderHeaderRow, lines: readonly SalesOrderLineR
     row,
     lines.map((line) => ({
       itemId: line.itemId,
-      qty: line.qty,
+      ...lineUnitValuesOf(line),
       rate: line.rate,
       discountPct: line.discountPct,
       gstRate: Number(line.gstRate),
@@ -260,7 +262,7 @@ interface SavedOrder {
   customerId: string;
   quotationId: string | null;
   paymentTermId: string | null;
-  itemIds: ReadonlySet<string>;
+  lines: readonly SavedUnitLine[];
 }
 
 function savedValues(row: SalesOrderHeaderRow, lines: readonly SalesOrderLineRow[]): SavedOrder {
@@ -271,13 +273,24 @@ function savedValues(row: SalesOrderHeaderRow, lines: readonly SalesOrderLineRow
     customerId: row.customerId,
     quotationId: row.quotationId,
     paymentTermId: row.paymentTermId,
-    itemIds: new Set(lines.map((line) => line.itemId)),
+    lines: lines.map((line) => ({ ...line, sourceLineId: line.quotationLineId })),
   };
+}
+
+/** Each line's quantities (a box on the quotation line stays the same box here) and issues. */
+async function checkLines(t: TenantTx, input: SalesOrderValues, saved: SavedOrder | null) {
+  const sources = await loadSourceUnits(
+    t,
+    quotationLines,
+    input.lines.map((line) => line.quotationLineId),
+  );
+  const lines = input.lines.map((line) => ({ ...line, sourceLineId: line.quotationLineId }));
+  return documentLineIssues(t, lines, { saved: saved?.lines, sources });
 }
 
 /**
  * Validates a save against the database and computes every amount. One `validation_failed` lists
- * all bad fields (customer, payment term, month of a posted date, quotation, items, decimals).
+ * all bad fields (customer, payment term, month of a posted date, quotation, items, units, decimals).
  */
 async function prepare(t: TenantTx, input: SalesOrderValues, saved: SavedOrder | null) {
   const customer = await findCustomerParty(t, input.customerId);
@@ -291,11 +304,7 @@ async function prepare(t: TenantTx, input: SalesOrderValues, saved: SavedOrder |
       load: (id) => findPaymentTermReference(t, id),
     },
   ]);
-  const lines = input.lines.map((line) => ({
-    ...normalisePricedLine(line),
-    quotationLineId: line.quotationLineId,
-  }));
-  const checked = await lineItemIssues(t, lines, saved?.itemIds);
+  const checked = await checkLines(t, input, saved);
   issues.push(...postedDateIssues(saved, input.documentDate), ...checked.issues);
   // Quotation rules only make sense against a valid customer.
   if (!issues.some((issue) => issue.path === 'customerId')) {
@@ -305,6 +314,7 @@ async function prepare(t: TenantTx, input: SalesOrderValues, saved: SavedOrder |
   if (!customer) throw new Error('Customer passed its reference check but was not loaded');
 
   const taxMode = taxModeFor(await companyStateCode(t), customer.stateCode);
+  const lines = input.lines.map((line, i) => normalisePricedLine(line, unitOf(checked.units, i)));
   const priced = priceLines(lines, taxMode);
   const header: SalesOrderHeaderValues = {
     customerId: input.customerId,
@@ -320,7 +330,7 @@ async function prepare(t: TenantTx, input: SalesOrderValues, saved: SavedOrder |
   };
   const pricedLines: SalesOrderLineValues[] = priced.lines.map((line, index) => ({
     ...line,
-    quotationLineId: lines[index]?.quotationLineId ?? null,
+    quotationLineId: input.lines[index]?.quotationLineId ?? null,
   }));
   return { header, lines: pricedLines };
 }
@@ -382,7 +392,8 @@ export async function getSalesOrder(ctx: ServiceContext, id: string): Promise<Sa
 }
 
 /**
- * Lines still to deliver, for a new delivery challan. Only a CONFIRMED or PARTLY_DELIVERED order
+ * Lines still to deliver (main unit), for a new delivery challan, with the unit and price of the
+ * order line. Only a CONFIRMED or PARTLY_DELIVERED order
  * can be delivered against; any other status answers with no lines.
  */
 export function getSalesOrderPending(ctx: ServiceContext, id: string): Promise<SalesOrderPending> {
@@ -398,6 +409,10 @@ export function getSalesOrderPending(ctx: ServiceContext, id: string): Promise<S
           salesOrderLineId: line.id,
           item: itemRefOf(line),
           pendingQty: pendingQtyOf(line),
+          ...lineUnitRef(line),
+          rate: line.rate,
+          discountPct: line.discountPct,
+          gstRate: Number(line.gstRate),
         })),
     };
   });

@@ -3,7 +3,7 @@
  *
  * - Against one delivery challan (required, POSTED); the customer and warehouse are copied from
  *   the challan by the API. Reason ≤ 250.
- * - Quantity-only lines (no price, no GST), each against a challan line: qty ≤ delivered −
+ * - Quantity-only lines (no price, no GST) in the item's main or second unit, each against a challan line: qty ≤ delivered −
  *   already returned.
  * - Life cycle: DRAFT → POSTED (number `SRT-MMYY-NNNN`, stock IN into the challan's warehouse)
  *   → CANCELLED (stock reversed; refused when that would make stock negative).
@@ -20,11 +20,13 @@ import {
   documentMetaSchema,
   documentNotesSchema,
   documentStatusSchema,
+  enteredQtyInputSchema,
+  lineQuantitiesSchema,
   linesSchema,
   requiredDateSchema,
 } from '../core/documents.js';
 import { listResponseSchema } from '../core/list.js';
-import { optionalText, quantitySchema } from '../masters/common.js';
+import { optionalText } from '../masters/common.js';
 import { salesCustomerRefSchema, postedDocumentRefSchema } from './sales-common.js';
 
 export const salesReturnInputSchema = z.object({
@@ -34,9 +36,8 @@ export const salesReturnInputSchema = z.object({
   reason: optionalText(250),
   notes: documentNotesSchema,
   lines: linesSchema(
-    z.object({
+    enteredQtyInputSchema.extend({
       deliveryChallanLineId: z.uuid(),
-      qty: quantitySchema.refine((value) => Number(value) > 0, 'Enter a quantity above 0.'),
       /** The bin the goods go back into (the screen suggests the challan line's bin). */
       binId: binIdInputSchema,
     }),
@@ -56,7 +57,7 @@ export const salesReturnSchema = documentMetaSchema.extend({
       lineNo: z.int(),
       item: documentItemRefSchema,
       bin: binRefSchema,
-      qty: z.string(),
+      ...lineQuantitiesSchema.shape,
       deliveryChallanLineId: z.uuid(),
     }),
   ),

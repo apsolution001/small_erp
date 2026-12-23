@@ -19,6 +19,7 @@ import { toBinRef } from '../../../core/stock/bin-rules.js';
 import { postStock, reverseStock } from '../../../core/stock/stock.service.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
+import { lineQuantities, lineUnitValuesOf } from '../../documents/line-units.js';
 import { addReturnedQty, goodsReceiptLinesForReturn } from './return-references.repo.js';
 import {
   allReturns,
@@ -91,7 +92,7 @@ function toReturn(row: ReturnRow, lines: readonly ReturnLineRow[]): PurchaseRetu
         uomDecimals: line.uomDecimals,
       },
       bin: toBinRef(line),
-      qty: line.qty,
+      ...lineQuantities(line),
       goodsReceiptLineId: line.goodsReceiptLineId,
     })),
   };
@@ -150,7 +151,7 @@ function lineValuesOf(line: ReturnLineValues): ReturnLineValues {
     goodsReceiptLineId: line.goodsReceiptLineId,
     itemId: line.itemId,
     binId: line.binId,
-    qty: line.qty,
+    ...lineUnitValuesOf(line),
   };
 }
 
@@ -223,11 +224,7 @@ export function updateReturnDraft(
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await locked(t, id);
     assertDraft(before.row);
-    const prepared = await prepareReturn(
-      t,
-      input,
-      before.lines.map((line) => line.binId),
-    );
+    const prepared = await prepareReturn(t, input, before.lines);
     const changes: Record<string, unknown> = {
       ...(changedFields(headerOf(before.row), prepared.header) ?? {}),
     };

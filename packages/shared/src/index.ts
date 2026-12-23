@@ -21,6 +21,7 @@ export * from './crm/lead-stages.js';
 export * from './crm/crm.js';
 export * from './crm/lead-timeline.js';
 export * from './core/gst.js';
+export * from './core/line-units.js';
 export * from './core/documents.js';
 export * from './inventory/inventory.js';
 export * from './inventory/stock-transfer.js';

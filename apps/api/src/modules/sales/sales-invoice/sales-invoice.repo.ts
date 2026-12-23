@@ -28,6 +28,8 @@ import {
 } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import type { PricedLine } from '../../documents/document-lines.js';
+import { lineUnitValuesOf, type LineUnitRow } from '../../documents/line-units.js';
+import { enteredUomJoin, enteredUoms, lineUnitColumns } from '../../documents/line-units.repo.js';
 
 // ---------- rows ----------
 
@@ -69,7 +71,7 @@ export interface InvoiceHeaderRow extends InvoiceHeaderValues {
   paidAmount: string;
 }
 
-export interface InvoiceLineRow {
+export interface InvoiceLineRow extends LineUnitRow {
   id: string;
   lineNo: number;
   itemId: string;
@@ -77,7 +79,6 @@ export interface InvoiceLineRow {
   itemName: string;
   uomCode: string;
   uomDecimals: number;
-  qty: string;
   rate: string;
   discountPct: string;
   gstRate: string;
@@ -245,7 +246,7 @@ export function findInvoiceLines(t: TenantTx, documentId: string): Promise<Invoi
       itemName: items.name,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
-      qty: salesInvoiceLines.qty,
+      ...lineUnitColumns(salesInvoiceLines),
       rate: salesInvoiceLines.rate,
       discountPct: salesInvoiceLines.discountPct,
       gstRate: salesInvoiceLines.gstRate,
@@ -259,6 +260,7 @@ export function findInvoiceLines(t: TenantTx, documentId: string): Promise<Invoi
     .from(salesInvoiceLines)
     .innerJoin(items, and(eq(items.id, salesInvoiceLines.itemId), eq(items.companyId, t.companyId)))
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .innerJoin(enteredUoms, enteredUomJoin(t, salesInvoiceLines))
     .where(
       and(
         eq(salesInvoiceLines.companyId, t.companyId),
@@ -364,7 +366,7 @@ export async function replaceInvoiceContent(
         documentId: invoiceId,
         lineNo: index + 1,
         itemId: line.itemId,
-        qty: line.qty,
+        ...lineUnitValuesOf(line),
         rate: line.rate,
         discountPct: line.discountPct,
         gstRate: String(line.gstRate),

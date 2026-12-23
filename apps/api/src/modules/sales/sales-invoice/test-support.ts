@@ -7,7 +7,7 @@
  *   await seedStock(db, co, co.steel.id, co.warehouse.id, '100');
  *   const dc = await seedChallan(db, co, { customerId: co.customerMh.id, lines: [{ itemId, qty: '10' }] });
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import {
   deliveryChallanLines,
@@ -60,7 +60,10 @@ export async function seedSalesOrder(
     if (!header) throw new Error('Sales order not created');
     const priced = priceLines(
       input.lines.map((line) =>
-        normalisePricedLine({ ...line, discountPct: line.discountPct ?? '0' }),
+        normalisePricedLine(
+          { ...line, discountPct: line.discountPct ?? '0' },
+          { qty: line.qty, enteredQty: line.qty, enteredUomId: '', uomFactor: '1' },
+        ),
       ),
       'INTRA',
     );
@@ -73,6 +76,9 @@ export async function seedSalesOrder(
           lineNo: index + 1,
           itemId: line.itemId,
           qty: line.qty,
+          enteredQty: line.qty,
+          enteredUomId: sql`(select uom_id from items where id = ${line.itemId})`,
+          uomFactor: '1',
           rate: line.rate,
           discountPct: line.discountPct,
           gstRate: String(line.gstRate),
@@ -134,6 +140,9 @@ export async function seedChallan(
           lineNo: index + 1,
           itemId: line.itemId,
           qty: line.qty,
+          enteredQty: line.qty,
+          enteredUomId: sql`(select uom_id from items where id = ${line.itemId})`,
+          uomFactor: '1',
           salesOrderLineId: line.salesOrderLineId ?? null,
         })),
       )

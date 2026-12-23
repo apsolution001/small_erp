@@ -25,6 +25,7 @@ import {
   binColumn,
   documentColumns,
   lineBase,
+  lineUnitCheck,
   pricedLineColumns,
   statusCheck,
   taxModeCheck,
@@ -71,6 +72,7 @@ export const purchaseOrderLines = pgTable(
   },
   (t) => [
     uniqueIndex('purchase_order_lines_doc_line_uq').on(t.documentId, t.lineNo),
+    lineUnitCheck('purchase_order_lines', t),
     index('purchase_order_lines_item_idx').on(t.companyId, t.itemId),
     check('purchase_order_lines_qty_ck', sql`${t.qty} > 0 and ${t.receivedQty} >= 0`),
     check('purchase_order_lines_received_ck', sql`${t.receivedQty} <= ${t.qty}`),
@@ -112,6 +114,7 @@ export const goodsReceiptLines = pgTable(
   },
   (t) => [
     uniqueIndex('goods_receipt_lines_doc_line_uq').on(t.documentId, t.lineNo),
+    lineUnitCheck('goods_receipt_lines', t),
     index('goods_receipt_lines_po_line_idx').on(t.purchaseOrderLineId),
     check('goods_receipt_lines_qty_ck', sql`${t.qty} > 0 and ${t.returnedQty} >= 0`),
     check('goods_receipt_lines_returned_ck', sql`${t.returnedQty} <= ${t.qty}`),
@@ -162,6 +165,7 @@ export const purchaseBillLines = pgTable(
   },
   (t) => [
     uniqueIndex('purchase_bill_lines_doc_line_uq').on(t.documentId, t.lineNo),
+    lineUnitCheck('purchase_bill_lines', t),
     check('purchase_bill_lines_qty_ck', sql`${t.qty} > 0`),
   ],
 );
@@ -219,6 +223,7 @@ export const purchaseReturnLines = pgTable(
   },
   (t) => [
     uniqueIndex('purchase_return_lines_doc_line_uq').on(t.documentId, t.lineNo),
+    lineUnitCheck('purchase_return_lines', t),
     check('purchase_return_lines_qty_ck', sql`${t.qty} > 0`),
   ],
 );

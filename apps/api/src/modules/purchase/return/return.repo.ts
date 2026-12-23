@@ -22,6 +22,8 @@ import {
   type ListPage,
 } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
+import { type LineUnitRow, type LineUnitValues } from '../../documents/line-units.js';
+import { enteredUomJoin, enteredUoms, lineUnitColumns } from '../../documents/line-units.repo.js';
 
 export type DocumentStatus = 'DRAFT' | 'POSTED' | 'CANCELLED';
 export type ReturnSort = 'number' | 'documentDate';
@@ -51,12 +53,10 @@ export interface ReturnHeaderValues {
   notes: string | null;
 }
 
-export interface ReturnLineValues {
+export interface ReturnLineValues extends LineUnitValues {
   goodsReceiptLineId: string;
   itemId: string;
   binId: string | null;
-  /** `numeric(15,3)` text. */
-  qty: string;
 }
 
 export interface ReturnRow extends ReturnHeaderValues {
@@ -75,7 +75,7 @@ export interface ReturnRow extends ReturnHeaderValues {
   cancelledAt: Date | null;
 }
 
-export interface ReturnLineRow extends ReturnLineValues {
+export interface ReturnLineRow extends ReturnLineValues, LineUnitRow {
   id: string;
   lineNo: number;
   itemCode: string;
@@ -211,7 +211,7 @@ export function returnLines(t: TenantTx, returnId: string): Promise<ReturnLineRo
       binId: purchaseReturnLines.binId,
       binCode: bins.code,
       binName: bins.name,
-      qty: purchaseReturnLines.qty,
+      ...lineUnitColumns(purchaseReturnLines),
     })
     .from(purchaseReturnLines)
     .innerJoin(
@@ -219,6 +219,7 @@ export function returnLines(t: TenantTx, returnId: string): Promise<ReturnLineRo
       and(eq(items.id, purchaseReturnLines.itemId), eq(items.companyId, t.companyId)),
     )
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .innerJoin(enteredUoms, enteredUomJoin(t, purchaseReturnLines))
     .leftJoin(bins, and(eq(bins.id, purchaseReturnLines.binId), eq(bins.companyId, t.companyId)))
     .where(
       and(

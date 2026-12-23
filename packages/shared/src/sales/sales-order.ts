@@ -3,7 +3,8 @@
  *
  * - Customer, optional quotation (a SENT quotation of the same customer) and per line an optional
  *   quotation line; customer PO number (≤ 60) and date; expected delivery date; payment term.
- * - Priced lines + `deliveredQty` (≤ qty), raised by posted delivery challans.
+ * - Priced lines in the item's main or second unit (`lineQuantitiesSchema`) + `deliveredQty`
+ *   (≤ qty, both in the main unit), raised by posted delivery challans.
  * - Life cycle: DRAFT → CONFIRMED (on post: `SOR-MMYY-NNNN`) → PARTLY_DELIVERED / DELIVERED (set
  *   by challans) → CANCELLED (refused once anything was delivered). When the company does not
  *   require posting (`settings/sales-posting.ts`), a save answers a CONFIRMED order, which stays
@@ -20,7 +21,9 @@ import {
   documentMetaSchema,
   documentNotesSchema,
   documentTotalsSchema,
+  lineQuantitiesSchema,
   linesSchema,
+  lineUnitSchema,
   nameRefSchema,
   optionalDateSchema,
   pricedLineAmountsSchema,
@@ -69,7 +72,7 @@ export const salesOrderLineSchema = pricedLineAmountsSchema.extend({
   id: z.uuid(),
   lineNo: z.int(),
   item: documentItemRefSchema,
-  qty: z.string(),
+  ...lineQuantitiesSchema.shape,
   deliveredQty: z.string(),
   pendingQty: z.string(),
   quotationLineId: z.uuid().nullable(),
@@ -109,7 +112,13 @@ export const salesOrderPendingSchema = z.object({
     z.object({
       salesOrderLineId: z.uuid(),
       item: documentItemRefSchema,
+      /** In the main unit. */
       pendingQty: z.string(),
+      ...lineUnitSchema.shape,
+      /** Per `enteredUom`; prefill with `prefillUnit` + `convertRate` (core/line-units.ts). */
+      rate: z.string(),
+      discountPct: z.string(),
+      gstRate: z.number(),
     }),
   ),
 });

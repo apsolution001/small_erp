@@ -108,7 +108,8 @@ small_erp/
 │  │  │  │  └─ <feature>.test.ts     Vitest integration tests
 │  │  │  ├─ modules/settings/users/test-support.ts  signUpAdmin(), signInWithRole() for every module test
 │  │  │  ├─ modules/documents/     building blocks of purchase AND sales documents: document-lines (items,
-│  │  │  │                         unit decimals, server GST pricing), document-state (DRAFT/post/cancel
+│  │  │  │                         server GST pricing), line-units + line-units.repo (main or second unit
+│  │  │  │                         of a line, factor snapshot, unit decimals), document-state (DRAFT/post/cancel
 │  │  │  │                         guards), document-parties (supplier / customer billing state + company
 │  │  │  │                         state), test-support (error readers)
 │  │  │  ├─ modules/<module>/<module>-common/  what two features of ONE module share (purchase-common:

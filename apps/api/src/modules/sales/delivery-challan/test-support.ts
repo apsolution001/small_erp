@@ -6,7 +6,7 @@
  *   const so = await insertConfirmedSalesOrder(tdb.db, co, [{ itemId: co.steel.id, qty: '10' }]);
  *   const state = await salesOrderState(tdb.db, so.id);   // { status, delivered: ['0.000'] }
  */
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import { salesOrderLines, salesOrders } from '../../../db/schema/index.js';
 import type { SalesCompany } from '../sales-common/test-support.js';
@@ -57,6 +57,9 @@ export async function insertConfirmedSalesOrder(
         lineNo: index + 1,
         itemId: line.itemId,
         qty: line.qty,
+        enteredQty: line.qty,
+        enteredUomId: sql`(select uom_id from items where id = ${line.itemId})`,
+        uomFactor: '1',
         rate: '100',
         gstRate: '18',
         taxableAmount: '0',

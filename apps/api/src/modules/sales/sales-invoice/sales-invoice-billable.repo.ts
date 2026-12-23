@@ -19,6 +19,8 @@ import {
 } from '../../../db/schema/index.js';
 import { searchCondition } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
+import type { LineUnitRow } from '../../documents/line-units.js';
+import { enteredUomJoin, enteredUoms, lineUnitColumns } from '../../documents/line-units.repo.js';
 
 export interface BillableChallanOption {
   id: string;
@@ -40,20 +42,22 @@ export interface BillableChallanHeader {
   salesOrderNumber: string | null;
 }
 
-export interface BillableChallanLine {
+/** `qty` and `invoicedQty` are in the main unit; the rest is the unit the line was entered in. */
+export interface BillableChallanLine extends LineUnitRow {
   id: string;
   itemId: string;
   itemCode: string;
   itemName: string;
   uomCode: string;
   uomDecimals: number;
-  qty: string;
   /** Sum on POSTED invoices (`numeric` text). */
   invoicedQty: string;
-  /** The SO line's price; null when the challan line has no SO line. */
+  /** The SO line's price, per ITS unit; null when the challan line has no SO line. */
   orderRate: string | null;
+  orderUomFactor: string | null;
   orderDiscountPct: string | null;
   orderGstRate: string | null;
+  /** Per main unit. */
   itemSalePrice: string;
   itemGstRate: string;
 }
@@ -158,9 +162,10 @@ export function findBillableChallanLines(
       itemName: items.name,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
-      qty: deliveryChallanLines.qty,
+      ...lineUnitColumns(deliveryChallanLines),
       invoicedQty: sql<string>`(${invoicedSum(t)})::text`,
       orderRate: salesOrderLines.rate,
+      orderUomFactor: salesOrderLines.uomFactor,
       orderDiscountPct: salesOrderLines.discountPct,
       orderGstRate: salesOrderLines.gstRate,
       itemSalePrice: items.salePrice,
@@ -172,6 +177,7 @@ export function findBillableChallanLines(
       and(eq(items.id, deliveryChallanLines.itemId), eq(items.companyId, t.companyId)),
     )
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .innerJoin(enteredUoms, enteredUomJoin(t, deliveryChallanLines))
     .leftJoin(
       salesOrderLines,
       and(

@@ -38,14 +38,21 @@ import { postStock, reverseStock } from '../../../core/stock/stock.service.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { pgErrorOf, PG_CODES } from '../../../db/pg-errors.js';
+import { salesOrderLines } from '../../../db/schema/index.js';
 import { findWarehouseReference } from '../../masters/warehouse/warehouse.repo.js';
-import { toScale } from '../../masters/item/item.service.js';
 import {
-  lineItemIssues,
-  QTY_SCALE,
+  documentLineIssues,
   referenceIssues,
   throwIssues,
+  unitOf,
 } from '../../documents/document-lines.js';
+import {
+  lineQuantities,
+  lineUnitAudit,
+  lineUnitRef,
+  type SavedUnitLine,
+} from '../../documents/line-units.js';
+import { loadSourceUnits } from '../../documents/line-units.repo.js';
 import { customerCheck, findCustomerParty } from '../../documents/document-parties.js';
 import {
   isoOrNull,
@@ -89,12 +96,10 @@ export type DeliveryChallanValues = z.output<typeof deliveryChallanInputSchema>;
 export type DeliveryChallanRow = Omit<DeliveryChallan, 'lines'>;
 export interface DeliveryChallanReturnable {
   deliveryChallan: DeliveryChallanRow;
-  lines: {
-    deliveryChallanLineId: string;
-    item: DeliveryChallan['lines'][number]['item'];
-    bin: DeliveryChallan['lines'][number]['bin'];
-    returnableQty: string;
-  }[];
+  lines: ({ deliveryChallanLineId: string; returnableQty: string } & Pick<
+    DeliveryChallan['lines'][number],
+    'item' | 'bin' | 'enteredUom' | 'uomFactor'
+  >)[];
 }
 
 // ---------- mapping ----------
@@ -153,7 +158,7 @@ export function toDeliveryChallan(
       lineNo: line.lineNo,
       item: itemRefOf(line),
       bin: toBinRef(line),
-      qty: line.qty,
+      ...lineQuantities(line),
       returnedQty: line.returnedQty,
       salesOrderLineId: line.salesOrderLineId,
     })),
@@ -177,7 +182,7 @@ async function reload(t: TenantTx, id: string): Promise<DeliveryChallan> {
 function lineAudit(line: DeliveryChallanLineValues): string {
   const order = line.salesOrderLineId === null ? '' : ` (SO line ${line.salesOrderLineId})`;
   const bin = line.binId === null ? '' : ` @${line.binId}`;
-  return `${line.itemId} ${line.qty}${bin}${order}`;
+  return `${line.itemId} ${lineUnitAudit(line)}${bin}${order}`;
 }
 
 function auditSnapshot(
@@ -206,18 +211,34 @@ function savedSnapshot(row: DeliveryChallanHeaderRow, lines: readonly DeliveryCh
 interface SavedDraft {
   customerId: string;
   warehouseId: string;
-  itemIds: ReadonlySet<string>;
-  binIds: readonly (string | null)[];
+  lines: readonly (SavedUnitLine & { binId: string | null })[];
+}
+
+/** The lines to store (a box on the order line stays the same box here) and their field issues. */
+async function checkLines(t: TenantTx, input: DeliveryChallanValues, saved: SavedDraft | null) {
+  const checked = await documentLineIssues(
+    t,
+    input.lines.map((line) => ({ ...line, sourceLineId: line.salesOrderLineId })),
+    {
+      saved: saved?.lines,
+      sources: await loadSourceUnits(
+        t,
+        salesOrderLines,
+        input.lines.map((line) => line.salesOrderLineId),
+      ),
+    },
+  );
+  const lines = input.lines.map((line, index): DeliveryChallanLineValues => ({
+    itemId: line.itemId,
+    binId: line.binId,
+    ...unitOf(checked.units, index),
+    salesOrderLineId: line.salesOrderLineId,
+  }));
+  return { lines, issues: checked.issues };
 }
 
 /** Validates a draft save; ONE `validation_failed` lists every bad field. */
 async function prepare(t: TenantTx, input: DeliveryChallanValues, saved: SavedDraft | null) {
-  const lines: DeliveryChallanLineValues[] = input.lines.map((line) => ({
-    itemId: line.itemId,
-    binId: line.binId,
-    qty: toScale(line.qty, QTY_SCALE),
-    salesOrderLineId: line.salesOrderLineId,
-  }));
   const customer = await findCustomerParty(t, input.customerId);
   const issues = await referenceIssues([
     customerCheck(customer, input.customerId, saved?.customerId),
@@ -229,14 +250,15 @@ async function prepare(t: TenantTx, input: DeliveryChallanValues, saved: SavedDr
       load: (id) => findWarehouseReference(t, id),
     },
   ]);
-  const checked = await lineItemIssues(t, lines, saved?.itemIds);
-  issues.push(...checked.issues);
+  const { lines, issues: lineIssues } = await checkLines(t, input, saved);
+  issues.push(...lineIssues);
   // Order rules only make sense against a valid customer.
   if (!issues.some((issue) => issue.path === 'customerId')) {
     issues.push(...(await salesOrderIssues(t, input, lines)));
   }
   throwIssues(issues);
-  await assertStockBins(t, lineBinChecks(input.warehouseId, lines, saved?.binIds));
+  const savedBinIds = saved?.lines.map((line) => line.binId);
+  await assertStockBins(t, lineBinChecks(input.warehouseId, lines, savedBinIds));
   const header: DeliveryChallanHeaderValues = {
     customerId: input.customerId,
     salesOrderId: input.salesOrderId,
@@ -340,6 +362,7 @@ export function getDeliveryChallanReturnable(
                 item: itemRefOf(line),
                 bin: toBinRef(line),
                 returnableQty: milliToNumeric(returnable),
+                ...lineUnitRef(line),
               },
             ]
           : [];
@@ -379,8 +402,7 @@ export function updateDeliveryChallan(
     const prepared = await prepare(t, input, {
       customerId: before.customerId,
       warehouseId: before.warehouseId,
-      itemIds: new Set(beforeLines.map((line) => line.itemId)),
-      binIds: beforeLines.map((line) => line.binId),
+      lines: beforeLines.map((line) => ({ ...line, sourceLineId: line.salesOrderLineId })),
     });
     const changes = changedFields(
       savedSnapshot(before, beforeLines),

@@ -27,6 +27,7 @@ import {
   requireDraftToPost,
   requirePostedToCancel,
 } from '../../documents/document-state.js';
+import { lineQuantities, lineUnitValuesOf } from '../../documents/line-units.js';
 import { addReturnedQty } from './sales-return-references.repo.js';
 import {
   allSalesReturns,
@@ -101,7 +102,7 @@ function toSalesReturn(row: SalesReturnRow, lines: readonly SalesReturnLineRow[]
         uomDecimals: line.uomDecimals,
       },
       bin: toBinRef(line),
-      qty: line.qty,
+      ...lineQuantities(line),
       deliveryChallanLineId: line.deliveryChallanLineId,
     })),
   };
@@ -149,7 +150,7 @@ function lineValuesOf(line: SalesReturnLineValues): SalesReturnLineValues {
     deliveryChallanLineId: line.deliveryChallanLineId,
     itemId: line.itemId,
     binId: line.binId,
-    qty: line.qty,
+    ...lineUnitValuesOf(line),
   };
 }
 
@@ -229,11 +230,7 @@ export function updateSalesReturnDraft(
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await locked(t, id);
     requireDraftToChange(before.row.status, LABEL, 'edit');
-    const prepared = await prepareSalesReturn(
-      t,
-      input,
-      before.lines.map((line) => line.binId),
-    );
+    const prepared = await prepareSalesReturn(t, input, before.lines);
     const changes: Record<string, unknown> = {
       ...(changedFields(headerOf(before.row), prepared.header) ?? {}),
     };

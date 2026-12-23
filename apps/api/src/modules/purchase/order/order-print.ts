@@ -25,6 +25,7 @@ import { renderDocumentHtml } from '../../../core/pdf/templates/tax-document.tem
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
 import { findItemHsnCodes } from '../../documents/document-print.repo.js';
+import { printQuantity } from '../../documents/line-units.js';
 import type { FileStorage } from '../../../core/files/file-storage.js';
 import { findPrintCompanyRow, toPrintCompany } from '../../settings/company/company-print.js';
 import { findSupplierPrintDetails, type SupplierPrintDetails } from './order-print.repo.js';
@@ -73,9 +74,7 @@ export function toPrintablePurchaseOrder(data: PurchaseOrderPrintData): Printabl
         itemCode: line.itemCode,
         itemName: line.itemName,
         hsnCode: data.hsnCodes.get(line.itemId) ?? null,
-        qty: line.qty,
-        uomCode: line.uomCode,
-        uomDecimals: line.uomDecimals,
+        ...printQuantity(line),
         rate: line.rate,
         discountPct: line.discountPct,
         gstRate: line.gstRate,

@@ -25,6 +25,12 @@ import {
   type ListPage,
 } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
+import {
+  lineUnitValuesOf,
+  type LineUnitRow,
+  type LineUnitValues,
+} from '../../documents/line-units.js';
+import { enteredUomJoin, enteredUoms, lineUnitColumns } from '../../documents/line-units.repo.js';
 
 // ---------- rows ----------
 
@@ -53,7 +59,7 @@ export interface DeliveryChallanHeaderRow {
   transporter: string | null;
 }
 
-export interface DeliveryChallanLineRow {
+export interface DeliveryChallanLineRow extends LineUnitRow {
   id: string;
   lineNo: number;
   itemId: string;
@@ -64,7 +70,6 @@ export interface DeliveryChallanLineRow {
   binId: string | null;
   binCode: string | null;
   binName: string | null;
-  qty: string;
   returnedQty: string;
   salesOrderLineId: string | null;
 }
@@ -79,10 +84,9 @@ export interface DeliveryChallanHeaderValues {
   notes: string | null;
 }
 
-export interface DeliveryChallanLineValues {
+export interface DeliveryChallanLineValues extends LineUnitValues {
   itemId: string;
   binId: string | null;
-  qty: string;
   salesOrderLineId: string | null;
 }
 
@@ -231,7 +235,7 @@ export function findDeliveryChallanLines(
       binId: deliveryChallanLines.binId,
       binCode: bins.code,
       binName: bins.name,
-      qty: deliveryChallanLines.qty,
+      ...lineUnitColumns(deliveryChallanLines),
       returnedQty: deliveryChallanLines.returnedQty,
       salesOrderLineId: deliveryChallanLines.salesOrderLineId,
     })
@@ -241,6 +245,7 @@ export function findDeliveryChallanLines(
       and(eq(items.id, deliveryChallanLines.itemId), eq(items.companyId, t.companyId)),
     )
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .innerJoin(enteredUoms, enteredUomJoin(t, deliveryChallanLines))
     .leftJoin(bins, and(eq(bins.id, deliveryChallanLines.binId), eq(bins.companyId, t.companyId)))
     .where(
       and(
@@ -302,7 +307,7 @@ export async function replaceDeliveryChallanLines(
       lineNo: index + 1,
       itemId: line.itemId,
       binId: line.binId,
-      qty: line.qty,
+      ...lineUnitValuesOf(line),
       salesOrderLineId: line.salesOrderLineId,
     })),
   );

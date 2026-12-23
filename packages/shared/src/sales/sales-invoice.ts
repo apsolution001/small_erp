@@ -3,7 +3,7 @@
  *
  * - Always made from one or more POSTED delivery challans of the same customer (1 to 50); no
  *   invoice without a challan. Optional sales order reference.
- * - Priced lines, each billing a challan line: qty ≤ delivered − already invoiced on posted
+ * - Priced lines in the item's main or second unit, each billing a challan line: main-unit qty ≤ delivered − already invoiced on posted
  *   invoices (returned qty does NOT reduce what can be billed, same as Purchase).
  * - Due date: empty → invoice date + the payment term's days (set by the API).
  * - Life cycle: DRAFT → POSTED (number `INV-MMYY-NNNN`) → CANCELLED. A posted invoice can't be
@@ -21,7 +21,9 @@ import {
   documentNotesSchema,
   documentStatusSchema,
   documentTotalsSchema,
+  lineQuantitiesSchema,
   linesSchema,
+  lineUnitSchema,
   nameRefSchema,
   optionalDateSchema,
   pricedLineAmountsSchema,
@@ -60,7 +62,7 @@ export const salesInvoiceLineSchema = pricedLineAmountsSchema.extend({
   id: z.uuid(),
   lineNo: z.int(),
   item: documentItemRefSchema,
-  qty: z.string(),
+  ...lineQuantitiesSchema.shape,
   deliveryChallanLineId: z.uuid(),
 });
 
@@ -106,14 +108,26 @@ export type SalesInvoiceChallanOptionsQuery = z.input<typeof salesInvoiceChallan
 export const salesInvoiceBillableLineSchema = z.object({
   deliveryChallanLineId: z.uuid(),
   item: documentItemRefSchema,
+  /** The challan line's unit. The three quantities below are in the MAIN unit. */
+  ...lineUnitSchema.shape,
   /** Delivered on the challan line. */
   deliveredQty: z.string(),
   /** On POSTED invoices (drafts and cancelled invoices do not count; returns never do). */
   invoicedQty: z.string(),
   /** delivered − invoiced, never below 0. */
   billableQty: z.string(),
-  /** Suggested price: the sales order line's when the challan line has one, else the item's sale price. */
+  /**
+   * Suggested price PER `enteredUom`: the sales order line's when the challan line has one, else the
+   * item's sale price (per main unit), converted when that price is per another unit.
+   */
   rate: z.string(),
+  /**
+   * The same price before any conversion, per a unit of `sourceUomFactor` main units. Billing in
+   * another unit than `enteredUom`: `convertRate(sourceRate, sourceUomFactor, factor)`, never a
+   * conversion of the already rounded `rate`.
+   */
+  sourceRate: z.string(),
+  sourceUomFactor: z.string(),
   discountPct: z.string(),
   gstRate: z.number(),
 });

@@ -9,6 +9,8 @@
  *   the ones already on the draft stay allowed (active-reference rule);
  * - line amounts and totals are computed HERE (`core/gst.ts`, split by the company's and the
  *   supplier's state); the client's amounts are never trusted;
+ * - a line may be entered in the item's second unit: its rate is per that unit, received and
+ *   pending quantities stay in the main unit (`documents/line-units.ts`);
  * - another company's id is simply "not found" (404).
  */
 import {
@@ -35,14 +37,21 @@ import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { pgErrorOf, PG_CODES } from '../../../db/pg-errors.js';
 import { findPaymentTermReference } from '../../masters/payment-term/payment-term.repo.js';
 import {
-  lineItemIssues,
+  documentLineIssues,
   normalisePricedLine,
   pricedLineAudit,
   priceLines,
   referenceIssues,
   throwIssues,
+  unitOf,
   type PricedLineValues,
 } from '../../documents/document-lines.js';
+import {
+  lineQuantities,
+  lineUnitRef,
+  lineUnitValuesOf,
+  type SavedUnitLine,
+} from '../../documents/line-units.js';
 import {
   companyStateCode,
   findSupplierParty,
@@ -81,11 +90,10 @@ export type PurchaseOrderValues = z.output<typeof purchaseOrderInputSchema>;
 export type PurchaseOrderRow = Omit<PurchaseOrder, 'lines'>;
 export interface PurchaseOrderPending {
   purchaseOrder: PurchaseOrderRow;
-  lines: {
-    purchaseOrderLineId: string;
-    item: PurchaseOrder['lines'][number]['item'];
-    pendingQty: string;
-  }[];
+  lines: ({ purchaseOrderLineId: string } & Pick<
+    PurchaseOrder['lines'][number],
+    'item' | 'pendingQty' | 'enteredUom' | 'uomFactor' | 'rate' | 'discountPct' | 'gstRate'
+  >)[];
 }
 
 // ---------- mapping ----------
@@ -150,7 +158,7 @@ export function toPurchaseOrder(
       id: line.id,
       lineNo: line.lineNo,
       item: itemRefOf(line),
-      qty: line.qty,
+      ...lineQuantities(line),
       receivedQty: line.receivedQty,
       pendingQty: pendingOf(line),
       rate: line.rate,
@@ -199,7 +207,7 @@ function savedSnapshot(row: PurchaseOrderHeaderRow, lines: readonly PurchaseOrde
 function savedLineValues(lines: readonly PurchaseOrderLineRow[]): PricedLineValues[] {
   return lines.map((line) => ({
     itemId: line.itemId,
-    qty: line.qty,
+    ...lineUnitValuesOf(line),
     rate: line.rate,
     discountPct: line.discountPct,
     gstRate: Number(line.gstRate),
@@ -209,12 +217,12 @@ function savedLineValues(lines: readonly PurchaseOrderLineRow[]): PricedLineValu
 interface SavedDraft {
   supplierId: string;
   paymentTermId: string | null;
-  itemIds: ReadonlySet<string>;
+  lines: readonly SavedUnitLine[];
 }
 
 /**
  * Validates a draft save against the database and computes every amount. One
- * `validation_failed` lists all bad fields (supplier, payment term, items, qty decimals).
+ * `validation_failed` lists all bad fields (supplier, payment term, items, units, qty decimals).
  */
 async function prepare(t: TenantTx, input: PurchaseOrderValues, saved: SavedDraft | null) {
   const supplier = await findSupplierParty(t, input.supplierId);
@@ -228,12 +236,12 @@ async function prepare(t: TenantTx, input: PurchaseOrderValues, saved: SavedDraf
       load: (id) => findPaymentTermReference(t, id),
     },
   ]);
-  const lines = input.lines.map(normalisePricedLine);
-  const checked = await lineItemIssues(t, lines, saved?.itemIds);
+  const checked = await documentLineIssues(t, input.lines, { saved: saved?.lines });
   throwIssues([...issues, ...checked.issues]);
   if (!supplier) throw new Error('Supplier passed its reference check but was not loaded');
 
   const taxMode = taxModeFor(await companyStateCode(t), supplier.stateCode);
+  const lines = input.lines.map((line, i) => normalisePricedLine(line, unitOf(checked.units, i)));
   const priced = priceLines(lines, taxMode);
   const header: PurchaseOrderHeaderValues = {
     supplierId: input.supplierId,
@@ -287,7 +295,8 @@ export async function getPurchaseOrder(ctx: ServiceContext, id: string): Promise
 }
 
 /**
- * Lines still to receive, for a new goods receipt. Only a SENT or PARTLY_RECEIVED order can be
+ * Lines still to receive (main unit), for a new goods receipt, with the unit and price of the order
+ * line to prefill it. Only a SENT or PARTLY_RECEIVED order can be
  * received; any other status answers with no lines.
  */
 export function getPurchaseOrderPending(
@@ -306,6 +315,10 @@ export function getPurchaseOrderPending(
           purchaseOrderLineId: line.id,
           item: itemRefOf(line),
           pendingQty: pendingOf(line),
+          ...lineUnitRef(line),
+          rate: line.rate,
+          discountPct: line.discountPct,
+          gstRate: Number(line.gstRate),
         })),
     };
   });
@@ -342,7 +355,7 @@ export function updatePurchaseOrder(
     const prepared = await prepare(t, input, {
       supplierId: before.supplierId,
       paymentTermId: before.paymentTermId,
-      itemIds: new Set(beforeLines.map((line) => line.itemId)),
+      lines: beforeLines,
     });
     const changes = changedFields(
       savedSnapshot(before, beforeLines),

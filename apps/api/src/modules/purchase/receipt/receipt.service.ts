@@ -9,6 +9,8 @@
  * - CANCEL: refused while a non-cancelled purchase return or bill refers to the GRN; the stock is
  *   reversed (`insufficient_stock` when it was already used) and the PO's received qty lowered;
  * - supplier, warehouse and items must be ACTIVE records of the company when newly chosen;
+ * - a line may be entered in the item's second unit; stock, received and returned quantities use
+ *   its main-unit `qty` (`documents/line-units.ts`);
  * - against a PO: same supplier, PO SENT or PARTLY_RECEIVED, every line on a line of THAT PO with
  *   the same item, never more than the line's pending qty (checked on save, and again under lock
  *   when posting: `order-receiving.ts`). Without a PO, lines are free (no order line).
@@ -44,6 +46,7 @@ import { postStock, reverseStock } from '../../../core/stock/stock.service.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { pgErrorOf, PG_CODES } from '../../../db/pg-errors.js';
+import { purchaseOrderLines } from '../../../db/schema/index.js';
 import { findWarehouseReference } from '../../masters/warehouse/warehouse.repo.js';
 import {
   receiveOnPurchaseOrder,
@@ -58,10 +61,10 @@ import {
   type PurchaseOrderLineRow,
 } from '../order/order.repo.js';
 import {
-  lineItemIssues,
-  QTY_SCALE,
+  documentLineIssues,
   referenceIssues,
   throwIssues,
+  unitOf,
 } from '../../documents/document-lines.js';
 import { findSupplierParty, supplierCheck } from '../../documents/document-parties.js';
 import {
@@ -70,7 +73,13 @@ import {
   requireDraftToPost,
   requirePostedToCancel,
 } from '../../documents/document-state.js';
-import { toScale } from '../../masters/item/item.service.js';
+import {
+  lineQuantities,
+  lineUnitAudit,
+  lineUnitRef,
+  type SavedUnitLine,
+} from '../../documents/line-units.js';
+import { loadSourceUnits } from '../../documents/line-units.repo.js';
 import {
   allGoodsReceipts,
   deleteGoodsReceiptRow,
@@ -99,12 +108,10 @@ export type GoodsReceiptValues = z.output<typeof goodsReceiptInputSchema>;
 export type GoodsReceiptRow = Omit<GoodsReceipt, 'lines'>;
 export interface GoodsReceiptReturnable {
   goodsReceipt: GoodsReceiptRow;
-  lines: {
-    goodsReceiptLineId: string;
-    item: GoodsReceipt['lines'][number]['item'];
-    bin: GoodsReceipt['lines'][number]['bin'];
-    returnableQty: string;
-  }[];
+  lines: ({ goodsReceiptLineId: string; returnableQty: string } & Pick<
+    GoodsReceipt['lines'][number],
+    'item' | 'bin' | 'enteredUom' | 'uomFactor'
+  >)[];
 }
 
 // ---------- mapping ----------
@@ -162,7 +169,7 @@ export function toGoodsReceipt(
       lineNo: line.lineNo,
       item: itemRefOf(line),
       bin: toBinRef(line),
-      qty: line.qty,
+      ...lineQuantities(line),
       returnedQty: line.returnedQty,
       purchaseOrderLineId: line.purchaseOrderLineId,
     })),
@@ -186,7 +193,7 @@ async function reload(t: TenantTx, id: string): Promise<GoodsReceipt> {
 function lineAudit(line: GoodsReceiptLineValues): string {
   const order = line.purchaseOrderLineId === null ? '' : ` (PO line ${line.purchaseOrderLineId})`;
   const bin = line.binId === null ? '' : ` @${line.binId}`;
-  return `${line.itemId} ${line.qty}${bin}${order}`;
+  return `${line.itemId} ${lineUnitAudit(line)}${bin}${order}`;
 }
 
 function auditSnapshot(header: GoodsReceiptHeaderValues, lines: readonly GoodsReceiptLineValues[]) {
@@ -321,18 +328,34 @@ function pendingIssues(
 interface SavedDraft {
   supplierId: string;
   warehouseId: string;
-  itemIds: ReadonlySet<string>;
-  binIds: readonly (string | null)[];
+  lines: readonly (SavedUnitLine & { binId: string | null })[];
+}
+
+/** The lines to store (a box on the order line stays the same box here) and their field issues. */
+async function checkLines(t: TenantTx, input: GoodsReceiptValues, saved: SavedDraft | null) {
+  const checked = await documentLineIssues(
+    t,
+    input.lines.map((line) => ({ ...line, sourceLineId: line.purchaseOrderLineId })),
+    {
+      saved: saved?.lines,
+      sources: await loadSourceUnits(
+        t,
+        purchaseOrderLines,
+        input.lines.map((line) => line.purchaseOrderLineId),
+      ),
+    },
+  );
+  const lines = input.lines.map((line, index): GoodsReceiptLineValues => ({
+    itemId: line.itemId,
+    binId: line.binId,
+    ...unitOf(checked.units, index),
+    purchaseOrderLineId: line.purchaseOrderLineId,
+  }));
+  return { lines, issues: checked.issues };
 }
 
 /** Validates a draft save; ONE `validation_failed` lists every bad field. */
 async function prepare(t: TenantTx, input: GoodsReceiptValues, saved: SavedDraft | null) {
-  const lines: GoodsReceiptLineValues[] = input.lines.map((line) => ({
-    itemId: line.itemId,
-    binId: line.binId,
-    qty: toScale(line.qty, QTY_SCALE),
-    purchaseOrderLineId: line.purchaseOrderLineId,
-  }));
   const supplier = await findSupplierParty(t, input.supplierId);
   const issues = await referenceIssues([
     supplierCheck(supplier, input.supplierId, saved?.supplierId),
@@ -344,14 +367,15 @@ async function prepare(t: TenantTx, input: GoodsReceiptValues, saved: SavedDraft
       load: (id) => findWarehouseReference(t, id),
     },
   ]);
-  const checked = await lineItemIssues(t, lines, saved?.itemIds);
-  issues.push(...checked.issues);
+  const { lines, issues: lineIssues } = await checkLines(t, input, saved);
+  issues.push(...lineIssues);
   // Order rules only make sense against a valid supplier.
   if (!issues.some((issue) => issue.path === 'supplierId')) {
     issues.push(...(await purchaseOrderIssues(t, input, lines)));
   }
   throwIssues(issues);
-  await assertStockBins(t, lineBinChecks(input.warehouseId, lines, saved?.binIds));
+  const savedBinIds = saved?.lines.map((line) => line.binId);
+  await assertStockBins(t, lineBinChecks(input.warehouseId, lines, savedBinIds));
   const header: GoodsReceiptHeaderValues = {
     supplierId: input.supplierId,
     purchaseOrderId: input.purchaseOrderId,
@@ -454,6 +478,7 @@ export function getGoodsReceiptReturnable(
                 item: itemRefOf(line),
                 bin: toBinRef(line),
                 returnableQty: milliToNumeric(returnable),
+                ...lineUnitRef(line),
               },
             ]
           : [];
@@ -493,8 +518,7 @@ export function updateGoodsReceipt(
     const prepared = await prepare(t, input, {
       supplierId: before.supplierId,
       warehouseId: before.warehouseId,
-      itemIds: new Set(beforeLines.map((line) => line.itemId)),
-      binIds: beforeLines.map((line) => line.binId),
+      lines: beforeLines.map((line) => ({ ...line, sourceLineId: line.purchaseOrderLineId })),
     });
     const changes = changedFields(
       savedSnapshot(before, beforeLines),

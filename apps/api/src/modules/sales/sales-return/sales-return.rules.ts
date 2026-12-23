@@ -8,7 +8,8 @@
  *   moment either sees this return or makes this save see `CANCELLED`;
  * - each line's `deliveryChallanLineId` must be a line of THAT challan; the item comes from the
  *   challan line;
- * - a line quantity may not use more decimals than the item's unit allows;
+ * - a line is entered in the item's main or second unit (`documents/line-units.ts`); the limits below
+ *   count its main-unit quantity;
  * - per challan line, the return's quantity may not exceed delivered − already returned (by posted
  *   returns). Checked on every save, and again at post time with the challan lines locked, so two
  *   returns posting at the same time can never over-return;
@@ -20,6 +21,9 @@ import { fieldErrors, type FieldIssue } from '../../../core/http/app-error.js';
 import { assertStockBins, lineBinChecks } from '../../../core/stock/bin-rules.js';
 import { milliToDisplay, milliToNumeric, numericToMilli } from '../../../core/stock/quantity.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
+import { deliveryChallanLines } from '../../../db/schema/index.js';
+import { returnLineUnits, unitOf } from '../../documents/document-lines.js';
+import { lineUnitValuesOf, type SavedUnitLine } from '../../documents/line-units.js';
 import { decimalsMessage, toScale, usedDecimals } from '../../masters/item/item.service.js';
 import {
   lockDeliveryChallanForReference,
@@ -43,6 +47,7 @@ export interface PreparedSalesReturn {
 interface ReturnableLine {
   path: string;
   deliveryChallanLineId: string;
+  /** In the main unit. */
   qty: string;
 }
 
@@ -133,11 +138,39 @@ const uniqueLineIds = (lines: readonly { deliveryChallanLineId: string }[]) => [
   ...new Set(lines.map((line) => line.deliveryChallanLineId)),
 ];
 
+/** A line of the draft being edited: its bin and unit stay allowed. */
+type SavedReturnLine = SavedUnitLine & { binId: string | null; deliveryChallanLineId: string };
+
+/** Each line's stored quantities; throws one error with every unit, link and quantity issue. */
+async function checkedUnits(
+  t: TenantTx,
+  input: SalesReturnData,
+  challanLines: ReadonlyMap<string, DeliveryChallanLineForReturn>,
+  challanNumber: string,
+  saved: readonly SavedReturnLine[],
+) {
+  const { units, issues, refused } = await returnLineUnits(
+    t,
+    deliveryChallanLines,
+    input.lines.map((line) => ({ ...line, sourceLineId: line.deliveryChallanLineId })),
+    saved.map((line) => ({ ...line, sourceLineId: line.deliveryChallanLineId })),
+  );
+  // A line refused for its unit or decimals has its message already; an unknown challan line has not.
+  const toCheck = input.lines.flatMap((line, index) =>
+    refused.has(index) && challanLines.has(line.deliveryChallanLineId)
+      ? []
+      : [{ ...line, qty: unitOf(units, index).qty, path: `lines.${String(index)}` }],
+  );
+  const all = [...issues, ...lineIssues(toCheck, challanLines, challanNumber)];
+  if (all.length > 0) throw fieldErrors(all);
+  return units;
+}
+
 /** Validates a draft save against the challan (locked `FOR SHARE`) and returns what to store. */
 export async function prepareSalesReturn(
   t: TenantTx,
   input: SalesReturnData,
-  savedBinIds: readonly (string | null)[] = [],
+  saved: readonly SavedReturnLine[] = [],
 ): Promise<PreparedSalesReturn> {
   const challan = await postedChallan(t, input.deliveryChallanId);
   const challanLines = await deliveryChallanLinesForReturn(
@@ -145,13 +178,10 @@ export async function prepareSalesReturn(
     challan.id,
     uniqueLineIds(input.lines),
   );
-  const issues = lineIssues(
-    input.lines.map((line, index) => ({ ...line, path: `lines.${String(index)}` })),
-    challanLines,
-    challan.number ?? 'the delivery challan',
-  );
-  if (issues.length > 0) throw fieldErrors(issues);
+  const number = challan.number ?? 'the delivery challan';
+  const units = await checkedUnits(t, input, challanLines, number, saved);
   // The goods go back into a bin of the challan's warehouse (required when it uses bins).
+  const savedBinIds = saved.map((line) => line.binId);
   await assertStockBins(t, lineBinChecks(challan.warehouseId, input.lines, savedBinIds));
   return {
     header: {
@@ -162,14 +192,14 @@ export async function prepareSalesReturn(
       reason: input.reason,
       notes: input.notes,
     },
-    lines: input.lines.map((line) => {
+    lines: input.lines.map((line, index) => {
       const challanLine = challanLines.get(line.deliveryChallanLineId);
       if (!challanLine) throw new Error('Challan line check passed without the line');
       return {
         deliveryChallanLineId: challanLine.id,
         itemId: challanLine.itemId,
         binId: line.binId,
-        qty: toScale(line.qty, QUANTITY_SCALE),
+        ...lineUnitValuesOf(unitOf(units, index)),
       };
     }),
   };

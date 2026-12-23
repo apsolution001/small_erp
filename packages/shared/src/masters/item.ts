@@ -33,47 +33,92 @@ export const itemTaxTypeSchema = z.enum(['TAXABLE', 'NIL_RATED', 'EXEMPT', 'NON_
   error: 'Choose a tax type.',
 });
 
+/** Main units in one second unit: above 0, up to 3 decimals. Empty text or null → null. */
+const secondUomFactorSchema = z
+  .string()
+  .nullable()
+  .transform((value) => (value === null || value.trim() === '' ? null : value))
+  .pipe(quantitySchema.refine((value) => Number(value) > 0, 'Enter a number above 0.').nullable())
+  .prefault(null);
+
+/** The second unit and its factor go together, and the unit is not the main one. */
+function checkSecondUnit(
+  item: { uomId: string; secondUomId: string | null; secondUomFactor: string | null },
+  ctx: z.RefinementCtx,
+): void {
+  const issue = (path: 'secondUomId' | 'secondUomFactor', message: string) => {
+    ctx.addIssue({ code: 'custom', path: [path], message });
+  };
+  if (item.secondUomId === null) {
+    if (item.secondUomFactor !== null) issue('secondUomId', 'Choose the second unit.');
+    return;
+  }
+  if (item.secondUomFactor === null) {
+    issue('secondUomFactor', 'Enter how many main units the second unit holds.');
+  }
+  if (item.secondUomId === item.uomId) {
+    issue('secondUomId', 'Choose a unit other than the main unit.');
+  }
+}
+
 /**
  * Item master: HSN, GST rate, UOM and prices live here (no separate Tax/HSN or Price List).
  *
  * The API also checks: a new item, or a changed rate, takes one of `CURRENT_GST_RATES`; only a
  * TAXABLE item has a rate above 0; a barcode is used by one item of the company; the quantities
- * use no more decimals than the unit allows. An empty HSN code is only a warning on the web.
+ * use no more decimals than the unit allows; the second unit is another active unit and its factor
+ * fits the main unit's decimals. An empty HSN code is only a warning on the web.
  *
  * The photo has its own routes: `PUT` (multipart field `photo`: PNG, JPEG or WebP up to 1 MB),
  * `DELETE` (both `masters.item.edit`) and `GET /api/masters/items/:id/photo` (`masters.item.view`).
  */
-export const itemInputSchema = z.object({
-  code: masterCodeSchema,
-  name: masterNameSchema,
-  itemType: itemTypeSchema,
-  uomId: z.uuid('Choose a unit.'),
-  hsnCode: hsnSchema.prefault(''),
-  gstRate: requiredNumber('Choose a GST rate.').pipe(gstRateSchema),
-  salePrice: moneySchema.prefault('0'),
-  purchasePrice: moneySchema.prefault('0'),
-  reorderLevel: quantitySchema.prefault('0'),
-  description: optionalText(500),
-  taxType: itemTaxTypeSchema.prefault('TAXABLE'),
-  /** Who the item is usually bought from (shown on the Low stock report). */
-  defaultSupplierId: z.uuid().nullable().prefault(null),
-  /** Smallest quantity worth ordering, in the item's unit; 0 = none. A purchase order only warns. */
-  minOrderQty: quantitySchema.prefault('0'),
-  /** Prefills the warehouse of a new stock document; changeable there. */
-  defaultWarehouseId: z.uuid().nullable().prefault(null),
-  brand: optionalText(80),
-  partNumber: optionalText(60),
-  /** Found by the item search, so a scanner can pick the item. */
-  barcode: optionalText(50),
-});
+export const itemInputSchema = z
+  .object({
+    code: masterCodeSchema,
+    name: masterNameSchema,
+    itemType: itemTypeSchema,
+    uomId: z.uuid('Choose a unit.'),
+    hsnCode: hsnSchema.prefault(''),
+    gstRate: requiredNumber('Choose a GST rate.').pipe(gstRateSchema),
+    salePrice: moneySchema.prefault('0'),
+    purchasePrice: moneySchema.prefault('0'),
+    reorderLevel: quantitySchema.prefault('0'),
+    description: optionalText(500),
+    taxType: itemTaxTypeSchema.prefault('TAXABLE'),
+    /** Who the item is usually bought from (shown on the Low stock report). */
+    defaultSupplierId: z.uuid().nullable().prefault(null),
+    /** Smallest quantity worth ordering, in the item's unit; 0 = none. A purchase order only warns. */
+    minOrderQty: quantitySchema.prefault('0'),
+    /** Prefills the warehouse of a new stock document; changeable there. */
+    defaultWarehouseId: z.uuid().nullable().prefault(null),
+    brand: optionalText(80),
+    partNumber: optionalText(60),
+    /** Found by the item search, so a scanner can pick the item. */
+    barcode: optionalText(50),
+    /**
+     * A second unit the item is bought or sold in (BOX). Both fields or neither. Purchase and sales
+     * lines may use it; prices, stock, reorder level and minimum order quantity stay in the main unit.
+     */
+    secondUomId: z.uuid('Choose a unit.').nullable().prefault(null),
+    /** How many main units one second unit holds ("12"); empty text or null = none. */
+    secondUomFactor: secondUomFactorSchema,
+  })
+  .superRefine(checkSecondUnit);
 export type ItemInput = z.input<typeof itemInputSchema>;
+
+const itemUomRefSchema = z.object({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  decimals: z.int(),
+});
 
 export const itemSchema = z.object({
   id: z.uuid(),
   code: z.string(),
   name: z.string(),
   itemType: itemTypeSchema,
-  uom: z.object({ id: z.uuid(), code: z.string(), name: z.string(), decimals: z.int() }),
+  uom: itemUomRefSchema,
   hsnCode: z.string().nullable(),
   gstRate: z.number(),
   salePrice: z.string(),
@@ -87,6 +132,10 @@ export const itemSchema = z.object({
   brand: z.string().nullable(),
   partNumber: z.string().nullable(),
   barcode: z.string().nullable(),
+  /** Null when the item has only its main unit (`uom`). */
+  secondUom: itemUomRefSchema.nullable(),
+  /** Main units in one second unit ("12.000"); null exactly when `secondUom` is. */
+  secondUomFactor: z.string().nullable(),
   /** When the photo last changed; null = no photo. */
   photoUpdatedAt: z.iso.datetime({ offset: true }).nullable(),
   ...recordMetaSchema.shape,

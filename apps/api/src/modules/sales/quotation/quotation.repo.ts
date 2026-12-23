@@ -28,6 +28,8 @@ import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import type { PricedLine } from '../../documents/document-lines.js';
 import { CANCELLED } from '../../documents/document-state.js';
 import type { QuotationOrder } from './quotation-editable.js';
+import { lineUnitValuesOf, type LineUnitRow } from '../../documents/line-units.js';
+import { enteredUomJoin, enteredUoms, lineUnitColumns } from '../../documents/line-units.repo.js';
 
 // ---------- rows ----------
 
@@ -63,7 +65,7 @@ export interface QuotationHeaderRow {
   grandTotal: string;
 }
 
-export interface QuotationLineRow {
+export interface QuotationLineRow extends LineUnitRow {
   id: string;
   lineNo: number;
   itemId: string;
@@ -71,7 +73,6 @@ export interface QuotationLineRow {
   itemName: string;
   uomCode: string;
   uomDecimals: number;
-  qty: string;
   rate: string;
   discountPct: string;
   gstRate: string;
@@ -282,7 +283,7 @@ export function findQuotationLines(t: TenantTx, documentId: string): Promise<Quo
       itemName: items.name,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
-      qty: quotationLines.qty,
+      ...lineUnitColumns(quotationLines),
       rate: quotationLines.rate,
       discountPct: quotationLines.discountPct,
       gstRate: quotationLines.gstRate,
@@ -295,6 +296,7 @@ export function findQuotationLines(t: TenantTx, documentId: string): Promise<Quo
     .from(quotationLines)
     .innerJoin(items, and(eq(items.id, quotationLines.itemId), eq(items.companyId, t.companyId)))
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .innerJoin(enteredUoms, enteredUomJoin(t, quotationLines))
     .where(
       and(eq(quotationLines.companyId, t.companyId), eq(quotationLines.documentId, documentId)),
     )
@@ -380,7 +382,7 @@ export async function replaceQuotationLines(
       documentId,
       lineNo: index + 1,
       itemId: line.itemId,
-      qty: line.qty,
+      ...lineUnitValuesOf(line),
       rate: line.rate,
       discountPct: line.discountPct,
       gstRate: String(line.gstRate),

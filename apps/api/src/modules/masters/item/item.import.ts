@@ -1,7 +1,8 @@
 /**
  * Excel import of items (`masters.item.import`). Each row becomes the body the create API takes
  * and is checked with `itemInputSchema`, plus the item service's own rules (`gstIssues`,
- * `quantityIssues`). The unit, default supplier and default warehouse are referred to by CODE and
+ * `quantityIssues`, `secondUnitIssues`). The units, default supplier and default warehouse are
+ * referred to by CODE and
  * must be active records of the session's company. Item type, GST rate and tax type are fixed
  * backend lists (dropdowns in the template). Codes and barcodes must be new in the company and
  * appear once in the file.
@@ -32,7 +33,7 @@ import {
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import { items, suppliers, uoms, warehouses } from '../../../db/schema/index.js';
 import type { ItemValues } from './item.repo.js';
-import { gstIssues, quantityIssues } from './item.service.js';
+import { gstIssues, quantityIssues, secondUnitIssues } from './item.service.js';
 
 type Key =
   | 'code'
@@ -51,7 +52,9 @@ type Key =
   | 'defaultWarehouse'
   | 'brand'
   | 'partNumber'
-  | 'barcode';
+  | 'barcode'
+  | 'secondUom'
+  | 'secondUomFactor';
 
 const ITEM_TYPE_CODES = Object.keys(ITEM_TYPES);
 const TAX_TYPE_LABELS = Object.values(ITEM_TAX_TYPES);
@@ -190,6 +193,22 @@ const COLUMNS: readonly SheetColumn<Key>[] = [
     example: '8901234567894',
   },
   {
+    key: 'secondUom',
+    header: 'Second unit',
+    required: false,
+    format: 'text',
+    hint: 'Optional. The CODE of another active unit the item is bought or sold in, e.g. BOX. Stock stays in the unit.',
+    example: 'BOX',
+  },
+  {
+    key: 'secondUomFactor',
+    header: 'Main units in second unit',
+    required: false,
+    format: 'general',
+    hint: 'Needed with a second unit: how many units one second unit holds, e.g. 12. No more decimals than the unit allows.',
+    example: '12',
+  },
+  {
     key: 'description',
     header: 'Description',
     required: false,
@@ -218,6 +237,8 @@ const columnOf = columnMap({
   brand: 'brand',
   partNumber: 'partNumber',
   barcode: 'barcode',
+  secondUomId: 'secondUom',
+  secondUomFactor: 'secondUomFactor',
 });
 
 /** A fixed list by lower-cased code AND label, to its code. */
@@ -262,7 +283,8 @@ async function loadUnits(
   t: TenantTx,
   rows: readonly SheetRow<Key>[],
 ): Promise<Map<string, UnitRef>> {
-  const codes = [...new Set(rows.map((row) => lowerKey(row.values.uom)).filter((c) => c !== ''))];
+  const typed = rows.flatMap((row) => [lowerKey(row.values.uom), lowerKey(row.values.secondUom)]);
+  const codes = [...new Set(typed.filter((code) => code !== ''))];
   const found = new Map<string, UnitRef>();
   for (const part of batches(codes, 1000)) {
     const rowsFound = await t.tx
@@ -318,6 +340,12 @@ function rowRefs(refs: ItemRefs, { rowNumber: row, values: v }: SheetRow<Key>, i
       { row, column: 'uom', label: 'Unit', addFirst: 'add it under Units' },
       issues,
     ) as UnitRef | null,
+    secondUnit: resolveRef(
+      refs.units,
+      v.secondUom,
+      { row, column: 'secondUom', label: 'Unit', addFirst: 'add it under Units' },
+      issues,
+    ),
     supplier: resolveRef(
       refs.suppliers,
       v.defaultSupplier,
@@ -333,17 +361,35 @@ function rowRefs(refs: ItemRefs, { rowNumber: row, values: v }: SheetRow<Key>, i
   };
 }
 
+/** Stand-ins for a unit already reported on its own column (they differ from each other). */
+const UNUSABLE_UNIT = '00000000-0000-0000-0000-000000000000';
+const UNUSABLE_SECOND_UNIT = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+
+/** The second unit and its factor as the create API takes them (blank = none). */
+function secondUnitInput(v: SheetRow<Key>['values'], secondUnit: CompanyRef | null) {
+  return {
+    secondUomId: secondUnit?.id ?? (v.secondUom.trim() === '' ? null : UNUSABLE_SECOND_UNIT),
+    secondUomFactor: v.secondUomFactor,
+  };
+}
+
+/** The item service's own rules of a row (those that need the unit only when it is usable). */
+function ruleIssues(values: ItemValues, unitRef: UnitRef | null) {
+  if (!unitRef) return gstIssues(values);
+  const unit = { code: unitRef.display, decimals: unitRef.decimals };
+  return [...gstIssues(values), ...quantityIssues(values, unit), ...secondUnitIssues(values, unit)];
+}
+
 /** One row → the values the create API would save; null (with its issues) when it is invalid. */
 function parseItemRow(refs: ItemRefs, row: SheetRow<Key>, issues: RowIssue[]): ItemValues | null {
   const { rowNumber, values: v } = row;
   const rowIssues: RowIssue[] = [];
-  const { unit, supplier, warehouse } = rowRefs(refs, row, rowIssues);
+  const { unit, secondUnit, supplier, warehouse } = rowRefs(refs, row, rowIssues);
   const parsed = itemInputSchema.safeParse({
     code: v.code,
     name: v.name,
     itemType: itemTypeOf(v.itemType),
-    // A missing or unusable unit is already reported on the Unit column.
-    uomId: unit?.id ?? '00000000-0000-0000-0000-000000000000',
+    uomId: unit?.id ?? UNUSABLE_UNIT,
     hsnCode: v.hsnCode,
     gstRate: gstText(v.gstRate),
     salePrice: orDefault(v.salePrice),
@@ -357,16 +403,13 @@ function parseItemRow(refs: ItemRefs, row: SheetRow<Key>, issues: RowIssue[]): I
     brand: v.brand,
     partNumber: v.partNumber,
     barcode: v.barcode,
+    ...secondUnitInput(v, secondUnit),
   });
   if (!parsed.success) {
     issues.push(...rowIssues, ...rowIssuesFromZod(rowNumber, parsed.error, columnOf));
     return null;
   }
-  const ruleIssues = [
-    ...gstIssues(parsed.data),
-    ...(unit ? quantityIssues(parsed.data, { code: unit.display, decimals: unit.decimals }) : []),
-  ];
-  rowIssues.push(...rowIssuesFromFields(rowNumber, ruleIssues, columnOf));
+  rowIssues.push(...rowIssuesFromFields(rowNumber, ruleIssues(parsed.data, unit), columnOf));
   if (rowIssues.length > 0) {
     issues.push(...rowIssues);
     return null;
@@ -401,7 +444,7 @@ export const itemImporter: Importer<Key, ItemValues> = {
   sheetName: 'Items',
   columns: COLUMNS,
   rules: [
-    'The unit is typed by its code and must already exist (active) in Masters → Units.',
+    'The unit and the second unit are typed by their codes and must already exist (active) in Masters → Units.',
     'The default supplier and default warehouse are typed by their codes and must already exist (active).',
   ],
   entityType: 'item',

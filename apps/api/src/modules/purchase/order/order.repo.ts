@@ -26,6 +26,8 @@ import {
 } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import type { PricedLine } from '../../documents/document-lines.js';
+import { lineUnitValuesOf, type LineUnitRow } from '../../documents/line-units.js';
+import { enteredUomJoin, enteredUoms, lineUnitColumns } from '../../documents/line-units.repo.js';
 
 // ---------- rows ----------
 
@@ -57,7 +59,7 @@ export interface PurchaseOrderHeaderRow {
   grandTotal: string;
 }
 
-export interface PurchaseOrderLineRow {
+export interface PurchaseOrderLineRow extends LineUnitRow {
   id: string;
   lineNo: number;
   itemId: string;
@@ -65,7 +67,6 @@ export interface PurchaseOrderLineRow {
   itemName: string;
   uomCode: string;
   uomDecimals: number;
-  qty: string;
   receivedQty: string;
   rate: string;
   discountPct: string;
@@ -236,7 +237,7 @@ export function findPurchaseOrderLines(
       itemName: items.name,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
-      qty: purchaseOrderLines.qty,
+      ...lineUnitColumns(purchaseOrderLines),
       receivedQty: purchaseOrderLines.receivedQty,
       rate: purchaseOrderLines.rate,
       discountPct: purchaseOrderLines.discountPct,
@@ -253,6 +254,7 @@ export function findPurchaseOrderLines(
       and(eq(items.id, purchaseOrderLines.itemId), eq(items.companyId, t.companyId)),
     )
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .innerJoin(enteredUoms, enteredUomJoin(t, purchaseOrderLines))
     .where(
       and(
         eq(purchaseOrderLines.companyId, t.companyId),
@@ -312,7 +314,7 @@ export async function replacePurchaseOrderLines(
       documentId,
       lineNo: index + 1,
       itemId: line.itemId,
-      qty: line.qty,
+      ...lineUnitValuesOf(line),
       rate: line.rate,
       discountPct: line.discountPct,
       gstRate: String(line.gstRate),

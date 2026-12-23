@@ -35,6 +35,7 @@ import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { assertInvoiceHasNoReceipts } from '../../accounts/receipt/receipt-guards.js';
 import { pricedLineAudit } from '../../documents/document-lines.js';
+import { lineQuantities, lineUnitValuesOf } from '../../documents/line-units.js';
 import {
   isoOrNull,
   requireDraftToChange,
@@ -131,7 +132,7 @@ function toInvoice(
         uomCode: line.uomCode,
         uomDecimals: line.uomDecimals,
       },
-      qty: line.qty,
+      ...lineQuantities(line),
       rate: line.rate,
       discountPct: line.discountPct,
       gstRate: Number(line.gstRate),
@@ -198,7 +199,7 @@ function savedSnapshot(invoice: LoadedInvoice) {
     invoice.row,
     invoice.lines.map((line) => ({
       itemId: line.itemId,
-      qty: line.qty,
+      ...lineUnitValuesOf(line),
       rate: line.rate,
       discountPct: line.discountPct,
       gstRate: Number(line.gstRate),
@@ -301,7 +302,7 @@ export function updateInvoice(
       {
         customerId: before.row.customerId,
         paymentTermId: before.row.paymentTermId,
-        itemIds: new Set(before.lines.map((line) => line.itemId)),
+        lines: before.lines.map((line) => ({ ...line, sourceLineId: line.deliveryChallanLineId })),
       },
       id,
     );

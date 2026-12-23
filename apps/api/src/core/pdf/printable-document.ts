@@ -57,6 +57,7 @@ interface PrintLineBase {
   itemCode: string;
   itemName: string;
   hsnCode: string | null;
+  /** As entered, in `uomCode`: the unit the rate is per (a line in boxes prints boxes). */
   qty: string;
   uomCode: string;
   uomDecimals: number;

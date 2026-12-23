@@ -9,12 +9,13 @@
  * - each line's optional `goodsReceiptLineId` must be a line of one of the bill's GRNs, for the
  *   same item; a GRN line can't be billed beyond its received qty minus the qty already billed on
  *   other POSTED bills (checked on every save, and again at post time under a row lock);
- * - a line quantity may not use more decimals than the item's unit allows;
+ * - a line is entered in the item's main or second unit (`documents/line-units.ts`); the rate is per
+ *   that unit, the billed-qty limit counts the main-unit quantity;
  * - `supplierBillNo` is unique per supplier among bills that are not cancelled (any case);
  * - due date: as entered, else supplier bill date + payment term days, else none;
- * - every amount is computed here (`computeGstDocument`), by the company's and supplier's states.
+ * - every amount is computed here (`priceLines`), by the company's and supplier's states.
  */
-import { computeGstDocument, taxModeFor, type purchaseBillInputSchema } from '@erp/shared';
+import { taxModeFor, type purchaseBillInputSchema, type TaxMode } from '@erp/shared';
 import type { z } from 'zod';
 import { fieldErrors, type FieldIssue } from '../../../core/http/app-error.js';
 import {
@@ -23,20 +24,33 @@ import {
 } from '../../../core/masters/active-reference.js';
 import { milliToDisplay, numericToMilli } from '../../../core/stock/quantity.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
-import { decimalsMessage, toScale, usedDecimals } from '../../masters/item/item.service.js';
+import { goodsReceiptLines } from '../../../db/schema/index.js';
+import {
+  lineItemChecks,
+  loadDocumentItems,
+  normalisePricedLine,
+  priceLines,
+  unitOf,
+  type DocumentItem,
+} from '../../documents/document-lines.js';
+import {
+  resolveLineUnits,
+  type LineUnitValues,
+  type SavedUnitLine,
+} from '../../documents/line-units.js';
+import { loadSourceUnits } from '../../documents/line-units.repo.js';
+import { toScale } from '../../masters/item/item.service.js';
 import {
   billedQtyByGoodsReceiptLine,
   companyStateCode,
   findGoodsReceiptLineRefs,
   findGoodsReceiptRefs,
-  findItemRefs,
   findPaymentTermRef,
   findPurchaseOrderRef,
   findSupplierRef,
   lockSupplierBillNo,
   supplierBillNoTaken,
   type GoodsReceiptRef,
-  type ItemRef,
 } from './bill-references.repo.js';
 import type { BillHeaderValues, BillLineValues } from './bill.repo.js';
 
@@ -54,14 +68,14 @@ export interface PreparedBill {
 export interface SavedReferences {
   supplierId: string;
   paymentTermId: string | null;
-  itemIds: ReadonlySet<string>;
+  lines: readonly SavedUnitLine[];
 }
 
 /** A line as the billed-qty check sees it (request input or a stored draft line). */
 export interface BillableLine {
   path: string;
   itemId: string;
-  /** Quantity text (input or `numeric`). */
+  /** In the main unit (`numeric` text). */
   qty: string;
   goodsReceiptLineId: string | null;
 }
@@ -138,7 +152,7 @@ export async function billableQtyIssues(
   t: TenantTx,
   lines: readonly BillableLine[],
   goodsReceipts: ReadonlyMap<string, GoodsReceiptRef>,
-  items: ReadonlyMap<string, Pick<ItemRef, 'code' | 'uomCode'>>,
+  items: ReadonlyMap<string, Pick<DocumentItem, 'code' | 'uomCode'>>,
   options: { exceptBillId: string | null; lock: boolean },
 ): Promise<FieldIssue[]> {
   const linked = lines.flatMap((line) =>
@@ -259,19 +273,38 @@ function purchaseOrderIssue(
   return null;
 }
 
-function decimalsIssues(input: BillData, items: ReadonlyMap<string, ItemRef>): FieldIssue[] {
-  const issues: FieldIssue[] = [];
-  input.lines.forEach((line, index) => {
-    const item = items.get(line.itemId);
-    if (item && usedDecimals(line.qty) > item.uomDecimals) {
-      issues.push({
-        path: `lines.${String(index)}.qty`,
-        code: 'too_many_decimals',
-        message: decimalsMessage(item.uomCode, item.uomDecimals),
-      });
-    }
-  });
-  return issues;
+/** Each line's stored quantities (a box on the GRN line stays the same box here) and issues. */
+async function lineUnits(
+  t: TenantTx,
+  input: BillData,
+  items: ReadonlyMap<string, DocumentItem>,
+  saved: SavedReferences | null,
+) {
+  const sources = await loadSourceUnits(
+    t,
+    goodsReceiptLines,
+    input.lines.map((line) => line.goodsReceiptLineId),
+  );
+  return resolveLineUnits(
+    input.lines.map((line) => ({ ...line, sourceLineId: line.goodsReceiptLineId })),
+    { items, sources, saved: saved?.lines },
+  );
+}
+
+/** The bill's priced lines and totals (entered quantity × rate, `priceLines`). */
+function pricedBill(input: BillData, units: readonly LineUnitValues[], taxMode: TaxMode) {
+  const { lines, totals } = priceLines(
+    input.lines.map((line, index) => normalisePricedLine(line, unitOf(units, index))),
+    taxMode,
+  );
+  return {
+    totals,
+    lines: lines.map((line, index): BillLineValues => ({
+      ...line,
+      gstRate: toScale(String(line.gstRate), MONEY_SCALE),
+      goodsReceiptLineId: input.lines[index]?.goodsReceiptLineId ?? null,
+    })),
+  };
 }
 
 function amountIssues(lines: readonly BillLineValues[], grandTotal: string): FieldIssue[] {
@@ -308,7 +341,10 @@ export async function prepareBill(
   const supplier = await findSupplierRef(t, input.supplierId);
   const term =
     input.paymentTermId === null ? null : await findPaymentTermRef(t, input.paymentTermId);
-  const items = await findItemRefs(t, [...new Set(input.lines.map((line) => line.itemId))]);
+  const items = await loadDocumentItems(
+    t,
+    input.lines.map((line) => line.itemId),
+  );
 
   const checks: ReferenceCheck[] = [
     {
@@ -326,16 +362,7 @@ export async function prepareBill(
       savedId: saved?.paymentTermId,
       load: () => Promise.resolve(term && { isActive: term.isActive, display: term.name }),
     },
-    ...input.lines.map((line, index): ReferenceCheck => {
-      const item = items.get(line.itemId);
-      return {
-        path: `lines.${String(index)}.itemId`,
-        label: 'Item',
-        id: line.itemId,
-        savedId: saved?.itemIds.has(line.itemId) === true ? line.itemId : undefined,
-        load: () => Promise.resolve(item ? { isActive: item.isActive, display: item.code } : null),
-      };
-    }),
+    ...lineItemChecks(input.lines, items, new Set(saved?.lines.map((line) => line.itemId))),
   ];
   await assertActiveReferences(checks);
   if (!supplier) throw new Error('Supplier check passed without a supplier');
@@ -350,12 +377,18 @@ export async function prepareBill(
   }
   const grnRefs = await findGoodsReceiptRefs(t, input.goodsReceiptIds);
   issues.push(...goodsReceiptIssues(input.goodsReceiptIds, grnRefs, supplier.id));
-  issues.push(...decimalsIssues(input, items));
+  const { units, issues: unitIssues } = await lineUnits(t, input, items, saved);
+  issues.push(...unitIssues);
   if (issues.length === 0) {
     issues.push(
       ...(await billableQtyIssues(
         t,
-        input.lines.map((line, index) => ({ ...line, path: `lines.${String(index)}` })),
+        input.lines.map((line, index) => ({
+          path: `lines.${String(index)}`,
+          itemId: line.itemId,
+          qty: unitOf(units, index).qty,
+          goodsReceiptLineId: line.goodsReceiptLineId,
+        })),
         grnRefs,
         items,
         { exceptBillId, lock: false },
@@ -365,21 +398,8 @@ export async function prepareBill(
   if (issues.length > 0) throw fieldErrors(issues);
 
   const taxMode = taxModeFor(await companyStateCode(t), supplier.stateCode);
-  const gst = computeGstDocument(input.lines, taxMode);
-  const lines = input.lines.map((line, index): BillLineValues => {
-    const amounts = gst.lines[index];
-    if (!amounts) throw new Error('GST amounts missing for a line');
-    return {
-      itemId: line.itemId,
-      qty: toScale(line.qty, QUANTITY_SCALE),
-      rate: toScale(line.rate, MONEY_SCALE),
-      discountPct: toScale(line.discountPct, MONEY_SCALE),
-      gstRate: toScale(String(line.gstRate), MONEY_SCALE),
-      ...amounts,
-      goodsReceiptLineId: line.goodsReceiptLineId,
-    };
-  });
-  const tooLarge = amountIssues(lines, gst.totals.grandTotal);
+  const { lines, totals } = pricedBill(input, units, taxMode);
+  const tooLarge = amountIssues(lines, totals.grandTotal);
   if (tooLarge.length > 0) throw fieldErrors(tooLarge);
 
   return {
@@ -393,7 +413,7 @@ export async function prepareBill(
       paymentTermId: input.paymentTermId,
       notes: input.notes,
       taxMode,
-      ...gst.totals,
+      ...totals,
     },
     lines,
     goodsReceiptIds: [...new Set(input.goodsReceiptIds)],

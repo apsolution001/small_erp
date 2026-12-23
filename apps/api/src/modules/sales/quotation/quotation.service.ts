@@ -47,14 +47,20 @@ import { moveLeadToQuotationStage } from '../../crm/lead/lead-quotation-stage.js
 import { findPaymentTermReference } from '../../masters/payment-term/payment-term.repo.js';
 import { findSalesPosting } from '../../settings/company/sales-posting.repo.js';
 import {
-  lineItemIssues,
+  documentLineIssues,
   normalisePricedLine,
   pricedLineAudit,
   priceLines,
   referenceIssues,
   throwIssues,
+  unitOf,
   type PricedLineValues,
 } from '../../documents/document-lines.js';
+import {
+  lineQuantities,
+  lineUnitValuesOf,
+  type SavedUnitLine,
+} from '../../documents/line-units.js';
 import {
   companyStateCode,
   customerCheck,
@@ -159,7 +165,7 @@ function toQuotation(
         uomCode: line.uomCode,
         uomDecimals: line.uomDecimals,
       },
-      qty: line.qty,
+      ...lineQuantities(line),
       rate: line.rate,
       discountPct: line.discountPct,
       gstRate: Number(line.gstRate),
@@ -215,7 +221,7 @@ function auditSnapshot(header: QuotationHeaderValues, lines: readonly PricedLine
 function savedLineValues(lines: readonly QuotationLineRow[]): PricedLineValues[] {
   return lines.map((line) => ({
     itemId: line.itemId,
-    qty: line.qty,
+    ...lineUnitValuesOf(line),
     rate: line.rate,
     discountPct: line.discountPct,
     gstRate: Number(line.gstRate),
@@ -233,7 +239,7 @@ interface SavedQuotation {
   customerId: string;
   paymentTermId: string | null;
   leadId: string | null;
-  itemIds: ReadonlySet<string>;
+  lines: readonly SavedUnitLine[];
 }
 
 function savedValues(row: QuotationHeaderRow, lines: readonly QuotationLineRow[]): SavedQuotation {
@@ -243,7 +249,7 @@ function savedValues(row: QuotationHeaderRow, lines: readonly QuotationLineRow[]
     customerId: row.customerId,
     paymentTermId: row.paymentTermId,
     leadId: row.leadId,
-    itemIds: new Set(lines.map((line) => line.itemId)),
+    lines,
   };
 }
 
@@ -273,7 +279,7 @@ function leadCustomerIssues(lead: QuotationLeadReference | null, customerId: str
 
 /**
  * Validates a save against the database and computes every amount. One `validation_failed` lists
- * all bad fields (customer, payment term, lead, month of a posted date, items, decimals).
+ * all bad fields (customer, payment term, lead, month of a posted date, items, units, decimals).
  */
 async function prepare(t: TenantTx, input: QuotationValues, saved: SavedQuotation | null) {
   const customer = await findCustomerParty(t, input.customerId);
@@ -295,8 +301,7 @@ async function prepare(t: TenantTx, input: QuotationValues, saved: SavedQuotatio
       load: () => Promise.resolve(lead),
     },
   ]);
-  const lines = input.lines.map(normalisePricedLine);
-  const checked = await lineItemIssues(t, lines, saved?.itemIds);
+  const checked = await documentLineIssues(t, input.lines, { saved: saved?.lines });
   // An unknown customer is already an error of its own; the lead is compared with a real one.
   const mismatch = customer ? leadCustomerIssues(lead, customer.id) : [];
   const dateIssues = postedDateIssues(saved, input.documentDate);
@@ -304,6 +309,7 @@ async function prepare(t: TenantTx, input: QuotationValues, saved: SavedQuotatio
   if (!customer) throw new Error('Customer passed its reference check but was not loaded');
 
   const taxMode = taxModeFor(await companyStateCode(t), customer.stateCode);
+  const lines = input.lines.map((line, i) => normalisePricedLine(line, unitOf(checked.units, i)));
   const priced = priceLines(lines, taxMode);
   const header: QuotationHeaderValues = {
     customerId: input.customerId,

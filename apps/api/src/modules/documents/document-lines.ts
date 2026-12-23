@@ -2,10 +2,11 @@
  * Line rules every business document shares (purchase, sales):
  * - each line's item is an item of the company, ACTIVE when newly chosen (an item already on the
  *   saved draft stays allowed: active-reference rule);
- * - a quantity uses no more decimals than the item's unit allows (same wording as the Item API:
- *   "NOS allows no decimals.");
- * - priced lines (PO, bill, quotation, sales order, invoice) get their amounts and the document totals from `core/gst.ts` on the
- *   SERVER; the browser's amounts are never read.
+ * - a line may be entered in the item's main or second unit; its quantity uses no more decimals than
+ *   that unit and the main unit allow (`line-units.ts`);
+ * - priced lines (PO, bill, quotation, sales order, invoice) get their amounts and the document
+ *   totals from `core/gst.ts` on the SERVER, as entered quantity × rate (the rate is per the unit
+ *   entered); the browser's amounts are never read.
  *
  * Checks return `FieldIssue`s instead of throwing, so a service can report every bad field of a
  * form in ONE `validation_failed` (`throwIssues`).
@@ -19,23 +20,31 @@ import {
   type ReferenceCheck,
 } from '../../core/masters/active-reference.js';
 import type { TenantTx } from '../../core/tenant/with-tenant.js';
-import { decimalsMessage, toScale, usedDecimals } from '../masters/item/item.service.js';
+import { secondUnitJoin, secondUoms } from '../masters/item/item.repo.js';
+import { toScale } from '../masters/item/item.service.js';
+import {
+  lineUnitAudit,
+  lineUnitValuesOf,
+  resolveLineUnits,
+  type ItemUnits,
+  type LineUnitValues,
+  type SavedUnitLine,
+  type UnitLine,
+  type UnitReferences,
+} from './line-units.js';
+import { loadSourceUnits } from './line-units.repo.js';
 
-/** Database scales: quantities `numeric(15,3)`, money and percents `(…,2)`. */
-export const QTY_SCALE = 3;
+/** Database scale of money and percents: `numeric(…,2)`. */
 export const MONEY_SCALE = 2;
 
-/** An item as a document line shows it (contract `documentItemRefSchema` + status). */
-export interface DocumentItem {
+/** An item as a document line shows it (contract `documentItemRefSchema` + its units, status). */
+export interface DocumentItem extends ItemUnits {
   id: string;
-  code: string;
   name: string;
-  uomCode: string;
-  uomDecimals: number;
   isActive: boolean;
 }
 
-/** Items of the company by id (whatever their status), with their unit. Unknown ids are absent. */
+/** Items of the company by id (whatever their status), with their units. Unknown ids are absent. */
 export async function loadDocumentItems(
   t: TenantTx,
   ids: readonly string[],
@@ -47,12 +56,16 @@ export async function loadDocumentItems(
       id: items.id,
       code: items.code,
       name: items.name,
+      uomId: uoms.id,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
+      secondUom: { id: secondUoms.id, code: secondUoms.code, decimals: secondUoms.decimals },
+      secondUomFactor: items.secondUomFactor,
       isActive: items.isActive,
     })
     .from(items)
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .leftJoin(secondUoms, secondUnitJoin(t))
     .where(and(eq(items.companyId, t.companyId), inArray(items.id, unique)));
   return new Map(rows.map((row) => [row.id, row]));
 }
@@ -81,56 +94,85 @@ export function throwIssues(issues: readonly FieldIssue[]): void {
   if (issues.length > 0) throw fieldErrors(issues);
 }
 
-export interface QtyLine {
-  itemId: string;
-  qty: string;
+/** The "active reference" check of each line's item (`lines.<i>.itemId`). */
+export function lineItemChecks(
+  lines: readonly { itemId: string }[],
+  found: ReadonlyMap<string, DocumentItem>,
+  savedItemIds: ReadonlySet<string>,
+): ReferenceCheck[] {
+  return lines.map((line, index) => ({
+    path: `lines.${String(index)}.itemId`,
+    label: 'Item',
+    id: line.itemId,
+    savedId: savedItemIds.has(line.itemId) ? line.itemId : undefined,
+    load: (id) => {
+      const item = found.get(id);
+      return Promise.resolve(item ? { isActive: item.isActive, display: item.code } : null);
+    },
+  }));
 }
 
 /**
- * Loads the lines' items and checks them (`lines.<i>.itemId`: not found / inactive;
- * `lines.<i>.qty`: too many decimals for the unit). `savedItemIds` are the items already on the
- * draft being edited (allowed even if deactivated since).
+ * Loads the lines' items and checks them (`lines.<i>.itemId`: not found / inactive), and works out
+ * every line's stored quantities from the unit entered (`lines.<i>.uomId`, `lines.<i>.qty`:
+ * `line-units.ts`). `saved` are the lines of the document being edited: their items are allowed even
+ * if deactivated since, and their units keep their factor.
  */
-export async function lineItemIssues(
+export async function documentLineIssues(
   t: TenantTx,
-  lines: readonly QtyLine[],
-  savedItemIds: ReadonlySet<string> = new Set(),
-): Promise<{ items: Map<string, DocumentItem>; issues: FieldIssue[] }> {
-  const found = await loadDocumentItems(
+  lines: readonly UnitLine[],
+  options: Pick<UnitReferences, 'saved' | 'sources'> = {},
+): Promise<{ items: Map<string, DocumentItem>; units: LineUnitValues[]; issues: FieldIssue[] }> {
+  const items = await loadDocumentItems(
     t,
     lines.map((line) => line.itemId),
   );
-  const issues = await referenceIssues(
-    lines.map((line, index) => ({
-      path: `lines.${String(index)}.itemId`,
-      label: 'Item',
-      id: line.itemId,
-      savedId: savedItemIds.has(line.itemId) ? line.itemId : undefined,
-      load: (id: string) => {
-        const item = found.get(id);
-        return Promise.resolve(item ? { isActive: item.isActive, display: item.code } : null);
-      },
-    })),
+  const savedItemIds = new Set(options.saved?.map((line) => line.itemId));
+  const itemIssues = await referenceIssues(lineItemChecks(lines, items, savedItemIds));
+  const { units, issues } = resolveLineUnits(lines, { ...options, items });
+  return { items, units, issues: [...itemIssues, ...issues] };
+}
+
+/**
+ * The stored quantities of return lines, which name a source line instead of an item: the item is
+ * the source line's. A line whose source is unknown is in `refused` without an issue (the return's
+ * own rule reports it).
+ */
+export async function returnLineUnits(
+  t: TenantTx,
+  sourceTable: Parameters<typeof loadSourceUnits>[1],
+  lines: readonly (Omit<UnitLine, 'itemId' | 'sourceLineId'> & { sourceLineId: string })[],
+  saved: readonly SavedUnitLine[],
+) {
+  const sources = await loadSourceUnits(
+    t,
+    sourceTable,
+    lines.map((line) => line.sourceLineId),
   );
-  lines.forEach((line, index) => {
-    const item = found.get(line.itemId);
-    if (item && usedDecimals(line.qty) > item.uomDecimals) {
-      issues.push({
-        path: `lines.${String(index)}.qty`,
-        code: 'too_many_decimals',
-        message: decimalsMessage(item.uomCode, item.uomDecimals),
-      });
-    }
-  });
-  return { items: found, issues };
+  const items = await loadDocumentItems(
+    t,
+    [...sources.values()].map((source) => source.itemId),
+  );
+  const unitLines = lines.map((line) => ({
+    ...line,
+    itemId: sources.get(line.sourceLineId)?.itemId ?? '',
+  }));
+  return resolveLineUnits(unitLines, { items, sources, saved });
+}
+
+/** Pairs each input line with its stored quantities (both in input order). */
+export function unitOf(units: readonly LineUnitValues[], index: number): LineUnitValues {
+  const unit = units[index];
+  if (!unit) throw new Error('Line units out of step with the input lines');
+  return unit;
 }
 
 // ---------- priced lines (PO, bill, quotation, sales order, invoice) ----------
 
 /** A priced line as stored: decimals in canonical text, GST rate as a number. */
-export interface PricedLineValues {
+export interface PricedLineValues extends LineUnitValues {
   itemId: string;
-  qty: string;
+  /** Per the unit entered. */
   rate: string;
   discountPct: string;
   gstRate: number;
@@ -138,23 +180,32 @@ export interface PricedLineValues {
 
 export type PricedLine = PricedLineValues & GstLineAmounts;
 
-/** Canonical text form ("10" → "10.000", "120.5" → "120.50"), as the columns store it. */
-export function normalisePricedLine(line: PricedLineValues): PricedLineValues {
+/**
+ * An input line with its stored quantities (`documentLineIssues`), in the canonical text form the
+ * columns store ("120.5" → "120.50").
+ */
+export function normalisePricedLine(
+  line: Pick<PricedLineValues, 'itemId' | 'rate' | 'discountPct' | 'gstRate'>,
+  unit: LineUnitValues,
+): PricedLineValues {
   return {
     itemId: line.itemId,
-    qty: toScale(line.qty, QTY_SCALE),
+    ...lineUnitValuesOf(unit),
     rate: toScale(line.rate, MONEY_SCALE),
     discountPct: toScale(line.discountPct, MONEY_SCALE),
     gstRate: line.gstRate,
   };
 }
 
-/** Every line's amounts and the document totals (sums of the rounded line amounts). */
+/** Every line's amounts (entered quantity × rate) and the document totals (sums of the rounded line amounts). */
 export function priceLines(
   lines: readonly PricedLineValues[],
   mode: TaxMode,
 ): { lines: PricedLine[]; totals: GstTotals } {
-  const computed = computeGstDocument(lines, mode);
+  const computed = computeGstDocument(
+    lines.map((line) => ({ ...line, qty: line.enteredQty })),
+    mode,
+  );
   return {
     lines: lines.map((line, index) => {
       const amounts = computed.lines[index];
@@ -165,7 +216,7 @@ export function priceLines(
   };
 }
 
-/** One line in a short, stable text form for audit rows (`<itemId> 10.000 @ 120.50 -0.00% GST 18%`). */
+/** One line in a short, stable text form for audit rows (`<itemId> 2.000 <uomId> x12.000 @ …`). */
 export function pricedLineAudit(line: PricedLineValues): string {
-  return `${line.itemId} ${line.qty} @ ${line.rate} -${line.discountPct}% GST ${String(line.gstRate)}%`;
+  return `${line.itemId} ${lineUnitAudit(line)} @ ${line.rate} -${line.discountPct}% GST ${String(line.gstRate)}%`;
 }

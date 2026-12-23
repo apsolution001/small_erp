@@ -3,7 +3,7 @@
  *
  * - Customer, optional sales order (same customer, CONFIRMED or PARTLY_DELIVERED), warehouse
  *   (required), vehicle no (≤ 30), transporter (≤ 100).
- * - Quantity-only lines, each optionally against a sales order line (qty ≤ the line's pending
+ * - Quantity-only lines in the item's main or second unit, each optionally against a sales order line (qty ≤ the line's pending
  *   qty, checked on save and again under lock on post). `returnedQty` = posted sales returns.
  * - Life cycle: DRAFT → POSTED (number `DCH-MMYY-NNNN`, stock OUT through the stock engine,
  *   negative stock blocked) → CANCELLED (stock back in; refused while a non-cancelled invoice or
@@ -22,16 +22,17 @@ import {
   documentMetaSchema,
   documentNotesSchema,
   documentStatusSchema,
+  enteredQtyLineInputSchema,
+  lineQuantitiesSchema,
   linesSchema,
+  lineUnitSchema,
   requiredDateSchema,
 } from '../core/documents.js';
 import { listResponseSchema } from '../core/list.js';
-import { optionalText, quantitySchema } from '../masters/common.js';
+import { optionalText } from '../masters/common.js';
 import { salesCustomerRefSchema, postedDocumentRefSchema } from './sales-common.js';
 
-export const deliveryChallanLineInputSchema = z.object({
-  itemId: z.uuid('Choose an item.'),
-  qty: quantitySchema.refine((value) => Number(value) > 0, 'Enter a quantity above 0.'),
+export const deliveryChallanLineInputSchema = enteredQtyLineInputSchema.extend({
   /** Set when delivering against a sales order line; qty can't exceed the line's pending qty. */
   salesOrderLineId: z.uuid().nullable().prefault(null),
   binId: binIdInputSchema,
@@ -54,7 +55,7 @@ export const deliveryChallanLineSchema = z.object({
   lineNo: z.int(),
   item: documentItemRefSchema,
   bin: binRefSchema,
-  qty: z.string(),
+  ...lineQuantitiesSchema.shape,
   returnedQty: z.string(),
   salesOrderLineId: z.uuid().nullable(),
 });
@@ -90,7 +91,10 @@ export const deliveryChallanReturnableSchema = z.object({
       item: documentItemRefSchema,
       /** The challan line's bin (null without bins): the suggested bin of the return line. */
       bin: binRefSchema,
+      /** In the main unit. */
       returnableQty: z.string(),
+      /** The challan line's unit: suggest the return in it (`prefillUnit`, core/line-units.ts). */
+      ...lineUnitSchema.shape,
     }),
   ),
 });

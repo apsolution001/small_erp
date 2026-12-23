@@ -13,7 +13,8 @@
  *   challan line the invoice's total may not exceed delivered − invoiced on other POSTED invoices
  *   (returns do NOT reduce what can be billed). Checked on every save, and again at post time with
  *   the challan lines locked `FOR UPDATE`;
- * - a line quantity may not use more decimals than the item's unit allows;
+ * - a line is entered in the item's main or second unit (`documents/line-units.ts`); the rate is per
+ *   that unit, the billable-qty limit counts the main-unit quantity;
  * - due date: as entered, else invoice date + payment term days, else none;
  * - every amount is computed here (`priceLines`), by the company's state and the customer's
  *   BILLING state. The browser's amounts are never read.
@@ -23,15 +24,19 @@ import type { z } from 'zod';
 import type { FieldIssue } from '../../../core/http/app-error.js';
 import { milliToDisplay, numericToMilli } from '../../../core/stock/quantity.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
+import { deliveryChallanLines } from '../../../db/schema/index.js';
 import {
-  lineItemIssues,
+  documentLineIssues,
   MONEY_SCALE,
   normalisePricedLine,
   priceLines,
   referenceIssues,
   throwIssues,
+  unitOf,
   type DocumentItem,
 } from '../../documents/document-lines.js';
+import type { SavedUnitLine } from '../../documents/line-units.js';
+import { loadSourceUnits } from '../../documents/line-units.repo.js';
 import {
   companyStateCode,
   customerCheck,
@@ -65,7 +70,7 @@ export interface PreparedInvoice {
 export interface SavedReferences {
   customerId: string;
   paymentTermId: string | null;
-  itemIds: ReadonlySet<string>;
+  lines: readonly SavedUnitLine[];
 }
 
 /** A line as the billable-qty check sees it (request input or a stored draft line). */
@@ -73,7 +78,7 @@ export interface BillableLine {
   /** Request path of the line (`lines.2`). */
   path: string;
   itemId: string;
-  /** Quantity text (input or `numeric`). */
+  /** In the main unit (`numeric` text). */
   qty: string;
   deliveryChallanLineId: string;
 }
@@ -292,6 +297,17 @@ function amountIssues(lines: readonly InvoiceLineValues[], grandTotal: string): 
 // ---------------------------------------------------------------------------------------------
 // Save (create / edit a draft)
 
+/** Each line's quantities (a box on the challan line stays the same box here) and issues. */
+async function checkLines(t: TenantTx, input: InvoiceData, saved: SavedReferences | null) {
+  const sources = await loadSourceUnits(
+    t,
+    deliveryChallanLines,
+    input.lines.map((line) => line.deliveryChallanLineId),
+  );
+  const lines = input.lines.map((line) => ({ ...line, sourceLineId: line.deliveryChallanLineId }));
+  return documentLineIssues(t, lines, { saved: saved?.lines, sources });
+}
+
 /**
  * Validates a draft save against the database (challans locked `FOR SHARE`) and computes what to
  * store. Throws ONE `validation_failed` with every field issue found; references are checked
@@ -310,8 +326,8 @@ export async function prepareInvoice(
   const customer = await findCustomerParty(t, input.customerId);
   const term =
     input.paymentTermId === null ? null : await findPaymentTermRef(t, input.paymentTermId);
-  const lines = input.lines.map(normalisePricedLine);
-  const checked = await lineItemIssues(t, lines, saved?.itemIds);
+  const checked = await checkLines(t, input, saved);
+  const lines = input.lines.map((line, i) => normalisePricedLine(line, unitOf(checked.units, i)));
   const issues = [
     ...(await referenceIssues([
       customerCheck(customer, input.customerId, saved?.customerId),
@@ -336,7 +352,12 @@ export async function prepareInvoice(
   throwIssues(
     await billableQtyIssues(
       t,
-      input.lines.map((line, index) => ({ ...line, path: `lines.${String(index)}` })),
+      input.lines.map((line, index) => ({
+        path: `lines.${String(index)}`,
+        itemId: line.itemId,
+        qty: unitOf(checked.units, index).qty,
+        deliveryChallanLineId: line.deliveryChallanLineId,
+      })),
       challans,
       checked.items,
       { exceptInvoiceId, lock: false },

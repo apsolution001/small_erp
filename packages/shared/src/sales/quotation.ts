@@ -5,8 +5,8 @@
  *   customer; optional valid-until date; optional CRM lead (deal) of the SAME customer. A save
  *   that newly links a lead moves that lead forward to the company's quotation stage
  *   (`crm/lead-stages.ts`); posting, cancelling or deleting never changes the lead's stage.
- * - Priced lines: rate prefilled from the item's sale price on the web (editable), discount %,
- *   GST % from the item. The API always recomputes every amount.
+ * - Priced lines in the item's main or second unit (`lineQuantitiesSchema`): rate per that unit,
+ *   prefilled from the item's sale price on the web (editable), discount %, GST % from the item. The API always recomputes every amount.
  * - Life cycle: DRAFT → SENT (on post: number `QUO-MMYY-NNNN`) → CANCELLED. When the company does
  *   not require posting (`settings/sales-posting.ts`), a save answers a SENT quotation, which stays
  *   `editable` until a sales order refers to it.
@@ -24,6 +24,7 @@ import {
   documentMetaSchema,
   documentNotesSchema,
   documentTotalsSchema,
+  lineQuantitiesSchema,
   linesSchema,
   nameRefSchema,
   optionalDateSchema,
@@ -58,7 +59,7 @@ export const quotationLineSchema = pricedLineAmountsSchema.extend({
   id: z.uuid(),
   lineNo: z.int(),
   item: documentItemRefSchema,
-  qty: z.string(),
+  ...lineQuantitiesSchema.shape,
 });
 
 export const quotationSchema = documentMetaSchema.extend({

@@ -21,7 +21,7 @@ import {
 import { user } from './auth.js';
 import { auditTimestamps, idColumn } from './columns.js';
 import { companies } from './companies.js';
-import { bins, items } from './masters.js';
+import { bins, items, uoms } from './masters.js';
 
 /** Columns every document header has. */
 export function documentColumns() {
@@ -62,9 +62,13 @@ export function taxTotals() {
   };
 }
 
-/** Columns of a priced line (amounts computed by the API with `core/gst.ts`). */
+/**
+ * Columns of a priced line (amounts computed by the API with `core/gst.ts` as `entered_qty` ×
+ * `rate`, never `qty` × `rate`).
+ */
 export function pricedLineColumns() {
   return {
+    /** Per `entered_uom_id` (per box for a line entered in boxes). */
     rate: numeric('rate', { precision: 15, scale: 2 }).notNull(),
     discountPct: numeric('discount_pct', { precision: 5, scale: 2 }).notNull().default('0'),
     gstRate: numeric('gst_rate', { precision: 5, scale: 2 }).notNull(),
@@ -76,7 +80,14 @@ export function pricedLineColumns() {
   };
 }
 
-/** Columns every document line has; the line goes with its header (`on delete cascade`). */
+/**
+ * Columns every purchase and sales line has; the line goes with its header (`on delete cascade`).
+ *
+ * `qty` is ALWAYS in the item's main unit: stock, pending, delivered, returned and billed
+ * quantities read it. The other three are a snapshot of what the user entered (the item's main or
+ * second unit), so changing the item's second unit later never changes a saved document. Every
+ * line table adds `lineUnitCheck`.
+ */
 export function lineBase(documentId: () => AnyPgColumn) {
   return {
     id: idColumn(),
@@ -89,8 +100,25 @@ export function lineBase(documentId: () => AnyPgColumn) {
       .notNull()
       .references(() => items.id),
     qty: numeric('qty', { precision: 15, scale: 3 }).notNull(),
+    /** The quantity as entered, in `entered_uom_id`. */
+    enteredQty: numeric('entered_qty', { precision: 15, scale: 3 }).notNull(),
+    enteredUomId: uuid('entered_uom_id')
+      .notNull()
+      .references(() => uoms.id),
+    /** Main units in one entered unit; 1 for the main unit. */
+    uomFactor: numeric('uom_factor', { precision: 15, scale: 3 }).notNull(),
   };
 }
+
+/** `<table>_unit_ck`: the main-unit quantity is exactly the entered quantity × the factor. */
+export const lineUnitCheck = (
+  table: string,
+  t: { qty: AnyPgColumn; enteredQty: AnyPgColumn; uomFactor: AnyPgColumn },
+) =>
+  check(
+    `${table}_unit_ck`,
+    sql`${t.enteredQty} > 0 and ${t.uomFactor} > 0 and ${t.qty} = ${t.enteredQty} * ${t.uomFactor}`,
+  );
 
 /**
  * The bin of a stock line: required when the line's warehouse uses bins, null otherwise (checked

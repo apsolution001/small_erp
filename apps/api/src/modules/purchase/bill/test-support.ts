@@ -7,7 +7,7 @@
  *   const grn = await seedGoodsReceipt(db, actor, { supplierId, warehouseId, lines: [{ itemId, qty: '10' }] });
  */
 import { supplierSchema } from '@erp/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
 import type { Db } from '../../../db/client.js';
 import {
@@ -162,6 +162,9 @@ export async function seedGoodsReceipt(
           lineNo: index + 1,
           itemId: line.itemId,
           qty: line.qty,
+          enteredQty: line.qty,
+          enteredUomId: sql`(select uom_id from items where id = ${line.itemId})`,
+          uomFactor: '1',
         })),
       )
       .returning({ id: goodsReceiptLines.id, lineNo: goodsReceiptLines.lineNo });

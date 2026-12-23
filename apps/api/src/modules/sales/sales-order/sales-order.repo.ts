@@ -33,6 +33,8 @@ import {
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import type { PricedLine } from '../../documents/document-lines.js';
 import { CANCELLED, DRAFT } from '../../documents/document-state.js';
+import { lineUnitValuesOf, type LineUnitRow } from '../../documents/line-units.js';
+import { enteredUomJoin, enteredUoms, lineUnitColumns } from '../../documents/line-units.repo.js';
 
 // ---------- rows ----------
 
@@ -69,7 +71,7 @@ export interface SalesOrderHeaderRow {
   grandTotal: string;
 }
 
-export interface SalesOrderLineRow {
+export interface SalesOrderLineRow extends LineUnitRow {
   id: string;
   lineNo: number;
   itemId: string;
@@ -77,7 +79,6 @@ export interface SalesOrderLineRow {
   itemName: string;
   uomCode: string;
   uomDecimals: number;
-  qty: string;
   deliveredQty: string;
   quotationLineId: string | null;
   rate: string;
@@ -268,7 +269,7 @@ export function findSalesOrderLines(t: TenantTx, documentId: string): Promise<Sa
       itemName: items.name,
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
-      qty: salesOrderLines.qty,
+      ...lineUnitColumns(salesOrderLines),
       deliveredQty: salesOrderLines.deliveredQty,
       quotationLineId: salesOrderLines.quotationLineId,
       rate: salesOrderLines.rate,
@@ -283,6 +284,7 @@ export function findSalesOrderLines(t: TenantTx, documentId: string): Promise<Sa
     .from(salesOrderLines)
     .innerJoin(items, and(eq(items.id, salesOrderLines.itemId), eq(items.companyId, t.companyId)))
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .innerJoin(enteredUoms, enteredUomJoin(t, salesOrderLines))
     .where(
       and(eq(salesOrderLines.companyId, t.companyId), eq(salesOrderLines.documentId, documentId)),
     )
@@ -483,7 +485,7 @@ export async function replaceSalesOrderLines(
       lineNo: index + 1,
       itemId: line.itemId,
       quotationLineId: line.quotationLineId,
-      qty: line.qty,
+      ...lineUnitValuesOf(line),
       rate: line.rate,
       discountPct: line.discountPct,
       gstRate: String(line.gstRate),

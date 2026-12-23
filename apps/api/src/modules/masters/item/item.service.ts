@@ -2,9 +2,12 @@
  * Item business rules (copied from the UOM reference service):
  * - every call runs in ONE tenant transaction (`withTenant`) with its audit row;
  * - a duplicate code (any case) is a field error on `code`, a duplicate barcode one on `barcode`;
- * - the unit, the default supplier and the default warehouse must be ACTIVE records of the same
- *   company when newly chosen (on create, and on update only when they change); a saved one that
- *   was deactivated later may stay;
+ * - the unit, the second unit, the default supplier and the default warehouse must be ACTIVE
+ *   records of the same company when newly chosen (on create, and on update only when they change);
+ *   a saved one that was deactivated later may stay;
+ * - the second unit and its factor go together and it is not the main unit (`itemInputSchema`); the
+ *   factor has no more decimals than the main unit allows. Changing them never touches saved
+ *   document lines, which keep their own unit and factor (`documents/line-units.ts`);
  * - the reorder level and the minimum order quantity may not have more decimals than the chosen
  *   unit allows (`NOS` → none);
  * - a new item, or a changed rate, takes one of `CURRENT_GST_RATES`; an item saved with 12% or 28%
@@ -118,6 +121,17 @@ export function quantityIssues(
     }));
 }
 
+/** The second unit's factor counts main units, so it uses no more decimals than the main unit. */
+export function secondUnitIssues(
+  values: Pick<ItemValues, 'secondUomFactor'>,
+  unit: { code: string; decimals: number },
+): FieldIssue[] {
+  const { secondUomFactor } = values;
+  if (secondUomFactor === null || usedDecimals(secondUomFactor) <= unit.decimals) return [];
+  const message = decimalsMessage(unit.code, unit.decimals);
+  return [{ path: 'secondUomFactor', code: 'too_many_decimals', message }];
+}
+
 function normalise(input: ItemValues): ItemValues {
   return {
     ...input,
@@ -125,6 +139,8 @@ function normalise(input: ItemValues): ItemValues {
     purchasePrice: toScale(input.purchasePrice, MONEY_SCALE),
     reorderLevel: toScale(input.reorderLevel, QUANTITY_SCALE),
     minOrderQty: toScale(input.minOrderQty, QUANTITY_SCALE),
+    secondUomFactor:
+      input.secondUomFactor === null ? null : toScale(input.secondUomFactor, QUANTITY_SCALE),
   };
 }
 
@@ -148,6 +164,8 @@ function savedValues(row: ItemRow): ItemValues {
     brand: row.brand,
     partNumber: row.partNumber,
     barcode: row.barcode,
+    secondUomId: row.secondUom?.id ?? null,
+    secondUomFactor: row.secondUomFactor,
   };
 }
 
@@ -171,6 +189,8 @@ export function toItem(row: ItemRow): Item {
     brand: row.brand,
     partNumber: row.partNumber,
     barcode: row.barcode,
+    secondUom: row.secondUom,
+    secondUomFactor: row.secondUomFactor,
     photoUpdatedAt: row.photoUpdatedAt?.toISOString() ?? null,
     isActive: row.isActive,
     createdAt: row.createdAt.toISOString(),
@@ -231,7 +251,7 @@ export async function reloadItem(t: TenantTx, id: string): Promise<ItemRow> {
 /**
  * The rules of a save that need the database or the saved item (`before`; none on create): the
  * linked masters exist in this company and are active unless already saved, the GST rate and tax
- * type fit together, and the quantities fit the unit.
+ * type fit together, and the quantities and the second unit's factor fit the unit.
  */
 async function checkItem(t: TenantTx, values: ItemValues, before?: ItemRow): Promise<void> {
   const unit = await findUom(t, values.uomId);
@@ -242,6 +262,16 @@ async function checkItem(t: TenantTx, values: ItemValues, before?: ItemRow): Pro
       id: values.uomId,
       savedId: before?.uom.id,
       load: () => Promise.resolve(unit ? { isActive: unit.isActive, display: unit.code } : null),
+    },
+    {
+      path: 'secondUomId',
+      label: 'Unit',
+      id: values.secondUomId,
+      savedId: before?.secondUom?.id,
+      load: async (id) => {
+        const second = await findUom(t, id);
+        return second && { isActive: second.isActive, display: second.code };
+      },
     },
     {
       path: 'defaultSupplierId',
@@ -270,7 +300,11 @@ async function checkItem(t: TenantTx, values: ItemValues, before?: ItemRow): Pro
     ]);
   }
   const savedRate = before === undefined ? undefined : Number(before.gstRate);
-  const issues = [...gstIssues(values, savedRate), ...quantityIssues(values, unit)];
+  const issues = [
+    ...gstIssues(values, savedRate),
+    ...quantityIssues(values, unit),
+    ...secondUnitIssues(values, unit),
+  ];
   if (issues.length > 0) throw fieldErrors(issues);
 }
 

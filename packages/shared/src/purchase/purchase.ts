@@ -7,6 +7,9 @@
  * (creates a DRAFT), `PATCH /:id` (DRAFT only, full input), `DELETE /:id` (DRAFT only),
  * `POST /:id/post`, `POST /:id/cancel`, `GET /export`; orders also `GET /:id/pending`
  * (lines still to receive, for a new GRN) and receipts `GET /:id/returnable` (for a return).
+ *
+ * Lines may be entered in the item's main or second unit (`lineQuantitiesSchema`): `qty` and every
+ * received / pending / returned quantity stay in the main unit; `rate` is per the unit entered.
  */
 import { z } from 'zod';
 import {
@@ -19,7 +22,11 @@ import {
   documentNotesSchema,
   documentStatusSchema,
   documentTotalsSchema,
+  enteredQtyInputSchema,
+  enteredQtyLineInputSchema,
+  lineQuantitiesSchema,
   linesSchema,
+  lineUnitSchema,
   nameRefSchema,
   optionalDateSchema,
   pricedLineAmountsSchema,
@@ -28,7 +35,7 @@ import {
 } from '../core/documents.js';
 import { listResponseSchema } from '../core/list.js';
 import { toPaise } from '../core/money.js';
-import { optionalText, quantitySchema } from '../masters/common.js';
+import { optionalText } from '../masters/common.js';
 
 const supplierRefSchema = codeNameRefSchema.extend({ stateCode: z.string() });
 
@@ -64,7 +71,7 @@ export const purchaseOrderLineSchema = pricedLineAmountsSchema.extend({
   id: z.uuid(),
   lineNo: z.int(),
   item: documentItemRefSchema,
-  qty: z.string(),
+  ...lineQuantitiesSchema.shape,
   receivedQty: z.string(),
   pendingQty: z.string(),
 });
@@ -93,9 +100,7 @@ export const purchaseOrderListResponseSchema = listResponseSchema(purchaseOrderR
 
 // ---------- goods receipt (GRN) ----------
 
-export const goodsReceiptLineInputSchema = z.object({
-  itemId: z.uuid('Choose an item.'),
-  qty: quantitySchema.refine((value) => Number(value) > 0, 'Enter a quantity above 0.'),
+export const goodsReceiptLineInputSchema = enteredQtyLineInputSchema.extend({
   /** Set when receiving against a PO line; received qty can't exceed the line's pending qty. */
   purchaseOrderLineId: z.uuid().nullable().prefault(null),
   binId: binIdInputSchema,
@@ -117,7 +122,7 @@ export const goodsReceiptLineSchema = z.object({
   lineNo: z.int(),
   item: documentItemRefSchema,
   bin: binRefSchema,
-  qty: z.string(),
+  ...lineQuantitiesSchema.shape,
   returnedQty: z.string(),
   purchaseOrderLineId: z.uuid().nullable(),
 });
@@ -150,7 +155,13 @@ export const purchaseOrderPendingSchema = z.object({
     z.object({
       purchaseOrderLineId: z.uuid(),
       item: documentItemRefSchema,
+      /** In the main unit. */
       pendingQty: z.string(),
+      ...lineUnitSchema.shape,
+      /** Per `enteredUom`; prefill with `prefillUnit` + `convertRate` (core/line-units.ts). */
+      rate: z.string(),
+      discountPct: z.string(),
+      gstRate: z.number(),
     }),
   ),
 });
@@ -200,7 +211,7 @@ export const purchaseBillLineSchema = pricedLineAmountsSchema.extend({
   id: z.uuid(),
   lineNo: z.int(),
   item: documentItemRefSchema,
-  qty: z.string(),
+  ...lineQuantitiesSchema.shape,
   goodsReceiptLineId: z.uuid().nullable(),
 });
 
@@ -244,9 +255,8 @@ export const purchaseReturnInputSchema = z.object({
   reason: optionalText(250),
   notes: documentNotesSchema,
   lines: linesSchema(
-    z.object({
+    enteredQtyInputSchema.extend({
       goodsReceiptLineId: z.uuid(),
-      qty: quantitySchema.refine((value) => Number(value) > 0, 'Enter a quantity above 0.'),
       /** The bin the goods leave (the screen suggests the GRN line's bin). */
       binId: binIdInputSchema,
     }),
@@ -266,7 +276,7 @@ export const purchaseReturnSchema = documentMetaSchema.extend({
       lineNo: z.int(),
       item: documentItemRefSchema,
       bin: binRefSchema,
-      qty: z.string(),
+      ...lineQuantitiesSchema.shape,
       goodsReceiptLineId: z.uuid(),
     }),
   ),
@@ -292,7 +302,10 @@ export const goodsReceiptReturnableSchema = z.object({
       item: documentItemRefSchema,
       /** The GRN line's bin (null without bins): the suggested bin of the return line. */
       bin: binRefSchema,
+      /** In the main unit. */
       returnableQty: z.string(),
+      /** The GRN line's unit: suggest the return in it (`prefillUnit`, core/line-units.ts). */
+      ...lineUnitSchema.shape,
     }),
   ),
 });
