@@ -6,7 +6,7 @@
  *   const body = kit.body({ fgLines: [{ itemId: kit.bracket, qty: '10' }],
  *     rmLines: [{ itemId: kit.steel, qty: '4' }] });
  */
-import { dailyProductionSchema, type DailyProduction } from '@erp/shared';
+import { dailyProductionSchema, shiftSchema, type DailyProduction } from '@erp/shared';
 import { expectStatus, inventoryKit, type LineBody } from '../../inventory/test-support.js';
 import type { SignedInUser } from '../../settings/users/test-support.js';
 
@@ -14,7 +14,7 @@ export const PRODUCTION_URL = '/api/production/daily-production';
 
 export interface ProductionBodyParts {
   documentDate?: string;
-  shift?: string;
+  shiftId?: string;
   rmWarehouseId?: string;
   fgWarehouseId?: string;
   notes?: string;
@@ -32,7 +32,7 @@ export async function productionKit(admin: SignedInUser) {
   function body(parts: ProductionBodyParts) {
     return {
       documentDate: parts.documentDate ?? '2026-12-10',
-      shift: parts.shift ?? '',
+      shiftId: parts.shiftId ?? null,
       rmWarehouseId: parts.rmWarehouseId ?? stock.main,
       fgWarehouseId: parts.fgWarehouseId ?? stock.yard,
       notes: parts.notes ?? '',
@@ -40,6 +40,13 @@ export async function productionKit(admin: SignedInUser) {
       rmLines: parts.rmLines ?? [],
       scrapLines: parts.scrapLines ?? [],
     };
+  }
+
+  /** A new shift's id. */
+  async function shift(name: string): Promise<string> {
+    const response = await browser.post('/api/masters/shifts', { name });
+    expectStatus(response, 201);
+    return shiftSchema.parse(response.json()).id;
   }
 
   /** A DRAFT entry. */
@@ -57,7 +64,7 @@ export async function productionKit(admin: SignedInUser) {
     return dailyProductionSchema.parse(response.json());
   }
 
-  return { ...stock, body, draft, posted };
+  return { ...stock, body, shift, draft, posted };
 }
 
 export type ProductionKit = Awaited<ReturnType<typeof productionKit>>;

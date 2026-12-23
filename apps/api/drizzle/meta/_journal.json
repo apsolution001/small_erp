@@ -407,6 +407,27 @@
       "when": 1798029262905,
       "tag": "0057_item_is_sales",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798029522724,
+      "tag": "0058_shifts",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798029523550,
+      "tag": "0059_shifts_security_and_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798029524544,
+      "tag": "0060_drop_production_shift_text",
+      "breakpoints": true
     }
   ]
 }

@@ -20,7 +20,8 @@ import { binIdOrNull } from '@/modules/inventory/bin/bin.api';
 
 export interface DailyProductionFormValues {
   documentDate: string;
-  shift: string;
+  /** `''` = none. */
+  shiftId: string;
   rmWarehouseId: string;
   fgWarehouseId: string;
   /** Shown as "Remarks". */
@@ -36,7 +37,7 @@ export const SECTIONS = Object.keys(PRODUCTION_SECTIONS) as ProductionSection[];
 /** Header fields (server error targets); lines are mapped by `dailyProductionFormErrors`. */
 export const DAILY_PRODUCTION_HEADER_FIELDS = [
   'documentDate',
-  'shift',
+  'shiftId',
   'rmWarehouseId',
   'fgWarehouseId',
   'notes',
@@ -56,7 +57,7 @@ export function emptyDailyProductionValues(
 ): DailyProductionFormValues {
   return {
     documentDate: today,
-    shift: '',
+    shiftId: '',
     rmWarehouseId: warehouseId ?? '',
     fgWarehouseId: warehouseId ?? '',
     notes: '',
@@ -76,7 +77,7 @@ export function toDailyProductionFormValues(entry: DailyProduction): DailyProduc
     }));
   return {
     documentDate: entry.documentDate,
-    shift: entry.shift ?? '',
+    shiftId: entry.shift?.id ?? '',
     rmWarehouseId: entry.rmWarehouse.id,
     fgWarehouseId: entry.fgWarehouse.id,
     notes: entry.notes ?? '',
@@ -96,7 +97,7 @@ export function copyToNewValues(entry: DailyProduction, today: string): DailyPro
     entry[section].map((line) => ({ itemId: line.item.id, qty: '', binId: line.bin?.id ?? '' }));
   return {
     documentDate: today,
-    shift: '',
+    shiftId: '',
     rmWarehouseId: entry.rmWarehouse.id,
     fgWarehouseId: entry.fgWarehouse.id,
     notes: '',
@@ -112,7 +113,7 @@ export function toDailyProductionInput(values: DailyProductionFormValues): Daily
     rows.map((line) => ({ itemId: line.itemId, qty: line.qty, binId: binIdOrNull(line.binId) }));
   return {
     documentDate: values.documentDate,
-    shift: values.shift,
+    shiftId: values.shiftId === '' ? null : values.shiftId,
     rmWarehouseId: values.rmWarehouseId,
     fgWarehouseId: values.fgWarehouseId,
     notes: values.notes,

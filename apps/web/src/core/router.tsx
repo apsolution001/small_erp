@@ -27,6 +27,7 @@ import { gstTdsRoutes } from '@/modules/accounts/gst-tds/gst-tds.routes';
 import { customerRoutes } from '@/modules/masters/customer/customer.routes';
 import { itemRoutes } from '@/modules/masters/item/item.routes';
 import { paymentTermRoutes } from '@/modules/masters/payment-term/payment-term.routes';
+import { shiftRoutes } from '@/modules/masters/shift/shift.routes';
 import { projectRoutes } from '@/modules/masters/project/project.routes';
 import { supplierRoutes } from '@/modules/masters/supplier/supplier.routes';
 import { uomRoutes } from '@/modules/masters/uom/uom.routes';
@@ -116,6 +117,7 @@ export const routes: RouteObject[] = [
                   supplierRoutes,
                   contactRoutes,
                   paymentTermRoutes,
+                  shiftRoutes,
                   warehouseRoutes,
                 ],
               },

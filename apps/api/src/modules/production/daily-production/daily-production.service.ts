@@ -52,7 +52,7 @@ import {
 import {
   assertProductionBins,
   assertProductionLines,
-  assertProductionWarehouses,
+  assertProductionReferences,
   flattenLines,
   sectionOf,
   type ProductionLinesInput,
@@ -97,7 +97,10 @@ function toHeader(row: ProductionHeaderRow) {
     number: row.number,
     documentDate: row.documentDate,
     status: row.status,
-    shift: row.shift,
+    shift:
+      row.shiftId === null || row.shiftName === null
+        ? null
+        : { id: row.shiftId, name: row.shiftName },
     rmWarehouse: { id: row.rmWarehouseId, code: row.rmWarehouseCode, name: row.rmWarehouseName },
     fgWarehouse: { id: row.fgWarehouseId, code: row.fgWarehouseCode, name: row.fgWarehouseName },
     notes: row.notes,
@@ -127,7 +130,7 @@ function toEntry(row: ProductionHeaderRow, lines: readonly ProductionLineRow[]):
 function headerOf(input: ProductionHeaderValues): ProductionHeaderValues {
   return {
     documentDate: input.documentDate,
-    shift: input.shift,
+    shiftId: input.shiftId,
     rmWarehouseId: input.rmWarehouseId,
     fgWarehouseId: input.fgWarehouseId,
     notes: input.notes,
@@ -221,7 +224,7 @@ export function createProductionEntry(
   input: ProductionBody,
 ): Promise<DailyProduction> {
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
-    await assertProductionWarehouses(t, input);
+    await assertProductionReferences(t, input);
     await assertProductionLines(t, input);
     await assertProductionBins(t, input);
     const lines = flattenLines(input);
@@ -247,7 +250,7 @@ export function updateProductionDraft(
     const before = await lockedEntry(t, id);
     assertDraft(before.status, 'edit', LABEL);
     const beforeLines = await productionLinesOf(t, [id]);
-    await assertProductionWarehouses(t, input, before);
+    await assertProductionReferences(t, input, before);
     await assertProductionLines(t, input, new Set(beforeLines.map((line) => line.itemId)));
     await assertProductionBins(
       t,
@@ -291,9 +294,9 @@ export function postProductionEntry(ctx: ServiceContext, id: string): Promise<Da
     const entry = await lockedEntry(t, id);
     assertDraft(entry.status, 'post', LABEL);
     const lines = await productionLinesOf(t, [id]);
-    // Posting is new stock work: both warehouses and every item must be active now, and every
+    // Posting is new stock work: the shift, both warehouses and every item must be active now, and every
     // item must still have its section's type (the item master may have changed since the save).
-    await assertProductionWarehouses(t, entry);
+    await assertProductionReferences(t, entry);
     await assertProductionLines(t, sectionsOf(lines));
     await assertProductionBins(t, { ...entry, ...sectionsOf(lines) });
 

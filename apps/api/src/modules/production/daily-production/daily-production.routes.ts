@@ -55,7 +55,7 @@ function finishedGoodsText(row: ProductionListRow): string {
 const EXPORT_COLUMNS: readonly XlsxColumn<ProductionListRow>[] = [
   { header: 'Number', value: (row) => row.number },
   { header: 'Date', value: (row) => row.documentDate },
-  { header: 'Shift', value: (row) => row.shift },
+  { header: 'Shift', value: (row) => row.shiftName },
   { header: 'Finished goods', value: finishedGoodsText },
   { header: 'FG warehouse', value: (row) => `${row.fgWarehouseCode} ${row.fgWarehouseName}` },
   { header: 'RM warehouse', value: (row) => `${row.rmWarehouseCode} ${row.rmWarehouseName}` },

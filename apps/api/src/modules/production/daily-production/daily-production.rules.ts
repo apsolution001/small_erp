@@ -3,7 +3,7 @@
  * - each section takes only items of its type (item type is the fixed backend list): finished goods
  *   = FG, raw material used = RM, scrap generated = SCRAP. The type is read from the item master,
  *   never from the request;
- * - the two warehouses and every line item must be ACTIVE records of the session's company when
+ * - the optional shift, the two warehouses and every line item must be ACTIVE records of the session's company when
  *   newly selected (active-reference rule); a value already saved on a draft may stay while it is
  *   edited. Posting is new stock work, so everything is checked again then;
  * - a quantity may not use more decimals than the item's unit allows (`NOS` → none). "Greater than
@@ -20,6 +20,7 @@ import { assertStockBins, lineBinChecks } from '../../../core/stock/bin-rules.js
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import { items, uoms } from '../../../db/schema/index.js';
 import { decimalsMessage, usedDecimals } from '../../masters/item/item.service.js';
+import { findShiftReference } from '../../masters/shift/shift.repo.js';
 import { findWarehouseReference } from '../../masters/warehouse/warehouse.repo.js';
 import type { ProductionLineKind, ProductionLineValues } from './daily-production.repo.js';
 
@@ -49,6 +50,10 @@ export type ProductionLinesInput = Readonly<Record<ProductionSection, readonly S
 export interface ProductionWarehouses {
   rmWarehouseId: string;
   fgWarehouseId: string;
+}
+
+export interface ProductionReferences extends ProductionWarehouses {
+  shiftId: string | null;
 }
 
 /** Every line of the three sections, in screen order, tagged with its kind. */
@@ -89,13 +94,20 @@ async function loadLineItems(t: TenantTx, ids: readonly string[]): Promise<Map<s
   return new Map(rows.map(({ id, ...item }) => [id, item]));
 }
 
-/** Both warehouses: active warehouses of the company unless they are the saved ones. */
-export async function assertProductionWarehouses(
+/** The optional shift and both warehouses: active records of the company unless already saved. */
+export async function assertProductionReferences(
   t: TenantTx,
-  input: ProductionWarehouses,
-  saved?: ProductionWarehouses,
+  input: ProductionReferences,
+  saved?: ProductionReferences,
 ): Promise<void> {
   await assertActiveReferences([
+    {
+      path: 'shiftId',
+      label: 'Shift',
+      id: input.shiftId,
+      savedId: saved?.shiftId,
+      load: (id) => findShiftReference(t, id),
+    },
     {
       path: 'rmWarehouseId',
       label: 'Raw material warehouse',

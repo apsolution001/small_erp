@@ -33,6 +33,7 @@ import { contactDuplicateRoutes } from './masters/contact-duplicates/contact-dup
 import { customerRoutes } from './masters/customer/customer.routes.js';
 import { itemRoutes } from './masters/item/item.routes.js';
 import { paymentTermRoutes } from './masters/payment-term/payment-term.routes.js';
+import { shiftRoutes } from './masters/shift/shift.routes.js';
 import { projectRoutes } from './masters/project/project.routes.js';
 import { supplierRoutes } from './masters/supplier/supplier.routes.js';
 import { uomRoutes } from './masters/uom/uom.routes.js';
@@ -62,6 +63,7 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   // Masters
   await app.register(uomRoutes);
   await app.register(paymentTermRoutes);
+  await app.register(shiftRoutes);
   await app.register(warehouseRoutes);
   await app.register(customerRoutes);
   await app.register(supplierRoutes);

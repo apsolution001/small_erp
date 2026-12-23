@@ -95,6 +95,26 @@ function openingBalanceCheck(
   );
 }
 
+/** Working shifts, chosen on a Daily Production Entry. Times are `HH:MM` text, information only. */
+export const shifts = pgTable(
+  'shifts',
+  {
+    ...masterColumns(),
+    name: text('name').notNull(),
+    startTime: text('start_time'),
+    endTime: text('end_time'),
+  },
+  (t) => [
+    index('shifts_company_id_idx').on(t.companyId),
+    uniqueIndex('shifts_company_name_uq').on(t.companyId, sql`lower(${t.name})`),
+    index('shifts_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
+    check(
+      'shifts_times_ck',
+      sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' and ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
+    ),
+  ],
+);
+
 /** Payment terms ("Net 30" = 30 days). No code; the name is unique per company. */
 export const paymentTerms = pgTable(
   'payment_terms',

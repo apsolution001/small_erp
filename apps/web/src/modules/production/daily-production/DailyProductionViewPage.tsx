@@ -85,7 +85,7 @@ export function DailyProductionViewPage() {
           <DetailList>
             <DetailItem label="Number">{entry.number ?? 'Given when posted'}</DetailItem>
             <DetailItem label="Date">{formatDate(entry.documentDate)}</DetailItem>
-            <DetailItem label="Shift">{entry.shift}</DetailItem>
+            <DetailItem label="Shift">{entry.shift?.name}</DetailItem>
             <DetailItem label="Raw material warehouse">{`${entry.rmWarehouse.code} — ${entry.rmWarehouse.name}`}</DetailItem>
             <DetailItem label="Finished goods warehouse">{`${entry.fgWarehouse.code} — ${entry.fgWarehouse.name}`}</DetailItem>
             <DetailItem label="Remarks">{entry.notes}</DetailItem>

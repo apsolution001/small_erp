@@ -29,7 +29,6 @@ import {
   requiredDateSchema,
 } from '../core/documents.js';
 import { listResponseSchema } from '../core/list.js';
-import { optionalText } from '../masters/common.js';
 
 /** The three line sections, each tied to the item type it accepts (owner: item type is fixed). */
 export const PRODUCTION_SECTIONS = {
@@ -46,12 +45,10 @@ function sectionLines(emptyMessage: string | null) {
   return emptyMessage === null ? lines.prefault([]) : lines.min(1, emptyMessage);
 }
 
-/** Free text such as "Night" or "A"; optional (skill: "shift (optional)"). */
-export const PRODUCTION_SHIFT_MAX = 50;
-
 export const dailyProductionInputSchema = z.object({
   documentDate: requiredDateSchema,
-  shift: optionalText(PRODUCTION_SHIFT_MAX),
+  /** From the Shift master; optional (skill: "shift (optional)"). */
+  shiftId: z.uuid('Choose a shift from the list.').nullable().prefault(null),
   rmWarehouseId: z.uuid('Choose the raw material warehouse.'),
   fgWarehouseId: z.uuid('Choose the finished goods warehouse.'),
   notes: documentNotesSchema,
@@ -74,7 +71,7 @@ export type DailyProductionLine = z.infer<typeof productionLineSchema>;
 
 const productionHeaderSchema = documentMetaSchema.extend({
   status: documentStatusSchema,
-  shift: z.string().nullable(),
+  shift: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   rmWarehouse: codeNameRefSchema,
   fgWarehouse: codeNameRefSchema,
 });

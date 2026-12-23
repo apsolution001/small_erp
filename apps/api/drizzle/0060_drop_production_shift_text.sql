@@ -1,0 +1,1 @@
+ALTER TABLE "production_entries" DROP COLUMN "shift";

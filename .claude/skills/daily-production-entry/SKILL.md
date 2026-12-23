@@ -11,7 +11,7 @@ This is the **only** production feature in Small ERP. There's **no BOM, no Work 
 
 | Section | Fields |
 |---|---|
-| Header | Date, shift (optional), **RM warehouse**, **FG warehouse**, remarks |
+| Header | Date, shift (optional, from the **Shift master**, owner 2026-12-23), **RM warehouse**, **FG warehouse**, remarks |
 | Finished good | **One or many** FG items + quantity made for each |
 | Raw material used | RM item(s) + quantity used |
 | Scrap generated | Scrap item(s) + quantity |

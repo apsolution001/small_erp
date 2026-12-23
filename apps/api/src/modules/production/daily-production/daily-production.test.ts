@@ -114,8 +114,9 @@ describe.skipIf(testDatabaseUrl() === null)(
       it('creates, edits and deletes a draft (audited); sections keep their own line numbers; no stock moves', async () => {
         const { fg, rm, scrap } = await trio('Draft');
         const fg2 = await kit.item('Draft FG 2', { itemType: 'FG' });
+        const night = await kit.shift('Night');
         const created = await kit.draft({
-          shift: ' Night ',
+          shiftId: night,
           notes: 'First run',
           fgLines: [
             { itemId: fg, qty: '10' },
@@ -127,7 +128,7 @@ describe.skipIf(testDatabaseUrl() === null)(
         expect(created).toMatchObject({
           status: 'DRAFT',
           number: null,
-          shift: 'Night',
+          shift: { id: night, name: 'Night' },
           notes: 'First run',
           rmWarehouse: { id: kit.main },
           fgWarehouse: { id: kit.yard },
@@ -447,12 +448,32 @@ describe.skipIf(testDatabaseUrl() === null)(
       });
     });
 
+    it('takes an active shift of the company; a saved one may stay on a draft but not be posted', async () => {
+      const { fg, rm } = await trio('Shifts');
+      const evening = await kit.shift('Evening');
+      const lines = { fgLines: [{ itemId: fg, qty: '1' }], rmLines: [{ itemId: rm, qty: '1' }] };
+      const draft = await kit.draft({ ...lines, shiftId: evening });
+      const off = await admin.browser.post(`/api/masters/shifts/${evening}/deactivate`);
+      expectStatus(off, 200);
+
+      const body = kit.body({ ...lines, shiftId: evening });
+      expectStatus(await patch(draft.id, { ...body, notes: 'Checked' }), 200);
+      for (const refused of [
+        await admin.browser.post(BASE, body),
+        await post(draft.id),
+        await admin.browser.post(BASE, { ...body, shiftId: fg }),
+      ]) {
+        expectStatus(refused, 400);
+        expect(refused.body).toContain('shiftId');
+      }
+    });
+
     describe('Copy to New', () => {
       it('a copy with the same items and warehouses and new quantities is a new entry; the original never changes', async () => {
         const { fg, rm, scrap } = await trio('Recipe', '30');
         const original = await kit.posted({
           documentDate: '2026-12-09',
-          shift: 'Day',
+          shiftId: await kit.shift('Day'),
           rmWarehouseId: kit.main,
           fgWarehouseId: kit.yard,
           fgLines: [{ itemId: fg, qty: '10' }],

@@ -109,6 +109,7 @@ describe('the menu config', () => {
         '/masters/uoms',
         '/masters/warehouses',
         '/masters/payment-terms',
+        '/masters/shifts',
         '/settings/company',
         '/settings/subscription',
         '/settings/users',
@@ -141,7 +142,7 @@ describe('the menu config', () => {
         '/projects',
       ]),
     );
-    expect(paths).toHaveLength(36);
+    expect(paths).toHaveLength(37);
   });
 
   it('uses the label override for a second page of a screen, sharing its view permission', () => {

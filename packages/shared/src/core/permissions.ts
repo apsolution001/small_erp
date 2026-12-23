@@ -79,6 +79,11 @@ export const SCREENS = {
   'masters.uom': { group: 'masters', label: 'Units (UOM)', actions: MASTER_ACTIONS },
   'masters.warehouse': { group: 'masters', label: 'Warehouses', actions: MASTER_ACTIONS },
   'masters.paymentTerm': { group: 'masters', label: 'Payment terms', actions: MASTER_ACTIONS },
+  'masters.shift': {
+    group: 'masters',
+    label: 'Shifts',
+    actions: ['view', 'create', 'edit', 'deactivate', 'export'],
+  },
   'crm.lead': { group: 'crm', label: 'Leads', actions: ['view', 'create', 'edit', 'export'] },
   'crm.followUp': {
     group: 'crm',

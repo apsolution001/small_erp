@@ -85,7 +85,7 @@ const COLUMNS = column.columns([
     id: 'fgWarehouse',
     header: 'Warehouse',
   }),
-  column.accessor('shift', { header: 'Shift', cell: (info) => info.getValue() ?? '' }),
+  column.accessor('shift', { header: 'Shift', cell: (info) => info.getValue()?.name ?? '' }),
   column.accessor('status', {
     header: 'Status',
     cell: (info) => (

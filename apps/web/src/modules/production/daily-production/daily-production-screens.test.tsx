@@ -57,7 +57,7 @@ const POSTED: DailyProduction = {
   id: '4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a',
   number: 'PRD-1226-0003',
   documentDate: '2026-12-05',
-  shift: 'Night',
+  shift: { id: '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b', name: 'Night' },
   notes: 'Line 2',
   createdAt: '2026-12-05T10:00:00.000Z',
   updatedAt: '2026-12-05T10:00:00.000Z',
@@ -251,7 +251,7 @@ describe('Daily production form page', () => {
     expect(html).toContain('New production entry');
     for (const id of [
       'documentDate',
-      'shift',
+      'shiftId',
       'rmWarehouseId',
       'fgWarehouseId',
       'notes',
@@ -333,7 +333,7 @@ describe('daily production form values', () => {
   it('starts dated today with one empty FG and RM line and no scrap line', () => {
     expect(emptyDailyProductionValues('2026-12-11', MAIN.id)).toEqual({
       documentDate: '2026-12-11',
-      shift: '',
+      shiftId: '',
       rmWarehouseId: MAIN.id,
       fgWarehouseId: MAIN.id,
       notes: '',
@@ -347,7 +347,7 @@ describe('daily production form values', () => {
   it('Copy to New keeps items and both warehouses, clears quantities, shift and remarks, dates today', () => {
     expect(copyToNewValues(POSTED, '2026-12-11')).toEqual({
       documentDate: '2026-12-11',
-      shift: '',
+      shiftId: '',
       rmWarehouseId: FLOOR.id,
       fgWarehouseId: MAIN.id,
       notes: '',
@@ -362,7 +362,7 @@ describe('daily production form values', () => {
   it('round-trips a draft into the API input', () => {
     expect(toDailyProductionInput(toDailyProductionFormValues(DRAFT))).toEqual({
       documentDate: '2026-12-05',
-      shift: 'Night',
+      shiftId: '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b',
       rmWarehouseId: FLOOR.id,
       fgWarehouseId: MAIN.id,
       notes: 'Line 2',

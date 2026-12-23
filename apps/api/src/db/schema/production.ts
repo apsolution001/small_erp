@@ -22,14 +22,15 @@ import {
 } from 'drizzle-orm/pg-core';
 import { idColumn } from './columns.js';
 import { companies } from './companies.js';
-import { items, warehouses } from './masters.js';
+import { items, shifts, warehouses } from './masters.js';
 import { binColumn, documentColumns } from './documents.js';
 
 export const productionEntries = pgTable(
   'production_entries',
   {
     ...documentColumns(),
-    shift: text('shift'),
+    /** From the Shift master; null = none. */
+    shiftId: uuid('shift_id').references(() => shifts.id),
     /** Raw material is taken OUT of this warehouse. */
     rmWarehouseId: uuid('rm_warehouse_id')
       .notNull()
@@ -42,6 +43,7 @@ export const productionEntries = pgTable(
   (t) => [
     uniqueIndex('production_entries_company_number_uq').on(t.companyId, t.number),
     index('production_entries_company_date_idx').on(t.companyId, t.documentDate),
+    index('production_entries_shift_id_idx').on(t.shiftId),
     check('production_entries_status_ck', sql`${t.status} in ('DRAFT', 'POSTED', 'CANCELLED')`),
   ],
 );

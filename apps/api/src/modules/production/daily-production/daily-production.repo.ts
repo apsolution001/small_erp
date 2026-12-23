@@ -1,6 +1,6 @@
 /**
  * Daily Production Entry queries. Every function takes a `TenantTx` and ALSO filters by
- * `t.companyId`; RLS is the second net. Joined masters (the two warehouses, item, unit) are joined
+ * `t.companyId`; RLS is the second net. Joined masters (shift, the two warehouses, item, unit) are joined
  * on id AND company. Stock is never written here: posting and cancelling go through the core stock
  * service.
  */
@@ -20,6 +20,7 @@ import {
   items,
   productionEntries,
   productionEntryLines,
+  shifts,
   uoms,
   warehouses,
 } from '../../../db/schema/index.js';
@@ -30,7 +31,7 @@ export type ProductionLineKind = 'FG' | 'RM' | 'SCRAP';
 
 export interface ProductionHeaderValues {
   documentDate: string;
-  shift: string | null;
+  shiftId: string | null;
   rmWarehouseId: string;
   fgWarehouseId: string;
   notes: string | null;
@@ -48,6 +49,7 @@ export interface ProductionHeaderRow extends ProductionHeaderValues {
   id: string;
   number: string | null;
   status: DocumentStatus;
+  shiftName: string | null;
   rmWarehouseCode: string;
   rmWarehouseName: string;
   fgWarehouseCode: string;
@@ -101,7 +103,8 @@ const headerColumns = {
   documentDate: productionEntries.documentDate,
   // `production_entries_status_ck` keeps it inside the fixed list.
   status: sql<DocumentStatus>`${productionEntries.status}`,
-  shift: productionEntries.shift,
+  shiftId: productionEntries.shiftId,
+  shiftName: shifts.name,
   notes: productionEntries.notes,
   rmWarehouseId: productionEntries.rmWarehouseId,
   rmWarehouseCode: rmWarehouses.code,
@@ -141,6 +144,13 @@ function selectHeaders(t: TenantTx) {
       and(
         eq(fgWarehouses.id, productionEntries.fgWarehouseId),
         eq(fgWarehouses.companyId, productionEntries.companyId),
+      ),
+    )
+    .leftJoin(
+      shifts,
+      and(
+        eq(shifts.id, productionEntries.shiftId),
+        eq(shifts.companyId, productionEntries.companyId),
       ),
     );
 }

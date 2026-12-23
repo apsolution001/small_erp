@@ -18,6 +18,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
 import { itemOptionsByType } from '@/modules/masters/item/item.api';
+import { shiftApi } from '@/modules/masters/shift/shift.api';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
 import { useBinColumn } from '@/modules/inventory/bin/bin.api';
 import { COPY_FROM_PARAM, dailyProductionApi, dailyProductionPaths } from './daily-production.api';
@@ -184,8 +185,15 @@ function DailyProductionForm({
                   <form.AppField name="documentDate">
                     {(field) => <field.DateField label="Date" required />}
                   </form.AppField>
-                  <form.AppField name="shift">
-                    {(field) => <field.TextField label="Shift" />}
+                  <form.AppField name="shiftId">
+                    {(field) => (
+                      <field.ComboboxField
+                        label="Shift"
+                        source={shiftApi.options}
+                        placeholder="No shift"
+                        clearable
+                      />
+                    )}
                   </form.AppField>
                   <form.AppField name="rmWarehouseId">
                     {(field) => (

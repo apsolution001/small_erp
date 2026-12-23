@@ -5,7 +5,7 @@ import { useFieldProps } from './use-field-props';
 
 interface TextFieldProps {
   label: string;
-  type?: 'text' | 'email' | 'password' | 'tel';
+  type?: 'text' | 'email' | 'password' | 'tel' | 'time';
   /** Default `off`: master forms should not offer browser autofill. */
   autoComplete?: HTMLInputAutoCompleteAttribute;
   /** Native browser hint only; the backend decides what is valid. */
