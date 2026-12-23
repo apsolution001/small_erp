@@ -14,6 +14,12 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useLineField } from '@/components/document/use-line-field';
+import type {
+  DuplicateExclude,
+  DuplicateField,
+} from '@/components/duplicate-warning/contact-duplicates.api';
+import { DuplicateWarning } from '@/components/duplicate-warning/DuplicateWarning';
+import { useDuplicateCheck } from '@/components/duplicate-warning/use-duplicate-check';
 import { clearServerFieldError, errorMessages, setFieldFromCode } from '@/core/forms/field-errors';
 import { useFieldContext } from '@/core/forms/form-context';
 import { emptyContactPerson, type ContactPersonValues } from './contact-persons-form';
@@ -21,6 +27,12 @@ import { emptyContactPerson, type ContactPersonValues } from './contact-persons-
 export interface ContactPersonsEditorProps {
   /** Customer / supplier: show the Primary switch (one person at most). Lead: no primary. */
   readonly withPrimary: boolean;
+  /**
+   * The saved owner (customer / supplier / lead) this form edits, `null` for a new one. Every
+   * line's duplicate mobile / email hint excludes it, and with it all of its own people: the
+   * owner's own number, or a colleague's at the same owner, is not a duplicate.
+   */
+  readonly duplicateExclude: DuplicateExclude | null;
 }
 
 /** Focus a cell once it is on the screen (the id of a cell is its field name). */
@@ -35,14 +47,15 @@ function focusLater(id: string): void {
  * designation, mobile, email, (primary) and remove, with "Add contact person". Optional: a new
  * owner starts with no rows. Turning one person's Primary on turns the others off. Server messages
  * show under their cell (`contactPersons.2.name` → line 3's name, see
- * `isContactPersonsErrorField`); a message for the whole list shows under the table. Render it as
- * the top-level `contactPersons` array field:
+ * `isContactPersonsErrorField`); a message for the whole list shows under the table. A mobile or
+ * email another record already uses shows a non-blocking hint under its cell. Render it as the
+ * top-level `contactPersons` array field:
  *
  *   <form.AppField name="contactPersons" mode="array">
- *     {() => <ContactPersonsEditor withPrimary />}
+ *     {() => <ContactPersonsEditor withPrimary duplicateExclude={owner} />}
  *   </form.AppField>
  */
-export function ContactPersonsEditor({ withPrimary }: ContactPersonsEditorProps) {
+export function ContactPersonsEditor({ withPrimary, duplicateExclude }: ContactPersonsEditorProps) {
   const lines = useFieldContext<ContactPersonValues[]>();
   const form = lines.form as AnyFormApi;
   const arrayName = lines.name;
@@ -103,6 +116,7 @@ export function ContactPersonsEditor({ withPrimary }: ContactPersonsEditorProps)
                   base={`${arrayName}[${String(index)}]`}
                   index={index}
                   withPrimary={withPrimary}
+                  duplicateExclude={duplicateExclude}
                   onPrimary={makeOnlyPrimary}
                   onRemove={() => {
                     lines.removeValue(index);
@@ -129,6 +143,7 @@ function ContactPersonRow({
   base,
   index,
   withPrimary,
+  duplicateExclude,
   onPrimary,
   onRemove,
 }: {
@@ -137,6 +152,7 @@ function ContactPersonRow({
   base: string;
   index: number;
   withPrimary: boolean;
+  duplicateExclude: DuplicateExclude | null;
   onPrimary: (index: number) => void;
   onRemove: () => void;
 }) {
@@ -160,6 +176,7 @@ function ContactPersonRow({
           name={`${base}.mobile`}
           label={`Mobile, person ${personNo}`}
           type="tel"
+          duplicates={{ check: 'mobile', exclude: duplicateExclude }}
         />
       </TableCell>
       <TableCell>
@@ -168,6 +185,7 @@ function ContactPersonRow({
           name={`${base}.email`}
           label={`Email, person ${personNo}`}
           type="email"
+          duplicates={{ check: 'email', exclude: duplicateExclude }}
         />
       </TableCell>
       {withPrimary && (
@@ -197,12 +215,16 @@ function ContactPersonRow({
   );
 }
 
-/** One text cell of a person (sent as typed: the backend trims and validates). */
+/**
+ * One text cell of a person (sent as typed: the backend trims and validates). With `duplicates`,
+ * a value another record already uses shows a hint under the cell once the cell loses focus.
+ */
 function PersonTextCell({
   form,
   name,
   label,
   type = 'text',
+  duplicates,
 }: {
   form: AnyFormApi;
   /** Field name, e.g. `contactPersons[2].name`. */
@@ -210,8 +232,17 @@ function PersonTextCell({
   /** Accessible name, e.g. "Name, person 3" (the table header is visual). */
   label: string;
   type?: 'text' | 'tel' | 'email';
+  duplicates?: { check: DuplicateField; exclude: DuplicateExclude | null };
 }) {
   const props = useLineField<string>(form, name);
+  // Always called (hook order); without `duplicates` its value is empty, so it never asks.
+  const duplicateCheck = useDuplicateCheck(
+    duplicates?.check ?? 'mobile',
+    duplicates === undefined ? '' : props.value,
+    duplicates?.exclude ?? null,
+  );
+  const warningId = duplicateCheck.matches.length > 0 ? `${name}-duplicates` : undefined;
+  const describedBy = [warningId, props.errorId].filter(Boolean).join(' ') || undefined;
   return (
     <div className="flex flex-col gap-1">
       <Input
@@ -221,13 +252,17 @@ function PersonTextCell({
         autoComplete="off"
         aria-label={label}
         aria-invalid={props.invalid || undefined}
-        aria-describedby={props.errorId}
+        aria-describedby={describedBy}
         value={props.value}
-        onBlur={props.onBlur}
+        onBlur={() => {
+          props.onBlur();
+          duplicateCheck.onBlur();
+        }}
         onChange={(event) => {
           props.onChange(event.target.value);
         }}
       />
+      <DuplicateWarning id={warningId} matches={duplicateCheck.matches} />
       <FieldError id={props.errorId} errors={props.messages.map((message) => ({ message }))} />
     </div>
   );

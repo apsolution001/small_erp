@@ -2,6 +2,8 @@ import { INDIAN_STATES, type LeadDetail } from '@erp/shared';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ContactPersonsEditor } from '@/components/contact-persons/ContactPersonsEditor';
+import type { DuplicateExclude } from '@/components/duplicate-warning/contact-duplicates.api';
+import { DuplicateCheckedTextField } from '@/components/duplicate-warning/DuplicateCheckedTextField';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
@@ -109,6 +111,9 @@ function ConvertForm({
   const formError = convert.isError
     ? serverFormErrors(convert.error, CUSTOMER_FORM_ERRORS).form
     : null;
+  // The new customer is this lead: the duplicate hints never name the lead or its own people
+  // (they move to the customer).
+  const duplicateExclude: DuplicateExclude = { type: 'LEAD', id: lead.id };
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
@@ -143,10 +148,22 @@ function ConvertForm({
                     {(field) => <field.TextField label="Name" required />}
                   </form.AppField>
                   <form.AppField name="mobile">
-                    {(field) => <field.TextField label="Mobile" type="tel" />}
+                    {() => (
+                      <DuplicateCheckedTextField
+                        label="Mobile"
+                        check="mobile"
+                        exclude={duplicateExclude}
+                      />
+                    )}
                   </form.AppField>
                   <form.AppField name="email">
-                    {(field) => <field.TextField label="Email" type="email" />}
+                    {() => (
+                      <DuplicateCheckedTextField
+                        label="Email"
+                        check="email"
+                        exclude={duplicateExclude}
+                      />
+                    )}
                   </form.AppField>
                   <form.AppField name="gstin">
                     {(field) => <field.TextField label="GSTIN" />}
@@ -164,7 +181,7 @@ function ConvertForm({
               </CardHeader>
               <CardContent>
                 <form.AppField name="contactPersons" mode="array">
-                  {() => <ContactPersonsEditor withPrimary />}
+                  {() => <ContactPersonsEditor withPrimary duplicateExclude={duplicateExclude} />}
                 </form.AppField>
               </CardContent>
             </Card>

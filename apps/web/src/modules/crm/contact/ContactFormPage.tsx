@@ -1,6 +1,8 @@
 import type { Contact } from '@erp/shared';
+import { useSelector } from '@tanstack/react-form';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { DuplicateCheckedTextField } from '@/components/duplicate-warning/DuplicateCheckedTextField';
 import { Card, CardContent } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { useAppForm } from '@/core/forms/app-form';
@@ -14,6 +16,7 @@ import { useRecordId } from '@/core/page/record-id';
 import { contactApi, contactPaths, readOwnerParams, type ContactOwnerFilter } from './contact.api';
 import {
   CONTACT_FORM_ERRORS,
+  contactDuplicateExclude,
   emptyContactValues,
   toContactFormValues,
   toContactRequest,
@@ -82,6 +85,9 @@ function ContactForm({ contact, owner }: { contact: Contact | null; owner: Conta
     },
   });
   const formError = save.isError ? serverFormErrors(save.error, CONTACT_FORM_ERRORS).form : null;
+  const ownerType = useSelector(form.store, (state) => state.values.ownerType);
+  const ownerId = useSelector(form.store, (state) => state.values.ownerId);
+  const duplicateExclude = contactDuplicateExclude(contact, { ownerType, ownerId });
 
   /** Another owner type: the chosen owner (of the old type) no longer applies; a lead has no primary. */
   const onOwnerTypeChange = (ownerType: string) => {
@@ -139,10 +145,22 @@ function ContactForm({ contact, owner }: { contact: Contact | null; owner: Conta
                     {(field) => <field.TextField label="Designation" />}
                   </form.AppField>
                   <form.AppField name="mobile">
-                    {(field) => <field.TextField label="Mobile" type="tel" />}
+                    {() => (
+                      <DuplicateCheckedTextField
+                        label="Mobile"
+                        check="mobile"
+                        exclude={duplicateExclude}
+                      />
+                    )}
                   </form.AppField>
                   <form.AppField name="email">
-                    {(field) => <field.TextField label="Email" type="email" />}
+                    {() => (
+                      <DuplicateCheckedTextField
+                        label="Email"
+                        check="email"
+                        exclude={duplicateExclude}
+                      />
+                    )}
                   </form.AppField>
                   <form.Subscribe selector={(state) => state.values.ownerType}>
                     {(ownerType) =>

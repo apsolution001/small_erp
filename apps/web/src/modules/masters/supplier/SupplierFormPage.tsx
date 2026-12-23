@@ -8,6 +8,8 @@ import {
   type ContactPersonValues,
 } from '@/components/contact-persons/contact-persons-form';
 import { ContactPersonsEditor } from '@/components/contact-persons/ContactPersonsEditor';
+import type { DuplicateExclude } from '@/components/duplicate-warning/contact-duplicates.api';
+import { DuplicateCheckedTextField } from '@/components/duplicate-warning/DuplicateCheckedTextField';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { useAppForm } from '@/core/forms/app-form';
@@ -181,6 +183,9 @@ function SupplierForm({
     },
   });
   const formError = save.isError ? serverFormErrors(save.error, ERRORS).form : null;
+  // The duplicate mobile / email hints never name this supplier or its own people.
+  const duplicateExclude: DuplicateExclude | null =
+    supplier === null ? null : { type: 'SUPPLIER', id: supplier.id };
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
@@ -208,10 +213,22 @@ function SupplierForm({
                     {(field) => <field.TextField label="Name" required />}
                   </form.AppField>
                   <form.AppField name="mobile">
-                    {(field) => <field.TextField label="Mobile" type="tel" />}
+                    {() => (
+                      <DuplicateCheckedTextField
+                        label="Mobile"
+                        check="mobile"
+                        exclude={duplicateExclude}
+                      />
+                    )}
                   </form.AppField>
                   <form.AppField name="email">
-                    {(field) => <field.TextField label="Email" type="email" />}
+                    {() => (
+                      <DuplicateCheckedTextField
+                        label="Email"
+                        check="email"
+                        exclude={duplicateExclude}
+                      />
+                    )}
                   </form.AppField>
                   <form.AppField name="gstin">
                     {(field) => <field.TextField label="GSTIN" />}
@@ -228,7 +245,7 @@ function SupplierForm({
               </CardHeader>
               <CardContent>
                 <form.AppField name="contactPersons" mode="array">
-                  {() => <ContactPersonsEditor withPrimary />}
+                  {() => <ContactPersonsEditor withPrimary duplicateExclude={duplicateExclude} />}
                 </form.AppField>
               </CardContent>
             </Card>

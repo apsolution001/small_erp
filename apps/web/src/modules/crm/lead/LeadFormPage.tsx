@@ -7,6 +7,8 @@ import {
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ContactPersonsEditor } from '@/components/contact-persons/ContactPersonsEditor';
+import type { DuplicateExclude } from '@/components/duplicate-warning/contact-duplicates.api';
+import { DuplicateCheckedTextField } from '@/components/duplicate-warning/DuplicateCheckedTextField';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
@@ -97,6 +99,9 @@ function LeadForm({ lead }: { lead: LeadDetail | null }) {
     },
   });
   const formError = save.isError ? serverFormErrors(save.error, LEAD_FORM_ERRORS).form : null;
+  // The duplicate mobile / email hints never name this lead or its own people.
+  const duplicateExclude: DuplicateExclude | null =
+    lead === null ? null : { type: 'LEAD', id: lead.id };
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
@@ -118,10 +123,22 @@ function LeadForm({ lead }: { lead: LeadDetail | null }) {
                     {(field) => <field.TextField label="Company name" />}
                   </form.AppField>
                   <form.AppField name="mobile">
-                    {(field) => <field.TextField label="Mobile" type="tel" />}
+                    {() => (
+                      <DuplicateCheckedTextField
+                        label="Mobile"
+                        check="mobile"
+                        exclude={duplicateExclude}
+                      />
+                    )}
                   </form.AppField>
                   <form.AppField name="email">
-                    {(field) => <field.TextField label="Email" type="email" />}
+                    {() => (
+                      <DuplicateCheckedTextField
+                        label="Email"
+                        check="email"
+                        exclude={duplicateExclude}
+                      />
+                    )}
                   </form.AppField>
                   <form.AppField name="source">
                     {(field) => (
@@ -168,7 +185,9 @@ function LeadForm({ lead }: { lead: LeadDetail | null }) {
               </CardHeader>
               <CardContent>
                 <form.AppField name="contactPersons" mode="array">
-                  {() => <ContactPersonsEditor withPrimary={false} />}
+                  {() => (
+                    <ContactPersonsEditor withPrimary={false} duplicateExclude={duplicateExclude} />
+                  )}
                 </form.AppField>
               </CardContent>
             </Card>
