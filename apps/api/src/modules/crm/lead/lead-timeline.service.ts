@@ -5,9 +5,9 @@
  * - The lead must be a lead of the session's company; another company's id is "not found" (404),
  *   as `getLead` answers.
  * - The route checks `crm.lead.view`. Inside, the related records' events are kept only for a user
- *   who may also view them: contact persons `crm.contact.view`, activities `crm.followUp.view`,
- *   opportunities `crm.opportunity.view` (Admin sees all). The filter is part of the query, so a
- *   hidden kind never fills a page or moves the cursor.
+ *   who may also view them: contact persons `crm.contact.view`, activities `crm.followUp.view`
+ *   (Admin sees all). The filter is part of the query, so a hidden kind never fills a page or
+ *   moves the cursor. The lead's own rows (incl. its stage moves, won and lost) are always shown.
  * - A related record's rows are shown while it belonged to the lead (`membershipOf`).
  * - Paging is keyset: `(created_at, id) < cursor`, newest first. One extra row is read to know
  *   whether an older page exists; `nextCursor` points at the last row of this page.

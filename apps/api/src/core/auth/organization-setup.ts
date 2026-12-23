@@ -10,7 +10,8 @@
  *      the team also writes its platform audit row (the tenant role may write neither table);
  *   3. from here on the transaction runs as the tenant role, bound to the new company: the default
  *      roles (Admin with every permission, Manager, Staff), the default document number prefixes,
- *      and the first user (Admin) with their email + password credential.
+ *      the first user (Admin) with their email + password credential, and the default CRM lead
+ *      stages (`DEFAULT_LEAD_STAGES`, written by that first user).
  *
  * Runs inside the CALLER's transaction (`tx` from `db.transaction`, never `withTenant`): the caller
  * writes its own audit row after it (sign-up: `auth.signup` in the tenant trail) and maps a taken
@@ -25,6 +26,7 @@ import { enterTenant } from '../tenant/with-tenant.js';
 import {
   insertCompany,
   insertDefaultDocumentPrefixes,
+  insertDefaultLeadStages,
   insertUserWithCredential,
   USER_EMAIL_UNIQUE,
 } from './auth.repo.js';
@@ -52,7 +54,7 @@ export interface CreatedOrganization {
   adminUserId: string;
 }
 
-/** Creates the company, its subscription (via `beforeTenant`), roles, prefixes and its Admin. */
+/** Creates the company, its subscription (via `beforeTenant`), roles, prefixes, Admin and stages. */
 export async function createOrganization(
   tx: Tx,
   input: NewOrganization,
@@ -71,6 +73,7 @@ export async function createOrganization(
     passwordHash: input.admin.passwordHash,
     mustChangePassword: input.admin.mustChangePassword,
   });
+  await insertDefaultLeadStages({ tx, companyId }, adminUserId);
   return { companyId, adminUserId };
 }
 

@@ -110,7 +110,7 @@ describe.skipIf(testDatabaseUrl() === null)('dashboard layout (needs the test da
       'sales.deliveryChallan.view',
       'sales.quotation.view',
       'crm.followUp.view',
-      'crm.opportunity.view',
+      'crm.lead.view',
     ]);
     const seller = await signInWithRole(app, adminA, 'Sales Desk');
     const layout = await getLayout(seller);

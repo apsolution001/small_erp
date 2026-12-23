@@ -1,7 +1,8 @@
 /**
- * CRM (README: Leads, Contacts, Follow-ups, Opportunities / Pipeline). Basic and easy; the fixed
- * lists (source, status, type, stage) live in the shared contract `packages/shared/src/crm/`.
- * Every table is a company table: `company_id` + index + RLS (migration 0008).
+ * CRM (README: Leads with the pipeline, Contacts, Follow-ups). Basic and easy; the fixed lists
+ * (source, type, status, stage kind) live in the shared contract `packages/shared/src/crm/`; the
+ * pipeline stages themselves belong to each company (`lead_stages`, owner 2026-12-23).
+ * Every table is a company table: `company_id` + index + RLS (migrations 0008, 0049).
  */
 import { sql } from 'drizzle-orm';
 import {
@@ -9,6 +10,7 @@ import {
   check,
   date,
   index,
+  integer,
   numeric,
   pgTable,
   text,
@@ -37,24 +39,61 @@ function crmColumns() {
   };
 }
 
+/**
+ * The company's own pipeline stages (owner, 2026-12-23, contract `crm/lead-stages.ts`). OPEN
+ * stages are added, renamed, reordered and deactivated in Company settings → CRM; exactly one WON
+ * and one LOST per company (partial unique index), always last and always active. Every company
+ * starts with `DEFAULT_LEAD_STAGES` (organization setup; migration 0050 for existing companies).
+ */
+export const leadStages = pgTable(
+  'lead_stages',
+  {
+    ...crmColumns(),
+    name: text('name').notNull(),
+    kind: text('kind').notNull(),
+    sortOrder: integer('sort_order').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex('lead_stages_company_name_uq').on(t.companyId, sql`lower(${t.name})`),
+    uniqueIndex('lead_stages_company_closed_kind_uq')
+      .on(t.companyId, t.kind)
+      .where(sql`${t.kind} in ('WON', 'LOST')`),
+    index('lead_stages_company_sort_idx').on(t.companyId, t.sortOrder),
+    check('lead_stages_kind_ck', sql`${t.kind} in ('OPEN', 'WON', 'LOST')`),
+  ],
+);
+
+/**
+ * A lead is ONE deal (owner, 2026-12-23: leads and opportunities merged, Odoo style): a new person
+ * or an existing customer (`customer_id`, fixed once set; also set by "Convert to customer"), in
+ * one of the company's stages. `closed_at` is set while the stage is WON / LOST.
+ */
 export const leads = pgTable(
   'leads',
   {
     ...crmColumns(),
+    title: text('title'),
     personName: text('person_name').notNull(),
     companyName: text('company_name'),
     mobile: text('mobile'),
     email: text('email'),
     source: text('source').notNull(),
-    status: text('status').notNull().default('NEW'),
+    stageId: uuid('stage_id')
+      .notNull()
+      .references(() => leadStages.id),
+    customerId: uuid('customer_id').references(() => customers.id),
+    expectedValue: numeric('expected_value', { precision: 15, scale: 2 }).notNull().default('0'),
+    expectedCloseDate: date('expected_close_date'),
     assignedTo: uuid('assigned_to').references(() => user.id),
     notes: text('notes'),
-    /** Set when the lead was converted; the customer created from it. */
-    convertedCustomerId: uuid('converted_customer_id').references(() => customers.id),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
   },
   (t) => [
-    index('leads_company_status_idx').on(t.companyId, t.status),
+    index('leads_company_stage_idx').on(t.companyId, t.stageId),
+    index('leads_customer_idx').on(t.customerId),
     index('leads_assigned_to_idx').on(t.assignedTo),
+    index('leads_title_trgm_idx').using('gin', t.title.op('gin_trgm_ops')),
     index('leads_person_name_trgm_idx').using('gin', t.personName.op('gin_trgm_ops')),
     index('leads_company_name_trgm_idx').using('gin', t.companyName.op('gin_trgm_ops')),
     index('leads_mobile_trgm_idx').using('gin', t.mobile.op('gin_trgm_ops')),
@@ -62,14 +101,7 @@ export const leads = pgTable(
       'leads_source_ck',
       sql`${t.source} in ('WALK_IN', 'PHONE', 'WEBSITE', 'REFERRAL', 'SOCIAL_MEDIA', 'OTHER')`,
     ),
-    check(
-      'leads_status_ck',
-      sql`${t.status} in ('NEW', 'CONTACTED', 'QUALIFIED', 'LOST', 'CONVERTED')`,
-    ),
-    check(
-      'leads_converted_ck',
-      sql`(${t.status} = 'CONVERTED') = (${t.convertedCustomerId} is not null)`,
-    ),
+    check('leads_value_ck', sql`${t.expectedValue} >= 0`),
   ],
 );
 
@@ -140,36 +172,5 @@ export const followUps = pgTable(
     ),
     check('follow_ups_status_ck', sql`${t.status} in ('PLANNED', 'DONE', 'CANCELLED')`),
     check('follow_ups_one_party_ck', sql`(${t.leadId} is null) <> (${t.customerId} is null)`),
-  ],
-);
-
-export const opportunities = pgTable(
-  'opportunities',
-  {
-    ...crmColumns(),
-    title: text('title').notNull(),
-    leadId: uuid('lead_id').references(() => leads.id),
-    customerId: uuid('customer_id').references(() => customers.id),
-    stage: text('stage').notNull().default('NEW'),
-    expectedValue: numeric('expected_value', { precision: 15, scale: 2 }).notNull().default('0'),
-    expectedCloseDate: date('expected_close_date'),
-    ownerId: uuid('owner_id')
-      .notNull()
-      .references(() => user.id),
-    notes: text('notes'),
-    closedAt: timestamp('closed_at', { withTimezone: true }),
-  },
-  (t) => [
-    index('opportunities_company_stage_idx').on(t.companyId, t.stage),
-    index('opportunities_owner_idx').on(t.ownerId),
-    index('opportunities_lead_idx').on(t.leadId),
-    index('opportunities_customer_idx').on(t.customerId),
-    index('opportunities_title_trgm_idx').using('gin', t.title.op('gin_trgm_ops')),
-    check(
-      'opportunities_stage_ck',
-      sql`${t.stage} in ('NEW', 'PROPOSAL', 'NEGOTIATION', 'WON', 'LOST')`,
-    ),
-    check('opportunities_one_party_ck', sql`(${t.leadId} is null) <> (${t.customerId} is null)`),
-    check('opportunities_value_ck', sql`${t.expectedValue} >= 0`),
   ],
 );

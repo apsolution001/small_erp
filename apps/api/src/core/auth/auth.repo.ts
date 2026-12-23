@@ -7,6 +7,7 @@
  */
 import {
   ALL_PERMISSIONS,
+  DEFAULT_LEAD_STAGES,
   DOCUMENT_TYPES,
   type DocumentType,
   type PermissionKey,
@@ -18,6 +19,7 @@ import {
   companies,
   companySubscriptions,
   documentPrefixes,
+  leadStages,
   rolePermissions,
   roles,
   user,
@@ -58,6 +60,24 @@ export async function insertDefaultDocumentPrefixes(t: TenantTx): Promise<void> 
       companyId: t.companyId,
       documentType,
       prefix: DOCUMENT_TYPES[documentType].defaultPrefix,
+    })),
+  );
+}
+
+/**
+ * The default CRM pipeline (`DEFAULT_LEAD_STAGES`, owner 2026-12-23) of a new company, numbered
+ * 1, 2, 3 … in that order, written by its first user. `t` is the sign-up transaction, already
+ * bound to that company (`lead_stages` is behind RLS).
+ */
+export async function insertDefaultLeadStages(t: TenantTx, userId: string): Promise<void> {
+  await t.tx.insert(leadStages).values(
+    DEFAULT_LEAD_STAGES.map((stage, index) => ({
+      companyId: t.companyId,
+      name: stage.name,
+      kind: stage.kind,
+      sortOrder: index + 1,
+      createdBy: userId,
+      updatedBy: userId,
     })),
   );
 }

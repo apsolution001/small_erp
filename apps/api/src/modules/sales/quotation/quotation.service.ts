@@ -5,8 +5,8 @@
  * - POST: DRAFT → SENT, number `PPP-MMYY-NNNN` (`quotation`) from the document date;
  * - CANCEL: SENT → CANCELLED. A quotation never moves stock;
  * - customer, payment term and items must be ACTIVE records of the company when newly chosen;
- *   the ones already on the draft stay allowed (active-reference rule). The optional opportunity
- *   must be an opportunity of the company (any stage); its stage is never changed here;
+ *   the ones already on the draft stay allowed (active-reference rule). The optional CRM lead
+ *   (deal) must be a lead of the company (any stage); its stage is never changed here;
  * - line amounts and totals are computed HERE (`core/gst.ts`, split by the company's state and the
  *   customer's BILLING state); the client's amounts are never trusted;
  * - another company's id is simply "not found" (404).
@@ -56,7 +56,7 @@ import {
 import {
   allQuotations,
   deleteQuotationRow,
-  findOpportunityReference,
+  findQuotationLeadReference,
   findQuotation,
   findQuotationLines,
   insertQuotation,
@@ -108,10 +108,10 @@ export function toQuotationRow(row: QuotationHeaderRow): QuotationRow {
       row.paymentTermId === null || row.paymentTermName === null
         ? null
         : { id: row.paymentTermId, name: row.paymentTermName },
-    opportunity:
-      row.opportunityId === null || row.opportunityTitle === null
+    lead:
+      row.leadId === null || row.leadPersonName === null
         ? null
-        : { id: row.opportunityId, title: row.opportunityTitle },
+        : { id: row.leadId, title: row.leadTitle, personName: row.leadPersonName },
     taxMode: taxModeSchema.parse(row.taxMode),
     taxableTotal: row.taxableTotal,
     cgstTotal: row.cgstTotal,
@@ -171,7 +171,7 @@ function auditSnapshot(header: QuotationHeaderValues, lines: readonly PricedLine
     documentDate: header.documentDate,
     validUntil: header.validUntil,
     paymentTermId: header.paymentTermId,
-    opportunityId: header.opportunityId,
+    leadId: header.leadId,
     notes: header.notes,
     lines: lines.map(pricedLineAudit),
     grandTotal: header.grandTotal,
@@ -195,13 +195,13 @@ function savedSnapshot(row: QuotationHeaderRow, lines: readonly QuotationLineRow
 interface SavedDraft {
   customerId: string;
   paymentTermId: string | null;
-  opportunityId: string | null;
+  leadId: string | null;
   itemIds: ReadonlySet<string>;
 }
 
 /**
  * Validates a draft save against the database and computes every amount. One
- * `validation_failed` lists all bad fields (customer, payment term, opportunity, items, decimals).
+ * `validation_failed` lists all bad fields (customer, payment term, lead, items, decimals).
  */
 async function prepare(t: TenantTx, input: QuotationValues, saved: SavedDraft | null) {
   const customer = await findCustomerParty(t, input.customerId);
@@ -215,11 +215,11 @@ async function prepare(t: TenantTx, input: QuotationValues, saved: SavedDraft | 
       load: (id) => findPaymentTermReference(t, id),
     },
     {
-      path: 'opportunityId',
-      label: 'Opportunity',
-      id: input.opportunityId,
-      savedId: saved?.opportunityId,
-      load: (id) => findOpportunityReference(t, id),
+      path: 'leadId',
+      label: 'Lead',
+      id: input.leadId,
+      savedId: saved?.leadId,
+      load: (id) => findQuotationLeadReference(t, id),
     },
   ]);
   const lines = input.lines.map(normalisePricedLine);
@@ -234,7 +234,7 @@ async function prepare(t: TenantTx, input: QuotationValues, saved: SavedDraft | 
     documentDate: input.documentDate,
     validUntil: input.validUntil,
     paymentTermId: input.paymentTermId,
-    opportunityId: input.opportunityId,
+    leadId: input.leadId,
     notes: input.notes,
     taxMode,
     ...priced.totals,
@@ -309,7 +309,7 @@ export function updateQuotation(
     const prepared = await prepare(t, input, {
       customerId: before.customerId,
       paymentTermId: before.paymentTermId,
-      opportunityId: before.opportunityId,
+      leadId: before.leadId,
       itemIds: new Set(beforeLines.map((line) => line.itemId)),
     });
     const changes = changedFields(

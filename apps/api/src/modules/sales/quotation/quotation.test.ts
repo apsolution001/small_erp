@@ -1,14 +1,14 @@
 /**
  * Quotations: draft CRUD with server-computed GST (INTRA vs INTER by the customer's BILLING state,
  * totals = sum of lines, the client's amounts ignored), reference rules (inactive / other company
- * / unknown customer, payment term, opportunity and items; UOM decimals), the life cycle (post
+ * / unknown customer, payment term, CRM lead and items; UOM decimals), the life cycle (post
  * assigns QUO-MMYY-NNNN from the document date, posted is never edited, cancel rules), no stock
- * movement, the opportunity link (stage untouched), list filters, Excel export, audit, isolation
+ * movement, the CRM lead link (stage untouched), list filters, Excel export, audit, isolation
  * and permissions.
  */
 import {
   customerSchema,
-  opportunitySchema,
+  leadDetailSchema,
   quotationListResponseSchema,
   quotationSchema,
   type Quotation,
@@ -93,15 +93,16 @@ describe.skipIf(testDatabaseUrl() === null)('quotations (needs the test database
     return quotationSchema.parse(response.json());
   }
 
-  async function addOpportunity(co: SalesCompany, title: string, stage = 'PROPOSAL') {
-    const response = await co.admin.browser.post('/api/crm/opportunities', {
+  /** A CRM lead (deal) of the company's Maharashtra customer, in its first open stage. */
+  async function addLeadDeal(co: SalesCompany, title: string) {
+    const response = await co.admin.browser.post('/api/crm/leads', {
       title,
+      personName: 'Buyer',
+      source: 'OTHER',
       customerId: co.customerMh.id,
-      stage,
-      ownerId: co.userId,
     });
     expectStatus(response, 201);
-    return opportunitySchema.parse(response.json());
+    return leadDetailSchema.parse(response.json());
   }
 
   function patch(as: SignedInUser, id: string, body: object) {
@@ -145,7 +146,7 @@ describe.skipIf(testDatabaseUrl() === null)('quotations (needs the test database
           stateCode: '27',
         },
         paymentTerm: { id: a.paymentTermId, name: 'Net 30' },
-        opportunity: null,
+        lead: null,
         taxMode: 'INTRA',
         taxableTotal: '1475.00',
         cgstTotal: '131.25',
@@ -278,13 +279,13 @@ describe.skipIf(testDatabaseUrl() === null)('quotations (needs the test database
     it('refuses inactive, unknown and other-company references in one answer', async () => {
       const old = await addSalesItem(a, 'OLD-ITEM', a.steel);
       await deactivateMaster(a, 'items', old.id);
-      const otherOpportunity = await addOpportunity(b, 'B only');
+      const otherLead = await addLeadDeal(b, 'B only');
       const response = await a.admin.browser.post(
         BASE,
         quotationInput(a, {
           customerId: b.customerMh.id,
           paymentTermId: b.paymentTermId,
-          opportunityId: otherOpportunity.id,
+          leadId: otherLead.id,
           lines: [
             { itemId: old.id, qty: '1', rate: '1', discountPct: '0', gstRate: 18 },
             { itemId: b.steel.id, qty: '1', rate: '1', discountPct: '0', gstRate: 18 },
@@ -296,7 +297,7 @@ describe.skipIf(testDatabaseUrl() === null)('quotations (needs the test database
         expect.arrayContaining([
           expect.objectContaining({ path: 'customerId', code: 'reference_not_found' }),
           expect.objectContaining({ path: 'paymentTermId', code: 'reference_not_found' }),
-          expect.objectContaining({ path: 'opportunityId', code: 'reference_not_found' }),
+          expect.objectContaining({ path: 'leadId', code: 'reference_not_found' }),
           {
             path: 'lines.0.itemId',
             code: 'reference_inactive',
@@ -324,18 +325,19 @@ describe.skipIf(testDatabaseUrl() === null)('quotations (needs the test database
       expect(quotationSchema.parse(kept.json()).notes).toBe('Edited');
     });
 
-    it('links an opportunity of the company and never changes its stage', async () => {
-      const opportunity = await addOpportunity(a, 'Pune plant expansion', 'NEGOTIATION');
-      const quotation = await createQuotation(
-        a,
-        quotationInput(a, { opportunityId: opportunity.id }),
-      );
-      expect(quotation.opportunity).toEqual({ id: opportunity.id, title: 'Pune plant expansion' });
+    it('links a CRM lead of the company and never changes its stage', async () => {
+      const lead = await addLeadDeal(a, 'Pune plant expansion');
+      const quotation = await createQuotation(a, quotationInput(a, { leadId: lead.id }));
+      expect(quotation.lead).toEqual({
+        id: lead.id,
+        title: 'Pune plant expansion',
+        personName: 'Buyer',
+      });
       await postQuotation(a, quotation.id);
-      const after = opportunitySchema.parse(
-        (await a.admin.browser.get(`/api/crm/opportunities/${opportunity.id}`)).json(),
+      const after = leadDetailSchema.parse(
+        (await a.admin.browser.get(`/api/crm/leads/${lead.id}`)).json(),
       );
-      expect(after.stage).toBe('NEGOTIATION');
+      expect(after.stage).toEqual(lead.stage);
     });
   });
 
@@ -520,7 +522,7 @@ describe.skipIf(testDatabaseUrl() === null)('quotations (needs the test database
         'Status',
         'Valid until',
         'Payment term',
-        'Opportunity',
+        'Lead',
         'GST',
         'Taxable',
         'CGST',

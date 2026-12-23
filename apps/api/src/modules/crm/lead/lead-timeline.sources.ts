@@ -2,27 +2,34 @@
  * What the lead timeline reads from the audit trail, and WHEN each related record belonged to the
  * lead (pure, so it is unit-testable without a database).
  *
- * Sources: the lead's own rows (`entity_type = 'lead'`) plus its contact persons, activities
- * (follow-ups) and opportunities. A related record can change lead over time:
+ * Sources: the lead's own rows (`entity_type = 'lead'`: create, update, stage move on the board,
+ * convert) plus its contact persons and activities (follow-ups). Opportunities were merged into
+ * leads (owner, 2026-12-23); their old audit rows are not shown. A related record can change lead
+ * over time:
  * - a contact person is MOVED to the new customer on "Convert to customer", and CRM → Contact
  *   Persons can change any person's owner;
- * - an activity or an opportunity can be re-pointed to another lead or a customer on edit.
+ * - an activity can be re-pointed to another lead or a customer on edit.
  * Every such change writes `changes.leadId = { from, to }` (and a create writes `{ to }`), so the
  * trail itself says when a record joined and left this lead. `membershipOf` turns those changes
  * into time windows, so the timeline shows a record's rows only while it belonged to the lead,
  * including the row that moved it in and the row that moved it out ("moved to customer …").
  *
  * The entity types and action names are the ones the CRM services write (`ENTITY` and
- * `writeAudit` in contact-persons.ts, contact.service.ts, follow-up.service.ts,
- * opportunity.service.ts, lead.service.ts). Keep them in step with those services.
+ * `writeAudit` in contact-persons.ts, contact.service.ts, follow-up.service.ts, lead.service.ts).
+ * Keep them in step with those services.
  */
 import type { PermissionKey } from '@erp/shared';
 
 export const LEAD_ENTITY = 'lead';
 
-export const LEAD_ACTIONS = ['crm.lead.create', 'crm.lead.update', 'crm.lead.convert'] as const;
+export const LEAD_ACTIONS = [
+  'crm.lead.create',
+  'crm.lead.update',
+  'crm.lead.stage',
+  'crm.lead.convert',
+] as const;
 
-export type TimelineChildType = 'contact' | 'follow_up' | 'opportunity';
+export type TimelineChildType = 'contact' | 'follow_up';
 
 export interface TimelineChildSource {
   type: TimelineChildType;
@@ -51,12 +58,6 @@ export const TIMELINE_CHILD_SOURCES: readonly TimelineChildSource[] = [
     permission: 'crm.followUp.view',
     actions: ['crm.followUp.create', 'crm.followUp.update'],
     linkActions: ['crm.followUp.create', 'crm.followUp.update'],
-  },
-  {
-    type: 'opportunity',
-    permission: 'crm.opportunity.view',
-    actions: ['crm.opportunity.create', 'crm.opportunity.update', 'crm.opportunity.stage'],
-    linkActions: ['crm.opportunity.create', 'crm.opportunity.update'],
   },
 ];
 

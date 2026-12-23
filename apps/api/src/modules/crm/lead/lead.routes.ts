@@ -4,22 +4,23 @@
  * service.
  *
  *   GET   /api/crm/leads              list (paged, search, sort, filters)  crm.lead.view
- *   GET   /api/crm/leads/options      dropdown (not converted, include)    signed in*
- *   GET   /api/crm/leads/export       Excel (.xlsx) of all pages of the filters      crm.lead.export
+ *   GET   /api/crm/leads/options      dropdown (open stages, include)      signed in*
+ *   GET   /api/crm/leads/export       Excel (.xlsx) of all pages of the filters  crm.lead.export
  *   GET   /api/crm/leads/:id          one lead                             crm.lead.view
  *   GET   /api/crm/leads/:id/timeline the lead's history (cursor paged)    crm.lead.view**
  *   POST  /api/crm/leads              create                               crm.lead.create
  *   PATCH /api/crm/leads/:id          update (full input)                  crm.lead.edit
+ *   PATCH /api/crm/leads/:id/stage    move on the pipeline board           crm.lead.edit
  *   POST  /api/crm/leads/:id/convert  convert to customer                  crm.lead.edit
  *                                                                          + masters.customer.create
  *
- * * Any signed-in user may pick a lead (follow-ups, opportunities) without the Leads screen.
- * ** Contact person, activity and opportunity events only with those screens' view rights
- *    (filtered in `lead-timeline.service.ts`).
+ * * Any signed-in user may pick a lead (follow-ups, quotations) without the Leads screen.
+ * ** Contact person and activity events only with those screens' view rights (filtered in
+ *    `lead-timeline.service.ts`).
  *
  * GET /:id, POST and PATCH answer the lead WITH its other active contact persons
- * (`leadDetailSchema`); converting answers the customer with its people (the lead's listed people
- * are moved to it).
+ * (`leadDetailSchema`); a board move answers the lead (`leadSchema`); converting answers the
+ * customer with its people (the lead's listed people are moved to it).
  */
 import {
   API_BASE_PATH,
@@ -27,11 +28,12 @@ import {
   convertLeadResponseSchema,
   idParamsSchema,
   LEAD_SOURCES,
-  LEAD_STATUSES,
   leadDetailSchema,
   leadInputSchema,
   leadListQuerySchema,
   leadListResponseSchema,
+  leadSchema,
+  leadStageMoveInputSchema,
   leadTimelineQuerySchema,
   leadTimelineResponseSchema,
   optionsQuerySchema,
@@ -52,6 +54,7 @@ import {
   getLead,
   listLeadOptions,
   listLeadPage,
+  moveLeadStage,
   updateLeadRecord,
 } from './lead.service.js';
 import { getLeadTimeline } from './lead-timeline.service.js';
@@ -62,15 +65,20 @@ const BASE = `${API_BASE_PATH}/crm/leads`;
 const CONVERT_ALSO_NEEDS: PermissionKey = 'masters.customer.create';
 
 const EXPORT_COLUMNS: readonly XlsxColumn<LeadRow>[] = [
+  { header: 'Title', value: (row) => row.title },
   { header: 'Person name', value: (row) => row.personName },
   { header: 'Company name', value: (row) => row.companyName },
   { header: 'Mobile', value: (row) => row.mobile },
   { header: 'Email', value: (row) => row.email },
   { header: 'Source', value: (row) => LEAD_SOURCES[row.source] },
-  { header: 'Status', value: (row) => LEAD_STATUSES[row.status] },
+  { header: 'Stage', value: (row) => row.stageName },
+  { header: 'Customer code', value: (row) => row.customerCode },
+  { header: 'Customer', value: (row) => row.customerName },
+  { header: 'Expected value', value: (row) => row.expectedValue, numeric: true },
+  { header: 'Expected close date', value: (row) => row.expectedCloseDate },
   { header: 'Assigned to', value: (row) => row.assignedToName },
   { header: 'Notes', value: (row) => row.notes },
-  { header: 'Converted customer', value: (row) => row.convertedCustomerCode },
+  { header: 'Closed at', value: (row) => row.closedAt },
   { header: 'Created at', value: (row) => row.createdAt },
 ];
 
@@ -90,8 +98,8 @@ export const leadRoutes: FastifyPluginCallback = (app, _options, done) => {
     `${BASE}/options`,
     {
       // Dropdown rule: any signed-in user of the company may pick a lead on the screens they are
-      // allowed to use (follow-ups, opportunities). Only id, person name, company name and the
-      // "not converted" flag of the company's own leads are returned.
+      // allowed to use (follow-ups, quotations). Only id, person name, company name and the
+      // "open stage" flag of the company's own leads are returned.
       config: { access: 'authenticated' },
       schema: { querystring: optionsQuerySchema, response: { 200: optionsResponseSchema } },
     },
@@ -161,6 +169,19 @@ export const leadRoutes: FastifyPluginCallback = (app, _options, done) => {
       },
     },
     (request) => updateLeadRecord(serviceContext(request), request.params.id, request.body),
+  );
+
+  routes.patch(
+    `${BASE}/:id/stage`,
+    {
+      config: { access: { permission: 'crm.lead.edit' } },
+      schema: {
+        params: idParamsSchema,
+        body: leadStageMoveInputSchema,
+        response: { 200: leadSchema },
+      },
+    },
+    (request) => moveLeadStage(serviceContext(request), request.params.id, request.body.stageId),
   );
 
   routes.post(

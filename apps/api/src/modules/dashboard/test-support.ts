@@ -7,7 +7,7 @@
  *   const co = await setUpDashboardCompany(app, tdb.db, 'Dash A');
  *   await seedSalesOrder(tdb.db, co, { status: 'CONFIRMED', documentDate: today });
  */
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../../db/client.js';
 import {
@@ -15,7 +15,8 @@ import {
   followUps,
   goodsReceipts,
   items,
-  opportunities,
+  leads,
+  leadStages,
   productionEntries,
   productionEntryLines,
   purchaseOrderLines,
@@ -335,26 +336,34 @@ export async function seedFollowUp(
   });
 }
 
-export async function seedOpportunity(
+/** A lead (deal) of customer A in one of the company's default stages (by name). */
+export async function seedLeadDeal(
   db: Db,
   co: DashboardCompany,
-  input: { stage: 'NEW' | 'PROPOSAL' | 'NEGOTIATION' | 'WON' | 'LOST'; expectedValue: string },
+  input: { stage: string; expectedValue: string },
 ): Promise<{ id: string }> {
   return withTenant(db, co.companyId, async (t) => {
+    const [stage] = await t.tx
+      .select({ id: leadStages.id, kind: leadStages.kind })
+      .from(leadStages)
+      .where(and(eq(leadStages.companyId, t.companyId), eq(leadStages.name, input.stage)));
+    const { id: stageId, kind } = must(stage);
     const [row] = await t.tx
-      .insert(opportunities)
+      .insert(leads)
       .values({
         companyId: t.companyId,
         title: next('Deal'),
+        personName: next('Buyer'),
+        source: 'OTHER',
+        stageId,
         customerId: co.customerA,
-        stage: input.stage,
         expectedValue: input.expectedValue,
-        ownerId: co.userId,
-        ...(input.stage === 'WON' || input.stage === 'LOST' ? { closedAt: new Date() } : {}),
+        assignedTo: co.userId,
+        ...(kind === 'OPEN' ? {} : { closedAt: new Date() }),
         createdBy: co.userId,
         updatedBy: co.userId,
       })
-      .returning({ id: opportunities.id });
+      .returning({ id: leads.id });
     return must(row);
   });
 }

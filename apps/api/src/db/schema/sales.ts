@@ -23,7 +23,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { companies } from './companies.js';
-import { opportunities } from './crm.js';
+import { leads } from './crm.js';
 import {
   binColumn,
   documentColumns,
@@ -49,15 +49,15 @@ export const quotations = pgTable(
       .references(() => customers.id),
     validUntil: date('valid_until'),
     paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id),
-    /** Optional CRM link; posting never changes the opportunity's stage. */
-    opportunityId: uuid('opportunity_id').references(() => opportunities.id),
+    /** Optional CRM lead (deal) of the same company; posting never changes its stage. */
+    leadId: uuid('lead_id').references(() => leads.id),
     ...taxTotals(),
   },
   (t) => [
     uniqueIndex('quotations_company_number_uq').on(t.companyId, t.number),
     index('quotations_company_date_idx').on(t.companyId, t.documentDate),
     index('quotations_customer_idx').on(t.customerId),
-    index('quotations_opportunity_idx').on(t.opportunityId),
+    index('quotations_lead_idx').on(t.leadId),
     index('quotations_number_trgm_idx').using('gin', t.number.op('gin_trgm_ops')),
     statusCheck('quotations', t.status, ['DRAFT', 'SENT', 'CANCELLED']),
     taxModeCheck('quotations', t.taxMode),

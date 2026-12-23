@@ -11,8 +11,7 @@
  * Index use: the page query is a set of `(entity_type, entity_id)` lookups, which
  * `audit_log_entity_idx (entity_type, entity_id)` serves. The link-change scan (`findLeadLinkChanges`)
  * filters on `changes->'leadId'`, which no index covers: it reads the company's create / update
- * rows of contacts, follow-ups and opportunities (see the lead-timeline report for the index
- * proposal).
+ * rows of contacts and follow-ups (see the lead-timeline report for the index proposal).
  */
 import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import {
@@ -21,7 +20,7 @@ import {
   customers,
   followUps,
   leads,
-  opportunities,
+  leadStages,
   suppliers,
   user,
 } from '../../../db/schema/index.js';
@@ -142,11 +141,6 @@ function currentIdsOf(t: TenantTx, type: TimelineChildType, leadId: string) {
         .select({ id: followUps.id })
         .from(followUps)
         .where(and(eq(followUps.companyId, t.companyId), eq(followUps.leadId, leadId)));
-    case 'opportunity':
-      return t.tx
-        .select({ id: opportunities.id })
-        .from(opportunities)
-        .where(and(eq(opportunities.companyId, t.companyId), eq(opportunities.leadId, leadId)));
   }
 }
 
@@ -243,8 +237,8 @@ export interface TimelineLookups {
   contacts: ReadonlyMap<string, string>;
   /** Current type of an activity. */
   followUps: ReadonlyMap<string, string>;
-  /** Current title of an opportunity. */
-  opportunities: ReadonlyMap<string, string>;
+  /** Name and kind of a lead stage (inactive ones too: a lead may have passed through them). */
+  stages: ReadonlyMap<string, { name: string; kind: string }>;
 }
 
 /** The ids a page refers to, per kind of record. */
@@ -255,7 +249,7 @@ export interface TimelineReferences {
   leads: ReadonlySet<string>;
   contacts: ReadonlySet<string>;
   followUps: ReadonlySet<string>;
-  opportunities: ReadonlySet<string>;
+  stages: ReadonlySet<string>;
 }
 
 async function namesOf<K>(
@@ -301,11 +295,11 @@ export async function loadTimelineLookups(
   return { users, customers: customerNames, suppliers: supplierNames, leads: leadNames, ...rest };
 }
 
-/** Current names of the related records themselves (contact, activity type, opportunity). */
+/** Current names of the related records (contact, activity type) and of the lead stages. */
 async function loadRecordNames(
   t: TenantTx,
   refs: TimelineReferences,
-): Promise<Pick<TimelineLookups, 'contacts' | 'followUps' | 'opportunities'>> {
+): Promise<Pick<TimelineLookups, 'contacts' | 'followUps' | 'stages'>> {
   const c = t.companyId;
   const contactNames = await namesOf(refs.contacts, (ids) =>
     t.tx
@@ -319,11 +313,11 @@ async function loadRecordNames(
       .from(followUps)
       .where(and(eq(followUps.companyId, c), inArray(followUps.id, ids))),
   );
-  const opportunityTitles = await namesOf(refs.opportunities, (ids) =>
+  const stages = await namesOf(refs.stages, (ids) =>
     t.tx
-      .select({ id: opportunities.id, value: opportunities.title })
-      .from(opportunities)
-      .where(and(eq(opportunities.companyId, c), inArray(opportunities.id, ids))),
+      .select({ id: leadStages.id, value: { name: leadStages.name, kind: leadStages.kind } })
+      .from(leadStages)
+      .where(and(eq(leadStages.companyId, c), inArray(leadStages.id, ids))),
   );
-  return { contacts: contactNames, followUps: followUpTypes, opportunities: opportunityTitles };
+  return { contacts: contactNames, followUps: followUpTypes, stages };
 }

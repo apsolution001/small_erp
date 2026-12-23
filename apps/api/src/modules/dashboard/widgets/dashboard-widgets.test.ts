@@ -51,7 +51,7 @@ import {
   seedChallan,
   seedFollowUp,
   seedGrn,
-  seedOpportunity,
+  seedLeadDeal,
   seedProduction,
   seedPurchaseOrder,
   seedQuotation,
@@ -270,12 +270,12 @@ async function seedCompany(db: Db, co: DashboardCompany): Promise<void> {
     status: 'CANCELLED',
   });
 
-  // Pipeline: NEW 1000 + 500.50, PROPOSAL 2000; WON / LOST never.
-  await seedOpportunity(db, co, { stage: 'NEW', expectedValue: '1000' });
-  await seedOpportunity(db, co, { stage: 'NEW', expectedValue: '500.50' });
-  await seedOpportunity(db, co, { stage: 'PROPOSAL', expectedValue: '2000' });
-  await seedOpportunity(db, co, { stage: 'WON', expectedValue: '9999' });
-  await seedOpportunity(db, co, { stage: 'LOST', expectedValue: '8888' });
+  // Pipeline: New 1000 + 500.50, Proposal 2000; Won / Lost never.
+  await seedLeadDeal(db, co, { stage: 'New', expectedValue: '1000' });
+  await seedLeadDeal(db, co, { stage: 'New', expectedValue: '500.50' });
+  await seedLeadDeal(db, co, { stage: 'Proposal', expectedValue: '2000' });
+  await seedLeadDeal(db, co, { stage: 'Won', expectedValue: '9999' });
+  await seedLeadDeal(db, co, { stage: 'Lost', expectedValue: '8888' });
 }
 
 /** Every screen `view` permission any widget needs. */

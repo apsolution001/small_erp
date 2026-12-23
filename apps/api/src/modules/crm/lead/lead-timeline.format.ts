@@ -2,9 +2,14 @@
  * Audit rows → lead timeline events (contract `crm/lead-timeline.ts`). Pure: the rows and the
  * names they need come in, plain-English events go out, so it is unit-testable without a database.
  *
- * - Values are shown with the labels of the fixed lists (LEAD_STATUSES, FOLLOW_UP_TYPES …) and the
- *   names of users, customers, suppliers and leads; an id that no longer resolves is shown as
- *   "Unknown user" (etc.), never as the raw id.
+ * - Values are shown with the labels of the fixed lists (LEAD_SOURCES, FOLLOW_UP_TYPES …) and the
+ *   names of users, customers, suppliers, leads and lead stages (inactive stages too); an id that
+ *   no longer resolves is shown as "Unknown user" (etc.), never as the raw id.
+ * - A lead save or board move that changes the stage is a stage event (owner, 2026-12-23): into a
+ *   WON stage "Marked as won", into a LOST stage "Marked as lost", else "Stage changed from A to
+ *   B"; the other changed fields are its details. Rows written before leads and opportunities
+ *   merged keep showing their lead status (`LEGACY_LEAD_STATUSES`) and converted customer;
+ *   opportunity rows are no longer read (lead-timeline.sources.ts).
  * - Only the fields listed in `*_FIELDS` are shown, in form order. Derived stamps (`completedAt`,
  *   `closedAt`) and any field not listed are left out.
  * - Times: `at` is ISO (the browser shows it in the user's zone). The only time inside a title is
@@ -15,8 +20,6 @@ import {
   FOLLOW_UP_STATUSES,
   FOLLOW_UP_TYPES,
   LEAD_SOURCES,
-  LEAD_STATUSES,
-  OPPORTUNITY_STAGES,
   type LeadTimelineDetail,
   type LeadTimelineEvent,
   type LeadTimelineEventKind,
@@ -39,6 +42,7 @@ type FieldKind =
   | 'customer'
   | 'supplier'
   | 'lead'
+  | 'stage'
   | 'dateTime'
   | 'date'
   | 'money'
@@ -51,13 +55,27 @@ interface FieldSpec {
   kind: FieldKind;
 }
 
+/** The lead status of rows written before the stages (removed 2026-12-23); shown as it was. */
+const LEGACY_LEAD_STATUSES: Labels = {
+  NEW: 'New',
+  CONTACTED: 'Contacted',
+  QUALIFIED: 'Qualified',
+  LOST: 'Lost',
+  CONVERTED: 'Converted',
+};
+
 const LEAD_FIELDS: readonly FieldSpec[] = [
+  { key: 'title', label: 'Title', kind: 'text' },
   { key: 'personName', label: 'Person name', kind: 'text' },
   { key: 'companyName', label: 'Company name', kind: 'text' },
   { key: 'mobile', label: 'Mobile', kind: 'text' },
   { key: 'email', label: 'Email', kind: 'text' },
   { key: 'source', label: 'Source', kind: { labels: LEAD_SOURCES } },
-  { key: 'status', label: 'Status', kind: { labels: LEAD_STATUSES } },
+  { key: 'stageId', label: 'Stage', kind: 'stage' },
+  { key: 'status', label: 'Status', kind: { labels: LEGACY_LEAD_STATUSES } },
+  { key: 'customerId', label: 'Customer', kind: 'customer' },
+  { key: 'expectedValue', label: 'Expected value', kind: 'money' },
+  { key: 'expectedCloseDate', label: 'Expected close date', kind: 'date' },
   { key: 'assignedTo', label: 'Assigned to', kind: 'user' },
   { key: 'notes', label: 'Notes', kind: 'text' },
 ];
@@ -78,17 +96,6 @@ const FOLLOW_UP_FIELDS: readonly FieldSpec[] = [
   { key: 'assignedTo', label: 'Assigned to', kind: 'user' },
   { key: 'status', label: 'Status', kind: { labels: FOLLOW_UP_STATUSES } },
   { key: 'outcome', label: 'Outcome', kind: 'text' },
-  { key: 'notes', label: 'Notes', kind: 'text' },
-];
-
-const OPPORTUNITY_FIELDS: readonly FieldSpec[] = [
-  { key: 'title', label: 'Title', kind: 'text' },
-  { key: 'leadId', label: 'Lead', kind: 'lead' },
-  { key: 'customerId', label: 'Customer', kind: 'customer' },
-  { key: 'stage', label: 'Stage', kind: { labels: OPPORTUNITY_STAGES } },
-  { key: 'expectedValue', label: 'Expected value', kind: 'money' },
-  { key: 'expectedCloseDate', label: 'Expected close date', kind: 'date' },
-  { key: 'ownerId', label: 'Owner', kind: 'user' },
   { key: 'notes', label: 'Notes', kind: 'text' },
 ];
 
@@ -167,6 +174,8 @@ function referenceValue(kind: FieldKind, id: string, lookups: TimelineLookups): 
       return partyName(lookups.customers.get(id)) ?? 'Unknown customer';
     case 'supplier':
       return partyName(lookups.suppliers.get(id)) ?? 'Unknown supplier';
+    case 'stage':
+      return lookups.stages.get(id)?.name ?? 'Unknown stage';
     default:
       return lookups.leads.get(id) ?? 'Unknown lead';
   }
@@ -262,24 +271,59 @@ function body(
   return { kind, title, details, link };
 }
 
-function leadEvent({ row, lookups }: FormatInput): EventBody | null {
-  const { changes } = row;
-  if (row.action === 'crm.lead.create') {
-    return body('LEAD_CREATED', 'Lead created', detailsOf(changes, LEAD_FIELDS, lookups), null);
+function leadEvent(input: FormatInput): EventBody | null {
+  const { row, lookups } = input;
+  switch (row.action) {
+    case 'crm.lead.create':
+      return body(
+        'LEAD_CREATED',
+        'Lead created',
+        detailsOf(row.changes, LEAD_FIELDS, lookups),
+        null,
+      );
+    case 'crm.lead.update':
+    case 'crm.lead.stage':
+      return leadChanged(input);
+    case 'crm.lead.convert':
+      return leadConverted(input);
+    default:
+      return null;
   }
-  if (row.action === 'crm.lead.update') {
+}
+
+/** A lead save or board move: a stage event when the stage changed, else "details changed". */
+function leadChanged({ row, lookups }: FormatInput): EventBody {
+  const { changes } = row;
+  const stage = entryOf(changes, 'stageId');
+  const from = textOf(stage?.from);
+  const to = textOf(stage?.to);
+  if (to === null || from === to) {
     const details = detailsOf(changes, LEAD_FIELDS, lookups);
     return body('LEAD_UPDATED', changesTitle('Lead details', details), details, null);
   }
-  if (row.action !== 'crm.lead.convert') return null;
-  const customerId = textOf(entryOf(changes, 'convertedCustomerId')?.to);
+  const details = detailsOf(changes, LEAD_FIELDS, lookups, ['stageId']);
+  const kind = lookups.stages.get(to)?.kind;
+  if (kind === 'WON') return body('LEAD_WON', 'Marked as won', details, null);
+  if (kind === 'LOST') return body('LEAD_LOST', 'Marked as lost', details, null);
+  const name = (id: string | null) => (id === null ? 'none' : referenceValue('stage', id, lookups));
+  const title = `Stage changed from ${name(from)} to ${name(to)}`;
+  return body('LEAD_STAGE_CHANGED', title, details, null);
+}
+
+/** "Converted to customer …" (rows before 2026-12-23 stored `convertedCustomerId`). */
+function leadConverted({ row, lookups }: FormatInput): EventBody {
+  const { changes } = row;
+  const customerId =
+    textOf(entryOf(changes, 'customerId')?.to) ??
+    textOf(entryOf(changes, 'convertedCustomerId')?.to);
   const customer = customerId === null ? undefined : lookups.customers.get(customerId);
   const title =
     customer === undefined
       ? 'Converted to a customer'
       : `Converted to customer ${partyName(customer) ?? ''}`;
   const link = customerId === null ? null : { type: 'CUSTOMER' as const, id: customerId };
-  return body('LEAD_CONVERTED', title, detailsOf(changes, LEAD_FIELDS, lookups), link);
+  const details = detailsOf(changes, LEAD_FIELDS, lookups, ['customerId']);
+  return body('LEAD_CONVERTED', title, details, link);
 }
 
 /** "customer CUS-0007 Acme" / "supplier …" / "lead Ravi": the owner on one side of a move. */
@@ -399,40 +443,10 @@ function followUpCreated(
   return body('ACTIVITY_PLANNED', title, details, link);
 }
 
-function opportunityEvent({ row, lookups }: FormatInput): EventBody | null {
-  const { changes } = row;
-  const name =
-    textOf(entryOf(changes, 'title')?.to) ?? lookups.opportunities.get(row.entityId) ?? 'Unknown';
-  const subject = `Opportunity "${name}"`;
-  const link = { type: 'OPPORTUNITY' as const, id: row.entityId };
-  if (row.action === 'crm.opportunity.create') {
-    const details = detailsOf(changes, OPPORTUNITY_FIELDS, lookups, [
-      'title',
-      'leadId',
-      'customerId',
-    ]);
-    return body('OPPORTUNITY_CREATED', `${subject} created`, details, link);
-  }
-  if (row.action !== 'crm.opportunity.update' && row.action !== 'crm.opportunity.stage')
-    return null;
-  const stage = entryOf(changes, 'stage');
-  if (stage === null) {
-    const details = detailsOf(changes, OPPORTUNITY_FIELDS, lookups);
-    return body('OPPORTUNITY_UPDATED', `${subject} changed`, details, link);
-  }
-  const details = detailsOf(changes, OPPORTUNITY_FIELDS, lookups, ['stage']);
-  if (stage.to === 'WON') return body('OPPORTUNITY_WON', `${subject} won`, details, link);
-  if (stage.to === 'LOST') return body('OPPORTUNITY_LOST', `${subject} lost`, details, link);
-  const from = displayValue({ labels: OPPORTUNITY_STAGES }, stage.from, lookups) ?? 'none';
-  const to = displayValue({ labels: OPPORTUNITY_STAGES }, stage.to, lookups) ?? 'none';
-  return body('OPPORTUNITY_STAGE_CHANGED', `${subject} moved from ${from} to ${to}`, details, link);
-}
-
 const FORMATTERS: Readonly<Record<string, (input: FormatInput) => EventBody | null>> = {
   lead: leadEvent,
   contact: contactEvent,
   follow_up: followUpEvent,
-  opportunity: opportunityEvent,
 };
 
 /** One audit row → its timeline event; null for a row the timeline does not show. */
@@ -454,17 +468,16 @@ export function toTimelineEvent(
 /** Which lookup each id-valued field fills. */
 const REFERENCE_KEYS: Readonly<Record<string, keyof TimelineReferences>> = {
   assignedTo: 'users',
-  ownerId: 'users',
   customerId: 'customers',
   convertedCustomerId: 'customers',
   supplierId: 'suppliers',
   leadId: 'leads',
+  stageId: 'stages',
 };
 
 const RECORD_KEYS: Readonly<Record<string, keyof TimelineReferences>> = {
   contact: 'contacts',
   follow_up: 'followUps',
-  opportunity: 'opportunities',
 };
 
 /** Every id a page of rows refers to (names to load before formatting). */
@@ -476,7 +489,7 @@ export function timelineReferences(rows: readonly TimelineAuditRow[]): TimelineR
     leads: new Set<string>(),
     contacts: new Set<string>(),
     followUps: new Set<string>(),
-    opportunities: new Set<string>(),
+    stages: new Set<string>(),
   };
   for (const row of rows) {
     const recordKey = RECORD_KEYS[row.entityType];

@@ -49,7 +49,7 @@ const EXPORT_COLUMNS: readonly XlsxColumn<QuotationHeaderRow>[] = [
   { header: 'Status', value: (row) => quotationStatusLabel(row.status) },
   { header: 'Valid until', value: (row) => row.validUntil },
   { header: 'Payment term', value: (row) => row.paymentTermName },
-  { header: 'Opportunity', value: (row) => row.opportunityTitle },
+  { header: 'Lead', value: (row) => row.leadTitle ?? row.leadPersonName },
   { header: 'GST', value: (row) => (row.taxMode === 'INTRA' ? 'CGST + SGST' : 'IGST') },
   { header: 'Taxable', value: (row) => row.taxableTotal, numeric: true },
   { header: 'CGST', value: (row) => row.cgstTotal, numeric: true },

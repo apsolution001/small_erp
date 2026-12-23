@@ -4,7 +4,7 @@
  * 2026-12-20). The owners' own forms save their people through `contact-persons.ts`; this screen
  * lists everyone and may add or edit one person at a time:
  * - the owner, when NEWLY chosen, must be an active customer / supplier of the same company
- *   (`assertActiveReferences`) or a lead of the same company that is not converted; keeping the
+ *   (`assertActiveReferences`) or a lead of the same company with no customer yet; keeping the
  *   saved owner is always allowed, so old people of a deactivated customer (or of a converted
  *   lead) stay editable;
  * - a lead's person can never be primary (the lead's own person is its main person): field error
@@ -132,7 +132,7 @@ async function reread(t: TenantTx, id: string): Promise<ContactRow> {
 const sameOwner = (a: ContactOwnerRef, b: ContactOwnerRef | null) =>
   b !== null && a.type === b.type && a.id === b.id;
 
-/** A NEWLY chosen lead: of this company and not converted (field errors on `ownerId`). */
+/** A NEWLY chosen lead: of this company and not yet for a customer (field errors on `ownerId`). */
 async function assertOpenLead(t: TenantTx, leadId: string): Promise<void> {
   const lead = await findLeadReference(t, leadId);
   if (!lead) {
@@ -144,12 +144,12 @@ async function assertOpenLead(t: TenantTx, leadId: string): Promise<void> {
       },
     ]);
   }
-  if (lead.status === 'CONVERTED') {
+  if (lead.customerId !== null) {
     throw fieldErrors([
       {
         path: 'ownerId',
         code: 'reference_inactive',
-        message: `Lead ${lead.personName} was converted to a customer. Choose the customer instead.`,
+        message: `Lead ${lead.personName} is for a customer (converted or chosen on the lead). Choose the customer instead.`,
       },
     ]);
   }

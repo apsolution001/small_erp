@@ -1,6 +1,6 @@
 /**
  * Quotation queries. Every function takes a `TenantTx` and ALSO filters by `t.companyId` (RLS is
- * the second net). Customer, payment term, opportunity, items and units are joined with the
+ * the second net). Customer, payment term, CRM lead, items and units are joined with the
  * company condition stated in the join (foreign keys skip RLS), never through correlated
  * subqueries. The customer is an INNER join: a quotation always has a customer of its own company
  * (checked on save).
@@ -9,7 +9,7 @@ import { and, asc, count, eq, gte, lte, sql, type SQL } from 'drizzle-orm';
 import {
   customers,
   items,
-  opportunities,
+  leads,
   paymentTerms,
   quotationLines,
   quotations,
@@ -28,7 +28,7 @@ import type { PricedLine } from '../../documents/document-lines.js';
 
 // ---------- rows ----------
 
-/** A quotation header as stored (+ customer, payment term, opportunity). Decimals are text. */
+/** A quotation header as stored (+ customer, payment term, CRM lead). Decimals are text. */
 export interface QuotationHeaderRow {
   id: string;
   number: string | null;
@@ -48,8 +48,9 @@ export interface QuotationHeaderRow {
   validUntil: string | null;
   paymentTermId: string | null;
   paymentTermName: string | null;
-  opportunityId: string | null;
-  opportunityTitle: string | null;
+  leadId: string | null;
+  leadTitle: string | null;
+  leadPersonName: string | null;
   /** Guarded by `quotations_tax_mode_ck`. */
   taxMode: string;
   taxableTotal: string;
@@ -84,7 +85,7 @@ export interface QuotationHeaderValues {
   documentDate: string;
   validUntil: string | null;
   paymentTermId: string | null;
-  opportunityId: string | null;
+  leadId: string | null;
   notes: string | null;
   taxMode: string;
   taxableTotal: string;
@@ -128,8 +129,9 @@ const headerColumns = {
   validUntil: quotations.validUntil,
   paymentTermId: quotations.paymentTermId,
   paymentTermName: paymentTerms.name,
-  opportunityId: quotations.opportunityId,
-  opportunityTitle: opportunities.title,
+  leadId: quotations.leadId,
+  leadTitle: leads.title,
+  leadPersonName: leads.personName,
   taxMode: quotations.taxMode,
   taxableTotal: quotations.taxableTotal,
   cgstTotal: quotations.cgstTotal,
@@ -143,8 +145,8 @@ const sameCompanyCustomer = (t: TenantTx) =>
   and(eq(customers.id, quotations.customerId), eq(customers.companyId, t.companyId));
 const sameCompanyPaymentTerm = (t: TenantTx) =>
   and(eq(paymentTerms.id, quotations.paymentTermId), eq(paymentTerms.companyId, t.companyId));
-const sameCompanyOpportunity = (t: TenantTx) =>
-  and(eq(opportunities.id, quotations.opportunityId), eq(opportunities.companyId, t.companyId));
+const sameCompanyLead = (t: TenantTx) =>
+  and(eq(leads.id, quotations.leadId), eq(leads.companyId, t.companyId));
 
 function selectHeaders(t: TenantTx) {
   return t.tx
@@ -152,7 +154,7 @@ function selectHeaders(t: TenantTx) {
     .from(quotations)
     .innerJoin(customers, sameCompanyCustomer(t))
     .leftJoin(paymentTerms, sameCompanyPaymentTerm(t))
-    .leftJoin(opportunities, sameCompanyOpportunity(t));
+    .leftJoin(leads, sameCompanyLead(t));
 }
 
 const spec = listSpec<QuotationSort>({
@@ -216,7 +218,7 @@ export function allQuotations(
 
 /**
  * One quotation header of the company, or null. `forUpdate` locks the quotation row only
- * (`FOR UPDATE OF quotations`), never the joined customer, payment term or opportunity.
+ * (`FOR UPDATE OF quotations`), never the joined customer, payment term or lead.
  */
 export async function findQuotation(
   t: TenantTx,
@@ -259,17 +261,17 @@ export function findQuotationLines(t: TenantTx, documentId: string): Promise<Quo
     .orderBy(asc(quotationLines.lineNo));
 }
 
-/** An opportunity of the company by id (any stage) as a reference check sees it; or null. */
-export async function findOpportunityReference(
+/** A CRM lead of the company by id (any stage) as a reference check sees it; or null. */
+export async function findQuotationLeadReference(
   t: TenantTx,
   id: string,
 ): Promise<{ isActive: boolean; display: string } | null> {
   const [row] = await t.tx
-    .select({ title: opportunities.title })
-    .from(opportunities)
-    .where(and(eq(opportunities.companyId, t.companyId), eq(opportunities.id, id)));
-  // Opportunities have no Active / Inactive status: any opportunity of the company may be linked.
-  return row ? { isActive: true, display: row.title } : null;
+    .select({ title: leads.title, personName: leads.personName })
+    .from(leads)
+    .where(and(eq(leads.companyId, t.companyId), eq(leads.id, id)));
+  // Leads have no Active / Inactive status here: any lead (deal) of the company may be linked.
+  return row ? { isActive: true, display: row.title ?? row.personName } : null;
 }
 
 // ---------- draft writes ----------

@@ -6,7 +6,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { leadRoutes } from './crm/lead/lead.routes.js';
 import { contactRoutes } from './crm/contact/contact.routes.js';
 import { followUpRoutes } from './crm/follow-up/follow-up.routes.js';
-import { opportunityRoutes } from './crm/opportunity/opportunity.routes.js';
+import { leadStageRoutes } from './crm/lead-stage/lead-stage.routes.js';
 import { quotationRoutes } from './sales/quotation/quotation.routes.js';
 import { salesOrderRoutes } from './sales/sales-order/sales-order.routes.js';
 import { deliveryChallanRoutes } from './sales/delivery-challan/delivery-challan.routes.js';
@@ -68,10 +68,10 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   await app.register(itemRoutes);
   await app.register(contactDuplicateRoutes);
   // CRM
+  await app.register(leadStageRoutes);
   await app.register(leadRoutes);
   await app.register(contactRoutes);
   await app.register(followUpRoutes);
-  await app.register(opportunityRoutes);
   // Sales
   await app.register(quotationRoutes);
   await app.register(salesOrderRoutes);

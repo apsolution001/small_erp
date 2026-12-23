@@ -17,7 +17,6 @@ import {
   goodsReceipts,
   items,
   leads,
-  opportunities,
   payments,
   productionEntries,
   projects,
@@ -51,12 +50,6 @@ const COUNTED: readonly CountedTable[] = [
   { key: 'items', label: 'Items', table: items, companyId: items.companyId },
   { key: 'warehouses', label: 'Warehouses', table: warehouses, companyId: warehouses.companyId },
   { key: 'leads', label: 'Leads', table: leads, companyId: leads.companyId },
-  {
-    key: 'opportunities',
-    label: 'Opportunities',
-    table: opportunities,
-    companyId: opportunities.companyId,
-  },
   { key: 'projects', label: 'Projects', table: projects, companyId: projects.companyId },
   { key: 'quotations', label: 'Quotations', table: quotations, companyId: quotations.companyId },
   {

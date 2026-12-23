@@ -768,7 +768,7 @@ describe.skipIf(testDatabaseUrl() === null)(
         );
         expect(response.statusCode, response.body).toBe(200);
         const { lead: convertedLead, customer } = convertLeadResponseSchema.parse(response.json());
-        expect(convertedLead.status).toBe('CONVERTED');
+        expect(convertedLead.customer?.id).toBe(customer.id);
         expect(customer.primaryContact).toBe('Rohan Mehta');
         expect(customer.contactPersons.map((p) => [p.name, p.isPrimary])).toEqual([
           ['Rohan Mehta', true],
@@ -824,8 +824,8 @@ describe.skipIf(testDatabaseUrl() === null)(
         expect(fieldsOf(response).map((f) => f.path)).toEqual(['code']);
 
         const leadAfter = await getLead(admin, lead.id);
-        expect(leadAfter.status).toBe(lead.status);
-        expect(leadAfter.convertedCustomer).toBeNull();
+        expect(leadAfter.stage).toEqual(lead.stage);
+        expect(leadAfter.customer).toBeNull();
         expect(leadAfter.contactPersons.map((p) => p.id)).toEqual([wouldMove.id]);
         expect(await contactRow(wouldMove.id)).toMatchObject({
           leadId: lead.id,
@@ -866,7 +866,7 @@ describe.skipIf(testDatabaseUrl() === null)(
         );
         expectPersonFieldError(response, 'contactPersons.1.name');
         const [leadRow] = await tdb.db.select().from(leads).where(eq(leads.id, lead.id));
-        expect(leadRow?.status).not.toBe('CONVERTED');
+        expect(leadRow?.customerId).toBeNull();
         expect(await contactRow(notTaken.id)).toMatchObject({ leadId: other.id, customerId: null });
         const created = await tdb.db
           .select()

@@ -1,16 +1,20 @@
 /**
- * Lead rules (CRM contract `crm/crm.ts`, owner field list 2026-12-09):
- * - a user sets the status by hand to NEW / CONTACTED / QUALIFIED / LOST only (the contract's
- *   `editableLeadStatusSchema`); CONVERTED is set only by "Convert to customer";
- * - a converted lead is read-only: edit and a second conversion answer 409 `not_allowed`;
- * - the assignee, when NEWLY selected, must be an active user of the same company (keeping the
- *   saved one is always allowed, as for every reference: `assertActiveReferences`);
- * - "Convert to customer" creates the customer with the Customer API's own rules (code unique,
- *   GSTIN vs billing state, active payment term) and marks the lead CONVERTED with the new
- *   customer, in ONE transaction: if the customer is refused, the lead stays as it was. The
- *   customer's `contactPersons` (prefilled on screen with the lead's own person as a new primary
- *   line plus the lead's other people WITH their ids) are saved in that transaction: the lead's
- *   people listed are MOVED to the customer; the ones the user removed stay on the (read-only) lead;
+ * Lead rules (CRM contract `crm/crm.ts`; owner 2026-12-23: a lead is ONE deal, Odoo style):
+ * - a lead is in one of the company's own stages (`lead_stages`). Create without a stage → the
+ *   first active OPEN stage; an update without a stage keeps the saved one. A NEWLY chosen stage
+ *   must be an ACTIVE stage of the company (keeping the saved one is always allowed);
+ * - entering a WON / LOST stage stamps `closed_at` (kept while it stays in that stage), moving back
+ *   to an OPEN stage clears it. The board moves a card with `moveLeadStage` (same rules);
+ * - a lead is for a new person OR an existing customer: a NEWLY chosen customer must be an active
+ *   customer of the same company, and once a lead has a customer it never changes (field error
+ *   `customer_fixed` on `customerId`);
+ * - the assignee, when NEWLY selected, must be an active user of the same company
+ *   (`assertActiveReferences`, one error listing every bad field);
+ * - "Convert to customer" (only a lead WITHOUT a customer) creates the customer with the Customer
+ *   API's own rules and links it to the lead, in ONE transaction; the stage does not change and
+ *   the lead stays editable. The customer's `contactPersons` (the lead's own person as a new
+ *   primary line plus the lead's other people WITH their ids) are saved in that transaction: the
+ *   lead's people listed are MOVED to the customer; the ones the user removed stay on the lead;
  * - the lead's other contact persons are typed in its own form and saved with it
  *   (`syncContactPersons`, owner LEAD: never primary, never deleted); a save that changes only the
  *   people still saves them. GET / create / update answer `leadDetailSchema`;
@@ -21,23 +25,27 @@ import type {
   Lead,
   LeadDetail,
   leadInputSchema,
+  LeadStageKind,
   OptionsResponse,
 } from '@erp/shared';
 import type { z } from 'zod';
 import { changedFields, createdFields, writeAudit } from '../../../core/audit/audit.js';
-import { AppError } from '../../../core/http/app-error.js';
+import { AppError, fieldErrors } from '../../../core/http/app-error.js';
 import type { ListPage } from '../../../core/list/list-page.js';
 import { assertActiveReferences } from '../../../core/masters/active-reference.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
+import { findCustomerReference } from '../../masters/customer/customer.repo.js';
 import {
   insertCustomerRecord,
   savingCustomerCode,
   validCustomerValues,
   type CustomerData,
 } from '../../masters/customer/customer.service.js';
+import { normaliseMoney } from '../../masters/project/project.service.js';
 import { findUserReference } from '../../settings/users/users.repo.js';
 import { loadContactPersons, syncContactPersons } from '../contact/contact-persons.js';
+import { findFirstOpenStage, findLeadStage } from '../lead-stage/lead-stage.repo.js';
 import {
   allLeads,
   findLead,
@@ -62,62 +70,74 @@ export interface ConvertedLead {
   customer: CustomerDetail;
 }
 
+interface ChosenStage {
+  id: string;
+  kind: LeadStageKind;
+}
+
 export function toLead(row: LeadRow): Lead {
   return {
     id: row.id,
+    title: row.title,
     personName: row.personName,
     companyName: row.companyName,
     mobile: row.mobile,
     email: row.email,
     source: row.source,
-    status: row.status,
+    stage: { id: row.stageId, name: row.stageName, kind: row.stageKind },
+    customer:
+      row.customerId !== null && row.customerCode !== null && row.customerName !== null
+        ? { id: row.customerId, code: row.customerCode, name: row.customerName }
+        : null,
+    expectedValue: row.expectedValue,
+    expectedCloseDate: row.expectedCloseDate,
     assignedTo:
       row.assignedTo !== null && row.assignedToName !== null
         ? { id: row.assignedTo, name: row.assignedToName }
         : null,
     notes: row.notes,
-    convertedCustomer:
-      row.convertedCustomerId !== null &&
-      row.convertedCustomerCode !== null &&
-      row.convertedCustomerName !== null
-        ? {
-            id: row.convertedCustomerId,
-            code: row.convertedCustomerCode,
-            name: row.convertedCustomerName,
-          }
-        : null,
+    closedAt: row.closedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
 }
 
-/** The columns a save stores. */
-export function toLeadValues(input: LeadData): LeadValues {
+/**
+ * `closed_at` after a save: null in an OPEN stage; in WON / LOST the saved time when the stage did
+ * not change, else `now` (a new close, including WON ↔ LOST).
+ */
+export function closedAtFor(
+  stage: ChosenStage,
+  before: Pick<LeadRow, 'stageId' | 'closedAt'> | null,
+  now: Date,
+): Date | null {
+  if (stage.kind === 'OPEN') return null;
+  if (before?.stageId === stage.id && before.closedAt !== null) return before.closedAt;
+  return now;
+}
+
+/** The columns a save stores, once the stage is known. */
+export function toLeadValues(
+  input: LeadData,
+  stage: ChosenStage,
+  before: LeadRow | null,
+  now: Date,
+): LeadValues {
   return {
+    title: input.title,
     personName: input.personName,
     companyName: input.companyName,
     mobile: input.mobile,
     email: input.email,
     source: input.source,
-    status: input.status,
+    stageId: stage.id,
+    customerId: input.customerId,
+    expectedValue: normaliseMoney(input.expectedValue),
+    expectedCloseDate: input.expectedCloseDate,
     assignedTo: input.assignedToId,
     notes: input.notes,
+    closedAt: closedAtFor(stage, before, now),
   };
-}
-
-/** How a converted lead is named in messages: its customer's code, when it can be read. */
-function convertedTo(row: LeadRow): string {
-  return row.convertedCustomerCode === null ? '' : ` ${row.convertedCustomerCode}`;
-}
-
-function assertNotConverted(row: LeadRow, doing: 'edit' | 'convert'): void {
-  if (row.status !== 'CONVERTED') return;
-  throw new AppError(
-    'not_allowed',
-    doing === 'edit'
-      ? `This lead was converted to customer${convertedTo(row)}, so it can't be changed. Edit the customer instead.`
-      : `This lead was already converted to customer${convertedTo(row)}. A lead converts only once.`,
-  );
 }
 
 async function existing(t: TenantTx, id: string): Promise<LeadRow> {
@@ -132,20 +152,69 @@ async function reread(t: TenantTx, id: string): Promise<LeadRow> {
   return row;
 }
 
-function assertAssignee(
+/** A lead's customer is fixed once set: any other value (or none) is a field error. */
+function assertCustomerKept(before: LeadRow | null, customerId: string | null): void {
+  const saved = before?.customerId ?? null;
+  if (saved === null || saved === customerId) return;
+  const code = before?.customerCode ?? null;
+  const customer = code === null ? '' : ` ${code}`;
+  throw fieldErrors([
+    {
+      path: 'customerId',
+      code: 'customer_fixed',
+      message: `This lead is for customer${customer}. Its customer can't be changed.`,
+    },
+  ]);
+}
+
+/**
+ * The stage a save uses: the chosen one, else the saved one (update), else the first active OPEN
+ * stage (create). Checks the stage, customer and assignee together (one error for every field).
+ */
+async function checkReferences(
   t: TenantTx,
-  assignedTo: string | null,
-  savedId?: string | null,
-): Promise<void> {
-  return assertActiveReferences([
+  input: LeadData,
+  before: LeadRow | null,
+): Promise<ChosenStage> {
+  assertCustomerKept(before, input.customerId);
+  const { stageId } = input;
+  const stage =
+    stageId !== null && stageId !== before?.stageId ? await findLeadStage(t, stageId) : null;
+  await assertActiveReferences([
+    {
+      path: 'stageId',
+      label: 'Stage',
+      id: input.stageId,
+      savedId: before?.stageId,
+      load: () => Promise.resolve(stage && { isActive: stage.isActive, display: stage.name }),
+    },
+    {
+      path: 'customerId',
+      label: 'Customer',
+      id: input.customerId,
+      savedId: before?.customerId,
+      load: (id) => findCustomerReference(t, id),
+    },
     {
       path: 'assignedToId',
       label: 'User',
-      id: assignedTo,
-      savedId,
+      id: input.assignedToId,
+      savedId: before?.assignedTo,
       load: (id) => findUserReference(t, id),
     },
   ]);
+  if (stage) return { id: stage.id, kind: stage.kind };
+  return before ? { id: before.stageId, kind: before.stageKind } : startStage(t);
+}
+
+/** Where a new lead without a chosen stage starts. */
+async function startStage(t: TenantTx): Promise<ChosenStage> {
+  const stage = await findFirstOpenStage(t);
+  if (stage) return { id: stage.id, kind: stage.kind };
+  throw new AppError(
+    'not_allowed',
+    'There is no active open stage. Activate one in Company settings → CRM, then try again.',
+  );
 }
 
 export async function listLeadPage(
@@ -178,9 +247,9 @@ export function getLead(ctx: ServiceContext, id: string): Promise<LeadDetail> {
 }
 
 export function createLead(ctx: ServiceContext, input: LeadData): Promise<LeadDetail> {
-  const values = toLeadValues(input);
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
-    await assertAssignee(t, values.assignedTo);
+    const stage = await checkReferences(t, input, null);
+    const values = toLeadValues(input, stage, null, new Date());
     const id = await insertLead(t, values, ctx.scope.userId);
     await writeAudit(t.tx, ctx.scope, {
       action: 'crm.lead.create',
@@ -202,11 +271,10 @@ export function updateLeadRecord(
   id: string,
   input: LeadData,
 ): Promise<LeadDetail> {
-  const values = toLeadValues(input);
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await existing(t, id);
-    assertNotConverted(before, 'edit');
-    await assertAssignee(t, values.assignedTo, before.assignedTo);
+    const stage = await checkReferences(t, input, before);
+    const values = toLeadValues(input, stage, before, new Date());
     const changes = changedFields(before, values);
     if (changes) {
       await updateLead(t, id, values, ctx.scope.userId);
@@ -223,11 +291,50 @@ export function updateLeadRecord(
 }
 
 /**
+ * Moves a card on the pipeline board (`crm.lead.stage`). The new stage must be an active stage of
+ * the company; the same stage is no change and writes no audit row.
+ */
+export function moveLeadStage(ctx: ServiceContext, id: string, stageId: string): Promise<Lead> {
+  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
+    const before = await existing(t, id);
+    if (before.stageId === stageId) return toLead(before);
+    const stage = await findLeadStage(t, stageId);
+    await assertActiveReferences([
+      {
+        path: 'stageId',
+        label: 'Stage',
+        id: stageId,
+        load: () => Promise.resolve(stage && { isActive: stage.isActive, display: stage.name }),
+      },
+    ]);
+    if (!stage) throw new Error('Stage passed its reference check but was not loaded');
+    const values = { stageId, closedAt: closedAtFor(stage, before, new Date()) };
+    await updateLead(t, id, values, ctx.scope.userId);
+    await writeAudit(t.tx, ctx.scope, {
+      action: 'crm.lead.stage',
+      entityType: ENTITY,
+      entityId: id,
+      changes: changedFields(before, values),
+    });
+    return toLead(await reread(t, id));
+  });
+}
+
+function assertConvertible(row: LeadRow): void {
+  if (row.customerId === null) return;
+  const customer = row.customerCode === null ? '' : ` ${row.customerCode}`;
+  throw new AppError(
+    'not_allowed',
+    `This lead is already for customer${customer}, so it can't be converted again.`,
+  );
+}
+
+/**
  * "Convert to customer": the customer (Customer API rules, audited `masters.customer.create`)
- * and the lead's CONVERTED status (audited `crm.lead.convert`) commit or roll back together. The
- * lead row is locked first, so two conversions of one lead cannot both succeed. The customer's
- * people listed WITH a lead person's id are moved from the lead (`adoptFromLeadId`). The caller
- * has checked both `crm.lead.edit` and `masters.customer.create`.
+ * and the lead's link to it (audited `crm.lead.convert`) commit or roll back together. The lead
+ * row is locked first, so two conversions of one lead cannot both succeed. The customer's people
+ * listed WITH a lead person's id are moved from the lead (`adoptFromLeadId`). The caller has
+ * checked both `crm.lead.edit` and `masters.customer.create`.
  */
 export function convertLead(
   ctx: ServiceContext,
@@ -237,25 +344,16 @@ export function convertLead(
   const values = validCustomerValues(input);
   return savingCustomerCode(values.code, () =>
     withTenant(ctx.db, ctx.scope.companyId, async (t) => {
-      const before = await existing(t, id);
-      assertNotConverted(before, 'convert');
+      assertConvertible(await existing(t, id));
       const customer = await insertCustomerRecord(t, ctx.scope, values, input.contactPersons, {
         adoptFromLeadId: id,
       });
-      await updateLead(
-        t,
-        id,
-        { status: 'CONVERTED', convertedCustomerId: customer.id },
-        ctx.scope.userId,
-      );
+      await updateLead(t, id, { customerId: customer.id }, ctx.scope.userId);
       await writeAudit(t.tx, ctx.scope, {
         action: 'crm.lead.convert',
         entityType: ENTITY,
         entityId: id,
-        changes: {
-          status: { from: before.status, to: 'CONVERTED' },
-          convertedCustomerId: { from: null, to: customer.id },
-        },
+        changes: { customerId: { from: null, to: customer.id } },
       });
       return { lead: toLead(await reread(t, id)), customer };
     }),
@@ -272,9 +370,11 @@ export function exportLeads(ctx: ServiceContext, query: LeadExportQuery): Promis
       changes: {
         filters: {
           q: query.q ?? null,
-          status: query.status ?? null,
+          stageId: query.stageId ?? null,
+          stageKind: query.stageKind ?? null,
           source: query.source ?? null,
           assignedToId: query.assignedToId ?? null,
+          customerId: query.customerId ?? null,
           sort: query.sort ?? null,
           dir: query.dir,
         },

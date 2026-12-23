@@ -11,13 +11,13 @@
  *   contact person removes only that person.
  * - A contact person's owner is read through LEFT JOINs limited to the same company (as
  *   `crm/contact/contact.repo.ts`); a row whose owner did not join is left out.
- * - Leads have no `is_active` column: a lead counts as active unless it is CONVERTED (its people
- *   moved to the customer created from it), so converted leads still show, after the open ones.
+ * - Leads have no `is_active` column: a lead counts as active while its stage is OPEN (owner,
+ *   2026-12-23: Won and Lost leads are closed), so closed leads still show, after the open ones.
  * - Each kind answers at most `limit` rows, active first, then name (case-insensitive), then id.
  */
 import type { DuplicateMatch, DuplicateRecordType } from '@erp/shared';
 import { and, asc, desc, eq, ne, sql, type Column, type SQL } from 'drizzle-orm';
-import { contacts, customers, leads, suppliers } from '../../../db/schema/index.js';
+import { contacts, customers, leads, leadStages, suppliers } from '../../../db/schema/index.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import { ownerRefOf } from '../../crm/contact/contact.repo.js';
 
@@ -106,8 +106,11 @@ export const findSupplierDuplicates: DuplicateFinder = async (t, lookup) => {
   return rows.map((row) => ({ type: 'SUPPLIER', ...row, owner: null }));
 };
 
-/** Leads have no is_active column: every lead is active except a CONVERTED one. */
-const leadIsActive = sql<boolean>`${leads.status} <> 'CONVERTED'`;
+/**
+ * Leads have no is_active column: a lead is active while its stage is OPEN (Won and Lost leads are
+ * closed). The stage is read with a same-company EXISTS (lead_stages has RLS too).
+ */
+const leadIsActive = sql<boolean>`exists (select 1 from ${leadStages} where ${leadStages.id} = ${leads.stageId} and ${leadStages.companyId} = ${leads.companyId} and ${leadStages.kind} = 'OPEN')`;
 
 export const findLeadDuplicates: DuplicateFinder = async (t, lookup) => {
   const rows = await t.tx

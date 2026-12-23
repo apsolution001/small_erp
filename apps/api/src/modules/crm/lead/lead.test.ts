@@ -94,7 +94,6 @@ describe.skipIf(testDatabaseUrl() === null)('CRM leads (needs the test database)
         mobile: '+91 98765-43210',
         email: ' Meena@Shah.IN ',
         source: 'REFERRAL',
-        status: 'CONTACTED',
         assignedToId: ravi,
         notes: ' Wants a quote ',
       });
@@ -139,19 +138,11 @@ describe.skipIf(testDatabaseUrl() === null)('CRM leads (needs the test database)
       );
       const converted = await admin.browser.post(BASE, { ...lead('X'), status: 'CONVERTED' });
       expect(fieldsOf(converted).map((f) => f.path)).toEqual(['status']);
-
-      const created = await addLead(admin, lead('Status Lead'));
-      const byHand = await patch(admin, created.id, {
-        ...lead('Status Lead'),
-        status: 'CONVERTED' as LeadInput['status'],
-      });
-      expect(byHand.statusCode).toBe(400);
-      expect(fieldsOf(byHand).map((f) => f.path)).toEqual(['status']);
     });
 
     it('updates with the full input, audits only changed fields; no change, no audit', async () => {
       const created = await addLead(admin, lead('Edit Me', { companyName: 'Old Co' }));
-      const response = await patch(admin, created.id, lead('Edit Me', { status: 'QUALIFIED' }));
+      const response = await patch(admin, created.id, lead('Edit Me', { notes: 'Qualified' }));
       expect(response.statusCode, response.body).toBe(200);
       expect(leadSchema.parse(response.json())).toMatchObject({
         status: 'QUALIFIED',
@@ -162,7 +153,7 @@ describe.skipIf(testDatabaseUrl() === null)('CRM leads (needs the test database)
         status: { from: 'NEW', to: 'QUALIFIED' },
         companyName: { from: 'Old Co', to: null },
       });
-      await patch(admin, created.id, lead('Edit Me', { status: 'QUALIFIED' }));
+      await patch(admin, created.id, lead('Edit Me', { notes: 'Qualified' }));
       expect(await audits('crm.lead.update', created.id)).toHaveLength(1);
     });
 
@@ -321,7 +312,7 @@ describe.skipIf(testDatabaseUrl() === null)('CRM leads (needs the test database)
 
       // The permission check runs before the body is read: an invalid body is still 403.
       expect((await convert(editor, created.id, {})).statusCode).toBe(403);
-      expect((await storedLead(created.id))?.status).toBe('NEW');
+      expect((await storedLead(created.id))?.customerId).toBeNull();
 
       // Manager has both by default.
       const manager = await signInWithRole(app, admin, 'Manager');
@@ -346,12 +337,11 @@ describe.skipIf(testDatabaseUrl() === null)('CRM leads (needs the test database)
           owner,
           lead('bina Shah', {
             companyName: 'Alpha Pipes',
-            status: 'QUALIFIED',
             assignedToId: ravi,
             mobile: '9822012345',
           }),
         ),
-        await addLead(owner, lead('Chetan Rao', { status: 'LOST', email: 'chetan@rao.in' })),
+        await addLead(owner, lead('Chetan Rao', { email: 'chetan@rao.in' })),
         await addLead(owner, lead('Deepa Iyer', { source: 'WEBSITE', assignedToId: ravi })),
       ];
       const converted = seeded[3];

@@ -1,7 +1,7 @@
 /**
  * Follow-up rules (CRM contract `crm/crm.ts`, owner field list 2026-12-09):
  * - exactly one of a lead or a customer (contract refine + `follow_ups_one_party_ck`);
- * - the lead must be a lead of the same company; a converted lead is allowed (history goes on);
+ * - the lead must be a lead of the same company; a converted or closed lead is allowed (history);
  * - the customer, when NEWLY selected, must be an active customer of the same company; the
  *   assignee, when NEWLY selected, an active user of the same company (keeping a saved value is
  *   always allowed, as for every reference: `assertActiveReferences`);
@@ -125,7 +125,7 @@ function assertReferences(
       label: 'Lead',
       id: values.leadId,
       savedId: before?.leadId,
-      // Leads have no active flag: a converted lead still takes follow-ups (history).
+      // Leads have no active flag: a converted or closed lead still takes follow-ups (history).
       load: async (id) => {
         const lead = await findLeadReference(t, id);
         return lead ? { isActive: true, display: lead.personName } : null;
