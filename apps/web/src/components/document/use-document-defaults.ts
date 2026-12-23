@@ -8,14 +8,19 @@
  * - `useCompanyStateCode`: the company's state, which with the party's state decides the tax mode
  *   of the amount PREVIEW (CGST + SGST or IGST, `taxModeFor`). It is read from the company
  *   settings, which need `masters.company.view`; without it the preview shows one "GST" figure.
+ *
+ * And one while it is open: `useDefaultWarehousePrefill`, the chosen item's default warehouse.
  */
 import { companySettingsSchema } from '@erp/shared';
-import { useQuery } from '@tanstack/react-query';
+import type { AnyFormApi } from '@tanstack/react-form';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api } from '@/core/api/client';
+import { setFieldFromCode } from '@/core/forms/field-errors';
 import { optionsQuery } from '@/core/options/options';
 import { usePermission } from '@/core/permissions/use-permission';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
 import { companySettingsKeys } from '@/modules/settings/company/company.api';
+import { fetchDocumentItem, useCanReadItems } from './document-items';
 
 export interface SingleWarehouse {
   /** True until the answer is known (a create page waits, so the field opens filled). */
@@ -52,4 +57,60 @@ export function useCompanyStateCode(): string | null | undefined {
     enabled: allowed,
   });
   return allowed ? settings.data?.stateCode : undefined;
+}
+
+/** The parts of a stock document's form the warehouse prefill uses. */
+export type WarehousePrefillForm = Pick<
+  AnyFormApi,
+  'getFieldValue' | 'setFieldValue' | 'getFieldMeta' | 'setFieldMeta'
+>;
+
+/** The item's default warehouse when it is still active, else `null`. Rejects with the API error. */
+async function activeDefaultWarehouse(
+  queryClient: QueryClient,
+  itemId: string,
+): Promise<string | null> {
+  const { defaultWarehouse } = await fetchDocumentItem(queryClient, itemId);
+  if (defaultWarehouse === null) return null;
+  // The dropdown's own request for this value (same cache entry): it tells whether it is active.
+  const query = optionsQuery('', defaultWarehouse.id);
+  const options = await queryClient.query({
+    queryKey: [...warehouseApi.options.key, query],
+    queryFn: ({ signal }) => warehouseApi.options.fetch(query, signal),
+  });
+  const option = options.items.find((entry) => entry.id === defaultWarehouse.id);
+  return option?.isActive === true ? option.id : null;
+}
+
+/**
+ * For `DocumentLinesEditor`'s `onItemChosen` on a new stock document with one `warehouseId`: when an
+ * item is chosen while the warehouse is still empty, fills in the item's default warehouse. A chosen
+ * warehouse is never replaced. Only a prefill: without `masters.item.view`, or when a read fails,
+ * the user picks the warehouse. `enabled` is false when editing a saved draft.
+ */
+export function useDefaultWarehousePrefill(
+  form: WarehousePrefillForm,
+  enabled: boolean,
+): (itemId: string) => void {
+  const queryClient = useQueryClient();
+  const canReadItems = useCanReadItems();
+
+  const prefill = async (itemId: string) => {
+    const isEmpty = () => form.getFieldValue('warehouseId') === '';
+    if (!enabled || !canReadItems || !isEmpty()) return;
+    let warehouseId: string | null;
+    try {
+      warehouseId = await activeDefaultWarehouse(queryClient, itemId);
+    } catch {
+      return;
+    }
+    // Meanwhile the user may have picked a warehouse, or changed or removed the line.
+    const lines = form.getFieldValue('lines') as readonly { readonly itemId: string }[];
+    if (warehouseId === null || !isEmpty() || !lines.some((line) => line.itemId === itemId)) return;
+    setFieldFromCode(form, 'warehouseId', warehouseId);
+  };
+
+  return (itemId) => {
+    void prefill(itemId);
+  };
 }

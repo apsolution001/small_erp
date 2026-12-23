@@ -29,10 +29,12 @@ import {
   fetchDocumentItem,
   useCanReadItems,
   useDocumentItem,
+  useDocumentItemRecord,
   type DocumentItemRef,
 } from './document-items';
 import type { DocumentLineMode, DocumentLineValues } from './document-lines';
 import { toGstLineInput } from './document-math';
+import { minOrderHint } from './min-order-hint';
 import { LineBinCell, LineItemCell, LineNumberCell, LineSelectCell } from './LineCells';
 import { binOptionsSource } from '@/modules/inventory/bin/bin.api';
 
@@ -79,6 +81,10 @@ export interface DocumentLinesEditorProps<TLine extends DocumentLineValues> {
   readonly fixedLines?: boolean;
   /** The item picker's source; default every item. E.g. only FG items (`itemOptionsByType.FG`). */
   readonly itemSource?: OptionsSource;
+  /** Called after the user picks an item on a line (e.g. to fill the document's warehouse). */
+  readonly onItemChosen?: (itemId: string) => void;
+  /** Show "Minimum order is …" under a quantity below the item's minimum (purchase orders). */
+  readonly showMinOrderHint?: boolean;
 }
 
 /** Focus a cell once it is on the screen (the id of a cell is its field name). */
@@ -224,6 +230,8 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
   prefillRate,
   fixedLines = false,
   itemSource,
+  onItemChosen,
+  showMinOrderHint = false,
   onEnter,
   onRemove,
 }: DocumentLinesEditorProps<TLine> & {
@@ -244,6 +252,7 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
   });
   const itemId = line?.itemId ?? '';
   const item = useDocumentItem(itemId, knownItems);
+  const minOrderItem = useDocumentItemRecord(itemId, showMinOrderHint);
   if (line === undefined) return null;
 
   const lineNo = index + 1;
@@ -285,6 +294,7 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
           {...(itemSource === undefined ? {} : { source: itemSource })}
           onItemChosen={(chosenId) => {
             void prefill(chosenId);
+            onItemChosen?.(chosenId);
           }}
         />
       </TableCell>
@@ -320,6 +330,7 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
           label={`Quantity, line ${String(lineNo)}`}
           decimals={item?.uomDecimals}
           suffix={item?.uomCode}
+          hint={minOrderHint(line.qty, minOrderItem)}
           onEnter={enter}
         />
       </TableCell>

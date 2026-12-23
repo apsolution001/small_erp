@@ -65,6 +65,18 @@ export function useDocumentItem(
   return record.data === undefined ? null : toDocumentItemRef(record.data);
 }
 
+/**
+ * The item master record of a line, also when the screen already knows the item from its saved
+ * document (`knownItems` carry no master data like the minimum order quantity). `undefined` while
+ * not `enabled`, none is chosen, loading, or not readable.
+ */
+export function useDocumentItemRecord(itemId: string, enabled: boolean): Item | undefined {
+  const canRead = useCanReadItems();
+  const allowed = enabled && canRead && UUID.test(itemId);
+  const record = useQuery({ ...itemQuery(itemId), enabled: allowed });
+  return allowed ? record.data : undefined;
+}
+
 /** Reads an item for the prefill (cached like the Items screen). Rejects with the API error. */
 export function fetchDocumentItem(queryClient: QueryClient, id: string): Promise<Item> {
   return queryClient.query(itemQuery(id));

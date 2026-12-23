@@ -13,6 +13,8 @@ interface TextFieldProps {
   description?: ReactNode;
   placeholder?: string;
   disabled?: boolean;
+  /** `false`: Enter does not submit the form (a barcode scanner types the code and presses Enter). */
+  submitOnEnter?: boolean;
 }
 
 /** One-line text input. Values are sent as typed: the backend trims, upper-cases and validates. */
@@ -24,6 +26,7 @@ export function TextField({
   description,
   placeholder,
   disabled,
+  submitOnEnter = true,
 }: TextFieldProps) {
   const props = useFieldProps<string | null | undefined>(description !== undefined);
 
@@ -41,6 +44,9 @@ export function TextField({
         aria-invalid={props.invalid || undefined}
         aria-describedby={props.describedBy}
         onBlur={props.onBlur}
+        onKeyDown={(event) => {
+          if (!submitOnEnter && event.key === 'Enter') event.preventDefault();
+        }}
         onChange={(event) => {
           props.onChange(event.target.value);
         }}

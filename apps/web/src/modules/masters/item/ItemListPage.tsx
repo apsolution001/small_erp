@@ -26,6 +26,8 @@ const column = dataTableColumnHelper<Item>();
 const COLUMNS = column.columns([
   column.accessor('code', { header: 'Code' }),
   column.accessor('name', { header: 'Name' }),
+  column.accessor('brand', { header: 'Brand', cell: (info) => info.getValue() ?? '—' }),
+  column.accessor('partNumber', { header: 'Part number', cell: (info) => info.getValue() ?? '—' }),
   column.accessor('itemType', {
     header: 'Type',
     cell: (info) => itemTypeLabel(info.getValue()),
@@ -118,7 +120,7 @@ export function ItemListPage() {
         list={list}
         query={query}
         rowHref={(item) => itemPaths.view(item.id)}
-        searchPlaceholder="Search code or name…"
+        searchPlaceholder="Search code, name, part number or barcode…"
         filters={<ItemTypeFilter list={list} />}
         emptyMessage="No items yet."
       />

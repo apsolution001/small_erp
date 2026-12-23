@@ -181,6 +181,7 @@ function PurchaseOrderForm({ order }: { order: PurchaseOrder | null }) {
                         taxMode={taxMode}
                         knownItems={knownItems}
                         prefillRate="purchasePrice"
+                        showMinOrderHint
                       />
                     )}
                   </form.AppField>

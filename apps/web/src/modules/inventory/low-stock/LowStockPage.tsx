@@ -10,7 +10,7 @@ import { serverFormErrors } from '@/core/forms/server-errors';
 import { PageHeader } from '@/core/page/PageHeader';
 import { Can } from '@/core/permissions/Can';
 import { usePermission } from '@/core/permissions/use-permission';
-import { formatStockQty } from '../report-format';
+import { formatMovementQty, formatStockQty } from '../report-format';
 import { stockLedgerPaths } from '../stock-ledger/stock-ledger.api';
 import { LOW_STOCK_LIST, lowStockApi, withRowIds, type LowStockRow } from './low-stock.api';
 
@@ -33,11 +33,22 @@ const COLUMNS = column.columns([
     cell: (info) => formatStockQty(info.getValue(), info.row.original.item),
     meta: { align: 'end' },
   }),
+  column.accessor(
+    ({ defaultSupplier }) =>
+      defaultSupplier === null ? '—' : `${defaultSupplier.code} — ${defaultSupplier.name}`,
+    { id: 'defaultSupplier', header: 'Default supplier' },
+  ),
+  column.accessor('minOrderQty', {
+    header: 'Minimum order',
+    // 0 = the item has no minimum.
+    cell: (info) => formatMovementQty(info.getValue(), info.row.original.item) || '—',
+    meta: { align: 'end' },
+  }),
 ]);
 
 /**
  * `/inventory/low-stock`: active items whose stock across all warehouses is below their reorder
- * level, with the shortage. A row opens that item's Stock Ledger (with
+ * level, with the shortage, the usual supplier and the minimum order. A row opens that item's Stock Ledger (with
  * `inventory.stockLedger.view`).
  */
 export function LowStockPage() {

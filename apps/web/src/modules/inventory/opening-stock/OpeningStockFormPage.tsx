@@ -11,7 +11,10 @@ import { emptyBinQtyLine, type BinQtyLineValues } from '@/components/document/do
 import { DocumentFormLoading } from '@/components/document/DocumentFormLoading';
 import { DocumentLinesEditor } from '@/components/document/DocumentLinesEditor';
 import { DocumentNotEditable } from '@/components/document/DocumentNotEditable';
-import { useSingleWarehouse } from '@/components/document/use-document-defaults';
+import {
+  useDefaultWarehousePrefill,
+  useSingleWarehouse,
+} from '@/components/document/use-document-defaults';
 import { applyServerFieldErrors } from '@/core/forms/field-errors';
 import { useAppForm } from '@/core/forms/app-form';
 import { FormAlert } from '@/core/forms/FormAlert';
@@ -103,6 +106,7 @@ function OpeningStockForm({
 
   const warehouseId = useSelector(form.store, (state) => state.values.warehouseId);
   const binColumns = useBinColumn(warehouseId);
+  const prefillWarehouse = useDefaultWarehousePrefill(form, record === null);
 
   const knownItems = useMemo<DocumentItemRef[]>(
     () => record?.lines.map((line) => line.item) ?? [],
@@ -149,6 +153,7 @@ function OpeningStockForm({
                       newLine={emptyBinQtyLine}
                       knownItems={knownItems}
                       binColumns={binColumns}
+                      onItemChosen={prefillWarehouse}
                     />
                   )}
                 </form.AppField>

@@ -9,31 +9,26 @@ export interface ItemFormValues {
   name: string;
   itemType: string;
   uomId: string;
+  description: string;
+  brand: string;
+  partNumber: string;
+  barcode: string;
   hsnCode: string;
+  taxType: string;
   gstRate: string;
   salePrice: string;
   purchasePrice: string;
   reorderLevel: string;
-  description: string;
+  minOrderQty: string;
+  /** `''` = none. */
+  defaultSupplierId: string;
+  /** `''` = none. */
+  defaultWarehouseId: string;
 }
 
-/** Field names, for mapping the backend's field errors onto the form. */
-export const ITEM_FORM_FIELDS = [
-  'code',
-  'name',
-  'itemType',
-  'uomId',
-  'hsnCode',
-  'gstRate',
-  'salePrice',
-  'purchasePrice',
-  'reorderLevel',
-  'description',
-] as const satisfies readonly (keyof ItemFormValues)[];
-
 /**
- * A new item: amounts start at the backend's own default (0, the shared schema's `prefault`); type,
- * unit and GST rate start empty so the user must choose them.
+ * A new item: amounts and the tax type start at the backend's own defaults (0 and Taxable, the
+ * shared schema's `prefault`); type, unit and GST rate start empty so the user must choose them.
  */
 export function emptyItemValues(code: string): ItemFormValues {
   return {
@@ -41,14 +36,24 @@ export function emptyItemValues(code: string): ItemFormValues {
     name: '',
     itemType: '',
     uomId: '',
+    description: '',
+    brand: '',
+    partNumber: '',
+    barcode: '',
     hsnCode: '',
+    taxType: 'TAXABLE',
     gstRate: '',
     salePrice: '0',
     purchasePrice: '0',
     reorderLevel: '0',
-    description: '',
+    minOrderQty: '0',
+    defaultSupplierId: '',
+    defaultWarehouseId: '',
   };
 }
+
+/** Field names, for mapping the backend's field errors onto the form. */
+export const ITEM_FORM_FIELDS: readonly string[] = Object.keys(emptyItemValues(''));
 
 export function toItemFormValues(item: Item): ItemFormValues {
   return {
@@ -56,25 +61,44 @@ export function toItemFormValues(item: Item): ItemFormValues {
     name: item.name,
     itemType: item.itemType,
     uomId: item.uom.id,
+    description: item.description ?? '',
+    brand: item.brand ?? '',
+    partNumber: item.partNumber ?? '',
+    barcode: item.barcode ?? '',
     hsnCode: item.hsnCode ?? '',
+    taxType: item.taxType,
     gstRate: String(item.gstRate),
     salePrice: item.salePrice,
     purchasePrice: item.purchasePrice,
     reorderLevel: item.reorderLevel,
-    description: item.description ?? '',
+    minOrderQty: item.minOrderQty,
+    defaultSupplierId: item.defaultSupplier?.id ?? '',
+    defaultWarehouseId: item.defaultWarehouse?.id ?? '',
   };
+}
+
+/** An emptied amount is left out, so the backend's default (0) applies: these are all optional. */
+function amountOrDefault(text: string): string | undefined {
+  return text.trim() === '' ? undefined : text;
 }
 
 /**
  * The request body (POST, and PATCH, which takes the full input too). A GST rate not chosen is left
- * out rather than sent as `''`: the shared schema coerces `''` to the number 0, which would save a
- * 0% rate the user never picked; left out, the backend answers a field error on `gstRate`.
+ * out rather than sent as `''`, so the backend answers a field error on `gstRate` and a 0% rate the
+ * user never picked is never saved. A supplier or warehouse not chosen is `null` (none).
  */
 export function toItemInput(values: ItemFormValues): ItemInput {
   return {
     ...values,
-    // Not a client check: the backend validates the type; the cast only types the chosen text.
+    // Not a client check: the backend validates both lists; the casts only type the chosen text.
     itemType: values.itemType as ItemInput['itemType'],
+    taxType: values.taxType as ItemInput['taxType'],
     gstRate: values.gstRate === '' ? undefined : values.gstRate,
+    salePrice: amountOrDefault(values.salePrice),
+    purchasePrice: amountOrDefault(values.purchasePrice),
+    reorderLevel: amountOrDefault(values.reorderLevel),
+    minOrderQty: amountOrDefault(values.minOrderQty),
+    defaultSupplierId: values.defaultSupplierId === '' ? null : values.defaultSupplierId,
+    defaultWarehouseId: values.defaultWarehouseId === '' ? null : values.defaultWarehouseId,
   };
 }

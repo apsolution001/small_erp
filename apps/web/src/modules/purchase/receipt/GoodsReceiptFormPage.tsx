@@ -14,7 +14,10 @@ import {
   type DocumentLineExtraColumn,
 } from '@/components/document/DocumentLinesEditor';
 import { DocumentNotEditable } from '@/components/document/DocumentNotEditable';
-import { useSingleWarehouse } from '@/components/document/use-document-defaults';
+import {
+  useDefaultWarehousePrefill,
+  useSingleWarehouse,
+} from '@/components/document/use-document-defaults';
 import { applyServerFieldErrors, clearServerErrors } from '@/core/forms/field-errors';
 import { useAppForm } from '@/core/forms/app-form';
 import { FormAlert } from '@/core/forms/FormAlert';
@@ -170,6 +173,7 @@ function GoodsReceiptForm({
   const orderId = useSelector(form.store, (state) => state.values.purchaseOrderId);
   const warehouseId = useSelector(form.store, (state) => state.values.warehouseId);
   const binColumns = useBinColumn(warehouseId);
+  const prefillWarehouse = useDefaultWarehousePrefill(form, receipt === null);
   const orderSource = useMemo(
     () => openOrderOptions(supplierId, knownOrder),
     [supplierId, knownOrder],
@@ -261,6 +265,7 @@ function GoodsReceiptForm({
                       isItemLocked={(line) => line.purchaseOrderLineId !== null}
                       extraColumns={extraColumns}
                       binColumns={binColumns}
+                      onItemChosen={prefillWarehouse}
                     />
                   )}
                 </form.AppField>

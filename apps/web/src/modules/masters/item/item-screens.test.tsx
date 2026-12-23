@@ -37,6 +37,14 @@ const BOLT: Item = {
   purchasePrice: '9.75',
   reorderLevel: '500',
   description: 'Zinc plated',
+  taxType: 'TAXABLE',
+  defaultSupplier: null,
+  minOrderQty: '0.000',
+  defaultWarehouse: null,
+  brand: null,
+  partNumber: null,
+  barcode: null,
+  photoUpdatedAt: null,
   isActive: true,
   createdAt: '2026-12-09T10:00:00.000Z',
   updatedAt: '2026-12-09T10:00:00.000Z',
@@ -256,15 +264,26 @@ describe('toItemInput', () => {
     itemType: 'FG',
     uomId: NOS.id,
     hsnCode: '',
-    gstRate: '12',
+    gstRate: '18',
     salePrice: '1.5',
     purchasePrice: '0',
     reorderLevel: '0',
     description: '',
+    taxType: 'TAXABLE',
+    defaultSupplierId: '',
+    minOrderQty: '0',
+    defaultWarehouseId: '',
+    brand: '',
+    partNumber: '',
+    barcode: '',
   };
 
   it('sends what the user typed, amounts as text', () => {
-    expect(toItemInput(values)).toEqual(values);
+    expect(toItemInput(values)).toEqual({
+      ...values,
+      defaultSupplierId: null,
+      defaultWarehouseId: null,
+    });
   });
 
   it('leaves out a GST rate not chosen, so it is never saved as 0%', () => {

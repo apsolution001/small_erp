@@ -1,16 +1,18 @@
-import { GST_RATES, ITEM_TYPES, type Item } from '@erp/shared';
+import type { Item } from '@erp/shared';
 import { useNavigate } from 'react-router';
-import { Card, CardContent } from '@/components/ui/card';
-import { FieldGroup } from '@/components/ui/field';
 import { useAppForm } from '@/core/forms/app-form';
 import { applyServerFieldErrors } from '@/core/forms/field-errors';
 import { FormAlert } from '@/core/forms/FormAlert';
-import { listOptions, recordOptions } from '@/core/forms/select-options';
 import { serverFormErrors, type ServerFormErrorOptions } from '@/core/forms/server-errors';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
-import { uomApi } from '../uom/uom.api';
+import {
+  ItemDetailsCard,
+  ItemPricesCard,
+  ItemStockCard,
+  ItemTaxCard,
+} from './components/ItemFormCards';
 import { itemApi, itemPaths, useItemNextCode } from './item.api';
 import {
   emptyItemValues,
@@ -18,10 +20,9 @@ import {
   toItemFormValues,
   toItemInput,
 } from './item-form-values';
+import { itemGstRateOptions } from './item-tax';
 
 const ERRORS: ServerFormErrorOptions = { fields: ITEM_FORM_FIELDS };
-const TYPE_OPTIONS = recordOptions(ITEM_TYPES);
-const GST_OPTIONS = listOptions(GST_RATES, (rate) => `${String(rate)}%`);
 
 /**
  * `/masters/items/new`: asks for the suggested code (`ITEM-0001` …) first, then opens the form with
@@ -54,7 +55,7 @@ export function ItemEditPage() {
   return <ItemForm key={query.data.id} item={query.data} suggestedCode={null} />;
 }
 
-/** Create + edit form. After saving, the item's View page opens. */
+/** Create + edit form, one Card per group. After saving, the item's View page opens. */
 function ItemForm({ item, suggestedCode }: { item: Item | null; suggestedCode: string | null }) {
   const navigate = useNavigate();
   const create = itemApi.useCreate();
@@ -80,86 +81,20 @@ function ItemForm({ item, suggestedCode }: { item: Item | null; suggestedCode: s
       : 'Suggested automatically; you can change it.';
 
   return (
-    <div className="flex max-w-xl flex-col gap-4">
+    <div className="flex max-w-3xl flex-col gap-4">
       <PageHeader title={item === null ? 'New item' : `Edit ${item.code}`} />
-      <Card>
-        <CardContent>
-          <form.AppForm>
-            <form.Form>
-              <FieldGroup>
-                <FormAlert message={formError} />
-                <form.AppField name="code">
-                  {(field) => (
-                    <field.TextField
-                      label="Code"
-                      required
-                      description={item === null ? codeHint : undefined}
-                    />
-                  )}
-                </form.AppField>
-                <form.AppField name="name">
-                  {(field) => <field.TextField label="Name" required />}
-                </form.AppField>
-                <form.AppField name="itemType">
-                  {(field) => (
-                    <field.SelectField
-                      label="Item type"
-                      options={TYPE_OPTIONS}
-                      placeholder="Choose a type"
-                      required
-                    />
-                  )}
-                </form.AppField>
-                <form.AppField name="uomId">
-                  {(field) => (
-                    <field.ComboboxField
-                      label="Unit (UOM)"
-                      source={uomApi.options}
-                      placeholder="Choose a unit"
-                    />
-                  )}
-                </form.AppField>
-                <form.AppField name="hsnCode">
-                  {(field) => (
-                    <field.TextField label="HSN code" description="4, 6 or 8 digits. Optional." />
-                  )}
-                </form.AppField>
-                <form.AppField name="gstRate">
-                  {(field) => (
-                    <field.SelectField
-                      label="GST rate"
-                      options={GST_OPTIONS}
-                      placeholder="Choose a rate"
-                      required
-                    />
-                  )}
-                </form.AppField>
-                <form.AppField name="salePrice">
-                  {(field) => <field.NumberField label="Sale price" decimals={2} />}
-                </form.AppField>
-                <form.AppField name="purchasePrice">
-                  {(field) => <field.NumberField label="Purchase price" decimals={2} />}
-                </form.AppField>
-                <form.AppField name="reorderLevel">
-                  {(field) => (
-                    <field.NumberField
-                      label="Reorder level"
-                      decimals={3}
-                      description="In the item's unit."
-                    />
-                  )}
-                </form.AppField>
-                <form.AppField name="description">
-                  {(field) => <field.TextareaField label="Description" />}
-                </form.AppField>
-                <form.FormActions
-                  cancelTo={item === null ? itemPaths.list : itemPaths.view(item.id)}
-                />
-              </FieldGroup>
-            </form.Form>
-          </form.AppForm>
-        </CardContent>
-      </Card>
+      <form.AppForm>
+        <form.Form>
+          <div className="flex flex-col gap-4">
+            <FormAlert message={formError} />
+            <ItemDetailsCard form={form} isNew={item === null} codeHint={codeHint} />
+            <ItemTaxCard form={form} gstOptions={itemGstRateOptions(item?.gstRate ?? null)} />
+            <ItemPricesCard form={form} />
+            <ItemStockCard form={form} />
+            <form.FormActions cancelTo={item === null ? itemPaths.list : itemPaths.view(item.id)} />
+          </div>
+        </form.Form>
+      </form.AppForm>
     </div>
   );
 }

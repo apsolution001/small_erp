@@ -10,7 +10,10 @@ import type { DocumentItemRef } from '@/components/document/document-items';
 import { DocumentFormLoading } from '@/components/document/DocumentFormLoading';
 import { DocumentLinesEditor } from '@/components/document/DocumentLinesEditor';
 import { DocumentNotEditable } from '@/components/document/DocumentNotEditable';
-import { useSingleWarehouse } from '@/components/document/use-document-defaults';
+import {
+  useDefaultWarehousePrefill,
+  useSingleWarehouse,
+} from '@/components/document/use-document-defaults';
 import { applyServerFieldErrors } from '@/core/forms/field-errors';
 import { useAppForm } from '@/core/forms/app-form';
 import { FormAlert } from '@/core/forms/FormAlert';
@@ -106,6 +109,7 @@ function StockAdjustmentForm({
 
   const warehouseId = useSelector(form.store, (state) => state.values.warehouseId);
   const binColumns = useBinColumn(warehouseId);
+  const prefillWarehouse = useDefaultWarehousePrefill(form, adjustment === null);
 
   const knownItems = useMemo<DocumentItemRef[]>(
     () => adjustment?.lines.map((line) => line.item) ?? [],
@@ -162,6 +166,7 @@ function StockAdjustmentForm({
                       newLine={emptyAdjustmentLine}
                       knownItems={knownItems}
                       binColumns={binColumns}
+                      onItemChosen={prefillWarehouse}
                     />
                   )}
                 </form.AppField>

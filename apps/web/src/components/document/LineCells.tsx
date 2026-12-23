@@ -135,13 +135,17 @@ export function LineNumberCell({
   onEnter,
   decimals,
   suffix,
+  hint = null,
 }: CellProps & {
   /** Allowed decimals, for the phone keypad only. */
   readonly decimals?: number;
   /** Shown after the input, e.g. the unit `KG` or `%`. */
   readonly suffix?: ReactNode;
+  /** A note under the input that never blocks saving (e.g. below the minimum order). */
+  readonly hint?: string | null;
 }) {
   const props = useLineField<string>(form, name);
+  const hintId = hint === null ? undefined : `${name}-hint`;
   const inputProps = {
     id: props.id,
     name: props.name,
@@ -150,7 +154,7 @@ export function LineNumberCell({
     autoComplete: 'off',
     'aria-label': label,
     'aria-invalid': props.invalid || undefined,
-    'aria-describedby': props.errorId,
+    'aria-describedby': [hintId, props.errorId].filter(Boolean).join(' ') || undefined,
     value: props.value,
     onBlur: props.onBlur,
     onKeyDown: enterHandler(onEnter),
@@ -169,6 +173,11 @@ export function LineNumberCell({
             <InputGroupText>{suffix}</InputGroupText>
           </InputGroupAddon>
         </InputGroup>
+      )}
+      {hint !== null && (
+        <p id={hintId} role="status" className="text-sm text-muted-foreground">
+          {hint}
+        </p>
       )}
       <CellError props={props} />
     </div>

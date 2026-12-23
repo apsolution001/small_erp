@@ -1,3 +1,4 @@
+import type { UseMutationResult } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -14,14 +15,23 @@ import {
 import { Button } from '@/components/ui/button';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { serverFormErrors } from '@/core/forms/server-errors';
-import { useRemoveCompanyLogo } from './company-logo.api';
 
 /**
- * "Remove logo" with its confirm dialog. The dialog stays open while removing and shows the
- * server's message if it refuses (same pattern as `ActiveToggleButton`).
+ * "Remove …" with its confirm dialog. The dialog stays open while removing and shows the server's
+ * message if it refuses (same pattern as `ActiveToggleButton`).
  */
-export function CompanyLogoRemoveButton() {
-  const remove = useRemoveCompanyLogo();
+export function ImageRemoveButton<TSaved>({
+  label,
+  title,
+  description,
+  remove,
+}: {
+  /** Text of the button and of the dialog's confirm button, e.g. "Remove logo". */
+  label: string;
+  title: string;
+  description: string;
+  remove: UseMutationResult<TSaved, Error, void>;
+}) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = remove.isPending;
@@ -48,16 +58,13 @@ export function CompanyLogoRemoveButton() {
       <AlertDialogTrigger asChild>
         <Button type="button" variant="outline">
           <Trash2 />
-          Remove logo
+          {label}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Remove the company logo?</AlertDialogTitle>
-          <AlertDialogDescription>
-            The logo will no longer show in the app or on new documents. You can upload a logo again
-            at any time.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <FormAlert message={error} />
         <AlertDialogFooter>
@@ -71,7 +78,7 @@ export function CompanyLogoRemoveButton() {
               void confirm();
             }}
           >
-            {pending ? 'Removing…' : 'Remove logo'}
+            {pending ? 'Removing…' : label}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

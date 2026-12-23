@@ -20,7 +20,16 @@ const ROD = {
 };
 
 const ANSWER: z.infer<typeof lowStockResponseSchema> = {
-  items: [{ item: ROD, totalQty: '12.500', reorderLevel: '50.000', shortage: '37.500' }],
+  items: [
+    {
+      item: ROD,
+      totalQty: '12.500',
+      reorderLevel: '50.000',
+      shortage: '37.500',
+      defaultSupplier: null,
+      minOrderQty: '0.000',
+    },
+  ],
   total: 1,
   page: 1,
   pageSize: 50,

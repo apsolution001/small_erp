@@ -16,7 +16,10 @@ export function formatStockQty(value: string, unit: Unit): string {
   return `${formatQuantity(value, unit.uomDecimals)} ${unit.uomCode}`;
 }
 
-/** A ledger's In / Out cell: empty for zero (the row moved stock the other way). */
+/**
+ * Empty for zero: a ledger's In / Out cell (the row moved stock the other way), or an item without
+ * a minimum order.
+ */
 export function formatMovementQty(value: string, unit: Unit): string {
   return ZERO.test(value.trim()) ? '' : formatStockQty(value, unit);
 }

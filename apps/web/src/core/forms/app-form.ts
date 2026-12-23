@@ -14,6 +14,9 @@
  * (small fixed lists from the backend constants), ComboboxField (server-searched master
  * reference), SwitchField (switch or checkbox). Form components: Form, SubmitButton, FormActions (Save + Cancel).
  *
+ * A long form is split into parts with `withForm` (typed by the form's default values), e.g. the
+ * item form's cards (`modules/masters/item/components/ItemFormCards.tsx`).
+ *
  * No client-side validators: validation runs on the backend only, and its `validation_failed`
  * answer is mapped onto the fields (`server-errors.ts`, `field-errors.ts`).
  */
@@ -30,7 +33,7 @@ import { SwitchField } from './SwitchField';
 import { TextareaField } from './TextareaField';
 import { TextField } from './TextField';
 
-export const { useAppForm } = createFormHook({
+export const { useAppForm, withForm } = createFormHook({
   fieldContext,
   formContext,
   fieldComponents: {
