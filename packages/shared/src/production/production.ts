@@ -98,3 +98,28 @@ export const dailyProductionListQuerySchema = documentListQuerySchema([
   itemId: z.uuid().optional(),
 });
 export const dailyProductionListResponseSchema = listResponseSchema(dailyProductionRowSchema);
+
+/** Most templates one answer holds. */
+export const PRODUCTION_TEMPLATES_LIMIT = 20;
+
+/**
+ * Templates (`GET /api/production/daily-production/templates`, owner 2026-12-23): earlier productions
+ * to start a new entry from, newest first. Nothing is stored: a template IS the latest POSTED entry
+ * with its set of items, and picking one is "Copy to New" of that entry (items and warehouses filled
+ * in, quantities empty). Entries that could not be saved again (an inactive item or warehouse) are
+ * left out.
+ */
+export const dailyProductionTemplateSchema = z.object({
+  /** The entry to copy. */
+  entryId: z.uuid(),
+  number: z.string(),
+  documentDate: z.string(),
+  finishedGoods: z.array(documentItemRefSchema),
+  rawMaterials: z.array(documentItemRefSchema),
+  scrap: z.array(documentItemRefSchema),
+});
+export type DailyProductionTemplate = z.infer<typeof dailyProductionTemplateSchema>;
+
+export const dailyProductionTemplatesResponseSchema = z.object({
+  items: z.array(dailyProductionTemplateSchema).max(PRODUCTION_TEMPLATES_LIMIT),
+});

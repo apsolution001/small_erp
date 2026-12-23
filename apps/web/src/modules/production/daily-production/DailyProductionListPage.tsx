@@ -18,6 +18,7 @@ import { serverFormErrors } from '@/core/forms/server-errors';
 import { PageHeader } from '@/core/page/PageHeader';
 import { Can } from '@/core/permissions/Can';
 import { itemApi } from '@/modules/masters/item/item.api';
+import { ProductionTemplatesButton } from './components/ProductionTemplatesButton';
 import {
   DAILY_PRODUCTION_LIST,
   DAILY_PRODUCTION_URL_FILTERS,
@@ -141,6 +142,7 @@ export function DailyProductionListPage() {
                   New production entry
                 </Link>
               </Button>
+              <ProductionTemplatesButton />
             </Can>
           </>
         }

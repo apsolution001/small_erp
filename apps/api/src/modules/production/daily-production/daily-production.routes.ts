@@ -5,6 +5,7 @@
  *
  *   GET    /api/production/daily-production              list (paged, filters)           .view
  *   GET    /api/production/daily-production/export       Excel of all pages of the filters .export
+ *   GET    /api/production/daily-production/templates    earlier productions to start from .view
  *   GET    /api/production/daily-production/:id          one entry with its lines        .view
  *   POST   /api/production/daily-production              create a draft (also Copy to New) .create
  *   PATCH  /api/production/daily-production/:id          replace a draft (full input)    .edit
@@ -21,6 +22,7 @@ import {
   dailyProductionListQuerySchema,
   dailyProductionListResponseSchema,
   dailyProductionSchema,
+  dailyProductionTemplatesResponseSchema,
   idParamsSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
@@ -35,6 +37,7 @@ import {
   exportProductionEntries,
   getProductionEntry,
   listProductionPage,
+  listProductionTemplates,
   postProductionEntry,
   updateProductionDraft,
   type ProductionListRow,
@@ -89,6 +92,15 @@ export const dailyProductionRoutes: FastifyPluginCallback = (app, _options, done
       const xlsx = await toXlsx(EXPORT_COLUMNS, rows, 'Daily production');
       return sendXlsx(reply, xlsxFileName('daily-production'), xlsx);
     },
+  );
+
+  routes.get(
+    `${BASE}/templates`,
+    {
+      config: { access: { permission: 'production.dailyProduction.view' } },
+      schema: { response: { 200: dailyProductionTemplatesResponseSchema } },
+    },
+    (request) => listProductionTemplates(serviceContext(request)),
   );
 
   routes.get(

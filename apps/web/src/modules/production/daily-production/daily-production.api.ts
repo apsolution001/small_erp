@@ -11,6 +11,7 @@
  *   POST   /production/daily-production/:id/post   (number; FG/scrap IN, RM OUT) → usePost
  *   POST   /production/daily-production/:id/cancel (reversed; refused if short)  → useCancel
  *   GET    /production/daily-production/export?<list filters>             → useExport
+ *   GET    /production/daily-production/templates        → useDailyProductionTemplates
  *
  * Posting or cancelling changes the stock, so every `['inventory']` cache (the reports, the low
  * stock count) is refreshed too.
@@ -19,29 +20,49 @@ import {
   dailyProductionListQuerySchema,
   dailyProductionListResponseSchema,
   dailyProductionSchema,
+  dailyProductionTemplatesResponseSchema,
   type DailyProduction,
   type DailyProductionInput,
   type DailyProductionRow,
 } from '@erp/shared';
+import { useQuery } from '@tanstack/react-query';
 import { createDocumentApi } from '@/components/document/document-api';
 import {
   DATE_RANGE_FILTERS,
   documentListConfig,
   isUuid,
 } from '@/components/document/document-list';
+import { api } from '@/core/api/client';
+
+const DAILY_PRODUCTION_PATH = '/production/daily-production';
 
 export const dailyProductionApi = createDocumentApi<
   DailyProduction,
   DailyProductionRow,
   DailyProductionInput
 >({
-  path: '/production/daily-production',
+  path: DAILY_PRODUCTION_PATH,
   key: ['production', 'dailyProduction'],
   recordSchema: dailyProductionSchema,
   listSchema: dailyProductionListResponseSchema,
   exportFileName: 'daily-production.xlsx',
   related: [['inventory']],
 });
+
+/**
+ * Earlier productions to start a new entry from, loaded once `enabled` (the menu is open). The key
+ * is below the feature's key, so posting or cancelling an entry refreshes it.
+ */
+export function useDailyProductionTemplates(enabled: boolean) {
+  return useQuery({
+    queryKey: [...dailyProductionApi.keys.all, 'templates'],
+    queryFn: ({ signal }) =>
+      api.get(`${DAILY_PRODUCTION_PATH}/templates`, dailyProductionTemplatesResponseSchema, {
+        signal,
+      }),
+    enabled,
+  });
+}
 
 /** Sortable columns and the status filter, from the shared schema so they match the API. */
 export const DAILY_PRODUCTION_LIST = documentListConfig(dailyProductionListQuerySchema);
