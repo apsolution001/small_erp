@@ -53,6 +53,7 @@ export function toSessionResponse(subject: AccessSubject): SessionResponse {
       id: subject.company.id,
       name: subject.company.name,
       logoUpdatedAt: subject.company.logoUpdatedAt,
+      salesPosting: subject.company.salesPosting,
     },
     role: { id: subject.role.id, name: subject.role.name, isAdmin: subject.role.isAdmin },
     // Registry order, so the answer is stable.

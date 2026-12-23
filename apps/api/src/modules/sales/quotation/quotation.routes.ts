@@ -5,11 +5,14 @@
  *   GET    /api/sales/quotations              list (paged, search, filters, sort)  sales.quotation.view
  *   GET    /api/sales/quotations/export       Excel of all pages of the filters    sales.quotation.export
  *   GET    /api/sales/quotations/:id          one quotation with its lines         sales.quotation.view
- *   POST   /api/sales/quotations              create a DRAFT                       sales.quotation.create
- *   PATCH  /api/sales/quotations/:id          update a DRAFT (full input)          sales.quotation.edit
+ *   POST   /api/sales/quotations              create a DRAFT (posted at once*)      sales.quotation.create
+ *   PATCH  /api/sales/quotations/:id          update a DRAFT (full input)*         sales.quotation.edit
  *   DELETE /api/sales/quotations/:id          delete a DRAFT                       sales.quotation.edit
  *   POST   /api/sales/quotations/:id/post     DRAFT → SENT, number assigned        sales.quotation.post
  *   POST   /api/sales/quotations/:id/cancel   SENT → CANCELLED                     sales.quotation.cancel
+ *
+ * (*) When the company does not require posting quotations, POST and PATCH answer a SENT quotation
+ * and PATCH also takes a SENT one that is still `editable`. Only create / edit is needed for that.
  *
  * Deleting a draft uses `edit`: the permission registry has no `delete` action for documents, and
  * a draft is the creator's work in progress.

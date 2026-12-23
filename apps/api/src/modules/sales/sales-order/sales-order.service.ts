@@ -4,12 +4,18 @@
  * - DRAFT: created, edited (full input) and deleted freely; no number;
  * - POST: DRAFT → CONFIRMED, number `PPP-MMYY-NNNN` (`salesOrder`) from the document date; the
  *   linked quotation must still be SENT;
+ * - posting not required (`settings/company/sales-posting.repo.ts`, read inside the transaction):
+ *   creating an order, or saving an older draft (even unchanged), posts it in the same
+ *   transaction, with ONE audit row holding the new number and status too. A CONFIRMED order may
+ *   then be edited while no challan or invoice refers to it (`sales-order-editable.ts`), keeping
+ *   its number, status and month;
  * - deliveries move CONFIRMED ↔ PARTLY_DELIVERED ↔ DELIVERED (`sales-common/sales-order-delivery.ts`,
  *   called by the delivery challan); this service never writes delivered quantities;
  * - CANCEL: CONFIRMED → CANCELLED, refused once anything was delivered (cancel the challans first);
  * - customer, payment term and items must be ACTIVE records of the company when newly chosen;
  *   the ones already on the draft stay allowed (active-reference rule);
- * - the optional quotation: a SENT quotation of the same customer (`sales-order-quotation.ts`);
+ * - the optional quotation: a SENT quotation of the same customer without another order
+ *   (`sales-order-quotation.ts`);
  * - line amounts and totals are computed HERE (`core/gst.ts`, split by the company's state and the
  *   customer's BILLING state); the client's amounts are never trusted;
  * - another company's id is simply "not found" (404).
@@ -37,6 +43,7 @@ import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { pgErrorOf, PG_CODES } from '../../../db/pg-errors.js';
 import { findPaymentTermReference } from '../../masters/payment-term/payment-term.repo.js';
+import { findSalesPosting } from '../../settings/company/sales-posting.repo.js';
 import {
   lineItemIssues,
   normalisePricedLine,
@@ -51,12 +58,15 @@ import {
   findCustomerParty,
 } from '../../documents/document-parties.js';
 import {
+  DRAFT,
   isoOrNull,
+  postedDateIssues,
   requireDraftToChange,
   requireDraftToPost,
   requirePostedToCancel,
 } from '../../documents/document-state.js';
 import { DELIVERABLE_STATUSES, pendingQtyOf } from '../sales-common/sales-order-delivery.js';
+import { salesOrderEditRefusal } from './sales-order-editable.js';
 import { quotationLinkIssues, requireQuotationOpenToPost } from './sales-order-quotation.js';
 import {
   allSalesOrders,
@@ -82,7 +92,7 @@ const LABEL = 'sales order';
 const NOT_FOUND = 'This sales order was not found. It may have been deleted.';
 
 export type SalesOrderValues = z.output<typeof salesOrderInputSchema>;
-export type SalesOrderRow = Omit<SalesOrder, 'lines'>;
+export type SalesOrderRow = Omit<SalesOrder, 'lines' | 'editable'>;
 export interface SalesOrderPending {
   salesOrder: SalesOrderRow;
   lines: {
@@ -145,12 +155,14 @@ function itemRefOf(line: SalesOrderLineRow) {
   };
 }
 
-export function toSalesOrder(
+function toSalesOrder(
   row: SalesOrderHeaderRow,
   lines: readonly SalesOrderLineRow[],
+  editable: boolean,
 ): SalesOrder {
   return {
     ...toSalesOrderRow(row),
+    editable,
     lines: lines.map((line) => ({
       id: line.id,
       lineNo: line.lineNo,
@@ -179,10 +191,20 @@ async function existing(t: TenantTx, id: string): Promise<SalesOrderHeaderRow> {
   return row;
 }
 
+async function postingRequired(t: TenantTx): Promise<boolean> {
+  return (await findSalesPosting(t)).salesOrderPostingRequired;
+}
+
+/** The detail answer of a header: its lines and whether it may be edited. */
+async function detail(t: TenantTx, row: SalesOrderHeaderRow): Promise<SalesOrder> {
+  const refusal = await salesOrderEditRefusal(t, row, await postingRequired(t));
+  return toSalesOrder(row, await findSalesOrderLines(t, row.id), refusal === null);
+}
+
 async function reload(t: TenantTx, id: string): Promise<SalesOrder> {
   const row = await findSalesOrder(t, id);
   if (!row) throw new Error(`Sales order ${id} vanished inside its own transaction`);
-  return toSalesOrder(row, await findSalesOrderLines(t, id));
+  return detail(t, row);
 }
 
 interface AuditLine {
@@ -230,17 +252,34 @@ function savedSnapshot(row: SalesOrderHeaderRow, lines: readonly SalesOrderLineR
   );
 }
 
-interface SavedDraft {
+/** What the order being edited already holds. */
+interface SavedOrder {
+  orderId: string;
+  number: string | null;
+  documentDate: string;
   customerId: string;
+  quotationId: string | null;
   paymentTermId: string | null;
   itemIds: ReadonlySet<string>;
 }
 
+function savedValues(row: SalesOrderHeaderRow, lines: readonly SalesOrderLineRow[]): SavedOrder {
+  return {
+    orderId: row.id,
+    number: row.number,
+    documentDate: row.documentDate,
+    customerId: row.customerId,
+    quotationId: row.quotationId,
+    paymentTermId: row.paymentTermId,
+    itemIds: new Set(lines.map((line) => line.itemId)),
+  };
+}
+
 /**
- * Validates a draft save against the database and computes every amount. One
- * `validation_failed` lists all bad fields (customer, payment term, quotation, items, decimals).
+ * Validates a save against the database and computes every amount. One `validation_failed` lists
+ * all bad fields (customer, payment term, month of a posted date, quotation, items, decimals).
  */
-async function prepare(t: TenantTx, input: SalesOrderValues, saved: SavedDraft | null) {
+async function prepare(t: TenantTx, input: SalesOrderValues, saved: SavedOrder | null) {
   const customer = await findCustomerParty(t, input.customerId);
   const issues = await referenceIssues([
     customerCheck(customer, input.customerId, saved?.customerId),
@@ -257,10 +296,10 @@ async function prepare(t: TenantTx, input: SalesOrderValues, saved: SavedDraft |
     quotationLineId: line.quotationLineId,
   }));
   const checked = await lineItemIssues(t, lines, saved?.itemIds);
-  issues.push(...checked.issues);
+  issues.push(...postedDateIssues(saved, input.documentDate), ...checked.issues);
   // Quotation rules only make sense against a valid customer.
   if (!issues.some((issue) => issue.path === 'customerId')) {
-    issues.push(...(await quotationLinkIssues(t, input)));
+    issues.push(...(await quotationLinkIssues(t, input, saved)));
   }
   throwIssues(issues);
   if (!customer) throw new Error('Customer passed its reference check but was not loaded');
@@ -286,8 +325,8 @@ async function prepare(t: TenantTx, input: SalesOrderValues, saved: SavedDraft |
   return { header, lines: pricedLines };
 }
 
-/** A delete / line replace refused by a foreign key: another document points at this draft. */
-async function removingDraft<T>(work: () => Promise<T>): Promise<T> {
+/** A delete / line replace refused by a foreign key: another document points at it. */
+async function removing<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
@@ -307,6 +346,23 @@ function audit(t: TenantTx, ctx: ServiceContext, event: Omit<AuditEvent, 'entity
   return writeAudit(t.tx, ctx.scope, { entityType: ENTITY, ...event });
 }
 
+/**
+ * DRAFT → CONFIRMED with the next number of the document date's month. Returns the audit changes,
+ * for the caller's own audit row (`from` is absent when the order is created as CONFIRMED).
+ */
+async function confirm(
+  t: TenantTx,
+  ctx: ServiceContext,
+  id: string,
+  documentDate: string,
+  from?: string,
+) {
+  const number = await nextDocumentNumber(t, 'salesOrder', documentDate);
+  await markSalesOrderConfirmed(t, id, number, ctx.scope.userId);
+  const status = from === undefined ? { to: 'CONFIRMED' } : { from, to: 'CONFIRMED' };
+  return { number: { to: number }, status };
+}
+
 // ---------- reads ----------
 
 export async function listSalesOrderPage(
@@ -321,7 +377,7 @@ export async function getSalesOrder(ctx: ServiceContext, id: string): Promise<Sa
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const row = await findSalesOrder(t, id);
     if (!row) throw new AppError('not_found', NOT_FOUND);
-    return toSalesOrder(row, await findSalesOrderLines(t, id));
+    return detail(t, row);
   });
 }
 
@@ -347,7 +403,7 @@ export function getSalesOrderPending(ctx: ServiceContext, id: string): Promise<S
   });
 }
 
-// ---------- draft writes ----------
+// ---------- create / edit / delete ----------
 
 export function createSalesOrder(
   ctx: ServiceContext,
@@ -357,10 +413,13 @@ export function createSalesOrder(
     const prepared = await prepare(t, input, null);
     const id = await insertSalesOrder(t, prepared.header, ctx.scope.userId);
     await replaceSalesOrderLines(t, id, prepared.lines);
+    // `prepare` has locked the quotation and checked that it is SENT, as Post does.
+    const { documentDate } = prepared.header;
+    const confirmed = (await postingRequired(t)) ? {} : await confirm(t, ctx, id, documentDate);
     await audit(t, ctx, {
       action: 'sales.order.create',
       entityId: id,
-      changes: createdFields(auditSnapshot(prepared.header, prepared.lines)),
+      changes: { ...createdFields(auditSnapshot(prepared.header, prepared.lines)), ...confirmed },
     });
     return reload(t, id);
   });
@@ -373,21 +432,30 @@ export function updateSalesOrder(
 ): Promise<SalesOrder> {
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await existing(t, id);
-    requireDraftToChange(before.status, LABEL, 'edit');
+    const required = await postingRequired(t);
+    const refusal = await salesOrderEditRefusal(t, before, required);
+    if (refusal !== null) throw new AppError('not_allowed', refusal);
+
     const beforeLines = await findSalesOrderLines(t, id);
-    const prepared = await prepare(t, input, {
-      customerId: before.customerId,
-      paymentTermId: before.paymentTermId,
-      itemIds: new Set(beforeLines.map((line) => line.itemId)),
-    });
+    const prepared = await prepare(t, input, savedValues(before, beforeLines));
     const changes = changedFields(
       savedSnapshot(before, beforeLines),
       auditSnapshot(prepared.header, prepared.lines),
     );
-    if (!changes) return toSalesOrder(before, beforeLines);
-    await updateSalesOrderHeader(t, id, prepared.header, ctx.scope.userId);
-    await removingDraft(() => replaceSalesOrderLines(t, id, prepared.lines));
-    await audit(t, ctx, { action: 'sales.order.update', entityId: id, changes });
+    // Posting not required: saving an older draft posts it, even when no field changed.
+    const posts = before.status === DRAFT && !required;
+    if (!changes && !posts) return reload(t, id);
+    if (changes) {
+      await updateSalesOrderHeader(t, id, prepared.header, ctx.scope.userId);
+      await removing(() => replaceSalesOrderLines(t, id, prepared.lines));
+    }
+    const { documentDate } = prepared.header;
+    const confirmed = posts ? await confirm(t, ctx, id, documentDate, before.status) : {};
+    await audit(t, ctx, {
+      action: changes ? 'sales.order.update' : 'sales.order.post',
+      entityId: id,
+      changes: { ...changes, ...confirmed },
+    });
     return reload(t, id);
   });
 }
@@ -397,7 +465,7 @@ export function deleteSalesOrder(ctx: ServiceContext, id: string): Promise<void>
     const before = await existing(t, id);
     requireDraftToChange(before.status, LABEL, 'delete');
     const lines = await findSalesOrderLines(t, id);
-    await removingDraft(() => deleteSalesOrderRow(t, id));
+    await removing(() => deleteSalesOrderRow(t, id));
     await audit(t, ctx, {
       action: 'sales.order.delete',
       entityId: id,
@@ -413,13 +481,8 @@ export function postSalesOrder(ctx: ServiceContext, id: string): Promise<SalesOr
     const before = await existing(t, id);
     requireDraftToPost(before.status, LABEL);
     await requireQuotationOpenToPost(t, before.quotationId, before.customerId);
-    const number = await nextDocumentNumber(t, 'salesOrder', before.documentDate);
-    await markSalesOrderConfirmed(t, id, number, ctx.scope.userId);
-    await audit(t, ctx, {
-      action: 'sales.order.post',
-      entityId: id,
-      changes: { number: { to: number }, status: { from: before.status, to: 'CONFIRMED' } },
-    });
+    const changes = await confirm(t, ctx, id, before.documentDate, before.status);
+    await audit(t, ctx, { action: 'sales.order.post', entityId: id, changes });
     return reload(t, id);
   });
 }

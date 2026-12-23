@@ -379,6 +379,13 @@
       "when": 1798022217593,
       "tag": "0053_lead_quotation_stage",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798024148089,
+      "tag": "0054_sales_posting_settings",
+      "breakpoints": true
     }
   ]
 }

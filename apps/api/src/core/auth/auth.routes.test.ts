@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import {
   API_BASE_PATH,
   apiErrorBodySchema,
+  DEFAULT_SALES_POSTING,
   DOCUMENT_TYPES,
   sessionResponseSchema,
 } from '@erp/shared';
@@ -492,11 +493,13 @@ describe.skipIf(testDatabaseUrl() === null)('auth API (needs the test database)'
         id: a.session.company.id,
         name: 'Company A',
         logoUpdatedAt: null,
+        salesPosting: DEFAULT_SALES_POSTING,
       });
       expect(sessionB.company).toEqual({
         id: b.session.company.id,
         name: 'Company B',
         logoUpdatedAt: null,
+        salesPosting: DEFAULT_SALES_POSTING,
       });
 
       // B sends A's company id every way it can; the tenant still comes from B's session.

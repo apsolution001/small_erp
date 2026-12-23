@@ -5,7 +5,10 @@
  *   quotation line; customer PO number (≤ 60) and date; expected delivery date; payment term.
  * - Priced lines + `deliveredQty` (≤ qty), raised by posted delivery challans.
  * - Life cycle: DRAFT → CONFIRMED (on post: `SOR-MMYY-NNNN`) → PARTLY_DELIVERED / DELIVERED (set
- *   by challans) → CANCELLED (refused once anything was delivered).
+ *   by challans) → CANCELLED (refused once anything was delivered). When the company does not
+ *   require posting (`settings/sales-posting.ts`), a save answers a CONFIRMED order, which stays
+ *   `editable` until a delivery challan or sales invoice refers to it.
+ * - One quotation, one sales order (see quotation.ts).
  *
  * Routes under `/api/sales/orders`: the document routes (see quotation.ts) plus
  * `GET /:id/pending` (lines still to deliver, for a new challan).
@@ -82,10 +85,12 @@ export const salesOrderSchema = documentMetaSchema.extend({
   paymentTerm: nameRefSchema.nullable(),
   ...documentTotalsSchema.shape,
   lines: z.array(salesOrderLineSchema),
+  /** `PATCH /:id` is allowed in its present state (the edit permission is checked separately). */
+  editable: z.boolean(),
 });
 export type SalesOrder = z.infer<typeof salesOrderSchema>;
 
-export const salesOrderRowSchema = salesOrderSchema.omit({ lines: true });
+export const salesOrderRowSchema = salesOrderSchema.omit({ lines: true, editable: true });
 export const salesOrderListQuerySchema = documentListQuerySchema([
   'number',
   'documentDate',

@@ -3,12 +3,18 @@
  * - every call runs in ONE tenant transaction (`withTenant`) with its audit row;
  * - DRAFT: created, edited (full input) and deleted freely; no number;
  * - POST: DRAFT → SENT, number `PPP-MMYY-NNNN` (`quotation`) from the document date;
+ * - posting not required (`settings/company/sales-posting.repo.ts`, read inside the transaction):
+ *   creating a quotation, or saving an older draft (even unchanged), posts it in the same
+ *   transaction. Such a save writes ONE audit row holding the new number and status too (rows of
+ *   one transaction share their time, so two would have no order). A SENT quotation may then be
+ *   edited while no sales order refers to it (`quotation-editable.ts`), keeping its number, status
+ *   and month;
  * - CANCEL: SENT → CANCELLED. A quotation never moves stock;
  * - customer, payment term and items must be ACTIVE records of the company when newly chosen;
  *   the ones already on the draft stay allowed (active-reference rule). The optional CRM lead
  *   (deal) must be a lead of the company (any stage) that is for the SAME customer, checked when
  *   the lead or the customer changes (`customer_mismatch` on `leadId`);
- * - saving a draft that newly links a lead moves that lead forward to the company's quotation
+ * - a save that newly links a lead moves that lead forward to the company's quotation
  *   stage (`crm/lead/lead-quotation-stage.ts`), in the same transaction. Post, cancel and delete
  *   never change the lead's stage;
  * - line amounts and totals are computed HERE (`core/gst.ts`, split by the company's state and the
@@ -38,6 +44,7 @@ import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { pgErrorOf, PG_CODES } from '../../../db/pg-errors.js';
 import { moveLeadToQuotationStage } from '../../crm/lead/lead-quotation-stage.js';
 import { findPaymentTermReference } from '../../masters/payment-term/payment-term.repo.js';
+import { findSalesPosting } from '../../settings/company/sales-posting.repo.js';
 import {
   lineItemIssues,
   normalisePricedLine,
@@ -53,14 +60,18 @@ import {
   findCustomerParty,
 } from '../../documents/document-parties.js';
 import {
+  DRAFT,
   isoOrNull,
+  postedDateIssues,
   requireDraftToChange,
   requireDraftToPost,
   requirePostedToCancel,
 } from '../../documents/document-state.js';
+import { activeOrderOf, quotationEditRefusal, type QuotationOrder } from './quotation-editable.js';
 import {
   allQuotations,
   deleteQuotationRow,
+  findOrdersOfQuotation,
   findQuotationLeadReference,
   findQuotation,
   findQuotationLines,
@@ -83,7 +94,7 @@ const LABEL = 'quotation';
 const NOT_FOUND = 'This quotation was not found. It may have been deleted.';
 
 export type QuotationValues = z.output<typeof quotationInputSchema>;
-export type QuotationRow = Omit<Quotation, 'lines'>;
+export type QuotationRow = Omit<Quotation, 'lines' | 'salesOrder' | 'editable'>;
 
 // ---------- mapping ----------
 
@@ -127,12 +138,16 @@ export function toQuotationRow(row: QuotationHeaderRow): QuotationRow {
   };
 }
 
-export function toQuotation(
+function toQuotation(
   row: QuotationHeaderRow,
   lines: readonly QuotationLineRow[],
+  orders: readonly QuotationOrder[],
+  editable: boolean,
 ): Quotation {
   return {
     ...toQuotationRow(row),
+    salesOrder: activeOrderOf(orders),
+    editable,
     lines: lines.map((line) => ({
       id: line.id,
       lineNo: line.lineNo,
@@ -164,10 +179,22 @@ async function existing(t: TenantTx, id: string): Promise<QuotationHeaderRow> {
   return row;
 }
 
+async function postingRequired(t: TenantTx): Promise<boolean> {
+  return (await findSalesPosting(t)).quotationPostingRequired;
+}
+
+/** The detail answer of a header: its lines, its sales order and whether it may be edited. */
+async function detail(t: TenantTx, row: QuotationHeaderRow): Promise<Quotation> {
+  const lines = await findQuotationLines(t, row.id);
+  const orders = await findOrdersOfQuotation(t, row.id);
+  const refusal = quotationEditRefusal(row.status, orders, await postingRequired(t));
+  return toQuotation(row, lines, orders, refusal === null);
+}
+
 async function reload(t: TenantTx, id: string): Promise<Quotation> {
   const row = await findQuotation(t, id);
   if (!row) throw new Error(`Quotation ${id} vanished inside its own transaction`);
-  return toQuotation(row, await findQuotationLines(t, id));
+  return detail(t, row);
 }
 
 /** The fields an audit row compares (lines in a short text form). */
@@ -198,11 +225,25 @@ function savedSnapshot(row: QuotationHeaderRow, lines: readonly QuotationLineRow
   return auditSnapshot(row, savedLineValues(lines));
 }
 
-interface SavedDraft {
+/** What the quotation being edited already holds. */
+interface SavedQuotation {
+  number: string | null;
+  documentDate: string;
   customerId: string;
   paymentTermId: string | null;
   leadId: string | null;
   itemIds: ReadonlySet<string>;
+}
+
+function savedValues(row: QuotationHeaderRow, lines: readonly QuotationLineRow[]): SavedQuotation {
+  return {
+    number: row.number,
+    documentDate: row.documentDate,
+    customerId: row.customerId,
+    paymentTermId: row.paymentTermId,
+    leadId: row.leadId,
+    itemIds: new Set(lines.map((line) => line.itemId)),
+  };
 }
 
 /**
@@ -212,7 +253,7 @@ interface SavedDraft {
 async function leadToCheck(
   t: TenantTx,
   input: QuotationValues,
-  saved: SavedDraft | null,
+  saved: SavedQuotation | null,
 ): Promise<QuotationLeadReference | null> {
   if (input.leadId === null) return null;
   if (input.leadId === saved?.leadId && input.customerId === saved.customerId) return null;
@@ -230,10 +271,10 @@ function leadCustomerIssues(lead: QuotationLeadReference | null, customerId: str
 }
 
 /**
- * Validates a draft save against the database and computes every amount. One
- * `validation_failed` lists all bad fields (customer, payment term, lead, items, decimals).
+ * Validates a save against the database and computes every amount. One `validation_failed` lists
+ * all bad fields (customer, payment term, lead, month of a posted date, items, decimals).
  */
-async function prepare(t: TenantTx, input: QuotationValues, saved: SavedDraft | null) {
+async function prepare(t: TenantTx, input: QuotationValues, saved: SavedQuotation | null) {
   const customer = await findCustomerParty(t, input.customerId);
   const lead = await leadToCheck(t, input, saved);
   const issues = await referenceIssues([
@@ -257,7 +298,8 @@ async function prepare(t: TenantTx, input: QuotationValues, saved: SavedDraft | 
   const checked = await lineItemIssues(t, lines, saved?.itemIds);
   // An unknown customer is already an error of its own; the lead is compared with a real one.
   const mismatch = customer ? leadCustomerIssues(lead, customer.id) : [];
-  throwIssues([...issues, ...mismatch, ...checked.issues]);
+  const dateIssues = postedDateIssues(saved, input.documentDate);
+  throwIssues([...issues, ...dateIssues, ...mismatch, ...checked.issues]);
   if (!customer) throw new Error('Customer passed its reference check but was not loaded');
 
   const taxMode = taxModeFor(await companyStateCode(t), customer.stateCode);
@@ -275,8 +317,8 @@ async function prepare(t: TenantTx, input: QuotationValues, saved: SavedDraft | 
   return { header, lines: priced.lines };
 }
 
-/** A delete / line replace refused by a foreign key: another document points at this draft. */
-async function removingDraft<T>(work: () => Promise<T>): Promise<T> {
+/** A delete / line replace refused by a foreign key: another document points at it. */
+async function removing<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
@@ -296,6 +338,23 @@ function audit(t: TenantTx, ctx: ServiceContext, event: Omit<AuditEvent, 'entity
   return writeAudit(t.tx, ctx.scope, { entityType: ENTITY, ...event });
 }
 
+/**
+ * DRAFT → SENT with the next number of the document date's month. Returns the audit changes, for
+ * the caller's own audit row (`from` is absent when the quotation is created as SENT).
+ */
+async function send(
+  t: TenantTx,
+  ctx: ServiceContext,
+  id: string,
+  documentDate: string,
+  from?: string,
+) {
+  const number = await nextDocumentNumber(t, 'quotation', documentDate);
+  await markQuotationSent(t, id, number, ctx.scope.userId);
+  const status = from === undefined ? { to: 'SENT' } : { from, to: 'SENT' };
+  return { number: { to: number }, status };
+}
+
 // ---------- reads ----------
 
 export async function listQuotationPage(
@@ -310,23 +369,24 @@ export async function getQuotation(ctx: ServiceContext, id: string): Promise<Quo
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const row = await findQuotation(t, id);
     if (!row) throw new AppError('not_found', NOT_FOUND);
-    return toQuotation(row, await findQuotationLines(t, id));
+    return detail(t, row);
   });
 }
 
-// ---------- draft writes ----------
+// ---------- create / edit / delete ----------
 
 export function createQuotation(ctx: ServiceContext, input: QuotationValues): Promise<Quotation> {
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const prepared = await prepare(t, input, null);
     const id = await insertQuotation(t, prepared.header, ctx.scope.userId);
     await replaceQuotationLines(t, id, prepared.lines);
+    const { documentDate, leadId } = prepared.header;
+    const sent = (await postingRequired(t)) ? {} : await send(t, ctx, id, documentDate);
     await audit(t, ctx, {
       action: 'sales.quotation.create',
       entityId: id,
-      changes: createdFields(auditSnapshot(prepared.header, prepared.lines)),
+      changes: { ...createdFields(auditSnapshot(prepared.header, prepared.lines)), ...sent },
     });
-    const { leadId } = prepared.header;
     if (leadId !== null) await moveLeadToQuotationStage(t, ctx.scope, leadId);
     return reload(t, id);
   });
@@ -339,22 +399,31 @@ export function updateQuotation(
 ): Promise<Quotation> {
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await existing(t, id);
-    requireDraftToChange(before.status, LABEL, 'edit');
+    const required = await postingRequired(t);
+    const orders = await findOrdersOfQuotation(t, id);
+    const refusal = quotationEditRefusal(before.status, orders, required);
+    if (refusal !== null) throw new AppError('not_allowed', refusal);
+
     const beforeLines = await findQuotationLines(t, id);
-    const prepared = await prepare(t, input, {
-      customerId: before.customerId,
-      paymentTermId: before.paymentTermId,
-      leadId: before.leadId,
-      itemIds: new Set(beforeLines.map((line) => line.itemId)),
-    });
+    const prepared = await prepare(t, input, savedValues(before, beforeLines));
     const changes = changedFields(
       savedSnapshot(before, beforeLines),
       auditSnapshot(prepared.header, prepared.lines),
     );
-    if (!changes) return toQuotation(before, beforeLines);
-    await updateQuotationHeader(t, id, prepared.header, ctx.scope.userId);
-    await removingDraft(() => replaceQuotationLines(t, id, prepared.lines));
-    await audit(t, ctx, { action: 'sales.quotation.update', entityId: id, changes });
+    // Posting not required: saving an older draft posts it, even when no field changed.
+    const posts = before.status === DRAFT && !required;
+    if (!changes && !posts) return reload(t, id);
+    if (changes) {
+      await updateQuotationHeader(t, id, prepared.header, ctx.scope.userId);
+      await removing(() => replaceQuotationLines(t, id, prepared.lines));
+    }
+    const { documentDate } = prepared.header;
+    const sent = posts ? await send(t, ctx, id, documentDate, before.status) : {};
+    await audit(t, ctx, {
+      action: changes ? 'sales.quotation.update' : 'sales.quotation.post',
+      entityId: id,
+      changes: { ...changes, ...sent },
+    });
     const { leadId } = prepared.header;
     if (leadId !== null && leadId !== before.leadId) {
       await moveLeadToQuotationStage(t, ctx.scope, leadId);
@@ -368,7 +437,7 @@ export function deleteQuotation(ctx: ServiceContext, id: string): Promise<void> 
     const before = await existing(t, id);
     requireDraftToChange(before.status, LABEL, 'delete');
     const lines = await findQuotationLines(t, id);
-    await removingDraft(() => deleteQuotationRow(t, id));
+    await removing(() => deleteQuotationRow(t, id));
     await audit(t, ctx, {
       action: 'sales.quotation.delete',
       entityId: id,
@@ -383,13 +452,8 @@ export function postQuotation(ctx: ServiceContext, id: string): Promise<Quotatio
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await existing(t, id);
     requireDraftToPost(before.status, LABEL);
-    const number = await nextDocumentNumber(t, 'quotation', before.documentDate);
-    await markQuotationSent(t, id, number, ctx.scope.userId);
-    await audit(t, ctx, {
-      action: 'sales.quotation.post',
-      entityId: id,
-      changes: { number: { to: number }, status: { from: before.status, to: 'SENT' } },
-    });
+    const changes = await send(t, ctx, id, before.documentDate, before.status);
+    await audit(t, ctx, { action: 'sales.quotation.post', entityId: id, changes });
     return reload(t, id);
   });
 }
@@ -424,6 +488,7 @@ export function exportQuotations(
           status: query.status ?? null,
           customerId: query.customerId ?? null,
           leadId: query.leadId ?? null,
+          availableForOrder: query.availableForOrder ?? null,
           dateFrom: query.dateFrom ?? null,
           dateTo: query.dateTo ?? null,
           sort: query.sort ?? null,

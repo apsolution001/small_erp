@@ -8,13 +8,16 @@
  * Delivered quantities are written ONLY by `sales-common/sales-order-delivery.ts` (delivery
  * challans); this file never changes `delivered_qty` or a delivered status.
  */
-import { and, asc, count, eq, gte, lte, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, lte, ne, sql, type SQL } from 'drizzle-orm';
 import {
   customers,
+  deliveryChallanLines,
+  deliveryChallans,
   items,
   paymentTerms,
   quotationLines,
   quotations,
+  salesInvoices,
   salesOrderLines,
   salesOrders,
   uoms,
@@ -29,6 +32,7 @@ import {
 } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import type { PricedLine } from '../../documents/document-lines.js';
+import { CANCELLED, DRAFT } from '../../documents/document-state.js';
 
 // ---------- rows ----------
 
@@ -86,7 +90,7 @@ export interface SalesOrderLineRow {
   lineTotal: string;
 }
 
-/** What a draft save writes on the header (amounts computed by the service). */
+/** What a save writes on the header (amounts computed by the service). */
 export interface SalesOrderHeaderValues {
   customerId: string;
   quotationId: string | null;
@@ -104,7 +108,7 @@ export interface SalesOrderHeaderValues {
   grandTotal: string;
 }
 
-/** A priced line as a draft save writes it (+ its optional quotation line). */
+/** A priced line as a save writes it (+ its optional quotation line). */
 export type SalesOrderLineValues = PricedLine & { quotationLineId: string | null };
 
 export type SalesOrderSort = 'number' | 'documentDate' | 'grandTotal';
@@ -233,19 +237,23 @@ export function allSalesOrders(
 }
 
 /**
- * One sales order header of the company, or null. `forUpdate` locks the sales order row only
- * (`FOR UPDATE OF sales_orders`), never the joined customer, payment term or quotation. It is the
- * same row lock a delivery challan takes (`sales-order-delivery.ts`), so edit / post / cancel of
- * the order and a challan's delivery queue on it.
+ * One sales order header of the company, or null. `forUpdate` locks the sales order row only, never
+ * the customer, payment term or quotation, and in a statement of its own BEFORE the joined read:
+ * after waiting for an edit that changed the customer, a locking join would re-check the old
+ * customer and drop the row. It is the row a delivery challan and a sales invoice lock too
+ * (`sales-order-delivery.ts`, `sales-invoice-references.repo.ts`), so edit / post / cancel of the
+ * order queue with them.
  */
 export async function findSalesOrder(
   t: TenantTx,
   id: string,
   options: { forUpdate?: boolean } = {},
 ): Promise<SalesOrderHeaderRow | null> {
-  const query = selectHeaders(t).where(and(inCompany(t), eq(salesOrders.id, id)));
-  const [row] =
-    options.forUpdate === true ? await query.for('update', { of: salesOrders }) : await query;
+  const thisOrder = and(inCompany(t), eq(salesOrders.id, id));
+  if (options.forUpdate === true) {
+    await t.tx.select({ id: salesOrders.id }).from(salesOrders).where(thisOrder).for('update');
+  }
+  const [row] = await selectHeaders(t).where(thisOrder);
   return row ?? null;
 }
 
@@ -281,6 +289,61 @@ export function findSalesOrderLines(t: TenantTx, documentId: string): Promise<Sa
     .orderBy(asc(salesOrderLines.lineNo));
 }
 
+// ---------- documents that refer to the order ----------
+
+/** A delivery challan or sales invoice that refers to a sales order. */
+export interface SalesOrderReferrer {
+  kind: 'deliveryChallan' | 'salesInvoice';
+  /** Null while DRAFT. */
+  number: string | null;
+  status: string;
+}
+
+/**
+ * A document of ANY status that refers to the order or to one of its lines: a posted or cancelled
+ * one when there is one (it stays for good), else a draft (it can be deleted); null when none does.
+ */
+export async function findSalesOrderReferrer(
+  t: TenantTx,
+  orderId: string,
+): Promise<SalesOrderReferrer | null> {
+  const challanColumns = { number: deliveryChallans.number, status: deliveryChallans.status };
+  const [challan] = await t.tx
+    .select(challanColumns)
+    .from(deliveryChallans)
+    .where(
+      and(eq(deliveryChallans.companyId, t.companyId), eq(deliveryChallans.salesOrderId, orderId)),
+    )
+    .orderBy(sql`(${deliveryChallans.status} = ${DRAFT})`)
+    .limit(1);
+  const [challanOfLine] = await t.tx
+    .select(challanColumns)
+    .from(salesOrderLines)
+    .innerJoin(deliveryChallanLines, eq(deliveryChallanLines.salesOrderLineId, salesOrderLines.id))
+    .innerJoin(deliveryChallans, eq(deliveryChallans.id, deliveryChallanLines.documentId))
+    .where(
+      and(
+        eq(salesOrderLines.companyId, t.companyId),
+        eq(deliveryChallanLines.companyId, t.companyId),
+        eq(deliveryChallans.companyId, t.companyId),
+        eq(salesOrderLines.documentId, orderId),
+      ),
+    )
+    .orderBy(sql`(${deliveryChallans.status} = ${DRAFT})`)
+    .limit(1);
+  const [invoice] = await t.tx
+    .select({ number: salesInvoices.number, status: salesInvoices.status })
+    .from(salesInvoices)
+    .where(and(eq(salesInvoices.companyId, t.companyId), eq(salesInvoices.salesOrderId, orderId)))
+    .orderBy(sql`(${salesInvoices.status} = ${DRAFT})`)
+    .limit(1);
+  const found: SalesOrderReferrer[] = [];
+  if (challan) found.push({ kind: 'deliveryChallan', ...challan });
+  if (challanOfLine) found.push({ kind: 'deliveryChallan', ...challanOfLine });
+  if (invoice) found.push({ kind: 'salesInvoice', ...invoice });
+  return found.find((referrer) => referrer.status !== DRAFT) ?? found[0] ?? null;
+}
+
 // ---------- the linked quotation ----------
 
 /** A quotation as a sales order refers to it. */
@@ -295,15 +358,25 @@ export interface QuotationForOrder {
 }
 
 /**
- * The quotation of the company, locked `FOR SHARE` until the transaction ends; null when not
- * found. A quotation's cancel locks its row `FOR UPDATE`, so it can't slip between this check
- * (status SENT) and the order's own write; any number of orders of one quotation proceed side by
- * side.
+ * The quotation of the company, locked `FOR NO KEY UPDATE` until the transaction ends; null when
+ * not found. The lock conflicts with itself, so two orders of one quotation queue here and the
+ * second sees the first (`findOtherOrderOfQuotation`, a separate statement AFTER the lock). A
+ * quotation's edit and cancel lock its row `FOR UPDATE`, so they can't slip between this check and
+ * the order's own write either. Lock order everywhere: the order, then its quotation.
+ *
+ * The lock is a statement of its own, before the joined read: after waiting for an edit that
+ * changed the customer, a locking join would re-check the old customer and drop the row.
  */
 export async function lockQuotationForOrder(
   t: TenantTx,
   id: string,
 ): Promise<QuotationForOrder | null> {
+  const thisQuotation = and(eq(quotations.companyId, t.companyId), eq(quotations.id, id));
+  await t.tx
+    .select({ id: quotations.id })
+    .from(quotations)
+    .where(thisQuotation)
+    .for('no key update');
   const [row] = await t.tx
     .select({
       id: quotations.id,
@@ -317,8 +390,33 @@ export async function lockQuotationForOrder(
       customers,
       and(eq(customers.id, quotations.customerId), eq(customers.companyId, t.companyId)),
     )
-    .where(and(eq(quotations.companyId, t.companyId), eq(quotations.id, id)))
-    .for('share', { of: quotations });
+    .where(thisQuotation);
+  return row ?? null;
+}
+
+/**
+ * The newest order of the quotation that is not cancelled (a draft counts), other than
+ * `exceptOrderId`; null when the quotation is free. Run it AFTER `lockQuotationForOrder`, so it
+ * reads what a concurrent save has just committed (READ COMMITTED: a new snapshot per statement).
+ */
+export async function findOtherOrderOfQuotation(
+  t: TenantTx,
+  quotationId: string,
+  exceptOrderId: string | null,
+): Promise<{ number: string | null } | null> {
+  const [row] = await t.tx
+    .select({ number: salesOrders.number })
+    .from(salesOrders)
+    .where(
+      and(
+        inCompany(t),
+        eq(salesOrders.quotationId, quotationId),
+        ne(salesOrders.status, CANCELLED),
+        exceptOrderId === null ? undefined : ne(salesOrders.id, exceptOrderId),
+      ),
+    )
+    .orderBy(desc(salesOrders.createdAt), desc(salesOrders.id))
+    .limit(1);
   return row ?? null;
 }
 
@@ -337,7 +435,7 @@ export async function findQuotationLineItems(
   return new Map(rows.map((row) => [row.id, { itemId: row.itemId, itemCode: row.itemCode }]));
 }
 
-// ---------- draft writes ----------
+// ---------- writes ----------
 
 export async function insertSalesOrder(
   t: TenantTx,
@@ -366,7 +464,7 @@ export async function updateSalesOrderHeader(
   if (!row) throw new Error(`Sales order ${id} vanished inside its own transaction`);
 }
 
-/** Replaces every line of a draft (line numbers 1…n in the given order, nothing delivered). */
+/** Replaces every line of an editable order (numbered 1…n as given, nothing delivered). */
 export async function replaceSalesOrderLines(
   t: TenantTx,
   documentId: string,

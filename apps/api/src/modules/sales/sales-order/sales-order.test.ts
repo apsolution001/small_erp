@@ -346,26 +346,27 @@ describe.skipIf(testDatabaseUrl() === null)('sales orders (needs the test databa
       expect(order.quotation).toEqual({ id: q.id, number: q.number });
       expect(order.lines.map((line) => line.quotationLineId)).toEqual(q.lines.map((l) => l.id));
       expect(order.grandTotal).toBe(q.grandTotal);
-      // A line not on the quotation may be added.
+      // A line not on the quotation may be added (another quotation: one quotation, one order).
+      const q2 = await quotation(a);
       const extra = await createOrder(
         a,
         orderInput(a, {
-          quotationId: q.id,
+          quotationId: q2.id,
           lines: [
-            ...linesFrom(q),
+            ...linesFrom(q2),
             { itemId: a.bolt.id, qty: '1', rate: '10', discountPct: '0', gstRate: 12 },
           ],
         }),
       );
       expect(extra.lines.map((line) => line.quotationLineId)).toEqual([
-        q.lines[0]?.id,
-        q.lines[1]?.id,
+        q2.lines[0]?.id,
+        q2.lines[1]?.id,
         null,
       ]);
       const listed = salesOrderListResponseSchema.parse(
         (await a.admin.browser.get(`${BASE}?quotationId=${q.id}&sort=grandTotal`)).json(),
       );
-      expect(listed.items.map((row) => row.id)).toEqual([order.id, extra.id]);
+      expect(listed.items.map((row) => row.id)).toEqual([order.id]);
     });
 
     it('refuses a draft, cancelled, other-customer or other-company quotation', async () => {

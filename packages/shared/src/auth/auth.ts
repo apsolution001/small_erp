@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { companySubscriptionSchema } from '../billing/subscription-summary.js';
 import { permissionKeySchema } from '../core/permissions.js';
+import { salesPostingSchema } from '../settings/sales-posting.js';
 
 export const AUTH_ROUTES = {
   signup: '/auth/signup',
@@ -101,6 +102,11 @@ export const sessionCompanySchema = z.object({
   name: z.string(),
   /** When the logo was last uploaded; null without a logo. The sidebar builds the image URL from it. */
   logoUpdatedAt: z.iso.datetime({ offset: true }).nullable(),
+  /**
+   * Whether quotations / sales orders are posted separately (`settings/sales-posting.ts`). The API
+   * always sends it; a missing value means the default (posting required).
+   */
+  salesPosting: salesPostingSchema.optional(),
 });
 export type SessionCompany = z.infer<typeof sessionCompanySchema>;
 

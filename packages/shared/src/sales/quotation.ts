@@ -2,16 +2,20 @@
  * Quotation contract (owner-approved 2026-12-11). Optional first step of a sale; never moves stock.
  *
  * - Customer required (a lead is converted to a customer first); payment term prefilled from the
- *   customer; optional valid-until date; optional CRM lead (deal) of the SAME customer. Saving
- *   a draft that newly links a lead moves that lead forward to the company's quotation stage
+ *   customer; optional valid-until date; optional CRM lead (deal) of the SAME customer. A save
+ *   that newly links a lead moves that lead forward to the company's quotation stage
  *   (`crm/lead-stages.ts`); posting, cancelling or deleting never changes the lead's stage.
  * - Priced lines: rate prefilled from the item's sale price on the web (editable), discount %,
  *   GST % from the item. The API always recomputes every amount.
- * - Life cycle: DRAFT → SENT (on post: number `QUO-MMYY-NNNN`) → CANCELLED.
+ * - Life cycle: DRAFT → SENT (on post: number `QUO-MMYY-NNNN`) → CANCELLED. When the company does
+ *   not require posting (`settings/sales-posting.ts`), a save answers a SENT quotation, which stays
+ *   `editable` until a sales order refers to it.
+ * - One quotation, one sales order: a quotation with a sales order that is not cancelled (a draft
+ *   counts) can't be used for another one. Cancelling or deleting that order frees it.
  *
- * Routes under `/api/sales/quotations`: list, `GET /export`, `GET /:id`, `POST` (DRAFT),
- * `PATCH /:id` (DRAFT only, full input), `DELETE /:id` (DRAFT only), `POST /:id/post`,
- * `POST /:id/cancel`.
+ * Routes under `/api/sales/quotations`: list, `GET /export`, `GET /:id`, `POST` (DRAFT; SENT when
+ * posting is not required), `PATCH /:id` (while `editable`, full input), `DELETE /:id` (DRAFT
+ * only), `POST /:id/post`, `POST /:id/cancel`.
  */
 import { z } from 'zod';
 import {
@@ -65,11 +69,19 @@ export const quotationSchema = documentMetaSchema.extend({
   lead: z.object({ id: z.uuid(), title: z.string().nullable(), personName: z.string() }).nullable(),
   ...documentTotalsSchema.shape,
   lines: z.array(quotationLineSchema),
+  /** Its sales order that is not cancelled (a draft has no number); null: free for a new order. */
+  salesOrder: z.object({ id: z.uuid(), number: z.string().nullable() }).nullable(),
+  /** `PATCH /:id` is allowed in its present state (the edit permission is checked separately). */
+  editable: z.boolean(),
 });
 export type Quotation = z.infer<typeof quotationSchema>;
 
 /** List rows carry the header and totals only (no lines). */
-export const quotationRowSchema = quotationSchema.omit({ lines: true });
+export const quotationRowSchema = quotationSchema.omit({
+  lines: true,
+  salesOrder: true,
+  editable: true,
+});
 export const quotationListQuerySchema = documentListQuerySchema([
   'number',
   'documentDate',
@@ -79,5 +91,7 @@ export const quotationListQuerySchema = documentListQuerySchema([
   customerId: z.uuid().optional(),
   /** The quotations of one CRM lead (the lead's View page). */
   leadId: z.uuid().optional(),
+  /** `true`: only SENT quotations without a sales order (the sales order form's dropdown). */
+  availableForOrder: z.literal('true').optional(),
 });
 export const quotationListResponseSchema = listResponseSchema(quotationRowSchema);

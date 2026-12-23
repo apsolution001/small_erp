@@ -9,7 +9,8 @@
  * - a contact person is MOVED to the new customer on "Convert to customer", and CRM → Contact
  *   Persons can change any person's owner;
  * - an activity can be re-pointed to another lead or a customer on edit;
- * - a draft quotation can be linked to a lead, re-pointed or unlinked on edit, and deleted.
+ * - a quotation can be linked to a lead, re-pointed or unlinked while it may be edited, and a
+ *   draft can be deleted.
  * Every such change writes `changes.leadId = { from, to }` (and a create writes `{ to }`), so the
  * trail itself says when a record joined and left this lead. `membershipOf` turns those changes
  * into time windows, so the timeline shows a record's rows only while it belonged to the lead,

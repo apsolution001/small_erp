@@ -13,7 +13,8 @@
  * Over-delivery is checked under locks: the SO header row first (`FOR UPDATE OF sales_orders`),
  * then its lines (`FOR UPDATE`, id order). Two challans posting against one SO at the same moment
  * therefore queue on the SO row, and the second sees the first one's delivered quantities. The SO's
- * own cancel takes the same header lock, so it can never slip between a challan's check and write.
+ * own edit and cancel take the same header lock, so they can never slip between a challan's check
+ * and write. A challan DRAFT save takes `FOR SHARE` on the header for the same reason.
  * `sales_order_lines_delivered_ck` is the database's second safety net.
  *
  * Every query filters by `t.companyId` (RLS is the second net).
@@ -49,7 +50,7 @@ export function deliveredStatusOf(
   return anyDelivered ? 'PARTLY_DELIVERED' : 'CONFIRMED';
 }
 
-// ---------- reads (save-time checks use them unlocked; post / cancel lock) ----------
+// ---------- reads (a draft save shares the header lock; post / cancel lock it and the lines) ----
 
 /** The SO header fields a challan needs. */
 export interface SalesOrderForDelivery {
@@ -69,15 +70,16 @@ export interface SalesOrderDeliveryLine {
 }
 
 /**
- * The SO of the company, or null. `lock` takes `FOR UPDATE OF sales_orders` (post / cancel of a
- * challan); without it the read is a plain snapshot (draft save checks).
+ * The SO of the company, or null, locked until the transaction ends: `update` for post / cancel of
+ * a challan; `share` for a draft save, which must insert its own rows before the SO can be edited
+ * (the edit then sees the challan and is refused) while other draft saves go on side by side.
  */
 export async function findSalesOrderForDelivery(
   t: TenantTx,
   id: string,
-  options: { lock?: boolean } = {},
+  lock: 'update' | 'share',
 ): Promise<SalesOrderForDelivery | null> {
-  const query = t.tx
+  const [row] = await t.tx
     .select({
       id: salesOrders.id,
       number: salesOrders.number,
@@ -85,8 +87,8 @@ export async function findSalesOrderForDelivery(
       customerId: salesOrders.customerId,
     })
     .from(salesOrders)
-    .where(and(eq(salesOrders.companyId, t.companyId), eq(salesOrders.id, id)));
-  const [row] = options.lock === true ? await query.for('update') : await query;
+    .where(and(eq(salesOrders.companyId, t.companyId), eq(salesOrders.id, id)))
+    .for(lock);
   return row ?? null;
 }
 
@@ -176,7 +178,7 @@ function soName(so: SalesOrderForDelivery): string {
 }
 
 async function lockedOrder(t: TenantTx, salesOrderId: string): Promise<SalesOrderForDelivery> {
-  const so = await findSalesOrderForDelivery(t, salesOrderId, { lock: true });
+  const so = await findSalesOrderForDelivery(t, salesOrderId, 'update');
   // The challan's foreign key + same-company save checks make this a data-integrity fault.
   if (!so) throw new Error(`Sales order ${salesOrderId} of a delivery challan is missing`);
   return so;

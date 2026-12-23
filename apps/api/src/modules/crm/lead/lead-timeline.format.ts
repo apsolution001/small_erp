@@ -12,6 +12,8 @@
  *   opportunity rows are no longer read (lead-timeline.sources.ts).
  * - A quotation event links to the quotation only while it exists (a deleted draft has no page).
  *   Its item lines are never written out: "Items: 2" when created, "Items: Changed" after an edit.
+ *   When the company does not require posting, one row holds the save AND the posting (its `status`
+ *   goes to SENT): "Quotation QUO-1226-0004 created and sent (…)" / "… changed and sent (…)".
  * - Only the fields listed in `*_FIELDS` are shown, in form order. Derived stamps (`completedAt`,
  *   `closedAt`) and any field not listed are left out.
  * - Times: `at` is ISO (the browser shows it in the user's zone). The only time inside a title is
@@ -483,15 +485,20 @@ function quotationEvent({ row, lookups }: FormatInput): EventBody | null {
     : null;
   const number = textOf(entryOf(changes, 'number')?.to) ?? lookups.quotations.get(entityId) ?? null;
   const quotation = number === null ? 'Quotation' : `Quotation ${number}`;
+  // This very save posted it (posting not required): the row itself holds the new status.
+  const sent = entryOf(changes, 'status')?.to === 'SENT';
   switch (row.action) {
     case 'sales.quotation.create': {
       const total = displayValue('money', entryOf(changes, 'grandTotal')?.to, lookups);
-      const title = total === null ? 'Quotation created' : `Quotation created (${total})`;
+      const created = sent ? `${quotation} created and sent` : 'Quotation created';
+      const title = total === null ? created : `${created} (${total})`;
       const details = detailsOf(changes, QUOTATION_FIELDS, lookups, ['leadId', 'grandTotal']);
       return body('QUOTATION_CREATED', title, details, link);
     }
     case 'sales.quotation.update':
-      return quotationChanged(changes, lookups, link);
+      return sent
+        ? quotationChanged(row, lookups, link, `${quotation} changed and sent`, 'QUOTATION_SENT')
+        : quotationChanged(row, lookups, link, 'Quotation changed', 'QUOTATION_UPDATED');
     case 'sales.quotation.post':
       return body('QUOTATION_SENT', `${quotation} sent`, [], link);
     case 'sales.quotation.cancel':
@@ -503,16 +510,17 @@ function quotationEvent({ row, lookups }: FormatInput): EventBody | null {
   }
 }
 
-/** A draft save: the title always names the fields, the details carry their values. */
+/** A save of a draft or sent quotation: the title names the fields, the details their values. */
 function quotationChanged(
-  changes: Record<string, unknown> | null,
+  row: TimelineAuditRow,
   lookups: TimelineLookups,
   link: LeadTimelineLink | null,
+  what: string,
+  kind: LeadTimelineEventKind,
 ): EventBody {
-  const details = detailsOf(changes, QUOTATION_FIELDS, lookups);
+  const details = detailsOf(row.changes, QUOTATION_FIELDS, lookups);
   const labels = details.map((detail) => detail.label).join(', ');
-  const title = labels === '' ? 'Quotation changed' : `Quotation changed (${labels})`;
-  return body('QUOTATION_UPDATED', title, details, link);
+  return body(kind, labels === '' ? what : `${what} (${labels})`, details, link);
 }
 
 const FORMATTERS: Readonly<Record<string, (input: FormatInput) => EventBody | null>> = {

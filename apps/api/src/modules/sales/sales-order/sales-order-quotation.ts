@@ -5,27 +5,35 @@
  *   refused);
  * - each line may name a line of that quotation (`quotationLineId`), which must be on the chosen
  *   quotation and for the same item; a line may also be added that is not on the quotation;
- * - a `quotationLineId` without a quotation is refused.
+ * - a `quotationLineId` without a quotation is refused;
+ * - one quotation, one sales order (owner, 2026-12-23): a newly chosen quotation must not have
+ *   another order that is not cancelled (a draft counts). The quotation already saved on the order
+ *   stays allowed, so older duplicates can still be edited and posted.
  *
- * The quotation is read under `FOR SHARE` (`lockQuotationForOrder`) at every save AND again at
- * post, so a quotation cancelled at the same moment either waits for the order or is seen as
- * cancelled. A SENT quotation's lines never change, so line checks are not repeated at post.
+ * The quotation is read under `FOR NO KEY UPDATE` (`lockQuotationForOrder`) at every save AND again
+ * at post, so a quotation edited, cancelled or ordered at the same moment either waits for this
+ * order or is seen as it became. A quotation's lines never change once an order refers to it
+ * (`quotation-editable.ts`), so line checks are not repeated at post.
  */
 import { QUOTATION_STATUSES, quotationStatusSchema } from '@erp/shared';
 import { AppError, type FieldIssue } from '../../../core/http/app-error.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import {
+  findOtherOrderOfQuotation,
   findQuotationLineItems,
   lockQuotationForOrder,
   type QuotationForOrder,
 } from './sales-order.repo.js';
 
-/** The parts of a draft save the quotation rules look at. */
+/** The parts of a save the quotation rules look at. */
 export interface QuotationLinkInput {
   customerId: string;
   quotationId: string | null;
   lines: readonly { itemId: string; quotationLineId: string | null }[];
 }
+
+/** The order being edited and its saved quotation; null for a new order. */
+export type SavedQuotationLink = { orderId: string; quotationId: string | null } | null;
 
 function statusLabel(status: string): string {
   const parsed = quotationStatusSchema.safeParse(status);
@@ -98,13 +106,36 @@ async function lineIssues(
   return issues;
 }
 
+/** One quotation, one sales order: refused when a newly chosen quotation already has one. */
+async function alreadyOrderedIssues(
+  t: TenantTx,
+  quotation: QuotationForOrder,
+  saved: SavedQuotationLink,
+): Promise<FieldIssue[]> {
+  if (saved?.quotationId === quotation.id) return [];
+  const other = await findOtherOrderOfQuotation(t, quotation.id, saved?.orderId ?? null);
+  if (!other) return [];
+  const has =
+    other.number === null
+      ? 'a draft sales order. Delete that draft'
+      : `sales order ${other.number}. Cancel that order`;
+  return [
+    {
+      path: 'quotationId',
+      code: 'quotation_already_ordered',
+      message: `Quotation ${quotation.number ?? ''} already has ${has} first, or choose another quotation.`,
+    },
+  ];
+}
+
 /**
- * The quotation rules of a draft save, as field issues (the quotation stays locked `FOR SHARE`
- * until the save's transaction ends).
+ * The quotation rules of a save, as field issues (the quotation stays locked until the save's
+ * transaction ends).
  */
 export async function quotationLinkIssues(
   t: TenantTx,
   input: QuotationLinkInput,
+  saved: SavedQuotationLink,
 ): Promise<FieldIssue[]> {
   if (input.quotationId === null) return linesWithoutQuotation(input);
   const quotation = await lockQuotationForOrder(t, input.quotationId);
@@ -119,12 +150,14 @@ export async function quotationLinkIssues(
   }
   const refusal = quotationRefusal(quotation, input.customerId);
   if (refusal) return [refusal];
+  const ordered = await alreadyOrderedIssues(t, quotation, saved);
+  if (ordered.length > 0) return ordered;
   return lineIssues(t, quotation, input);
 }
 
 /**
  * Post: the order's quotation must still be SENT (it may have been cancelled after the draft was
- * saved). Locks it `FOR SHARE` until the post commits.
+ * saved). Locks it until the post commits.
  *
  * @throws AppError `not_allowed` (409) naming the way out (edit the draft, remove the quotation).
  */

@@ -4,6 +4,7 @@
  * - customer, payment term and items follow the active-reference rule (a newly picked one must be
  *   active and of this company; the one already saved on the draft stays allowed);
  * - sales order (optional): of this company, same customer, confirmed (not a draft, not cancelled);
+ *   locked `FOR SHARE`, so it can't be edited or cancelled while the invoice is being saved;
  * - challans (1 to 50, required: no invoice without a challan): of this company, same customer,
  *   POSTED; the same challan listed twice counts once. They are locked `FOR SHARE` before anything
  *   is written, so a challan cannot be cancelled while an invoice is being saved or posted
@@ -44,8 +45,8 @@ import {
 import {
   findChallanLineRefs,
   findPaymentTermRef,
-  findSalesOrderRef,
   invoicedQtyByChallanLine,
+  lockSalesOrderRef,
   type SalesOrderRef,
 } from './sales-invoice-references.repo.js';
 import type { InvoiceHeaderValues, InvoiceLineValues } from './sales-invoice.repo.js';
@@ -263,7 +264,7 @@ async function salesOrderIssues(
   customerId: string,
 ): Promise<FieldIssue[]> {
   if (salesOrderId === null) return [];
-  const issue = salesOrderIssue(await findSalesOrderRef(t, salesOrderId), customerId);
+  const issue = salesOrderIssue(await lockSalesOrderRef(t, salesOrderId), customerId);
   return issue ? [issue] : [];
 }
 

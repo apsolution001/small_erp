@@ -7,7 +7,8 @@
  *
  * Lock order of an invoice save / post (the same everywhere, so two invoices never deadlock):
  * the invoice row (`FOR UPDATE`, edit / post) → the challan headers (`FOR SHARE`, id order, so a
- * challan cannot be cancelled underneath) → at post time the challan lines (`FOR UPDATE`, id
+ * challan cannot be cancelled underneath) → the sales order (`FOR SHARE`, so it cannot be edited or
+ * cancelled underneath) → at post time the challan lines (`FOR UPDATE`, id
  * order, so two invoices billing the same line queue and the second sees the first one's qty).
  */
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
@@ -55,7 +56,8 @@ export async function findPaymentTermRef(t: TenantTx, id: string): Promise<Payme
   return row ?? null;
 }
 
-export async function findSalesOrderRef(t: TenantTx, id: string): Promise<SalesOrderRef | null> {
+/** The sales order of the company, locked `FOR SHARE` until the transaction ends; or null. */
+export async function lockSalesOrderRef(t: TenantTx, id: string): Promise<SalesOrderRef | null> {
   const [row] = await t.tx
     .select({
       id: salesOrders.id,
@@ -64,7 +66,8 @@ export async function findSalesOrderRef(t: TenantTx, id: string): Promise<SalesO
       number: salesOrders.number,
     })
     .from(salesOrders)
-    .where(and(eq(salesOrders.companyId, t.companyId), eq(salesOrders.id, id)));
+    .where(and(eq(salesOrders.companyId, t.companyId), eq(salesOrders.id, id)))
+    .for('share');
   return row ?? null;
 }
 

@@ -2,7 +2,7 @@
  * The tenant root: one row per organization using the app. Every business table points here with
  * `company_id` (multi-tenant-rules skill); this table itself has no `company_id`.
  */
-import { pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { boolean, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import { auditTimestamps, idColumn } from './columns.js';
 
 export const companies = pgTable('companies', {
@@ -22,5 +22,11 @@ export const companies = pgTable('companies', {
   // Logo file on our server disk (FILE_STORAGE_DIR/<companyId>/<logoFileName>); null = no logo.
   logoFileName: text('logo_file_name'),
   logoUpdatedAt: timestamp('logo_updated_at', { withTimezone: true }),
+  /**
+   * Sales posting settings (owner, 2026-12-23): true = saved as a draft and posted separately;
+   * false = saving posts the document at once.
+   */
+  quotationPostingRequired: boolean('quotation_posting_required').notNull().default(true),
+  salesOrderPostingRequired: boolean('sales_order_posting_required').notNull().default(true),
   ...auditTimestamps(),
 });

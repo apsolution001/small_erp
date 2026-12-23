@@ -116,6 +116,9 @@ small_erp/
 │  │  │  ├─ modules/dashboard/widgets/  one loader per widget (`<id>.widget.ts`) + `widget-loaders.ts` (THE registry); routes
 │  │  │  │                         `GET /api/dashboard/widgets/<id>` are generated from the shared catalogue (permission = `<screen>.view`);
 │  │  │  │                         shared reads: dashboard-dates, sales-totals.repo, purchase-totals.repo, outstanding-totals.repo
+│  │  │  ├─ modules/settings/company/  company details + prefixes, logo (company-logo.*), sales posting switches
+│  │  │  │                         (sales-posting.repo / .service; the sales services read them in their transaction)
+│  │  │  ├─ modules/sales/<feature>/<feature>-editable.ts  quotation, sales-order: the one rule behind PATCH and `editable`
 │  │  │  ├─ modules/settings/subscription/  GET /api/settings/subscription (summary + payments) and
 │  │  │  │                         GET /api/settings/subscription/payments/:id/receipt.pdf (the platform
 │  │  │  │                         receipt renderer, company from the session only; another company's → 404)

@@ -6,11 +6,14 @@
  *   GET    /api/sales/orders/export       Excel of all pages of the filters        sales.order.export
  *   GET    /api/sales/orders/:id          one order with its lines                 sales.order.view
  *   GET    /api/sales/orders/:id/pending  lines still to deliver (new challan)     sales.order.view
- *   POST   /api/sales/orders              create a DRAFT                           sales.order.create
- *   PATCH  /api/sales/orders/:id          update a DRAFT (full input)              sales.order.edit
+ *   POST   /api/sales/orders              create a DRAFT (posted at once*)          sales.order.create
+ *   PATCH  /api/sales/orders/:id          update a DRAFT (full input)*             sales.order.edit
  *   DELETE /api/sales/orders/:id          delete a DRAFT                           sales.order.edit
  *   POST   /api/sales/orders/:id/post     DRAFT → CONFIRMED, number assigned       sales.order.post
  *   POST   /api/sales/orders/:id/cancel   CONFIRMED → CANCELLED (nothing delivered) sales.order.cancel
+ *
+ * (*) When the company does not require posting sales orders, POST and PATCH answer a CONFIRMED order
+ * and PATCH also takes a CONFIRMED one that is still `editable`. Only create / edit is needed.
  *
  * Deleting a draft uses `edit`: the permission registry has no `delete` action for documents, and
  * a draft is the creator's work in progress.

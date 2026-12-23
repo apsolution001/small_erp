@@ -3,9 +3,9 @@
  * the second net). Customer, payment term, CRM lead, items and units are joined with the
  * company condition stated in the join (foreign keys skip RLS), never through correlated
  * subqueries. The customer is an INNER join: a quotation always has a customer of its own company
- * (checked on save).
+ * (checked on save). The one exception is the `availableForOrder` filter (NOT EXISTS an order).
  */
-import { and, asc, count, eq, gte, lte, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, lte, ne, notExists, sql, type SQL } from 'drizzle-orm';
 import {
   customers,
   items,
@@ -13,6 +13,7 @@ import {
   paymentTerms,
   quotationLines,
   quotations,
+  salesOrders,
   uoms,
 } from '../../../db/schema/index.js';
 import {
@@ -25,6 +26,8 @@ import {
 } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import type { PricedLine } from '../../documents/document-lines.js';
+import { CANCELLED } from '../../documents/document-state.js';
+import type { QuotationOrder } from './quotation-editable.js';
 
 // ---------- rows ----------
 
@@ -79,7 +82,7 @@ export interface QuotationLineRow {
   lineTotal: string;
 }
 
-/** What a draft save writes on the header (amounts computed by the service). */
+/** What a save writes on the header (amounts computed by the service). */
 export interface QuotationHeaderValues {
   customerId: string;
   documentDate: string;
@@ -106,6 +109,8 @@ export interface QuotationListQuery {
   status?: string | undefined;
   customerId?: string | undefined;
   leadId?: string | undefined;
+  /** Only SENT quotations without a sales order that is not cancelled. */
+  availableForOrder?: 'true' | undefined;
   dateFrom?: string | undefined;
   dateTo?: string | undefined;
 }
@@ -170,6 +175,21 @@ const spec = listSpec<QuotationSort>({
   isActive: null,
 });
 
+/** SENT, and free for a new sales order (one quotation, one order; a cancelled one is ignored). */
+function availableForOrder(t: TenantTx): SQL | undefined {
+  const activeOrders = t.tx
+    .select({ id: salesOrders.id })
+    .from(salesOrders)
+    .where(
+      and(
+        eq(salesOrders.companyId, t.companyId),
+        eq(salesOrders.quotationId, quotations.id),
+        ne(salesOrders.status, CANCELLED),
+      ),
+    );
+  return and(eq(quotations.status, 'SENT'), notExists(activeOrders));
+}
+
 function listFilter(t: TenantTx, query: QuotationExportQuery): SQL | undefined {
   return and(
     inCompany(t),
@@ -177,6 +197,7 @@ function listFilter(t: TenantTx, query: QuotationExportQuery): SQL | undefined {
     query.status === undefined ? undefined : eq(quotations.status, query.status),
     query.customerId === undefined ? undefined : eq(quotations.customerId, query.customerId),
     query.leadId === undefined ? undefined : eq(quotations.leadId, query.leadId),
+    query.availableForOrder === undefined ? undefined : availableForOrder(t),
     query.dateFrom === undefined ? undefined : gte(quotations.documentDate, query.dateFrom),
     query.dateTo === undefined ? undefined : lte(quotations.documentDate, query.dateTo),
   );
@@ -219,18 +240,35 @@ export function allQuotations(
 }
 
 /**
- * One quotation header of the company, or null. `forUpdate` locks the quotation row only
- * (`FOR UPDATE OF quotations`), never the joined customer, payment term or lead.
+ * One quotation header of the company, or null. `forUpdate` locks the quotation row only, never
+ * the customer, payment term or lead, and in a statement of its own BEFORE the joined read: after
+ * waiting for an edit that changed the customer, a locking join would re-check the old customer
+ * and drop the row.
  */
 export async function findQuotation(
   t: TenantTx,
   id: string,
   options: { forUpdate?: boolean } = {},
 ): Promise<QuotationHeaderRow | null> {
-  const query = selectHeaders(t).where(and(inCompany(t), eq(quotations.id, id)));
-  const [row] =
-    options.forUpdate === true ? await query.for('update', { of: quotations }) : await query;
+  const thisQuotation = and(inCompany(t), eq(quotations.id, id));
+  if (options.forUpdate === true) {
+    await t.tx.select({ id: quotations.id }).from(quotations).where(thisQuotation).for('update');
+  }
+  const [row] = await selectHeaders(t).where(thisQuotation);
   return row ?? null;
+}
+
+/**
+ * Every sales order made from the quotation, whatever its status, newest first. A save runs it
+ * AFTER locking the quotation: an order locks the quotation too before it is saved
+ * (`lockQuotationForOrder`), so none can appear in between.
+ */
+export function findOrdersOfQuotation(t: TenantTx, quotationId: string): Promise<QuotationOrder[]> {
+  return t.tx
+    .select({ id: salesOrders.id, number: salesOrders.number, status: salesOrders.status })
+    .from(salesOrders)
+    .where(and(eq(salesOrders.companyId, t.companyId), eq(salesOrders.quotationId, quotationId)))
+    .orderBy(desc(salesOrders.createdAt), desc(salesOrders.id));
 }
 
 /** The quotation's lines with their items and units, in line order. */
@@ -295,7 +333,7 @@ export async function findQuotationLeadReference(
   return { isActive: true, display: row.title ?? row.personName, customerId, customerCode };
 }
 
-// ---------- draft writes ----------
+// ---------- writes ----------
 
 export async function insertQuotation(
   t: TenantTx,
@@ -324,7 +362,7 @@ export async function updateQuotationHeader(
   if (!row) throw new Error(`Quotation ${id} vanished inside its own transaction`);
 }
 
-/** Replaces every line of a draft (line numbers 1…n in the given order). */
+/** Replaces every line of an editable quotation (line numbers 1…n in the given order). */
 export async function replaceQuotationLines(
   t: TenantTx,
   documentId: string,

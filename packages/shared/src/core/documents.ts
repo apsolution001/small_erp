@@ -5,6 +5,8 @@
  * `POST …/:id/post` (number `PPP-MMYY-NNNN` from the document date, stock posted where the
  * document moves stock) → CANCELLED via `POST …/:id/cancel` (stock reversed; blocked when that
  * would make stock negative). Posted documents are never edited; cancel and create a new one.
+ * Exception: quotations and sales orders of a company that does not require posting them
+ * (`settings/sales-posting.ts`).
  */
 import { z } from 'zod';
 import { gstRateSchema } from './india.js';

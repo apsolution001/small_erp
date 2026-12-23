@@ -2,9 +2,10 @@
  * The sales order rules of a delivery challan DRAFT save (contract `sales/delivery-challan.ts`).
  * They return field issues so the service reports every bad field in ONE `validation_failed`.
  *
- * Reads here are plain snapshots (no locks): a draft reserves nothing. Posting checks the same SO
- * rules again under lock (`sales-common/sales-order-delivery.ts` → `deliverOnSalesOrder`), so two
- * drafts saved against the same pending qty can't both be posted.
+ * The SO is locked `FOR SHARE` until the save ends, so it can't be edited or cancelled between
+ * these checks and the draft's own write. A draft still reserves no quantity. Posting checks
+ * the same SO rules again under lock (`sales-common/sales-order-delivery.ts` →
+ * `deliverOnSalesOrder`), so two drafts saved against the same pending qty can't both be posted.
  *
  * - without an SO: no line may name an SO line;
  * - with an SO: a confirmed SO of this company (a draft SO has no number and is "not found"), of
@@ -121,7 +122,7 @@ export async function salesOrderIssues(
 ): Promise<FieldIssue[]> {
   if (input.salesOrderId === null) return unlinkedIssues(lines);
 
-  const so = await findSalesOrderForDelivery(t, input.salesOrderId);
+  const so = await findSalesOrderForDelivery(t, input.salesOrderId, 'share');
   if (so?.number == null) {
     // A draft SO is not a document yet: it can't be delivered against ("not found" here).
     return [
