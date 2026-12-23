@@ -1,9 +1,8 @@
 /**
- * Unit tests of the list, code, CSV and audit building blocks (no database).
+ * Unit tests of the list, code and audit building blocks (no database). Excel export: xlsx.test.ts.
  */
 import { describe, expect, it } from 'vitest';
 import { changedFields, withoutSecrets } from '../audit/audit.js';
-import { csvCell, toCsv } from '../export/csv.js';
 import { formatCode } from '../masters/next-code.js';
 import { escapeLike } from './list-page.js';
 import { optionsPage } from './options.js';
@@ -19,24 +18,6 @@ describe('formatCode', () => {
     expect(formatCode('CUST', null)).toBe('CUST-0001');
     expect(formatCode('ITEM', 41)).toBe('ITEM-0042');
     expect(formatCode('WH', 9999)).toBe('WH-10000');
-  });
-});
-
-describe('CSV', () => {
-  it('quotes, escapes and neutralises formulas', () => {
-    expect(csvCell('plain')).toBe('plain');
-    expect(csvCell('a,b')).toBe('"a,b"');
-    expect(csvCell('say "hi"')).toBe('"say ""hi"""');
-    expect(csvCell('=HYPERLINK("x")')).toBe('"\'=HYPERLINK(""x"")"');
-    expect(csvCell('+91 98765')).toBe("'+91 98765");
-    expect(csvCell(-5)).toBe('-5');
-    expect(csvCell(null)).toBe('');
-    expect(csvCell(true)).toBe('Yes');
-  });
-
-  it('starts with a BOM and ends lines with CRLF', () => {
-    const csv = toCsv([{ header: 'Code', value: (row: { c: string }) => row.c }], [{ c: 'KG' }]);
-    expect(csv).toBe('\uFEFFCode\r\nKG\r\n');
   });
 });
 
