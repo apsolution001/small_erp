@@ -119,6 +119,28 @@ describe('quotation events', () => {
     }
   });
 
+  it('a save that also posted (posting not required) is one event with the number', () => {
+    const posted = { number: { to: 'QUO-1226-0004' }, status: { to: 'SENT' } };
+    expect(event('create', SENT, { ...CREATED, ...posted })).toMatchObject({
+      kind: 'QUOTATION_CREATED',
+      title: 'Quotation QUO-1226-0004 created and sent (₹1,737.50)',
+    });
+    const status = { from: 'DRAFT', to: 'SENT' };
+    const notes = { from: null, to: 'Final' };
+    expect(event('update', SENT, { notes, ...posted, status })).toMatchObject({
+      kind: 'QUOTATION_SENT',
+      title: 'Quotation QUO-1226-0004 changed and sent (Notes)',
+      details: [{ label: 'Notes', from: null, to: 'Final' }],
+    });
+  });
+
+  it('an edit of a sent quotation (its row has no status) is a plain change', () => {
+    expect(event('update', SENT, { notes: { from: null, to: 'Later' } })).toMatchObject({
+      kind: 'QUOTATION_UPDATED',
+      title: 'Quotation changed (Notes)',
+    });
+  });
+
   it('a deleted draft has no link on any of its events', () => {
     const deleted = event('delete', DELETED, { deleted: { leadId: LEAD, customerId: CUSTOMER } });
     expect(deleted).toMatchObject({ kind: 'QUOTATION_DELETED', link: null });

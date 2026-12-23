@@ -41,6 +41,12 @@ export async function createQuotation(
   return quotationSchema.parse(response.json());
 }
 
+export async function readQuotation(co: SalesCompany, id: string): Promise<Quotation> {
+  const response = await co.admin.browser.get(`${QUOTATIONS_URL}/${id}`);
+  expectStatus(response, 200);
+  return quotationSchema.parse(response.json());
+}
+
 /** `PATCH /:id` with the full body; the raw response (the test checks its status). */
 export function patchQuotation(
   co: SalesCompany,

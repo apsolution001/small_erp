@@ -10,12 +10,14 @@
 import { randomUUID } from 'node:crypto';
 import {
   customerSchema,
+  DEFAULT_SALES_POSTING,
   itemSchema,
   paymentTermSchema,
   uomSchema,
   warehouseSchema,
   type Customer,
   type Item,
+  type SalesPosting,
   type Warehouse,
 } from '@erp/shared';
 import { eq } from 'drizzle-orm';
@@ -116,6 +118,22 @@ export async function setUpSalesCompany(
       (v) => warehouseSchema.parse(v),
     ),
   };
+}
+
+/**
+ * Saves the company's posting switches through the settings API. A switch that is not named goes
+ * back to its default (posting required), so each test states everything it relies on.
+ */
+export async function setSalesPosting(
+  co: SalesCompany,
+  change: Partial<SalesPosting> = {},
+): Promise<void> {
+  const response = await co.admin.browser.request({
+    method: 'PUT',
+    url: '/api/settings/company/sales-posting',
+    payload: { ...DEFAULT_SALES_POSTING, ...change },
+  });
+  expectStatus(response, 200);
 }
 
 /** Another active FG item of the company, in the unit of `uomOf` (inactive-reference tests). */
