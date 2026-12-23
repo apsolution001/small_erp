@@ -1,5 +1,8 @@
-import type { GstTotals, TaxMode } from '@erp/shared';
+import type { DiscountTotals, GstTotals, TaxMode } from '@erp/shared';
 import { formatAmount } from './document-format';
+
+/** "150.00" → "-150.00"; no discount stays "0.00". */
+const minus = (amount: string) => (/[1-9]/.test(amount) ? `-${amount}` : amount);
 
 /**
  * Totals of a priced document: taxable value, CGST + SGST (same state) or IGST (other state), and
@@ -10,6 +13,7 @@ import { formatAmount } from './document-format';
  * - Form: a PREVIEW from `previewDocument(lines, taxMode)`, marked as such (`preview`), with how
  *   many lines are not counted yet. `taxMode` `null` (state unknown on this screen) shows one "GST"
  *   figure instead of the split.
+ * - `discount` (quotations) adds "Subtotal" and "Discount" above the taxable value.
  *
  *   <DocumentTotals totals={po} taxMode={po.taxMode} />
  *   <DocumentTotals totals={preview.totals} taxMode={taxMode} preview skipped={preview.skipped} />
@@ -17,16 +21,23 @@ import { formatAmount } from './document-format';
 export function DocumentTotals({
   totals,
   taxMode,
+  discount,
   preview = false,
   skipped = 0,
 }: {
   totals: Pick<GstTotals, 'taxableTotal' | 'cgstTotal' | 'sgstTotal' | 'igstTotal' | 'grandTotal'>;
   taxMode: TaxMode | null;
+  /** From `computeDiscountTotals`; left out: the two rows are not shown. */
+  discount?: DiscountTotals;
   preview?: boolean;
   /** Preview only: lines left out because an input is not valid yet. */
   skipped?: number;
 }) {
-  const rows: [string, string][] = [['Taxable value', totals.taxableTotal]];
+  const rows: [string, string][] = [];
+  if (discount !== undefined) {
+    rows.push(['Subtotal', discount.subtotal], ['Discount', minus(discount.discountTotal)]);
+  }
+  rows.push(['Taxable value', totals.taxableTotal]);
   if (taxMode === 'INTRA') {
     rows.push(['CGST', totals.cgstTotal], ['SGST', totals.sgstTotal]);
   } else if (taxMode === 'INTER') {

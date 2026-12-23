@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeGstDocument, computeGstLine, taxModeFor } from './gst.js';
+import { computeDiscountTotals, computeGstDocument, computeGstLine, taxModeFor } from './gst.js';
 
 describe('taxModeFor', () => {
   it('is INTRA only when both states are equal', () => {
@@ -89,5 +89,32 @@ describe('computeGstDocument', () => {
     expect(Number(totals.cgstTotal)).toBe(sum('cgstAmount'));
     expect(Number(totals.sgstTotal)).toBe(sum('sgstAmount'));
     expect(totals.grandTotal).toBe('31.59');
+  });
+});
+
+describe('computeDiscountTotals', () => {
+  it('adds up the discount of every line', () => {
+    // 1000.00 at 10% = 100.00 and 500.00 at 0% = 0.00
+    expect(
+      computeDiscountTotals([
+        { qty: '10', rate: '100', discountPct: '10' },
+        { qty: '5', rate: '100', discountPct: '0' },
+      ]),
+    ).toEqual({ subtotal: '1500.00', discountTotal: '100.00' });
+  });
+
+  it('always agrees with the taxable total, also when lines are rounded', () => {
+    const line = { qty: '2.5', rate: '33.33', discountPct: '5', gstRate: 12 };
+    const { totals } = computeGstDocument([line, line, line], 'INTER');
+    // Per line 83.33 − 4.17 = 79.16
+    expect(computeDiscountTotals([line, line, line])).toEqual({
+      subtotal: '249.99',
+      discountTotal: '12.51',
+    });
+    expect(totals.taxableTotal).toBe('237.48');
+  });
+
+  it('is zero without lines', () => {
+    expect(computeDiscountTotals([])).toEqual({ subtotal: '0.00', discountTotal: '0.00' });
   });
 });

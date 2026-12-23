@@ -9,11 +9,13 @@
  * totals (`skipped` tells how many). Nothing here validates for the user: the backend does that.
  */
 import {
+  computeDiscountTotals,
   computeGstDocument,
   GST_RATES,
   moneySchema,
   percentSchema,
   quantitySchema,
+  type DiscountTotals,
   type GstLineAmounts,
   type GstLineInput,
   type GstTotals,
@@ -33,6 +35,8 @@ export interface DocumentPreview {
   /** One entry per line, `null` while that line is incomplete or invalid. */
   readonly lines: (GstLineAmounts | null)[];
   readonly totals: GstTotals;
+  /** Value before discount and the discount given, of the counted lines. */
+  readonly discount: DiscountTotals;
   /** Lines left out of the totals because an input is not valid yet. */
   readonly skipped: number;
 }
@@ -69,7 +73,12 @@ export function previewDocument(
     next += 1;
     return amount ?? null;
   });
-  return { lines: amounts, totals: computed.totals, skipped: inputs.length - valid.length };
+  return {
+    lines: amounts,
+    totals: computed.totals,
+    discount: computeDiscountTotals(valid),
+    skipped: inputs.length - valid.length,
+  };
 }
 
 /**

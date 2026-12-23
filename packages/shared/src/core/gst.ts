@@ -68,16 +68,21 @@ function paiseToString(paise: bigint): string {
   return `${text.slice(0, -2)}.${text.slice(-2)}`;
 }
 
-/** Amounts of one line in paise (internal). */
-function linePaise(line: GstLineInput, mode: TaxMode) {
+/** Gross value and discount of one line in paise (internal). */
+function grossPaise(line: Pick<GstLineInput, 'qty' | 'rate' | 'discountPct'>) {
   const qty = toScaled(line.qty, 3); // thousandths
   const rate = toScaled(line.rate, 2); // paise
-  const discount = toScaled(line.discountPct, 2); // hundredths of a percent
-  const gst = toScaled(line.gstRate, 2); // hundredths of a percent
+  const discountPct = toScaled(line.discountPct, 2); // hundredths of a percent
   // gross paise = qty/1000 × rate
   const gross = divRound(qty * rate, 1000n);
-  const discountAmount = divRound(gross * discount, 10_000n);
-  const taxable = gross - discountAmount;
+  return { gross, discount: divRound(gross * discountPct, 10_000n) };
+}
+
+/** Amounts of one line in paise (internal). */
+function linePaise(line: GstLineInput, mode: TaxMode) {
+  const gst = toScaled(line.gstRate, 2); // hundredths of a percent
+  const { gross, discount } = grossPaise(line);
+  const taxable = gross - discount;
   const tax = divRound(taxable * gst, 10_000n);
   const cgst = mode === 'INTRA' ? divRound(tax, 2n) : 0n;
   const sgst = mode === 'INTRA' ? tax - cgst : 0n;
@@ -94,6 +99,30 @@ export function computeGstLine(line: GstLineInput, mode: TaxMode): GstLineAmount
     igstAmount: paiseToString(p.igst),
     lineTotal: paiseToString(p.total),
   };
+}
+
+export interface DiscountTotals {
+  /** Value of the lines before discount. */
+  subtotal: string;
+  /** Discount given on all lines together. */
+  discountTotal: string;
+}
+
+/**
+ * How much discount a document gives, from its lines (nothing extra is stored). Rounded per line
+ * exactly like the taxable value, so subtotal − discountTotal is always the taxable total.
+ */
+export function computeDiscountTotals(
+  lines: readonly Pick<GstLineInput, 'qty' | 'rate' | 'discountPct'>[],
+): DiscountTotals {
+  let subtotal = 0n;
+  let discountTotal = 0n;
+  for (const line of lines) {
+    const { gross, discount } = grossPaise(line);
+    subtotal += gross;
+    discountTotal += discount;
+  }
+  return { subtotal: paiseToString(subtotal), discountTotal: paiseToString(discountTotal) };
 }
 
 /** Line amounts plus document totals (sums of the rounded line amounts). */

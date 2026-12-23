@@ -1,4 +1,4 @@
-import { QUOTATION_STATUSES, type Quotation } from '@erp/shared';
+import { computeDiscountTotals, QUOTATION_STATUSES, type Quotation } from '@erp/shared';
 import { ClipboardList } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -131,7 +131,11 @@ export function QuotationViewPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <QuotationLines quotation={quotation} />
-          <DocumentTotals totals={quotation} taxMode={quotation.taxMode} />
+          <DocumentTotals
+            totals={quotation}
+            taxMode={quotation.taxMode}
+            discount={computeDiscountTotals(quotation.lines)}
+          />
         </CardContent>
       </Card>
     </div>
