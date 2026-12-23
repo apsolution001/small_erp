@@ -12,6 +12,8 @@ import {
   type DailyProduction,
   type DailyProductionInput,
   type ProductionSection,
+  type ProductionTemplate,
+  type ProductionTemplateInput,
 } from '@erp/shared';
 import { emptyBinQtyLine, type BinQtyLineValues } from '@/components/document/document-lines';
 import { ApiError, isApiError } from '@/core/api/api-error';
@@ -104,6 +106,42 @@ export function copyToNewValues(entry: DailyProduction, today: string): DailyPro
     fgLines: lines('fgLines'),
     rmLines: lines('rmLines'),
     scrapLines: lines('scrapLines'),
+  };
+}
+
+/** A new entry from a saved template: its items and warehouses, every quantity empty. */
+export function templateToNewValues(
+  template: ProductionTemplate,
+  today: string,
+  warehouseId: string | null,
+): DailyProductionFormValues {
+  const lines = (section: ProductionSection) =>
+    template[section].map((item) => ({ ...emptyBinQtyLine(), itemId: item.id }));
+  return {
+    ...emptyDailyProductionValues(today, warehouseId),
+    rmWarehouseId: template.rmWarehouse?.id ?? warehouseId ?? '',
+    fgWarehouseId: template.fgWarehouse?.id ?? warehouseId ?? '',
+    fgLines: lines('fgLines'),
+    rmLines: lines('rmLines'),
+    scrapLines: lines('scrapLines'),
+  };
+}
+
+/** What "Save as template" stores of the form: each chosen item once per section, no quantities. */
+export function toTemplateInput(
+  name: string,
+  values: DailyProductionFormValues,
+): ProductionTemplateInput {
+  const ids = (section: ProductionSection) => [
+    ...new Set(values[section].map((line) => line.itemId).filter((id) => id !== '')),
+  ];
+  return {
+    name,
+    rmWarehouseId: values.rmWarehouseId === '' ? null : values.rmWarehouseId,
+    fgWarehouseId: values.fgWarehouseId === '' ? null : values.fgWarehouseId,
+    fgLines: ids('fgLines'),
+    rmLines: ids('rmLines'),
+    scrapLines: ids('scrapLines'),
   };
 }
 

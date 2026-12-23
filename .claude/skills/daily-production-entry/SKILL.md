@@ -30,6 +30,10 @@ This is the **only** production feature in Small ERP. There's **no BOM, no Work 
 - The user types today's quantities and saves. The result is a **new** entry, and the original never changes.
 - The date defaults to today.
 
+## Saved templates (owner, 2026-12-23)
+
+"Save as template" on the form stores a **name** with the FG, RM and scrap items and both warehouses, never quantities. **Templates** beside "New production entry" searches them by name or item and opens a new entry with the items filled in. A template moves no stock.
+
 ## Stock posting (one transaction, through the core stock service)
 
 | Line | Ledger |

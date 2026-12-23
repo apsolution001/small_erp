@@ -1,4 +1,4 @@
-import type { DailyProductionTemplate } from '@erp/shared';
+import type { ProductionTemplate } from '@erp/shared';
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -12,17 +12,16 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { formatDate } from '@/components/document/document-format';
 import { isApiError } from '@/core/api/api-error';
-import { dailyProductionPaths, useDailyProductionTemplates } from '../daily-production.api';
+import { dailyProductionPaths, useProductionTemplates } from '../daily-production.api';
 
-const itemNames = (items: DailyProductionTemplate['finishedGoods']) =>
+const itemNames = (items: ProductionTemplate['fgLines']) =>
   items.map((item) => item.name).join(', ');
 
-/** Every typed word must be in the code or name of some item of the entry. */
-function matchesSearch(template: DailyProductionTemplate, search: string): boolean {
-  const text = [...template.finishedGoods, ...template.rawMaterials, ...template.scrap]
-    .map((item) => `${item.code} ${item.name}`)
+/** Every typed word must be in the template's name or in the code or name of one of its items. */
+function matchesSearch(template: ProductionTemplate, search: string): boolean {
+  const items = [...template.fgLines, ...template.rmLines, ...template.scrapLines];
+  const text = [template.name, ...items.map((item) => `${item.code} ${item.name}`)]
     .join('\n')
     .toLowerCase();
   return search
@@ -31,33 +30,29 @@ function matchesSearch(template: DailyProductionTemplate, search: string): boole
     .every((word) => text.includes(word));
 }
 
-function TemplateText({ template }: { template: DailyProductionTemplate }) {
-  const finishedGoods = itemNames(template.finishedGoods);
-  const rawMaterials = `from ${itemNames(template.rawMaterials)}`;
+function TemplateText({ template }: { template: ProductionTemplate }) {
+  const items = `${itemNames(template.fgLines)} from ${itemNames(template.rmLines)}`;
   return (
     <div className="flex min-w-0 flex-col">
-      <span className="truncate" title={finishedGoods}>
-        {finishedGoods}
+      <span className="truncate" title={template.name}>
+        {template.name}
       </span>
-      <span className="truncate text-xs text-muted-foreground" title={rawMaterials}>
-        {rawMaterials}
-      </span>
-      <span className="truncate text-xs text-muted-foreground">
-        {`${template.number} · ${formatDate(template.documentDate)}`}
+      <span className="truncate text-xs text-muted-foreground" title={items}>
+        {items}
       </span>
     </div>
   );
 }
 
 /**
- * Starts a new entry from an earlier production: picking a row opens Copy to New of that entry.
- * Filtered here instead of by cmdk, which would reorder the rows (the server sends newest first).
+ * Starts a new entry from a saved template: picking a row opens the form with its items filled in.
+ * Filtered here instead of by cmdk, which would reorder the rows (the server sorts by name).
  */
 export function ProductionTemplatesButton() {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const navigate = useNavigate();
-  const templates = useDailyProductionTemplates(open);
+  const templates = useProductionTemplates(open);
   const items = templates.data?.items;
   const matches = items?.filter((template) => matchesSearch(template, search)) ?? [];
 
@@ -70,7 +65,7 @@ export function ProductionTemplatesButton() {
         : 'Could not load the templates.';
     }
   } else if (items.length === 0) {
-    emptyMessage = 'No templates yet. Post a production entry and it appears here.';
+    emptyMessage = 'No templates yet. Open a production entry and press “Save as template”.';
   }
 
   return (
@@ -90,7 +85,7 @@ export function ProductionTemplatesButton() {
       <PopoverContent className="w-96 max-w-[calc(100vw-2rem)] p-0" align="end">
         <Command shouldFilter={false} label="Production templates">
           <CommandInput
-            placeholder="Search by item code or name…"
+            placeholder="Search by template or item name…"
             value={search}
             onValueChange={setSearch}
           />
@@ -100,10 +95,10 @@ export function ProductionTemplatesButton() {
               <CommandGroup>
                 {matches.map((template) => (
                   <CommandItem
-                    key={template.entryId}
-                    value={template.entryId}
+                    key={template.id}
+                    value={template.id}
                     onSelect={() => {
-                      void navigate(dailyProductionPaths.copy(template.entryId));
+                      void navigate(dailyProductionPaths.fromTemplate(template.id));
                     }}
                   >
                     <TemplateText template={template} />

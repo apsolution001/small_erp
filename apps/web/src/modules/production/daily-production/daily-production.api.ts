@@ -11,7 +11,8 @@
  *   POST   /production/daily-production/:id/post   (number; FG/scrap IN, RM OUT) → usePost
  *   POST   /production/daily-production/:id/cancel (reversed; refused if short)  → useCancel
  *   GET    /production/daily-production/export?<list filters>             → useExport
- *   GET    /production/daily-production/templates        → useDailyProductionTemplates
+ *   GET    /production/daily-production/templates                             → useProductionTemplates
+ *   GET / POST / DELETE …/templates[/:id]  → useProductionTemplate, useSave…, useDelete…
  *
  * Posting or cancelling changes the stock, so every `['inventory']` cache (the reports, the low
  * stock count) is refreshed too.
@@ -20,12 +21,15 @@ import {
   dailyProductionListQuerySchema,
   dailyProductionListResponseSchema,
   dailyProductionSchema,
-  dailyProductionTemplatesResponseSchema,
+  productionTemplateSchema,
+  productionTemplatesResponseSchema,
   type DailyProduction,
   type DailyProductionInput,
   type DailyProductionRow,
+  type ProductionTemplateInput,
 } from '@erp/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 import { createDocumentApi } from '@/components/document/document-api';
 import {
   DATE_RANGE_FILTERS,
@@ -49,18 +53,52 @@ export const dailyProductionApi = createDocumentApi<
   related: [['inventory']],
 });
 
-/**
- * Earlier productions to start a new entry from, loaded once `enabled` (the menu is open). The key
- * is below the feature's key, so posting or cancelling an entry refreshes it.
- */
-export function useDailyProductionTemplates(enabled: boolean) {
+const TEMPLATES_PATH = `${DAILY_PRODUCTION_PATH}/templates`;
+const templateKeys = {
+  list: [...dailyProductionApi.keys.all, 'templates'],
+  detail: (id: string | null) => [...dailyProductionApi.keys.all, 'templates', id],
+};
+
+/** The company's saved templates by name, loaded once `enabled` (the menu is open). */
+export function useProductionTemplates(enabled: boolean) {
   return useQuery({
-    queryKey: [...dailyProductionApi.keys.all, 'templates'],
-    queryFn: ({ signal }) =>
-      api.get(`${DAILY_PRODUCTION_PATH}/templates`, dailyProductionTemplatesResponseSchema, {
-        signal,
-      }),
+    queryKey: templateKeys.list,
+    queryFn: ({ signal }) => api.get(TEMPLATES_PATH, productionTemplatesResponseSchema, { signal }),
     enabled,
+  });
+}
+
+export function useProductionTemplate(id: string | null) {
+  return useQuery({
+    queryKey: templateKeys.detail(id),
+    queryFn: ({ signal }) =>
+      api.get(`${TEMPLATES_PATH}/${id ?? ''}`, productionTemplateSchema, { signal }),
+    enabled: id !== null,
+  });
+}
+
+/** `exact`: only the list is read again, not the template open on the page (it may be deleted). */
+function useRefreshTemplates() {
+  const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: templateKeys.list, exact: true });
+  };
+}
+
+export function useSaveProductionTemplate() {
+  const refresh = useRefreshTemplates();
+  return useMutation({
+    mutationFn: (input: ProductionTemplateInput) =>
+      api.post(TEMPLATES_PATH, productionTemplateSchema, input),
+    onSuccess: refresh,
+  });
+}
+
+export function useDeleteProductionTemplate(id: string) {
+  const refresh = useRefreshTemplates();
+  return useMutation({
+    mutationFn: () => api.delete(`${TEMPLATES_PATH}/${id}`, z.unknown()),
+    onSuccess: refresh,
   });
 }
 
@@ -72,11 +110,14 @@ export const DAILY_PRODUCTION_URL_FILTERS = { itemId: isUuid, ...DATE_RANGE_FILT
 
 /** `?copyFrom=<id>` on the New page: Copy to New from that entry. */
 export const COPY_FROM_PARAM = 'copyFrom';
+/** `?template=<id>` on the New page: start from that saved template. */
+export const TEMPLATE_PARAM = 'template';
 
 export const dailyProductionPaths = {
   list: '/production/daily-production',
   create: '/production/daily-production/new',
   copy: (id: string) => `/production/daily-production/new?${COPY_FROM_PARAM}=${id}`,
+  fromTemplate: (id: string) => `/production/daily-production/new?${TEMPLATE_PARAM}=${id}`,
   view: (id: string) => `/production/daily-production/${id}`,
   edit: (id: string) => `/production/daily-production/${id}/edit`,
 };

@@ -435,6 +435,20 @@
       "when": 1798030165141,
       "tag": "0061_item_more_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798030732151,
+      "tag": "0062_production_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798030732995,
+      "tag": "0063_production_templates_security",
+      "breakpoints": true
     }
   ]
 }

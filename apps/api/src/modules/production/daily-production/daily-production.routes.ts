@@ -5,7 +5,10 @@
  *
  *   GET    /api/production/daily-production              list (paged, filters)           .view
  *   GET    /api/production/daily-production/export       Excel of all pages of the filters .export
- *   GET    /api/production/daily-production/templates    earlier productions to start from .view
+ *   GET    /api/production/daily-production/templates    saved templates, by name         .view
+ *   GET    /api/production/daily-production/templates/:id  one template                    .view
+ *   POST   /api/production/daily-production/templates    save a named template            .create
+ *   DELETE /api/production/daily-production/templates/:id  delete a template               .edit
  *   GET    /api/production/daily-production/:id          one entry with its lines        .view
  *   POST   /api/production/daily-production              create a draft (also Copy to New) .create
  *   PATCH  /api/production/daily-production/:id          replace a draft (full input)    .edit
@@ -22,8 +25,10 @@ import {
   dailyProductionListQuerySchema,
   dailyProductionListResponseSchema,
   dailyProductionSchema,
-  dailyProductionTemplatesResponseSchema,
   idParamsSchema,
+  productionTemplateInputSchema,
+  productionTemplateSchema,
+  productionTemplatesResponseSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
 import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
@@ -37,11 +42,16 @@ import {
   exportProductionEntries,
   getProductionEntry,
   listProductionPage,
-  listProductionTemplates,
   postProductionEntry,
   updateProductionDraft,
   type ProductionListRow,
 } from './daily-production.service.js';
+import {
+  createTemplate,
+  getTemplate,
+  listTemplates,
+  removeTemplate,
+} from './daily-production-templates.service.js';
 
 const BASE = `${API_BASE_PATH}/production/daily-production`;
 
@@ -98,9 +108,42 @@ export const dailyProductionRoutes: FastifyPluginCallback = (app, _options, done
     `${BASE}/templates`,
     {
       config: { access: { permission: 'production.dailyProduction.view' } },
-      schema: { response: { 200: dailyProductionTemplatesResponseSchema } },
+      schema: { response: { 200: productionTemplatesResponseSchema } },
     },
-    (request) => listProductionTemplates(serviceContext(request)),
+    (request) => listTemplates(serviceContext(request)),
+  );
+
+  routes.get(
+    `${BASE}/templates/:id`,
+    {
+      config: { access: { permission: 'production.dailyProduction.view' } },
+      schema: { params: idParamsSchema, response: { 200: productionTemplateSchema } },
+    },
+    (request) => getTemplate(serviceContext(request), request.params.id),
+  );
+
+  routes.post(
+    `${BASE}/templates`,
+    {
+      config: { access: { permission: 'production.dailyProduction.create' } },
+      schema: { body: productionTemplateInputSchema, response: { 201: productionTemplateSchema } },
+    },
+    async (request, reply) => {
+      const created = await createTemplate(serviceContext(request), request.body);
+      return reply.code(201).send(created);
+    },
+  );
+
+  routes.delete(
+    `${BASE}/templates/:id`,
+    {
+      config: { access: { permission: 'production.dailyProduction.edit' } },
+      schema: { params: idParamsSchema },
+    },
+    async (request, reply) => {
+      await removeTemplate(serviceContext(request), request.params.id);
+      return reply.code(204).send();
+    },
   );
 
   routes.get(

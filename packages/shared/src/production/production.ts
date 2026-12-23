@@ -99,27 +99,43 @@ export const dailyProductionListQuerySchema = documentListQuerySchema([
 });
 export const dailyProductionListResponseSchema = listResponseSchema(dailyProductionRowSchema);
 
-/** Most templates one answer holds. */
-export const PRODUCTION_TEMPLATES_LIMIT = 20;
+/** Most templates a company can keep. */
+export const PRODUCTION_TEMPLATES_LIMIT = 500;
+
+const templateItems = (emptyMessage: string | null) => {
+  const ids = z
+    .array(z.uuid('Choose an item from the list.'))
+    .max(MAX_DOCUMENT_LINES, `Use at most ${String(MAX_DOCUMENT_LINES)} items.`);
+  return emptyMessage === null ? ids.prefault([]) : ids.min(1, emptyMessage);
+};
 
 /**
- * Templates (`GET /api/production/daily-production/templates`, owner 2026-12-23): earlier productions
- * to start a new entry from, newest first. Nothing is stored: a template IS the latest POSTED entry
- * with its set of items, and picking one is "Copy to New" of that entry (items and warehouses filled
- * in, quantities empty). Entries that could not be saved again (an inactive item or warehouse) are
- * left out.
+ * Saved templates (`/api/production/daily-production/templates`, owner 2026-12-23): the user names a
+ * set of finished goods, raw materials and scrap items while entering a production, and later starts
+ * a new entry from it and types only the quantities. Quantities, bins, date and shift are never
+ * stored; the two warehouses are kept when they were chosen. The name is unique per company, any case.
  */
-export const dailyProductionTemplateSchema = z.object({
-  /** The entry to copy. */
-  entryId: z.uuid(),
-  number: z.string(),
-  documentDate: z.string(),
-  finishedGoods: z.array(documentItemRefSchema),
-  rawMaterials: z.array(documentItemRefSchema),
-  scrap: z.array(documentItemRefSchema),
+export const productionTemplateInputSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a name.').max(100, 'Name is too long.'),
+  rmWarehouseId: z.uuid().nullable().prefault(null),
+  fgWarehouseId: z.uuid().nullable().prefault(null),
+  fgLines: templateItems('Choose at least one finished good first.'),
+  rmLines: templateItems('Choose at least one raw material first.'),
+  scrapLines: templateItems(null),
 });
-export type DailyProductionTemplate = z.infer<typeof dailyProductionTemplateSchema>;
+export type ProductionTemplateInput = z.input<typeof productionTemplateInputSchema>;
 
-export const dailyProductionTemplatesResponseSchema = z.object({
-  items: z.array(dailyProductionTemplateSchema).max(PRODUCTION_TEMPLATES_LIMIT),
+export const productionTemplateSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  rmWarehouse: codeNameRefSchema.nullable(),
+  fgWarehouse: codeNameRefSchema.nullable(),
+  fgLines: z.array(documentItemRefSchema),
+  rmLines: z.array(documentItemRefSchema),
+  scrapLines: z.array(documentItemRefSchema),
+});
+export type ProductionTemplate = z.infer<typeof productionTemplateSchema>;
+
+export const productionTemplatesResponseSchema = z.object({
+  items: z.array(productionTemplateSchema).max(PRODUCTION_TEMPLATES_LIMIT),
 });

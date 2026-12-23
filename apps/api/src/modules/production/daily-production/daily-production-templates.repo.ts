@@ -1,98 +1,126 @@
 /**
- * The template query of the Daily Production Entry (contract: `dailyProductionTemplateSchema`).
- * Nothing is stored: a template is the latest usable POSTED entry of each distinct set of items.
- * Filters by `t.companyId` on every table, like `daily-production.repo.ts`.
+ * Saved production templates (contract: `productionTemplateSchema`). Every query filters by
+ * `t.companyId`, like `daily-production.repo.ts`; RLS is the second safety net.
  */
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import {
   items,
-  productionEntries,
-  productionEntryLines,
+  productionTemplateLines,
+  productionTemplates,
+  uoms,
   warehouses,
 } from '../../../db/schema/index.js';
+import type { ProductionLineKind } from './daily-production.repo.js';
 
-export interface ProductionTemplateRow {
-  id: string;
-  number: string;
-  documentDate: string;
+/** The unique index behind "name already used in this company" (any case). */
+export const TEMPLATE_NAME_UNIQUE = 'production_templates_company_name_uq';
+
+export interface TemplateHeaderValues {
+  name: string;
+  rmWarehouseId: string | null;
+  fgWarehouseId: string | null;
+}
+
+export interface TemplateLineValues {
+  kind: ProductionLineKind;
+  lineNo: number;
+  itemId: string;
 }
 
 const rmWarehouses = alias(warehouses, 'rm_warehouses');
 const fgWarehouses = alias(warehouses, 'fg_warehouses');
 
-/**
- * The newest entry of each set of items (section + item; order, duplicates and quantities do not
- * count), newest first. Entries with an inactive item or warehouse are dropped BEFORE the latest is
- * picked, so an older entry with the same items and active warehouses still gives the template.
- */
-export function latestProductionTemplates(
-  t: TenantTx,
-  limit: number,
-): Promise<ProductionTemplateRow[]> {
-  const sectionItem = sql`${productionEntryLines.kind} || ':' || ${productionEntryLines.itemId}::text`;
-  const itemSets = t.tx
+/** The company's templates by name, or only the one with `id`. */
+export function findTemplates(t: TenantTx, id?: string) {
+  return t.tx
     .select({
-      documentId: productionEntryLines.documentId,
-      itemSet: sql<string[]>`array_agg(distinct ${sectionItem} order by ${sectionItem})`.as(
-        'item_set',
-      ),
+      id: productionTemplates.id,
+      name: productionTemplates.name,
+      rmWarehouse: { id: rmWarehouses.id, code: rmWarehouses.code, name: rmWarehouses.name },
+      fgWarehouse: { id: fgWarehouses.id, code: fgWarehouses.code, name: fgWarehouses.name },
     })
-    .from(productionEntryLines)
-    .innerJoin(
-      items,
-      and(eq(items.id, productionEntryLines.itemId), eq(items.companyId, t.companyId)),
-    )
-    .where(eq(productionEntryLines.companyId, t.companyId))
-    .groupBy(productionEntryLines.documentId)
-    .having(sql`bool_and(${items.isActive})`)
-    .as('item_sets');
-
-  const latest = t.tx
-    .selectDistinctOn([itemSets.itemSet], {
-      id: productionEntries.id,
-      // Never null here: the filter below keeps numbered entries only.
-      number: sql<string>`${productionEntries.number}`.as('template_number'),
-      documentDate: productionEntries.documentDate,
-      postedAt: productionEntries.postedAt,
-    })
-    .from(productionEntries)
-    .innerJoin(itemSets, eq(itemSets.documentId, productionEntries.id))
-    .innerJoin(
+    .from(productionTemplates)
+    .leftJoin(
       rmWarehouses,
       and(
-        eq(rmWarehouses.id, productionEntries.rmWarehouseId),
+        eq(rmWarehouses.id, productionTemplates.rmWarehouseId),
         eq(rmWarehouses.companyId, t.companyId),
-        eq(rmWarehouses.isActive, true),
       ),
     )
-    .innerJoin(
+    .leftJoin(
       fgWarehouses,
       and(
-        eq(fgWarehouses.id, productionEntries.fgWarehouseId),
+        eq(fgWarehouses.id, productionTemplates.fgWarehouseId),
         eq(fgWarehouses.companyId, t.companyId),
-        eq(fgWarehouses.isActive, true),
       ),
     )
     .where(
       and(
-        eq(productionEntries.companyId, t.companyId),
-        eq(productionEntries.status, 'POSTED'),
-        isNotNull(productionEntries.number),
+        eq(productionTemplates.companyId, t.companyId),
+        id === undefined ? undefined : eq(productionTemplates.id, id),
       ),
     )
-    .orderBy(
-      itemSets.itemSet,
-      desc(productionEntries.documentDate),
-      desc(productionEntries.postedAt),
-      desc(productionEntries.id),
-    )
-    .as('latest');
+    .orderBy(asc(sql`lower(${productionTemplates.name})`), asc(productionTemplates.id));
+}
+export type TemplateRow = Awaited<ReturnType<typeof findTemplates>>[number];
 
+/** The items of the given templates, in line order. */
+export async function templateLinesOf(t: TenantTx, templateIds: readonly string[]) {
+  if (templateIds.length === 0) return [];
   return t.tx
-    .select({ id: latest.id, number: latest.number, documentDate: latest.documentDate })
-    .from(latest)
-    .orderBy(desc(latest.documentDate), desc(latest.postedAt), desc(latest.id))
-    .limit(limit);
+    .select({
+      templateId: productionTemplateLines.templateId,
+      kind: productionTemplateLines.kind,
+      item: {
+        id: items.id,
+        code: items.code,
+        name: items.name,
+        uomCode: uoms.code,
+        uomDecimals: uoms.decimals,
+      },
+    })
+    .from(productionTemplateLines)
+    .innerJoin(
+      items,
+      and(eq(items.id, productionTemplateLines.itemId), eq(items.companyId, t.companyId)),
+    )
+    .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId)))
+    .where(
+      and(
+        eq(productionTemplateLines.companyId, t.companyId),
+        inArray(productionTemplateLines.templateId, [...templateIds]),
+      ),
+    )
+    .orderBy(asc(productionTemplateLines.lineNo), asc(productionTemplateLines.id));
+}
+export type TemplateLineRow = Awaited<ReturnType<typeof templateLinesOf>>[number];
+
+export function countTemplates(t: TenantTx): Promise<number> {
+  return t.tx.$count(productionTemplates, eq(productionTemplates.companyId, t.companyId));
+}
+
+export async function insertTemplate(
+  t: TenantTx,
+  header: TemplateHeaderValues,
+  lines: readonly TemplateLineValues[],
+  userId: string,
+): Promise<string> {
+  const [row] = await t.tx
+    .insert(productionTemplates)
+    .values({ ...header, companyId: t.companyId, createdBy: userId })
+    .returning({ id: productionTemplates.id });
+  if (!row) throw new Error('Production template insert returned no row');
+  await t.tx
+    .insert(productionTemplateLines)
+    .values(lines.map((line) => ({ ...line, companyId: t.companyId, templateId: row.id })));
+  return row.id;
+}
+
+/** Deletes the template (its lines cascade). */
+export async function deleteTemplate(t: TenantTx, id: string): Promise<void> {
+  await t.tx
+    .delete(productionTemplates)
+    .where(and(eq(productionTemplates.companyId, t.companyId), eq(productionTemplates.id, id)));
 }

@@ -16,11 +16,9 @@
  * - every action is audited in its own transaction; another company's id is "not found" (404).
  */
 import {
-  PRODUCTION_TEMPLATES_LIMIT,
   type DailyProduction,
   type DailyProductionLine,
   type DailyProductionRow,
-  type DailyProductionTemplate,
 } from '@erp/shared';
 import { changedFields, createdFields, writeAudit } from '../../../core/audit/audit.js';
 import { AppError } from '../../../core/http/app-error.js';
@@ -55,7 +53,6 @@ import {
   type ProductionLineValues,
   type ProductionListQuery,
 } from './daily-production.repo.js';
-import { latestProductionTemplates } from './daily-production-templates.repo.js';
 import {
   assertProductionBins,
   assertProductionLines,
@@ -220,41 +217,6 @@ export async function listProductionPage(
     return { ...headers, items: await finishedGoodsOf(t, headers.items) };
   });
   return { ...page, items: page.items.map(toRow) };
-}
-
-/** The items of one section, each once, in line order. */
-function sectionItems(lines: readonly ProductionLineRow[], kind: ProductionLineRow['kind']) {
-  const byId = new Map<string, DailyProductionLine['item']>();
-  for (const line of lines) {
-    if (line.kind === kind && !byId.has(line.itemId)) byId.set(line.itemId, toLine(line).item);
-  }
-  return [...byId.values()];
-}
-
-/** Earlier productions to start a new entry from: one per set of items, newest first. */
-export function listProductionTemplates(
-  ctx: ServiceContext,
-): Promise<{ items: DailyProductionTemplate[] }> {
-  return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
-    const entries = await latestProductionTemplates(t, PRODUCTION_TEMPLATES_LIMIT);
-    const lines = await productionLinesOf(
-      t,
-      entries.map((entry) => entry.id),
-    );
-    return {
-      items: entries.map((entry) => {
-        const own = lines.filter((line) => line.documentId === entry.id);
-        return {
-          entryId: entry.id,
-          number: entry.number,
-          documentDate: entry.documentDate,
-          finishedGoods: sectionItems(own, 'FG'),
-          rawMaterials: sectionItems(own, 'RM'),
-          scrap: sectionItems(own, 'SCRAP'),
-        };
-      }),
-    };
-  });
 }
 
 export function getProductionEntry(ctx: ServiceContext, id: string): Promise<DailyProduction> {

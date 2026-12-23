@@ -1,4 +1,9 @@
-import { PRODUCTION_SECTIONS, type DailyProduction, type ProductionSection } from '@erp/shared';
+import {
+  PRODUCTION_SECTIONS,
+  type DailyProduction,
+  type ProductionSection,
+  type ProductionTemplate,
+} from '@erp/shared';
 import { useSelector } from '@tanstack/react-form';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -17,16 +22,26 @@ import { FormAlert } from '@/core/forms/FormAlert';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
+import { Can } from '@/core/permissions/Can';
 import { itemOptionsByType } from '@/modules/masters/item/item.api';
 import { shiftApi } from '@/modules/masters/shift/shift.api';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
 import { useBinColumn } from '@/modules/inventory/bin/bin.api';
-import { COPY_FROM_PARAM, dailyProductionApi, dailyProductionPaths } from './daily-production.api';
+import { DeleteTemplateButton } from './components/DeleteTemplateButton';
+import { SaveTemplateButton } from './components/SaveTemplateButton';
+import {
+  COPY_FROM_PARAM,
+  dailyProductionApi,
+  dailyProductionPaths,
+  TEMPLATE_PARAM,
+  useProductionTemplate,
+} from './daily-production.api';
 import {
   copyToNewValues,
   dailyProductionFormErrors,
   emptyDailyProductionValues,
   SECTIONS,
+  templateToNewValues,
   toDailyProductionFormValues,
   toDailyProductionInput,
   type DailyProductionFormValues,
@@ -36,7 +51,8 @@ const BACK = { backTo: dailyProductionPaths.list, backLabel: 'All production ent
 
 /**
  * `/production/daily-production/new`: a new draft. With `?copyFrom=<id>` it is Copy to New: the
- * entry's items and warehouses, empty quantities, dated today. Waits for the only active warehouse
+ * entry's items and warehouses, empty quantities, dated today. `?template=<id>` does the same from a
+ * saved template. Waits for the only active warehouse
  * first, so the warehouse fields open filled.
  */
 export function DailyProductionCreatePage() {
@@ -45,6 +61,9 @@ export function DailyProductionCreatePage() {
   const copyFrom = copyParam === null ? null : parseRecordId(copyParam);
   const warehouse = useSingleWarehouse();
   const source = dailyProductionApi.useRecord(copyFrom);
+  const templateParam = params.get(TEMPLATE_PARAM);
+  const templateId = templateParam === null ? null : parseRecordId(templateParam);
+  const template = useProductionTemplate(templateId);
 
   if (copyParam !== null) {
     if (copyFrom === null || source.data === undefined) {
@@ -58,6 +77,21 @@ export function DailyProductionCreatePage() {
         copiedFrom={source.data}
         singleWarehouseId={warehouse.warehouseId}
         defaults={copyToNewValues(source.data, todayIso())}
+      />
+    );
+  }
+  if (templateParam !== null) {
+    if (templateId === null || template.data === undefined) {
+      return <PageQueryState query={templateId === null ? null : template} {...BACK} />;
+    }
+    if (warehouse.isPending) return <DocumentFormLoading />;
+    return (
+      <DailyProductionForm
+        key={templateId}
+        entry={null}
+        template={template.data}
+        singleWarehouseId={warehouse.warehouseId}
+        defaults={templateToNewValues(template.data, todayIso(), warehouse.warehouseId)}
       />
     );
   }
@@ -106,12 +140,15 @@ const SECTION_HINTS: Readonly<Record<ProductionSection, string>> = {
 function DailyProductionForm({
   entry,
   copiedFrom = null,
+  template = null,
   singleWarehouseId,
   defaults,
 }: {
   entry: DailyProduction | null;
   /** Copy to New: the entry the items come from. */
   copiedFrom?: DailyProduction | null;
+  /** The saved template the items come from. */
+  template?: ProductionTemplate | null;
   /** The company's only active warehouse, or `null`. */
   singleWarehouseId: string | null;
   defaults: DailyProductionFormValues;
@@ -145,9 +182,10 @@ function DailyProductionForm({
 
   // Items the screen already has (saved or copied lines): their unit shows without a lookup.
   const knownItems = useMemo<DocumentItemRef[]>(() => {
+    if (template !== null) return SECTIONS.flatMap((section) => template[section]);
     const from = entry ?? copiedFrom;
     return from === null ? [] : SECTIONS.flatMap((section) => from[section].map((l) => l.item));
-  }, [entry, copiedFrom]);
+  }, [entry, copiedFrom, template]);
 
   // Bins: RM lines use bins of the RM warehouse, FG and scrap lines bins of the FG warehouse.
   const rmWarehouseId = useSelector(form.store, (state) => state.values.rmWarehouseId);
@@ -167,13 +205,27 @@ function DailyProductionForm({
       ? 'Edit draft production entry'
       : copiedFrom !== null
         ? `New production entry (copy of ${copiedFrom.number ?? 'a draft'})`
-        : 'New production entry';
+        : template !== null
+          ? `New production entry (${template.name})`
+          : 'New production entry';
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title={title}
         description="Saved as a draft. Posting it moves the stock and gives it its number."
+        actions={
+          <>
+            {template !== null && (
+              <Can permission="production.dailyProduction.edit">
+                <DeleteTemplateButton template={template} />
+              </Can>
+            )}
+            <Can permission="production.dailyProduction.create">
+              <SaveTemplateButton getValues={() => form.state.values} />
+            </Can>
+          </>
+        }
       />
       <form.AppForm>
         <form.Form>

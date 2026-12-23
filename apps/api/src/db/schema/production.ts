@@ -20,7 +20,8 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { idColumn } from './columns.js';
+import { user } from './auth.js';
+import { auditTimestamps, idColumn } from './columns.js';
 import { companies } from './companies.js';
 import { items, shifts, warehouses } from './masters.js';
 import { binColumn, documentColumns } from './documents.js';
@@ -75,5 +76,55 @@ export const productionEntryLines = pgTable(
     index('production_entry_lines_company_item_idx').on(t.companyId, t.itemId),
     check('production_entry_lines_qty_ck', sql`${t.qty} > 0`),
     check('production_entry_lines_kind_ck', sql`${t.kind} in ('FG', 'RM', 'SCRAP')`),
+  ],
+);
+
+/** A named set of items to start a new entry from (owner, 2026-12-23). No quantities, no stock. */
+export const productionTemplates = pgTable(
+  'production_templates',
+  {
+    id: idColumn(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id),
+    name: text('name').notNull(),
+    /** Null when the form had no warehouse chosen yet. */
+    rmWarehouseId: uuid('rm_warehouse_id').references(() => warehouses.id),
+    fgWarehouseId: uuid('fg_warehouse_id').references(() => warehouses.id),
+    ...auditTimestamps(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => user.id),
+  },
+  (t) => [
+    uniqueIndex('production_templates_company_name_uq').on(t.companyId, sql`lower(${t.name})`),
+  ],
+);
+
+export const productionTemplateLines = pgTable(
+  'production_template_lines',
+  {
+    id: idColumn(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id),
+    templateId: uuid('template_id')
+      .notNull()
+      .references(() => productionTemplates.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    /** 1…n within its section. */
+    lineNo: integer('line_no').notNull(),
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => items.id),
+  },
+  (t) => [
+    uniqueIndex('production_template_lines_template_kind_item_uq').on(
+      t.templateId,
+      t.kind,
+      t.itemId,
+    ),
+    index('production_template_lines_company_id_idx').on(t.companyId),
+    check('production_template_lines_kind_ck', sql`${t.kind} in ('FG', 'RM', 'SCRAP')`),
   ],
 );
