@@ -6,7 +6,12 @@
  * on it with the same item. Empty optional references (`''` from a combobox) are sent as `null`.
  */
 import type { Quotation, SalesOrder, SalesOrderInput } from '@erp/shared';
-import { LINE_FIELDS, type PricedLineValues } from '@/components/document/document-lines';
+import { savedPricedValues } from '@/components/document/document-line-units';
+import {
+  emptyPricedLine,
+  LINE_FIELDS,
+  type PricedLineValues,
+} from '@/components/document/document-lines';
 
 export interface SalesOrderLineValues extends PricedLineValues {
   /** The quotation line this line comes from; `null` for a line not on the quotation. */
@@ -41,17 +46,13 @@ export const SALES_ORDER_LINE_FIELDS = LINE_FIELDS.priced;
 
 /** Discount starts at `0`; rate and GST are filled per item (rate from its sale price). */
 export function emptySalesOrderLine(): SalesOrderLineValues {
-  return { itemId: '', qty: '', rate: '', discountPct: '0', gstRate: '', quotationLineId: null };
+  return { ...emptyPricedLine(), quotationLineId: null };
 }
 
-/** One order line per quotation line: same item, quantity, rate, discount and GST. */
+/** One order line per quotation line: same item, entered quantity and unit, rate, discount, GST. */
 export function linesFromQuotation(quotation: Quotation): SalesOrderLineValues[] {
   return quotation.lines.map((line) => ({
-    itemId: line.item.id,
-    qty: line.qty,
-    rate: line.rate,
-    discountPct: line.discountPct,
-    gstRate: String(line.gstRate),
+    ...savedPricedValues(line),
     quotationLineId: line.id,
   }));
 }
@@ -86,11 +87,7 @@ export function toSalesOrderFormValues(order: SalesOrder): SalesOrderFormValues 
     paymentTermId: order.paymentTerm?.id ?? '',
     notes: order.notes ?? '',
     lines: order.lines.map((line) => ({
-      itemId: line.item.id,
-      qty: line.qty,
-      rate: line.rate,
-      discountPct: line.discountPct,
-      gstRate: String(line.gstRate),
+      ...savedPricedValues(line),
       quotationLineId: line.quotationLineId,
     })),
   };
@@ -115,6 +112,7 @@ export function toSalesOrderInput(values: SalesOrderFormValues): SalesOrderInput
     lines: values.lines.map((line) => ({
       itemId: line.itemId,
       qty: line.qty,
+      uomId: line.uomId,
       rate: line.rate,
       discountPct: line.discountPct,
       gstRate: line.gstRate,

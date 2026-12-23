@@ -6,6 +6,7 @@
  * `null` (the contract's "no term"), and saved numbers come back as the text the form edits.
  */
 import type { PurchaseOrder, PurchaseOrderInput } from '@erp/shared';
+import { savedPricedValues } from '@/components/document/document-line-units';
 import { LINE_FIELDS, type PricedLineValues } from '@/components/document/document-lines';
 
 export interface PurchaseOrderFormValues {
@@ -51,13 +52,7 @@ export function toPurchaseOrderFormValues(order: PurchaseOrder): PurchaseOrderFo
     expectedDate: order.expectedDate ?? '',
     paymentTermId: order.paymentTerm?.id ?? '',
     notes: order.notes ?? '',
-    lines: order.lines.map((line) => ({
-      itemId: line.item.id,
-      qty: line.qty,
-      rate: line.rate,
-      discountPct: line.discountPct,
-      gstRate: String(line.gstRate),
-    })),
+    lines: order.lines.map(savedPricedValues),
   };
 }
 
@@ -72,6 +67,7 @@ export function toPurchaseOrderInput(values: PurchaseOrderFormValues): PurchaseO
     lines: values.lines.map((line) => ({
       itemId: line.itemId,
       qty: line.qty,
+      uomId: line.uomId,
       rate: line.rate,
       discountPct: line.discountPct,
       gstRate: line.gstRate,

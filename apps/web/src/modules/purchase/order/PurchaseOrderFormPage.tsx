@@ -1,12 +1,13 @@
 import type { PurchaseOrder } from '@erp/shared';
 import { useSelector } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
 import { todayIso } from '@/components/document/document-format';
+import { knownLineUnits } from '@/components/document/document-line-units';
 import { emptyPricedLine } from '@/components/document/document-lines';
 import { previewDocument, previewTaxMode } from '@/components/document/document-math';
 import {
@@ -117,6 +118,7 @@ function PurchaseOrderForm({ order }: { order: PurchaseOrder | null }) {
     (order !== null && order.supplier.id === supplierId ? order.supplier.stateCode : undefined);
   const taxMode = previewTaxMode(companyStateCode, supplierStateCode);
   const knownItems = order?.lines.map((line) => line.item);
+  const units = useMemo(() => ({ saved: knownLineUnits(order?.lines) }), [order]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -181,6 +183,7 @@ function PurchaseOrderForm({ order }: { order: PurchaseOrder | null }) {
                         taxMode={taxMode}
                         knownItems={knownItems}
                         prefillRate="purchasePrice"
+                        units={units}
                         showMinOrderHint
                       />
                     )}

@@ -16,6 +16,7 @@ import { POSTABLE_STATUS_KINDS } from '@/components/document/document-status';
 import { DocumentActions } from '@/components/document/DocumentActions';
 import { DocumentPdfButton } from '@/components/document/DocumentPdfButton';
 import { DocumentStatusBadge } from '@/components/document/DocumentStatusBadge';
+import { EnteredQuantity } from '@/components/document/EnteredQuantity';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
@@ -180,7 +181,9 @@ function DeliveryChallanLines({ challan }: { challan: DeliveryChallan }) {
                 <TableCell>{line.lineNo}</TableCell>
                 <TableCell>{`${line.item.code} — ${line.item.name}`}</TableCell>
                 {showBin && <TableCell>{line.bin?.code ?? ''}</TableCell>}
-                <TableCell className="text-right">{qty(line.qty)}</TableCell>
+                <TableCell className="text-right">
+                  <EnteredQuantity line={line} />
+                </TableCell>
                 <TableCell className="text-right">{qty(line.returnedQty)}</TableCell>
               </TableRow>
             );

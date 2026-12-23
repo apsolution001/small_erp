@@ -8,6 +8,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
 import { formatDate, formatQuantity, todayIso } from '@/components/document/document-format';
 import { useCanReadItems, type DocumentItemRef } from '@/components/document/document-items';
+import { knownLineUnits } from '@/components/document/document-line-units';
 import { previewDocument, previewTaxMode } from '@/components/document/document-math';
 import {
   fetchSupplier,
@@ -232,6 +233,16 @@ function PurchaseBillForm({ bill }: { bill: PurchaseBill | null }) {
     ],
     [bill, receipts],
   );
+  const units = useMemo(
+    () => ({
+      sources: [...receipts.values()].flatMap((receipt) =>
+        knownLineUnits(receipt.lines, (line) => line.id),
+      ),
+      saved: knownLineUnits(bill?.lines, (line) => line.goodsReceiptLineId),
+      sourceLineId: (line: PurchaseBillLineValues) => line.goodsReceiptLineId,
+    }),
+    [bill, receipts],
+  );
   const extraColumns = useMemo(() => receivedColumns(receipts), [receipts]);
 
   return (
@@ -348,6 +359,7 @@ function PurchaseBillForm({ bill }: { bill: PurchaseBill | null }) {
                         isItemLocked={(line) => line.goodsReceiptLineId !== null}
                         extraColumns={extraColumns}
                         prefillRate="purchasePrice"
+                        units={units}
                       />
                     )}
                   </form.AppField>

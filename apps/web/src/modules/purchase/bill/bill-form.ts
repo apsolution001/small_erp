@@ -13,7 +13,18 @@ import type {
   PurchaseBillInput,
   PurchaseOrder,
 } from '@erp/shared';
-import { LINE_FIELDS, type PricedLineValues } from '@/components/document/document-lines';
+import {
+  MAIN_UNIT_FACTOR,
+  prefillLineUnit,
+  prefillRateValues,
+  savedPricedValues,
+  type RateBasis,
+} from '@/components/document/document-line-units';
+import {
+  emptyPricedLine,
+  LINE_FIELDS,
+  type PricedLineValues,
+} from '@/components/document/document-lines';
 
 export interface PurchaseBillLineValues extends PricedLineValues {
   /** The GRN line this line bills; `null` for a line not taken from a GRN. */
@@ -60,7 +71,7 @@ export function purchaseBillErrorHeader(goodsReceiptCount: number): string[] {
 }
 
 export function emptyPurchaseBillLine(): PurchaseBillLineValues {
-  return { itemId: '', qty: '', rate: '', discountPct: '0', gstRate: '', goodsReceiptLineId: null };
+  return { ...emptyPricedLine(), goodsReceiptLineId: null };
 }
 
 /** A new bill: dated `today`, one empty line. The supplier's bill date is typed by the user. */
@@ -92,11 +103,7 @@ export function toPurchaseBillFormValues(bill: PurchaseBill): PurchaseBillFormVa
     paymentTermId: bill.paymentTerm?.id ?? '',
     notes: bill.notes ?? '',
     lines: bill.lines.map((line) => ({
-      itemId: line.item.id,
-      qty: line.qty,
-      rate: line.rate,
-      discountPct: line.discountPct,
-      gstRate: String(line.gstRate),
+      ...savedPricedValues(line),
       goodsReceiptLineId: line.goodsReceiptLineId,
     })),
   };
@@ -117,6 +124,7 @@ export function toPurchaseBillInput(values: PurchaseBillFormValues): PurchaseBil
     lines: values.lines.map((line) => ({
       itemId: line.itemId,
       qty: line.qty,
+      uomId: line.uomId,
       rate: line.rate,
       discountPct: line.discountPct,
       gstRate: line.gstRate,
@@ -127,27 +135,36 @@ export function toPurchaseBillInput(values: PurchaseBillFormValues): PurchaseBil
 
 // ---------- lines from a goods receipt ----------
 
-/** Rate, discount % and GST % to copy onto a line taken from a GRN. */
-export interface LinePrice {
-  readonly rate: string;
+/** Rate (with the unit it is per), discount % and GST % to copy onto a line taken from a GRN. */
+export interface LinePrice extends RateBasis {
   readonly discountPct: string;
   readonly gstRate: string;
 }
 
 /** The price of the PO line a GRN line was received against. */
 export function priceFromOrderLine(line: PurchaseOrder['lines'][number]): LinePrice {
-  return { rate: line.rate, discountPct: line.discountPct, gstRate: String(line.gstRate) };
+  return {
+    rate: line.rate,
+    uomFactor: line.uomFactor,
+    discountPct: line.discountPct,
+    gstRate: String(line.gstRate),
+  };
 }
 
 /** The item master's purchase price and GST rate, no discount (a GRN line without a PO line). */
 export function priceFromItem(item: Pick<Item, 'purchasePrice' | 'gstRate'>): LinePrice {
-  return { rate: item.purchasePrice, discountPct: '0', gstRate: String(item.gstRate) };
+  return {
+    rate: item.purchasePrice,
+    uomFactor: MAIN_UNIT_FACTOR,
+    discountPct: '0',
+    gstRate: String(item.gstRate),
+  };
 }
 
 /**
- * One bill line per GRN line, linked to it, with the received quantity (the user can lower it; the
- * API refuses more than is left to bill). `priceOf` gives the price per GRN line id; without one
- * the rate and GST are left for the user.
+ * One bill line per GRN line, linked to it, with the received quantity in the GRN line's unit (the
+ * user can lower it; the API refuses more than is left to bill). `priceOf` gives the price per GRN
+ * line id, converted to that unit; without one the rate and GST are left for the user.
  */
 export function linesFromReceipt(
   receipt: Pick<GoodsReceipt, 'lines'>,
@@ -155,10 +172,14 @@ export function linesFromReceipt(
 ): PurchaseBillLineValues[] {
   return receipt.lines.map((line) => {
     const price = priceOf.get(line.id);
+    const { qty, uomId, uomFactor } = prefillLineUnit(line, line.qty);
     return {
       itemId: line.item.id,
-      qty: line.qty,
-      rate: price?.rate ?? '',
+      qty,
+      uomId,
+      ...(price === undefined
+        ? { rate: '', rateBasis: null }
+        : prefillRateValues({ rate: price.rate, uomFactor: price.uomFactor }, uomFactor)),
       discountPct: price?.discountPct ?? '0',
       gstRate: price?.gstRate ?? '',
       goodsReceiptLineId: line.id,

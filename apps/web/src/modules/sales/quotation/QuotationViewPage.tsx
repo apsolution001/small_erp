@@ -1,4 +1,4 @@
-import { computeDiscountTotals, QUOTATION_STATUSES, type Quotation } from '@erp/shared';
+import { QUOTATION_STATUSES, type Quotation } from '@erp/shared';
 import { ClipboardList } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -11,10 +11,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { formatAmount, formatDate, formatQuantity } from '@/components/document/document-format';
+import { formatAmount, formatDate } from '@/components/document/document-format';
+import { savedDiscountTotals } from '@/components/document/document-line-units';
 import { DocumentActions } from '@/components/document/DocumentActions';
 import { DocumentStatusBadge } from '@/components/document/DocumentStatusBadge';
 import { DocumentTotals } from '@/components/document/DocumentTotals';
+import { EnteredQuantity, EnteredRate } from '@/components/document/EnteredQuantity';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
@@ -163,7 +165,7 @@ export function QuotationViewPage() {
           <DocumentTotals
             totals={quotation}
             taxMode={quotation.taxMode}
-            discount={computeDiscountTotals(quotation.lines)}
+            discount={savedDiscountTotals(quotation.lines)}
           />
         </CardContent>
       </Card>
@@ -193,9 +195,11 @@ function QuotationLines({ quotation }: { quotation: Quotation }) {
               <TableCell>{line.lineNo}</TableCell>
               <TableCell>{`${line.item.code} — ${line.item.name}`}</TableCell>
               <TableCell className="text-right">
-                {`${formatQuantity(line.qty, line.item.uomDecimals)} ${line.item.uomCode}`}
+                <EnteredQuantity line={line} />
               </TableCell>
-              <TableCell className="text-right">{formatAmount(line.rate)}</TableCell>
+              <TableCell className="text-right">
+                <EnteredRate line={line} />
+              </TableCell>
               <TableCell className="text-right">{line.discountPct}</TableCell>
               <TableCell className="text-right">{`${String(line.gstRate)}%`}</TableCell>
               <TableCell className="text-right">{formatAmount(line.taxableAmount)}</TableCell>

@@ -3,6 +3,7 @@ import {
   GST_RATES,
   MAX_DOCUMENT_LINES,
   STOCK_DIRECTIONS,
+  type Item,
   type TaxMode,
 } from '@erp/shared';
 import { useSelector, type AnyFormApi } from '@tanstack/react-form';
@@ -27,15 +28,25 @@ import { cn } from '@/core/lib/cn';
 import { formatAmount } from './document-format';
 import {
   fetchDocumentItem,
+  toDocumentItemRef,
   useCanReadItems,
   useDocumentItem,
   useDocumentItemRecord,
   type DocumentItemRef,
 } from './document-items';
+import {
+  lineUnitChoices,
+  MAIN_UNIT_FACTOR,
+  prefillRateValues,
+  type DocumentLineUnits,
+  type LineUnit,
+  type RateBasis,
+} from './document-line-units';
 import type { DocumentLineMode, DocumentLineValues } from './document-lines';
 import { toGstLineInput } from './document-math';
 import { minOrderHint } from './min-order-hint';
 import { LineBinCell, LineItemCell, LineNumberCell, LineSelectCell } from './LineCells';
+import { LineQuantityCell } from './LineQuantityCell';
 import { binOptionsSource } from '@/modules/inventory/bin/bin.api';
 
 const GST_OPTIONS = listOptions(GST_RATES, (rate) => `${String(rate)}%`);
@@ -83,6 +94,11 @@ export interface DocumentLinesEditorProps<TLine extends DocumentLineValues> {
   readonly itemSource?: OptionsSource;
   /** Called after the user picks an item on a line (e.g. to fill the document's warehouse). */
   readonly onItemChosen?: (itemId: string) => void;
+  /**
+   * Purchase and sales documents: lines may be entered in the item's second unit (field `uomId`).
+   * Left out (stock documents): the main unit only. Build it with `useMemo`.
+   */
+  readonly units?: DocumentLineUnits<TLine>;
   /** Show "Minimum order is …" under a quantity below the item's minimum (purchase orders). */
   readonly showMinOrderHint?: boolean;
 }
@@ -96,7 +112,8 @@ function focusLater(id: string): void {
 
 /**
  * The lines of a document inside its TanStack Form, as a table: item, (add / remove), quantity
- * with the item's unit, and for priced documents rate, discount %, GST % (prefilled from the item)
+ * with its unit (a choice when `units` is set and the item has a second one), and for priced
+ * documents rate (per that unit), discount %, GST % (prefilled from the item)
  * and a live amount PREVIEW. Add / remove rows; Enter inside a line never submits the form: on the
  * last line it adds a line, elsewhere it moves to the next line. Server messages show under their
  * cell (`lines.2.qty` → line 3's quantity, mapped by `documentFormErrors`); a message for the whole
@@ -231,6 +248,7 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
   fixedLines = false,
   itemSource,
   onItemChosen,
+  units: unitSource,
   showMinOrderHint = false,
   onEnter,
   onRemove,
@@ -252,8 +270,15 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
   });
   const itemId = line?.itemId ?? '';
   const item = useDocumentItem(itemId, knownItems);
-  const minOrderItem = useDocumentItemRecord(itemId, showMinOrderHint);
+  const record = useDocumentItemRecord(itemId, showMinOrderHint || unitSource !== undefined);
   if (line === undefined) return null;
+
+  const unitsOf = (itemRef: DocumentItemRef | null, itemRecord: Item | undefined) =>
+    unitSource === undefined
+      ? []
+      : lineUnitChoices(itemRef, itemRecord, unitSource, unitSource.sourceLineId?.(line) ?? null);
+  const units = unitsOf(item, record);
+  const unit = units.find((entry) => entry.uomId === (line.uomId ?? null));
 
   const lineNo = index + 1;
   const locked = isItemLocked?.(line) ?? false;
@@ -261,23 +286,52 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
     onEnter(index);
   };
 
+  /** Sets the unit; a rate the user did not type follows it (see `document-line-units.ts`). */
+  const changeUnit = (next: Pick<LineUnit, 'uomId' | 'uomFactor'>) => {
+    setFieldFromCode(form, `${base}.uomId`, next.uomId);
+    // The same text, but a message such as "BOX allows no decimals" was about the old unit.
+    setFieldFromCode(form, `${base}.qty`, form.getFieldValue(`${base}.qty`));
+    const basis = form.getFieldValue(`${base}.rateBasis`) as RateBasis | null | undefined;
+    if (!basis) return;
+    setFieldFromCode(form, `${base}.rate`, prefillRateValues(basis, next.uomFactor).rate);
+  };
+
+  /** Fills an empty rate from the item's price, which is per main unit. */
+  const prefillItemRate = (chosen: Item, price: string) => {
+    if (form.getFieldValue(`${base}.rate`) !== '') return;
+    // The user may already have chosen the item's second unit.
+    const uomId = form.getFieldValue(`${base}.uomId`) as string | null | undefined;
+    const chosenUnit = unitsOf(toDocumentItemRef(chosen), chosen).find(
+      (entry) => entry.uomId === (uomId ?? null),
+    );
+    const { rate, rateBasis } = prefillRateValues(
+      { rate: price, uomFactor: MAIN_UNIT_FACTOR },
+      chosenUnit?.uomFactor ?? MAIN_UNIT_FACTOR,
+    );
+    setFieldFromCode(form, `${base}.rate`, rate);
+    setFieldFromCode(form, `${base}.rateBasis`, rateBasis);
+  };
+
   /** Priced lines: GST % (and an empty rate) from the item. A failed read leaves them to the user. */
   const prefill = async (chosenId: string) => {
     if (mode !== 'priced' || !canReadItems) return;
-    let record;
+    let chosen: Item;
     try {
-      record = await fetchDocumentItem(queryClient, chosenId);
+      chosen = await fetchDocumentItem(queryClient, chosenId);
     } catch {
       return;
     }
     // The user may have picked another item (or removed the line) meanwhile.
     if (form.getFieldValue(`${base}.itemId`) !== chosenId) return;
-    setFieldFromCode(form, `${base}.gstRate`, String(record.gstRate));
-    if (prefillRate !== undefined && form.getFieldValue(`${base}.rate`) === '') {
-      setFieldFromCode(form, `${base}.rate`, record[prefillRate]);
-    }
+    setFieldFromCode(form, `${base}.gstRate`, String(chosen.gstRate));
+    if (prefillRate !== undefined) prefillItemRate(chosen, chosen[prefillRate]);
   };
 
+  // Without a known unit the quantity can't be compared with the minimum (in the main unit).
+  const minOrder =
+    showMinOrderHint && (unitSource === undefined || unit !== undefined)
+      ? minOrderHint(line.qty, record, unit?.uomFactor)
+      : null;
   const amount = mode === 'priced' ? toGstLineInput(line) : null;
   const preview = amount === null ? null : computeGstLine(amount, taxMode ?? 'INTER');
 
@@ -293,6 +347,8 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
           item={item}
           {...(itemSource === undefined ? {} : { source: itemSource })}
           onItemChosen={(chosenId) => {
+            // Another item starts in its main unit.
+            if (unitSource !== undefined) changeUnit({ uomId: null, uomFactor: MAIN_UNIT_FACTOR });
             void prefill(chosenId);
             onItemChosen?.(chosenId);
           }}
@@ -324,14 +380,17 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
         </TableCell>
       )}
       <TableCell>
-        <LineNumberCell
+        <LineQuantityCell
           form={form}
-          name={`${base}.qty`}
-          label={`Quantity, line ${String(lineNo)}`}
-          decimals={item?.uomDecimals}
-          suffix={item?.uomCode}
-          hint={minOrderHint(line.qty, minOrderItem)}
+          base={base}
+          lineNo={lineNo}
+          item={item}
+          qty={line.qty}
+          units={units}
+          unit={unit}
+          hint={minOrder}
           onEnter={enter}
+          onUnitChange={changeUnit}
         />
       </TableCell>
       {mode === 'priced' && (
@@ -342,6 +401,11 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
               name={`${base}.rate`}
               label={`Rate, line ${String(lineNo)}`}
               decimals={2}
+              note={units.length > 1 && unit !== undefined ? `per ${unit.code}` : null}
+              onEdited={() => {
+                // Typed by the user: from now on the form leaves this rate alone.
+                form.setFieldValue(`${base}.rateBasis`, null);
+              }}
               onEnter={enter}
             />
           </TableCell>

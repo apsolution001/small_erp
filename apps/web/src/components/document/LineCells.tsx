@@ -135,16 +135,23 @@ export function LineNumberCell({
   onEnter,
   decimals,
   suffix,
+  note = null,
   hint = null,
+  onEdited,
 }: CellProps & {
   /** Allowed decimals, for the phone keypad only. */
   readonly decimals?: number;
   /** Shown after the input, e.g. the unit `KG` or `%`. */
   readonly suffix?: ReactNode;
+  /** What the value amounts to, under the input (e.g. "= 24 PCS", "per BOX"). */
+  readonly note?: string | null;
   /** A note under the input that never blocks saving (e.g. below the minimum order). */
   readonly hint?: string | null;
+  /** Called after the user typed (not when the form fills the value). */
+  readonly onEdited?: () => void;
 }) {
   const props = useLineField<string>(form, name);
+  const noteId = note === null ? undefined : `${name}-note`;
   const hintId = hint === null ? undefined : `${name}-hint`;
   const inputProps = {
     id: props.id,
@@ -154,12 +161,13 @@ export function LineNumberCell({
     autoComplete: 'off',
     'aria-label': label,
     'aria-invalid': props.invalid || undefined,
-    'aria-describedby': [hintId, props.errorId].filter(Boolean).join(' ') || undefined,
+    'aria-describedby': [noteId, hintId, props.errorId].filter(Boolean).join(' ') || undefined,
     value: props.value,
     onBlur: props.onBlur,
     onKeyDown: enterHandler(onEnter),
     onChange: (event: { target: { value: string } }) => {
       props.onChange(event.target.value);
+      onEdited?.();
     },
   };
   return (
@@ -173,6 +181,11 @@ export function LineNumberCell({
             <InputGroupText>{suffix}</InputGroupText>
           </InputGroupAddon>
         </InputGroup>
+      )}
+      {note !== null && (
+        <p id={noteId} className="text-sm text-muted-foreground">
+          {note}
+        </p>
       )}
       {hint !== null && (
         <p id={hintId} role="status" className="text-sm text-muted-foreground">

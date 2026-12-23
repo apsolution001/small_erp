@@ -1,7 +1,8 @@
 /**
  * The priced bill lines of a goods receipt the user adds to a bill:
  *
- * - quantity: the GRN line's received quantity (the API refuses more than is left to bill);
+ * - quantity: the GRN line's received quantity, in the GRN line's unit (the API refuses more than is
+ *   left to bill); the price below is converted to that unit;
  * - price: from the PO line the GRN line was received against (rate, discount %, GST %) when the
  *   user may read purchase orders; else the item master's purchase price and GST rate (no
  *   discount) when the user may read items; else left empty for the user.

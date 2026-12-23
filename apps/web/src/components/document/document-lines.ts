@@ -1,13 +1,18 @@
 /**
  * The line column sets of `DocumentLinesEditor` and their empty rows. Pure.
  *
- *   qty            item, quantity                                   GRN, opening stock
+ *   qty            item, quantity                                   GRN, challan, opening stock
  *   qty-direction  item, add / remove, quantity                     stock adjustment
  *   priced         item, quantity, rate, discount %, GST %, amount  PO, purchase bill
+ *
+ * Purchase and sales lines also hold the unit the quantity is entered in (`uomId`, see
+ * `document-line-units.ts`); stock documents (opening stock, adjustment …) use the main unit only.
  *
  * Form values are the TEXT the user typed (amounts and quantities travel as strings, the GST rate
  * as the select's string); the backend parses and validates (`pricedLineInputSchema` …).
  */
+
+import type { RateBasis } from './document-line-units';
 
 export type DocumentLineMode = 'qty' | 'qty-direction' | 'priced';
 
@@ -22,8 +27,17 @@ export interface DirectionLineValues extends QtyLineValues {
   direction: string;
 }
 
-export interface PricedLineValues extends QtyLineValues {
+/** A purchase or sales line: `qty` is as entered, in the unit `uomId`. */
+export interface EnteredQtyLineValues extends QtyLineValues {
+  /** `null` = the item's main unit. */
+  uomId: string | null;
+}
+
+export interface PricedLineValues extends EnteredQtyLineValues {
+  /** Per the unit `uomId`. */
   rate: string;
+  /** The price `rate` was filled from; `null` once the user typed in the rate. Never sent. */
+  rateBasis: RateBasis | null;
   discountPct: string;
   /** `'18'`, `''` until chosen (prefilled from the item). */
   gstRate: string;
@@ -36,8 +50,11 @@ export type DocumentLineValues = QtyLineValues & Partial<DirectionLineValues & P
 export const LINE_FIELDS: Readonly<Record<DocumentLineMode, readonly string[]>> = {
   qty: ['itemId', 'qty'],
   'qty-direction': ['itemId', 'direction', 'qty'],
-  priced: ['itemId', 'qty', 'rate', 'discountPct', 'gstRate'],
+  priced: ['itemId', 'qty', 'uomId', 'rate', 'discountPct', 'gstRate'],
 };
+
+/** The `qty` fields of a purchase or sales document, whose lines also have a unit. */
+export const ENTERED_QTY_LINE_FIELDS: readonly string[] = [...LINE_FIELDS.qty, 'uomId'];
 
 export function emptyQtyLine(): QtyLineValues {
   return { itemId: '', qty: '' };
@@ -58,5 +75,13 @@ export function emptyDirectionLine(): DirectionLineValues {
 
 /** Discount starts at `0` (the shared schema's default); rate and GST are filled per item. */
 export function emptyPricedLine(): PricedLineValues {
-  return { itemId: '', qty: '', rate: '', discountPct: '0', gstRate: '' };
+  return {
+    itemId: '',
+    qty: '',
+    uomId: null,
+    rate: '',
+    rateBasis: null,
+    discountPct: '0',
+    gstRate: '',
+  };
 }

@@ -8,6 +8,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
 import { formatQuantity, todayIso } from '@/components/document/document-format';
 import type { DocumentItemRef } from '@/components/document/document-items';
+import { knownLineUnits } from '@/components/document/document-line-units';
 import { DocumentFormLoading } from '@/components/document/DocumentFormLoading';
 import {
   DocumentLinesEditor,
@@ -186,6 +187,14 @@ function GoodsReceiptForm({
     ],
     [receipt, pending.data],
   );
+  const units = useMemo(
+    () => ({
+      sources: knownLineUnits(pending.data?.lines, (line) => line.purchaseOrderLineId),
+      saved: knownLineUnits(receipt?.lines, (line) => line.purchaseOrderLineId),
+      sourceLineId: (line: GoodsReceiptLineValues) => line.purchaseOrderLineId,
+    }),
+    [receipt, pending.data],
+  );
   const extraColumns = useMemo(() => pendingColumn(pending.data), [pending.data]);
 
   return (
@@ -265,6 +274,7 @@ function GoodsReceiptForm({
                       isItemLocked={(line) => line.purchaseOrderLineId !== null}
                       extraColumns={extraColumns}
                       binColumns={binColumns}
+                      units={units}
                       onItemChosen={prefillWarehouse}
                     />
                   )}

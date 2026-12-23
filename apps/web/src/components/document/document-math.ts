@@ -25,6 +25,7 @@ import {
 
 /** What the preview reads of a priced line (form values are the text the user typed). */
 export interface PricedLinePreviewInput {
+  /** As entered, in the unit `rate` is per (a form line's `qty`; an answer's `qty` is not that). */
   readonly qty: string;
   readonly rate?: string;
   readonly discountPct?: string;

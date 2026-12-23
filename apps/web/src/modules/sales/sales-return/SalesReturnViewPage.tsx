@@ -9,10 +9,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { formatDate, formatQuantity } from '@/components/document/document-format';
+import { formatDate } from '@/components/document/document-format';
 import { POSTABLE_STATUS_KINDS } from '@/components/document/document-status';
 import { DocumentActions } from '@/components/document/DocumentActions';
 import { DocumentStatusBadge } from '@/components/document/DocumentStatusBadge';
+import { EnteredQuantity } from '@/components/document/EnteredQuantity';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
@@ -136,7 +137,7 @@ function SalesReturnLines({ salesReturn }: { salesReturn: SalesReturn }) {
               <TableCell>{`${line.item.code} — ${line.item.name}`}</TableCell>
               {showBin && <TableCell>{line.bin?.code ?? ''}</TableCell>}
               <TableCell className="text-right">
-                {`${formatQuantity(line.qty, line.item.uomDecimals)} ${line.item.uomCode}`}
+                <EnteredQuantity line={line} />
               </TableCell>
             </TableRow>
           ))}

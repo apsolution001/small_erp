@@ -9,7 +9,16 @@
  * `''`, which the API fills from the payment term (invoice date + term days).
  */
 import type { SalesInvoice, SalesInvoiceBillable, SalesInvoiceInput } from '@erp/shared';
-import { LINE_FIELDS, type PricedLineValues } from '@/components/document/document-lines';
+import {
+  prefillLineUnit,
+  prefillRateValues,
+  savedPricedValues,
+} from '@/components/document/document-line-units';
+import {
+  emptyPricedLine,
+  LINE_FIELDS,
+  type PricedLineValues,
+} from '@/components/document/document-lines';
 
 export interface SalesInvoiceLineValues extends PricedLineValues {
   /** The challan line this line bills; `null` only on a line added by hand (the API refuses it). */
@@ -52,28 +61,29 @@ export function salesInvoiceErrorHeader(challanCount: number): string[] {
 }
 
 export function emptySalesInvoiceLine(): SalesInvoiceLineValues {
-  return {
-    itemId: '',
-    qty: '',
-    rate: '',
-    discountPct: '0',
-    gstRate: '',
-    deliveryChallanLineId: null,
-  };
+  return { ...emptyPricedLine(), deliveryChallanLineId: null };
 }
 
-/** One invoice line per challan line with something left to invoice, linked to it. */
+/**
+ * One invoice line per challan line with something left to invoice, linked to it: in the challan
+ * line's unit when what is left is exact in it. The rate comes from the price before any conversion.
+ */
 export function linesFromBillable(billable: SalesInvoiceBillable): SalesInvoiceLineValues[] {
   return billable.lines
     .filter((line) => Number(line.billableQty) > 0)
-    .map((line) => ({
-      itemId: line.item.id,
-      qty: line.billableQty,
-      rate: line.rate,
-      discountPct: line.discountPct,
-      gstRate: String(line.gstRate),
-      deliveryChallanLineId: line.deliveryChallanLineId,
-    }));
+    .map((line) => {
+      const { qty, uomId, uomFactor } = prefillLineUnit(line, line.billableQty);
+      const price = { rate: line.sourceRate, uomFactor: line.sourceUomFactor };
+      return {
+        itemId: line.item.id,
+        qty,
+        uomId,
+        ...prefillRateValues(price, uomFactor),
+        discountPct: line.discountPct,
+        gstRate: String(line.gstRate),
+        deliveryChallanLineId: line.deliveryChallanLineId,
+      };
+    });
 }
 
 /**
@@ -109,11 +119,7 @@ export function toSalesInvoiceFormValues(invoice: SalesInvoice): SalesInvoiceFor
     paymentTermId: invoice.paymentTerm?.id ?? '',
     notes: invoice.notes ?? '',
     lines: invoice.lines.map((line) => ({
-      itemId: line.item.id,
-      qty: line.qty,
-      rate: line.rate,
-      discountPct: line.discountPct,
-      gstRate: String(line.gstRate),
+      ...savedPricedValues(line),
       deliveryChallanLineId: line.deliveryChallanLineId,
     })),
   };
@@ -132,6 +138,7 @@ export function toSalesInvoiceInput(values: SalesInvoiceFormValues): SalesInvoic
     lines: values.lines.map((line) => ({
       itemId: line.itemId,
       qty: line.qty,
+      uomId: line.uomId,
       rate: line.rate,
       discountPct: line.discountPct,
       gstRate: line.gstRate,

@@ -10,11 +10,15 @@
  */
 import type { SalesReturn, SalesReturnInput } from '@erp/shared';
 import { LINES_FIELD } from '@/components/document/document-errors';
-import { LINE_FIELDS, type QtyLineValues } from '@/components/document/document-lines';
+import { prefillLineUnit, savedQuantityValues } from '@/components/document/document-line-units';
+import {
+  ENTERED_QTY_LINE_FIELDS,
+  type EnteredQtyLineValues,
+} from '@/components/document/document-lines';
 import { binIdOrNull } from '@/modules/inventory/bin/bin.api';
 import type { DeliveryChallanReturnable } from './sales-return.api';
 
-export interface SalesReturnLineValues extends QtyLineValues {
+export interface SalesReturnLineValues extends EnteredQtyLineValues {
   /** The challan line returned against (fixed: rows come from the challan). */
   deliveryChallanLineId: string;
   /** The bin the goods go back into (suggested: the challan line's bin; `''` = none). */
@@ -37,7 +41,12 @@ export const SALES_RETURN_HEADER_FIELDS = [
   'notes',
 ] as const;
 
-export const SALES_RETURN_LINE_FIELDS = [...LINE_FIELDS.qty, 'binId'];
+export const SALES_RETURN_LINE_FIELDS = [...ENTERED_QTY_LINE_FIELDS, 'binId'];
+
+/** An empty quantity in the challan line's unit when what is left is exact in it, else the main unit. */
+function nothingReturnedYet(line: DeliveryChallanReturnable['lines'][number]) {
+  return { qty: '', uomId: prefillLineUnit(line, line.returnableQty).uomId };
+}
 
 /** One row per challan line still returnable, quantity empty (the user types what comes back). */
 export function linesFromReturnable(
@@ -45,7 +54,7 @@ export function linesFromReturnable(
 ): SalesReturnLineValues[] {
   return returnable.lines.map((line) => ({
     itemId: line.item.id,
-    qty: '',
+    ...nothingReturnedYet(line),
     deliveryChallanLineId: line.deliveryChallanLineId,
     binId: line.bin?.id ?? '',
   }));
@@ -83,11 +92,15 @@ export function toSalesReturnFormValues(
   };
   const fromChallan =
     returnable?.deliveryChallan.id === draft.deliveryChallan.id
-      ? returnable.lines.map((line) => ({
-          itemId: line.item.id,
-          ...savedOrSuggested(takeDraftLine(line.deliveryChallanLineId), line.bin),
-          deliveryChallanLineId: line.deliveryChallanLineId,
-        }))
+      ? returnable.lines.map((line) => {
+          const saved = takeDraftLine(line.deliveryChallanLineId);
+          return {
+            itemId: line.item.id,
+            ...(saved === undefined ? nothingReturnedYet(line) : savedQuantityValues(saved)),
+            deliveryChallanLineId: line.deliveryChallanLineId,
+            binId: saved?.bin?.id ?? line.bin?.id ?? '',
+          };
+        })
       : [];
   return {
     deliveryChallanId: draft.deliveryChallan.id,
@@ -98,20 +111,12 @@ export function toSalesReturnFormValues(
       ...fromChallan,
       ...remaining.map((line) => ({
         itemId: line.item.id,
-        qty: line.qty,
+        ...savedQuantityValues(line),
         deliveryChallanLineId: line.deliveryChallanLineId,
         binId: line.bin?.id ?? '',
       })),
     ],
   };
-}
-
-/** A row's quantity and bin: the draft's when it has the line, else empty with the suggested bin. */
-function savedOrSuggested(
-  saved: SalesReturn['lines'][number] | undefined,
-  suggested: { id: string } | null,
-): { qty: string; binId: string } {
-  return { qty: saved?.qty ?? '', binId: saved?.bin?.id ?? suggested?.id ?? '' };
 }
 
 const DECIMAL_TEXT = /^\d*\.?\d*$/;
@@ -139,6 +144,7 @@ export function toSalesReturnSubmission(values: SalesReturnFormValues): SalesRet
     lines.push({
       deliveryChallanLineId: line.deliveryChallanLineId,
       qty: line.qty,
+      uomId: line.uomId,
       binId: binIdOrNull(line.binId),
     });
   });

@@ -10,11 +10,15 @@
  */
 import type { PurchaseReturn, PurchaseReturnInput } from '@erp/shared';
 import { LINES_FIELD } from '@/components/document/document-errors';
-import { LINE_FIELDS, type QtyLineValues } from '@/components/document/document-lines';
+import { prefillLineUnit, savedQuantityValues } from '@/components/document/document-line-units';
+import {
+  ENTERED_QTY_LINE_FIELDS,
+  type EnteredQtyLineValues,
+} from '@/components/document/document-lines';
 import { binIdOrNull } from '@/modules/inventory/bin/bin.api';
 import type { GoodsReceiptReturnable } from './return.api';
 
-export interface PurchaseReturnLineValues extends QtyLineValues {
+export interface PurchaseReturnLineValues extends EnteredQtyLineValues {
   /** The GRN line returned against (fixed: rows come from the GRN). */
   goodsReceiptLineId: string;
   /** The bin the goods leave (suggested: the GRN line's bin; `''` = none). */
@@ -37,7 +41,12 @@ export const PURCHASE_RETURN_HEADER_FIELDS = [
   'notes',
 ] as const;
 
-export const PURCHASE_RETURN_LINE_FIELDS = [...LINE_FIELDS.qty, 'binId'];
+export const PURCHASE_RETURN_LINE_FIELDS = [...ENTERED_QTY_LINE_FIELDS, 'binId'];
+
+/** An empty quantity in the GRN line's unit when what is left is exact in it, else the main unit. */
+function nothingReturnedYet(line: GoodsReceiptReturnable['lines'][number]) {
+  return { qty: '', uomId: prefillLineUnit(line, line.returnableQty).uomId };
+}
 
 /** One row per GRN line still returnable, quantity empty (the user types what goes back). */
 export function linesFromReturnable(
@@ -45,7 +54,7 @@ export function linesFromReturnable(
 ): PurchaseReturnLineValues[] {
   return returnable.lines.map((line) => ({
     itemId: line.item.id,
-    qty: '',
+    ...nothingReturnedYet(line),
     goodsReceiptLineId: line.goodsReceiptLineId,
     binId: line.bin?.id ?? '',
   }));
@@ -85,7 +94,7 @@ export function toPurchaseReturnFormValues(
           const saved = takeDraftLine(line.goodsReceiptLineId);
           return {
             itemId: line.item.id,
-            qty: saved?.qty ?? '',
+            ...(saved === undefined ? nothingReturnedYet(line) : savedQuantityValues(saved)),
             goodsReceiptLineId: line.goodsReceiptLineId,
             binId: saved?.bin?.id ?? line.bin?.id ?? '',
           };
@@ -100,7 +109,7 @@ export function toPurchaseReturnFormValues(
       ...fromGrn,
       ...remaining.map((line) => ({
         itemId: line.item.id,
-        qty: line.qty,
+        ...savedQuantityValues(line),
         goodsReceiptLineId: line.goodsReceiptLineId,
         binId: line.bin?.id ?? '',
       })),
@@ -135,6 +144,7 @@ export function toPurchaseReturnSubmission(
     lines.push({
       goodsReceiptLineId: line.goodsReceiptLineId,
       qty: line.qty,
+      uomId: line.uomId,
       binId: binIdOrNull(line.binId),
     });
   });

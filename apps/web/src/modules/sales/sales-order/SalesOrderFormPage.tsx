@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
 import { todayIso } from '@/components/document/document-format';
+import { knownLineUnits } from '@/components/document/document-line-units';
 import { previewDocument, previewTaxMode } from '@/components/document/document-math';
 import {
   customerGstState,
@@ -26,6 +27,7 @@ import { serverFormErrors } from '@/core/forms/server-errors';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
+import { usePermission } from '@/core/permissions/use-permission';
 import { customerApi } from '@/modules/masters/customer/customer.api';
 import { paymentTermApi } from '@/modules/masters/payment-term/payment-term.api';
 import { salesFormTexts, type SalesFormWords } from '../sales-form-texts';
@@ -140,6 +142,29 @@ function savedQuotationOf(order: SalesOrder): KnownQuotation | null {
 function knownQuotationOf(quotation: Quotation | null): KnownQuotation | null {
   if (quotation?.number == null) return null;
   return { id: quotation.id, number: quotation.number };
+}
+
+/**
+ * The units a line may use. A saved order also reads its own quotation (when allowed): the API takes
+ * a linked line's box size from the quotation line, even when the item's box changed since.
+ */
+function useOrderLineUnits(order: SalesOrder | null, picked: Quotation | null) {
+  const savedQuotationId = order?.quotation?.id ?? null;
+  const canReadQuotations = usePermission('sales.quotation.view');
+  const { data: saved } = useQuery({
+    ...quotationForOrderQuery(savedQuotationId ?? ''),
+    enabled: canReadQuotations && savedQuotationId !== null,
+  });
+  return useMemo(
+    () => ({
+      sources: [picked, saved].flatMap((quotation) =>
+        knownLineUnits(quotation?.lines, (line) => line.id),
+      ),
+      saved: knownLineUnits(order?.lines, (line) => line.quotationLineId),
+      sourceLineId: (line: SalesOrderLineValues) => line.quotationLineId,
+    }),
+    [order, picked, saved],
+  );
 }
 
 /** Create + edit form. After saving, the order's View page opens. */
@@ -257,6 +282,7 @@ function SalesOrderForm({
     ],
     [order, quotation],
   );
+  const units = useOrderLineUnits(order, quotation);
 
   return (
     <div className="flex flex-col gap-4">
@@ -352,6 +378,7 @@ function SalesOrderForm({
                         knownItems={knownItems}
                         isItemLocked={(line) => line.quotationLineId !== null}
                         prefillRate="salePrice"
+                        units={units}
                       />
                     )}
                   </form.AppField>

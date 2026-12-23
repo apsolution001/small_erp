@@ -7,12 +7,16 @@
  */
 import type { GoodsReceipt, GoodsReceiptInput, purchaseOrderPendingSchema } from '@erp/shared';
 import type { z } from 'zod';
-import { LINE_FIELDS, type QtyLineValues } from '@/components/document/document-lines';
+import { prefillLineUnit, savedQuantityValues } from '@/components/document/document-line-units';
+import {
+  ENTERED_QTY_LINE_FIELDS,
+  type EnteredQtyLineValues,
+} from '@/components/document/document-lines';
 import { binIdOrNull } from '@/modules/inventory/bin/bin.api';
 
 export type PurchaseOrderPending = z.infer<typeof purchaseOrderPendingSchema>;
 
-export interface GoodsReceiptLineValues extends QtyLineValues {
+export interface GoodsReceiptLineValues extends EnteredQtyLineValues {
   /** The PO line this line receives against; `null` for a line not on the PO. */
   purchaseOrderLineId: string | null;
   /** The bin the goods go into (`''` = none; only when the warehouse uses bins). */
@@ -39,20 +43,27 @@ export const GOODS_RECEIPT_HEADER_FIELDS = [
   'notes',
 ] as const;
 
-export const GOODS_RECEIPT_LINE_FIELDS = [...LINE_FIELDS.qty, 'binId'];
+export const GOODS_RECEIPT_LINE_FIELDS = [...ENTERED_QTY_LINE_FIELDS, 'binId'];
 
 export function emptyGoodsReceiptLine(): GoodsReceiptLineValues {
-  return { itemId: '', qty: '', purchaseOrderLineId: null, binId: '' };
+  return { itemId: '', qty: '', uomId: null, purchaseOrderLineId: null, binId: '' };
 }
 
-/** One line per PO line still to receive, with its whole pending quantity (the user can lower it). */
+/**
+ * One line per PO line still to receive, with its whole pending quantity (the user can lower it), in
+ * the PO line's unit when that is exact.
+ */
 export function linesFromPending(pending: PurchaseOrderPending): GoodsReceiptLineValues[] {
-  return pending.lines.map((line) => ({
-    itemId: line.item.id,
-    qty: line.pendingQty,
-    purchaseOrderLineId: line.purchaseOrderLineId,
-    binId: '',
-  }));
+  return pending.lines.map((line) => {
+    const { qty, uomId } = prefillLineUnit(line, line.pendingQty);
+    return {
+      itemId: line.item.id,
+      qty,
+      uomId,
+      purchaseOrderLineId: line.purchaseOrderLineId,
+      binId: '',
+    };
+  });
 }
 
 /** A new GRN: dated `today`, the only active warehouse if there is one, a PO's lines if given. */
@@ -83,7 +94,7 @@ export function toGoodsReceiptFormValues(receipt: GoodsReceipt): GoodsReceiptFor
     notes: receipt.notes ?? '',
     lines: receipt.lines.map((line) => ({
       itemId: line.item.id,
-      qty: line.qty,
+      ...savedQuantityValues(line),
       purchaseOrderLineId: line.purchaseOrderLineId,
       binId: line.bin?.id ?? '',
     })),
@@ -107,6 +118,7 @@ export function toGoodsReceiptInput(values: GoodsReceiptFormValues): GoodsReceip
     lines: values.lines.map((line) => ({
       itemId: line.itemId,
       qty: line.qty,
+      uomId: line.uomId,
       purchaseOrderLineId: line.purchaseOrderLineId,
       binId: binIdOrNull(line.binId),
     })),

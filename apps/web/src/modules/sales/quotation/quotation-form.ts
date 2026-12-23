@@ -7,6 +7,7 @@
  * form edits.
  */
 import type { Quotation, QuotationInput } from '@erp/shared';
+import { savedPricedValues } from '@/components/document/document-line-units';
 import { LINE_FIELDS, type PricedLineValues } from '@/components/document/document-lines';
 
 export interface QuotationFormValues {
@@ -65,13 +66,7 @@ export function toQuotationFormValues(quotation: Quotation): QuotationFormValues
     paymentTermId: quotation.paymentTerm?.id ?? '',
     leadId: quotation.lead?.id ?? '',
     notes: quotation.notes ?? '',
-    lines: quotation.lines.map((line) => ({
-      itemId: line.item.id,
-      qty: line.qty,
-      rate: line.rate,
-      discountPct: line.discountPct,
-      gstRate: String(line.gstRate),
-    })),
+    lines: quotation.lines.map(savedPricedValues),
   };
 }
 
@@ -87,6 +82,7 @@ export function toQuotationInput(values: QuotationFormValues): QuotationInput {
     lines: values.lines.map((line) => ({
       itemId: line.itemId,
       qty: line.qty,
+      uomId: line.uomId,
       rate: line.rate,
       discountPct: line.discountPct,
       gstRate: line.gstRate,

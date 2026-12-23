@@ -10,11 +10,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { formatAmount, formatDate, formatQuantity } from '@/components/document/document-format';
+import { formatAmount, formatDate } from '@/components/document/document-format';
 import { POSTABLE_STATUS_KINDS } from '@/components/document/document-status';
 import { DocumentActions } from '@/components/document/DocumentActions';
 import { DocumentStatusBadge } from '@/components/document/DocumentStatusBadge';
 import { DocumentTotals } from '@/components/document/DocumentTotals';
+import { EnteredQuantity, EnteredRate } from '@/components/document/EnteredQuantity';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
@@ -175,9 +176,11 @@ function PurchaseBillLines({ bill }: { bill: PurchaseBill }) {
               <TableCell>{line.lineNo}</TableCell>
               <TableCell>{`${line.item.code} — ${line.item.name}`}</TableCell>
               <TableCell className="text-right">
-                {`${formatQuantity(line.qty, line.item.uomDecimals)} ${line.item.uomCode}`}
+                <EnteredQuantity line={line} />
               </TableCell>
-              <TableCell className="text-right">{formatAmount(line.rate)}</TableCell>
+              <TableCell className="text-right">
+                <EnteredRate line={line} />
+              </TableCell>
               <TableCell className="text-right">{line.discountPct}</TableCell>
               <TableCell className="text-right">{`${String(line.gstRate)}%`}</TableCell>
               <TableCell className="text-right">{formatAmount(line.taxableAmount)}</TableCell>

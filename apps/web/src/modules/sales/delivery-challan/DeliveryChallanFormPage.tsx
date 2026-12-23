@@ -8,6 +8,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
 import { formatQuantity, todayIso } from '@/components/document/document-format';
 import type { DocumentItemRef } from '@/components/document/document-items';
+import { knownLineUnits } from '@/components/document/document-line-units';
 import { DocumentFormLoading } from '@/components/document/DocumentFormLoading';
 import {
   DocumentLinesEditor,
@@ -191,6 +192,14 @@ function DeliveryChallanForm({
     ],
     [challan, pending.data],
   );
+  const units = useMemo(
+    () => ({
+      sources: knownLineUnits(pending.data?.lines, (line) => line.salesOrderLineId),
+      saved: knownLineUnits(challan?.lines, (line) => line.salesOrderLineId),
+      sourceLineId: (line: DeliveryChallanLineValues) => line.salesOrderLineId,
+    }),
+    [challan, pending.data],
+  );
   const extraColumns = useMemo(() => pendingColumn(pending.data), [pending.data]);
 
   return (
@@ -268,6 +277,7 @@ function DeliveryChallanForm({
                       isItemLocked={(line) => line.salesOrderLineId !== null}
                       extraColumns={extraColumns}
                       binColumns={binColumns}
+                      units={units}
                       onItemChosen={prefillWarehouse}
                     />
                   )}

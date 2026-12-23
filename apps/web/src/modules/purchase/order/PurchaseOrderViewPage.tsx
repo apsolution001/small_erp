@@ -16,6 +16,7 @@ import { DocumentActions } from '@/components/document/DocumentActions';
 import { DocumentPdfButton } from '@/components/document/DocumentPdfButton';
 import { DocumentStatusBadge } from '@/components/document/DocumentStatusBadge';
 import { DocumentTotals } from '@/components/document/DocumentTotals';
+import { EnteredQuantity, EnteredRate } from '@/components/document/EnteredQuantity';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
@@ -162,10 +163,14 @@ function PurchaseOrderLines({ order }: { order: PurchaseOrder }) {
               <TableRow key={line.id}>
                 <TableCell>{line.lineNo}</TableCell>
                 <TableCell>{`${line.item.code} — ${line.item.name}`}</TableCell>
-                <TableCell className="text-right">{qty(line.qty)}</TableCell>
+                <TableCell className="text-right">
+                  <EnteredQuantity line={line} />
+                </TableCell>
                 <TableCell className="text-right">{qty(line.receivedQty)}</TableCell>
                 <TableCell className="text-right">{qty(line.pendingQty)}</TableCell>
-                <TableCell className="text-right">{formatAmount(line.rate)}</TableCell>
+                <TableCell className="text-right">
+                  <EnteredRate line={line} />
+                </TableCell>
                 <TableCell className="text-right">{line.discountPct}</TableCell>
                 <TableCell className="text-right">{`${String(line.gstRate)}%`}</TableCell>
                 <TableCell className="text-right">{formatAmount(line.taxableAmount)}</TableCell>

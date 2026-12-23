@@ -8,6 +8,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
 import { formatDate, formatQuantity, todayIso } from '@/components/document/document-format';
 import type { DocumentItemRef } from '@/components/document/document-items';
+import { knownLineUnits } from '@/components/document/document-line-units';
 import { previewDocument, previewTaxMode } from '@/components/document/document-math';
 import {
   customerGstState,
@@ -281,6 +282,16 @@ function SalesInvoiceForm({
     ],
     [invoice, challans],
   );
+  const units = useMemo(
+    () => ({
+      sources: [...challans.values()].flatMap((data) =>
+        knownLineUnits(data.lines, (line) => line.deliveryChallanLineId),
+      ),
+      saved: knownLineUnits(invoice?.lines, (line) => line.deliveryChallanLineId),
+      sourceLineId: (line: SalesInvoiceLineValues) => line.deliveryChallanLineId,
+    }),
+    [invoice, challans],
+  );
   const extraColumns = useMemo(() => billableColumns(challans), [challans]);
 
   return (
@@ -381,6 +392,7 @@ function SalesInvoiceForm({
                         isItemLocked={(line) => line.deliveryChallanLineId !== null}
                         extraColumns={extraColumns}
                         prefillRate="salePrice"
+                        units={units}
                       />
                     )}
                   </form.AppField>

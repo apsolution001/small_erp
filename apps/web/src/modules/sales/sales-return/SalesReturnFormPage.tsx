@@ -8,6 +8,7 @@ import { FieldDescription, FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
 import { formatDate, formatQuantity, todayIso } from '@/components/document/document-format';
 import type { DocumentItemRef } from '@/components/document/document-items';
+import { knownLineUnits } from '@/components/document/document-line-units';
 import { DocumentFormLoading } from '@/components/document/DocumentFormLoading';
 import {
   DocumentLinesEditor,
@@ -49,7 +50,7 @@ const ITEM_LOCKED = () => true;
 
 /** Rows are created from the challan only. */
 function noNewLine(): SalesReturnLineValues {
-  return { itemId: '', qty: '', deliveryChallanLineId: '', binId: '' };
+  return { itemId: '', qty: '', uomId: null, deliveryChallanLineId: '', binId: '' };
 }
 
 /**
@@ -185,6 +186,14 @@ function SalesReturnForm({
     ],
     [draft, returnable.data],
   );
+  const units = useMemo(
+    () => ({
+      sources: knownLineUnits(returnable.data?.lines, (line) => line.deliveryChallanLineId),
+      saved: knownLineUnits(draft?.lines, (line) => line.deliveryChallanLineId),
+      sourceLineId: (line: SalesReturnLineValues) => line.deliveryChallanLineId,
+    }),
+    [draft, returnable.data],
+  );
   const extraColumns = useMemo(() => returnableColumn(returnable.data), [returnable.data]);
   const nothingLeft =
     challan !== undefined && returnable.data?.lines.length === 0 && lineCount === 0;
@@ -259,6 +268,7 @@ function SalesReturnForm({
                         isItemLocked={ITEM_LOCKED}
                         extraColumns={extraColumns}
                         binColumns={binColumns}
+                        units={units}
                         fixedLines
                       />
                     )}

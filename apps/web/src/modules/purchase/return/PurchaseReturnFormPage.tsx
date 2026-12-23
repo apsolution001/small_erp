@@ -8,6 +8,7 @@ import { FieldDescription, FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
 import { formatDate, formatQuantity, todayIso } from '@/components/document/document-format';
 import type { DocumentItemRef } from '@/components/document/document-items';
+import { knownLineUnits } from '@/components/document/document-line-units';
 import { DocumentFormLoading } from '@/components/document/DocumentFormLoading';
 import {
   DocumentLinesEditor,
@@ -49,7 +50,7 @@ const ITEM_LOCKED = () => true;
 
 /** Rows are created from the GRN only. */
 function noNewLine(): PurchaseReturnLineValues {
-  return { itemId: '', qty: '', goodsReceiptLineId: '', binId: '' };
+  return { itemId: '', qty: '', uomId: null, goodsReceiptLineId: '', binId: '' };
 }
 
 /**
@@ -183,6 +184,14 @@ function PurchaseReturnForm({
     ],
     [draft, returnable.data],
   );
+  const units = useMemo(
+    () => ({
+      sources: knownLineUnits(returnable.data?.lines, (line) => line.goodsReceiptLineId),
+      saved: knownLineUnits(draft?.lines, (line) => line.goodsReceiptLineId),
+      sourceLineId: (line: PurchaseReturnLineValues) => line.goodsReceiptLineId,
+    }),
+    [draft, returnable.data],
+  );
   const extraColumns = useMemo(() => returnableColumn(returnable.data), [returnable.data]);
   const nothingLeft =
     receipt !== undefined && returnable.data?.lines.length === 0 && lineCount === 0;
@@ -257,6 +266,7 @@ function PurchaseReturnForm({
                         isItemLocked={ITEM_LOCKED}
                         extraColumns={extraColumns}
                         binColumns={binColumns}
+                        units={units}
                         fixedLines
                       />
                     )}
