@@ -33,7 +33,7 @@ import {
 } from './follow-up.repo.js';
 
 const ENTITY = 'follow_up';
-const NOT_FOUND = 'This follow-up was not found. It may have been removed.';
+const NOT_FOUND = 'This activity was not found. It may have been removed.';
 
 /** A parsed (validated) follow-up body. */
 export type FollowUpData = z.output<typeof followUpInputSchema>;

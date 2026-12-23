@@ -75,7 +75,7 @@ export const followUpRoutes: FastifyPluginCallback = (app, _options, done) => {
     },
     async (request, reply) => {
       const rows = await exportFollowUps(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('follow-ups'), toCsv(CSV_COLUMNS, rows));
+      return sendCsv(reply, csvFileName('activities'), toCsv(CSV_COLUMNS, rows));
     },
   );
 

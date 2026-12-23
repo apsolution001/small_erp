@@ -7,12 +7,15 @@
  *   GET   /api/crm/leads/options      dropdown (not converted, include)    signed in*
  *   GET   /api/crm/leads/export       CSV of all pages of the filters      crm.lead.export
  *   GET   /api/crm/leads/:id          one lead                             crm.lead.view
+ *   GET   /api/crm/leads/:id/timeline the lead's history (cursor paged)    crm.lead.view**
  *   POST  /api/crm/leads              create                               crm.lead.create
  *   PATCH /api/crm/leads/:id          update (full input)                  crm.lead.edit
  *   POST  /api/crm/leads/:id/convert  convert to customer                  crm.lead.edit
  *                                                                          + masters.customer.create
  *
  * * Any signed-in user may pick a lead (follow-ups, opportunities) without the Leads screen.
+ * ** Contact person, activity and opportunity events only with those screens' view rights
+ *    (filtered in `lead-timeline.service.ts`).
  *
  * GET /:id, POST and PATCH answer the lead WITH its other active contact persons
  * (`leadDetailSchema`); converting answers the customer with its people (the lead's listed people
@@ -29,11 +32,14 @@ import {
   leadInputSchema,
   leadListQuerySchema,
   leadListResponseSchema,
+  leadTimelineQuerySchema,
+  leadTimelineResponseSchema,
   optionsQuerySchema,
   optionsResponseSchema,
   type PermissionKey,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
+import { requireAuth } from '../../../core/auth/guard.js';
 import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { requireAlso } from '../../../core/permissions/require-also.js';
@@ -48,6 +54,7 @@ import {
   listLeadPage,
   updateLeadRecord,
 } from './lead.service.js';
+import { getLeadTimeline } from './lead-timeline.service.js';
 
 const BASE = `${API_BASE_PATH}/crm/leads`;
 
@@ -110,6 +117,25 @@ export const leadRoutes: FastifyPluginCallback = (app, _options, done) => {
       schema: { params: idParamsSchema, response: { 200: leadDetailSchema } },
     },
     (request) => getLead(serviceContext(request), request.params.id),
+  );
+
+  routes.get(
+    `${BASE}/:id/timeline`,
+    {
+      config: { access: { permission: 'crm.lead.view' } },
+      schema: {
+        params: idParamsSchema,
+        querystring: leadTimelineQuerySchema,
+        response: { 200: leadTimelineResponseSchema },
+      },
+    },
+    (request) =>
+      getLeadTimeline(
+        serviceContext(request),
+        requireAuth(request),
+        request.params.id,
+        request.query,
+      ),
   );
 
   routes.post(
