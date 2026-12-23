@@ -28,14 +28,15 @@ import { LeadStageKindBadge } from '@/modules/crm/lead-stage/LeadStageBadge';
 import { moveOpenStage, type MoveDirection } from './lead-stage-order';
 import { LeadStageActiveButton } from './LeadStageActiveButton';
 import { LeadStageNameDialog } from './LeadStageNameDialog';
+import { QuotationStageField } from './QuotationStageField';
 
-/** Rename, move up / down and (de)activate of one stage; Won and Lost can only be renamed. */
 /** A refused reorder answers a field error on `ids` ("the stages have changed…"): show its text. */
 function reorderMessage(error: unknown): string | null {
   const errors = serverFormErrors(error, { fields: ['ids'] });
   return errors.fields.ids ?? errors.form;
 }
 
+/** Rename, move up / down and (de)activate of one stage; Won and Lost can only be renamed. */
 function StageActions({
   stage,
   stages,
@@ -133,8 +134,8 @@ function LeadStagesTable({ stages }: { stages: readonly LeadStage[] }) {
 /**
  * Company settings → CRM: the company's lead stages in pipeline order (owner, 2026-12-23). Open
  * stages can be added, renamed, reordered and deactivated; Won and Lost are always last and can
- * only be renamed. Everyone who sees the page sees the stages; changing them needs
- * `masters.company.edit` (the API checks it too).
+ * only be renamed. Below them, the stage a lead moves to when a quotation is created. Everyone who
+ * sees the page sees both; changing them needs `masters.company.edit` (the API checks it too).
  */
 export function CrmSettingsCard() {
   const query = leadStageApi.useStages();
@@ -154,7 +155,10 @@ export function CrmSettingsCard() {
       </CardHeader>
       <CardContent>
         {query.data !== undefined ? (
-          <LeadStagesTable stages={query.data} />
+          <div className="flex flex-col gap-4">
+            <LeadStagesTable stages={query.data} />
+            <QuotationStageField stages={query.data} />
+          </div>
         ) : query.isError ? (
           <FormAlert message={serverFormErrors(query.error, { fields: [] }).form} />
         ) : (

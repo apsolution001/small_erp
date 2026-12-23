@@ -7,15 +7,19 @@
  *   POST /crm/lead-stages            { name }  a new OPEN stage (added before Won)          → useCreate
  *   PATCH /crm/lead-stages/:id       { name }  rename (any kind)                            → useRename
  *   PUT  /crm/lead-stages/order      { ids }   every OPEN stage id in the new order         → useReorder
+ *   PUT  /crm/lead-stages/quotation-stage  { stageId }  where a quotation moves the lead,
+ *                                              null = nowhere                 → useSetQuotationStage
  *   POST /crm/lead-stages/:id/deactivate | activate   OPEN stages only                      → useSetActive
  *
  * GET is open to every signed-in user; writes need `masters.company.edit` (checked by the API).
  * Every write refreshes the stage list (names, order, active state and lead counts) and the lead
- * screens, which show the stage names. The answers of the writes are not read: the list is
- * fetched again, so the screen always shows the server's order and counts.
+ * screens, which show the stage names. The answers of the writes are not read (except the
+ * quotation stage's, which is the whole list): the list is fetched again, so the screen always
+ * shows the server's order and counts.
  */
 import {
   leadStageListResponseSchema,
+  type LeadQuotationStageInput,
   type LeadStageInput,
   type LeadStageOrderInput,
 } from '@erp/shared';
@@ -81,6 +85,24 @@ export const leadStageApi = {
     return useMutation({
       mutationFn: (input: LeadStageOrderInput) => api.put(`${PATH}/order`, ignoredAnswer, input),
       onSuccess: afterChange,
+    });
+  },
+
+  /**
+   * The stage a lead moves to when a quotation is created for it; `null` = leads are not moved.
+   * The answer is the whole pipeline and goes straight into the cache, so the dropdown does not
+   * jump back to the old choice while the list is fetched again.
+   */
+  useSetQuotationStage() {
+    const queryClient = useQueryClient();
+    const afterChange = useAfterStageChange();
+    return useMutation({
+      mutationFn: (input: LeadQuotationStageInput) =>
+        api.put(`${PATH}/quotation-stage`, leadStageListResponseSchema, input),
+      onSuccess: (data) => {
+        queryClient.setQueryData(leadStageKeys.list, data);
+        afterChange();
+      },
     });
   },
 
