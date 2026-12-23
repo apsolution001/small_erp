@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { ActiveBadge } from '@/core/active-status/ActiveBadge';
 import { ActiveToggleButton } from '@/core/active-status/ActiveToggleButton';
+import { useForwardReturnTo } from '@/core/navigation/use-return-to';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
@@ -22,6 +23,8 @@ export function ContactViewPage() {
   const id = useRecordId();
   const query = contactApi.useRecord(id);
   const setActive = contactApi.useSetActive(id ?? '');
+  // Opened from an owner's page (`?returnTo=`): its Edit form returns there too.
+  const forwardReturnTo = useForwardReturnTo();
 
   if (id === null || query.data === undefined) {
     return (
@@ -60,7 +63,7 @@ export function ContactViewPage() {
             </Can>
             <Can permission="crm.contact.edit">
               <Button asChild>
-                <Link to={contactPaths.edit(contact.id)}>
+                <Link to={forwardReturnTo(contactPaths.edit(contact.id))}>
                   <Pencil />
                   Edit
                 </Link>

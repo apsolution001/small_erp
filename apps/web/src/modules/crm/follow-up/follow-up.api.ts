@@ -1,5 +1,6 @@
 /**
- * CRM → Follow-ups: API hooks, list config, labels and page paths (contract `crm/crm.ts`).
+ * CRM → Activities (calls, meetings, emails, WhatsApp, visits; named "follow-ups" in code and the
+ * API): API hooks, list config, labels and page paths (contract `crm/crm.ts`).
  *
  *   GET   /crm/follow-ups?page&pageSize&q&sort&dir&status&type&assignedToId&leadId&customerId
  *         &dueFrom&dueTo                                     list    → useList
@@ -8,8 +9,8 @@
  *   PATCH /crm/follow-ups/:id                                edit    → useUpdate (full input)
  *   GET   /crm/follow-ups/export?<list filters>              CSV     → useExport
  *
- * Follow-ups have no active state, so this is not a `createMasterApi` master; the hooks follow the
- * same shape. Every save answers with the saved follow-up, which goes straight into the cache.
+ * Activities have no active state, so this is not a `createMasterApi` master; the hooks follow the
+ * same shape. Every save answers with the saved activity, which goes straight into the cache.
  */
 import {
   FOLLOW_UP_STATUSES,
@@ -98,7 +99,7 @@ export const followUpApi = {
   useExport() {
     return useMutation({
       mutationFn: async (query: ListQueryParams) => {
-        saveFile(await api.download(`${PATH}/export`, 'follow-ups.csv', { query }));
+        saveFile(await api.download(`${PATH}/export`, 'activities.csv', { query }));
       },
     });
   },
@@ -124,16 +125,16 @@ export function followUpStatusLabel(status: keyof typeof FOLLOW_UP_STATUSES): st
 }
 
 export const followUpPaths = {
-  list: '/crm/follow-ups',
+  list: '/crm/activities',
   /** The create page, optionally with the lead or customer chosen (`?leadId=` / `?customerId=`). */
   create: (party?: { leadId: string } | { customerId: string }) => {
-    if (party === undefined) return '/crm/follow-ups/new';
+    if (party === undefined) return '/crm/activities/new';
     const params =
       'leadId' in party
         ? new URLSearchParams({ leadId: party.leadId })
         : new URLSearchParams({ customerId: party.customerId });
-    return `/crm/follow-ups/new?${params.toString()}`;
+    return `/crm/activities/new?${params.toString()}`;
   },
-  view: (id: string) => `/crm/follow-ups/${id}`,
-  edit: (id: string) => `/crm/follow-ups/${id}/edit`,
+  view: (id: string) => `/crm/activities/${id}`,
+  edit: (id: string) => `/crm/activities/${id}/edit`,
 };

@@ -93,10 +93,10 @@ function render(
 const page = <T,>(items: T[]) => ({ items, total: items.length, page: 1, pageSize: 50 });
 
 describe('follow-up list page', () => {
-  const routes: RouteObject[] = [{ path: '/crm/follow-ups', element: <FollowUpListPage /> }];
+  const routes: RouteObject[] = [{ path: '/crm/activities', element: <FollowUpListPage /> }];
 
   it('renders columns, rows (overdue marked), the filters and both actions', () => {
-    const html = render('/crm/follow-ups', session([], true), routes, (client) => {
+    const html = render('/crm/activities', session([], true), routes, (client) => {
       client.setQueryData(
         followUpApi.keys.list(toWorkListQuery(defaultListState())),
         page([CALL, VISIT]),
@@ -110,19 +110,19 @@ describe('follow-up list page', () => {
     expect(html).toContain('Customer: CUS-0001 — Shree Traders');
     // Only the planned one is overdue.
     expect(html.match(/Overdue/g)).toHaveLength(1);
-    expect(html).toContain('My follow-ups');
+    expect(html).toContain('My activities');
     expect(html).toContain('aria-pressed="false"');
     expect(html).toContain('aria-label="Status"');
     expect(html).toContain('aria-label="Type"');
     expect(html).toContain('aria-label="Due from"');
     expect(html).toContain('aria-label="Due to"');
-    expect(html).toContain('New follow-up');
+    expect(html).toContain('New activity');
     expect(html).toContain('Export CSV');
   });
 
   it('"My follow-ups" filters by the signed-in user from the URL', () => {
     const html = render(
-      `/crm/follow-ups?assignedToId=${ME}`,
+      `/crm/activities?assignedToId=${ME}`,
       session(['crm.followUp.view']),
       routes,
       (client) => {
@@ -134,30 +134,30 @@ describe('follow-up list page', () => {
     );
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('Lead: Amit Shah');
-    expect(html).not.toContain('New follow-up');
+    expect(html).not.toContain('New activity');
     expect(html).not.toContain('Export CSV');
   });
 });
 
 describe('follow-up view page', () => {
-  const routes: RouteObject[] = [{ path: '/crm/follow-ups/:id', element: <FollowUpViewPage /> }];
+  const routes: RouteObject[] = [{ path: '/crm/activities/:id', element: <FollowUpViewPage /> }];
   const withRecord = (followUp: FollowUp) => (client: QueryClient) => {
     client.setQueryData(followUpApi.keys.detail(followUp.id), followUp);
   };
 
   it('shows a planned follow-up with Mark done and Edit', () => {
-    const html = render(`/crm/follow-ups/${CALL.id}`, session([], true), routes, withRecord(CALL));
-    expect(html).toContain('Call follow-up');
+    const html = render(`/crm/activities/${CALL.id}`, session([], true), routes, withRecord(CALL));
+    expect(html).toContain('Call activity');
     expect(html).toContain(`href="/crm/leads/${LEAD_ID}"`);
     expect(html).toContain('Ask about the quote');
     expect(html).toContain('Overdue');
     expect(html).toContain('Mark done');
-    expect(html).toContain(`href="/crm/follow-ups/${CALL.id}/edit"`);
+    expect(html).toContain(`href="/crm/activities/${CALL.id}/edit"`);
   });
 
   it('offers no Mark done once done; no actions for a view-only user', () => {
     const done = render(
-      `/crm/follow-ups/${VISIT.id}`,
+      `/crm/activities/${VISIT.id}`,
       session([], true),
       routes,
       withRecord(VISIT),
@@ -168,7 +168,7 @@ describe('follow-up view page', () => {
     expect(done).not.toContain('Overdue');
 
     const viewOnly = render(
-      `/crm/follow-ups/${CALL.id}`,
+      `/crm/activities/${CALL.id}`,
       session(['crm.followUp.view']),
       routes,
       withRecord(CALL),
@@ -181,10 +181,10 @@ describe('follow-up view page', () => {
 describe('follow-up form pages', () => {
   it('prefills the lead from ?leadId= and assigns it to me; Cancel goes back to the lead', () => {
     const routes: RouteObject[] = [
-      { path: '/crm/follow-ups/new', element: <FollowUpCreatePage /> },
+      { path: '/crm/activities/new', element: <FollowUpCreatePage /> },
     ];
     const html = render(
-      `/crm/follow-ups/new?leadId=${LEAD_ID}`,
+      `/crm/activities/new?leadId=${LEAD_ID}`,
       session([], true),
       routes,
       (client) => {
@@ -194,7 +194,7 @@ describe('follow-up form pages', () => {
         });
       },
     );
-    expect(html).toContain('New follow-up');
+    expect(html).toContain('New activity');
     expect(html).toContain('For a lead');
     expect(html).toContain('For a customer');
     expect(html).toContain('id="leadId"');
@@ -210,9 +210,9 @@ describe('follow-up form pages', () => {
 
   it('prefills the customer from ?customerId=', () => {
     const routes: RouteObject[] = [
-      { path: '/crm/follow-ups/new', element: <FollowUpCreatePage /> },
+      { path: '/crm/activities/new', element: <FollowUpCreatePage /> },
     ];
-    const html = render(`/crm/follow-ups/new?customerId=${CUSTOMER_ID}`, session([], true), routes);
+    const html = render(`/crm/activities/new?customerId=${CUSTOMER_ID}`, session([], true), routes);
     expect(html).toContain('id="customerId"');
     expect(html).not.toContain('id="leadId"');
     expect(html).toContain(`href="/masters/customers/${CUSTOMER_ID}"`);
@@ -220,14 +220,14 @@ describe('follow-up form pages', () => {
 
   it('opens the edit form with the due date and time in India time', () => {
     const routes: RouteObject[] = [
-      { path: '/crm/follow-ups/:id/edit', element: <FollowUpEditPage /> },
+      { path: '/crm/activities/:id/edit', element: <FollowUpEditPage /> },
     ];
-    const html = render(`/crm/follow-ups/${CALL.id}/edit`, session([], true), routes, (client) => {
+    const html = render(`/crm/activities/${CALL.id}/edit`, session([], true), routes, (client) => {
       client.setQueryData(followUpApi.keys.detail(CALL.id), CALL);
     });
-    expect(html).toContain('Edit follow-up');
+    expect(html).toContain('Edit activity');
     expect(html).toContain('value="2020-01-10"');
     expect(html).toContain('value="10:30"');
-    expect(html).toContain(`href="/crm/follow-ups/${CALL.id}"`);
+    expect(html).toContain(`href="/crm/activities/${CALL.id}"`);
   });
 });

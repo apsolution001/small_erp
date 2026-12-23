@@ -174,9 +174,11 @@ describe('lead view page', () => {
     expect(html).toContain('Wants 2 tonnes a month');
     expect(html).toContain(`href="/crm/leads/${AMIT.id}/edit"`);
     expect(html).toContain(`href="/crm/leads/${AMIT.id}/convert"`);
-    expect(html).toContain('Follow-ups');
+    expect(html).toContain('Activities');
     expect(html).toContain('10 Dec 2026, 10:30');
-    expect(html).toContain(`href="/crm/follow-ups/new?leadId=${AMIT.id}"`);
+    expect(html).toContain(
+      `href="/crm/activities/new?leadId=${AMIT.id}&amp;returnTo=%2Fcrm%2Fleads%2F${AMIT.id}"`,
+    );
   });
 
   it('shows the other contact persons (no Primary badge) with Add contact person for the lead', () => {
@@ -185,10 +187,12 @@ describe('lead view page', () => {
     expect(html).toContain('Seema Shah');
     expect(html).toContain('Accounts');
     expect(html).toContain('seema@shree.in');
-    expect(html).toContain(`href="/masters/contact-persons/${SEEMA.id}"`);
+    expect(html).toContain(
+      `href="/masters/contact-persons/${SEEMA.id}?returnTo=%2Fcrm%2Fleads%2F${AMIT.id}"`,
+    );
     expect(html).not.toContain('>Primary<');
     expect(html).toContain(
-      `href="/masters/contact-persons/new?ownerType=LEAD&amp;ownerId=${AMIT.id}"`,
+      `href="/masters/contact-persons/new?ownerType=LEAD&amp;ownerId=${AMIT.id}&amp;returnTo=%2Fcrm%2Fleads%2F${AMIT.id}"`,
     );
   });
 
@@ -201,7 +205,7 @@ describe('lead view page', () => {
     );
     expect(html).toContain(`href="/crm/leads/${AMIT.id}/edit"`);
     expect(html).not.toContain('/convert');
-    expect(html).not.toContain('Add follow-up');
+    expect(html).not.toContain('Add activity');
     expect(html).not.toContain('10 Dec 2026, 10:30');
   });
 

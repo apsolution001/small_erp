@@ -36,8 +36,8 @@ const status = column.accessor('status', {
   cell: (info) => <FollowUpStatusBadge status={info.getValue()} />,
 });
 
-/** The Follow-ups list. */
+/** The Activities list. */
 export const FOLLOW_UP_COLUMNS = column.columns([due, type, party, assignedTo, status]);
 
-/** A lead's or customer's own follow-ups (the party is the page itself). */
+/** A lead's or customer's own activities (the party is the page itself). */
 export const PARTY_FOLLOW_UP_COLUMNS = column.columns([due, type, assignedTo, status]);

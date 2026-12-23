@@ -82,7 +82,7 @@ export const SCREENS = {
   'crm.lead': { group: 'crm', label: 'Leads', actions: ['view', 'create', 'edit', 'export'] },
   'crm.followUp': {
     group: 'crm',
-    label: 'Follow-ups',
+    label: 'Activities',
     actions: ['view', 'create', 'edit', 'export'],
   },
   'crm.opportunity': {

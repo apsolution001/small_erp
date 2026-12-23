@@ -115,7 +115,7 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
     built: true,
   },
   { screen: 'crm.lead', path: '/crm/leads', icon: Target, built: true },
-  { screen: 'crm.followUp', path: '/crm/follow-ups', icon: CalendarClock, built: true },
+  { screen: 'crm.followUp', path: '/crm/activities', icon: CalendarClock, built: true },
   { screen: 'crm.opportunity', path: '/crm/opportunities', icon: Kanban, built: true },
   { screen: 'sales.quotation', path: '/sales/quotations', icon: FileText, built: true },
   { screen: 'sales.order', path: '/sales/orders', icon: ClipboardList, built: true },

@@ -7,6 +7,7 @@ import { useAppForm } from '@/core/forms/app-form';
 import { applyServerFieldErrors, setFieldFromCode } from '@/core/forms/field-errors';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { serverFormErrors } from '@/core/forms/server-errors';
+import { useReturnToParam } from '@/core/navigation/use-return-to';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
@@ -54,10 +55,11 @@ export function ContactEditPage() {
 /**
  * Create + edit form. "Belongs to" picks the owner type, then the owner from that type's dropdown
  * (another type clears the owner). Only a customer's or supplier's person can be primary. After
- * saving, the person's View page opens.
+ * saving, the page it was opened from (`?returnTo=`) or else the person's View page opens.
  */
 function ContactForm({ contact, owner }: { contact: Contact | null; owner: ContactOwnerFilter }) {
   const navigate = useNavigate();
+  const returnTo = useReturnToParam();
   const create = contactApi.useCreate();
   const update = contactApi.useUpdate(contact?.id ?? '');
   const save = contact === null ? create : update;
@@ -75,7 +77,8 @@ function ContactForm({ contact, owner }: { contact: Contact | null; owner: Conta
         applyServerFieldErrors(formApi, serverFormErrors(error, CONTACT_FORM_ERRORS).fields);
         return;
       }
-      await navigate(contactPaths.view(saved.id), { replace: true });
+      // Opened from another page (e.g. a lead's "Add contact person"): back there, else the person.
+      await navigate(returnTo ?? contactPaths.view(saved.id), { replace: true });
     },
   });
   const formError = save.isError ? serverFormErrors(save.error, CONTACT_FORM_ERRORS).form : null;

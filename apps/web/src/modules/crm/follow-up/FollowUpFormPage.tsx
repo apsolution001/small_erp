@@ -9,6 +9,7 @@ import { useAppForm } from '@/core/forms/app-form';
 import { applyServerFieldErrors } from '@/core/forms/field-errors';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { recordOptions } from '@/core/forms/select-options';
+import { useReturnToParam } from '@/core/navigation/use-return-to';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
@@ -34,7 +35,7 @@ function isParty(value: string): value is FollowUpParty {
 }
 
 /**
- * `/crm/follow-ups/new`: assigned to the signed-in user; `?leadId=…` or `?customerId=…` (from a
+ * `/crm/activities/new`: assigned to the signed-in user; `?leadId=…` or `?customerId=…` (from a
  * lead's or customer's page) chooses the party.
  */
 export function FollowUpCreatePage() {
@@ -47,7 +48,7 @@ export function FollowUpCreatePage() {
       customerId: parseRecordId(params.get('customerId') ?? undefined),
     }),
   );
-  // Cancel goes back to the page the form was opened from (the lead or customer), else the list.
+  // Cancel (without `?returnTo=`, which FormActions prefers): the lead or customer, else the list.
   const cancelTo =
     defaultValues.leadId !== ''
       ? leadPaths.view(defaultValues.leadId)
@@ -57,7 +58,7 @@ export function FollowUpCreatePage() {
   return <FollowUpForm followUp={null} defaultValues={defaultValues} cancelTo={cancelTo} />;
 }
 
-/** `/crm/follow-ups/:id/edit`: loads the follow-up, then the same form. */
+/** `/crm/activities/:id/edit`: loads the activity, then the same form. */
 export function FollowUpEditPage() {
   const id = useRecordId();
   const query = followUpApi.useRecord(id);
@@ -67,7 +68,7 @@ export function FollowUpEditPage() {
       <PageQueryState
         query={id === null ? null : query}
         backTo={followUpPaths.list}
-        backLabel="All follow-ups"
+        backLabel="All activities"
       />
     );
   }
@@ -82,7 +83,10 @@ export function FollowUpEditPage() {
   );
 }
 
-/** Create + edit form. After saving, the follow-up's View page opens. */
+/**
+ * Create + edit form. After saving, the page it was opened from (`?returnTo=`) opens, else the
+ * activity's View page.
+ */
 function FollowUpForm({
   followUp,
   defaultValues: initialValues,
@@ -94,6 +98,7 @@ function FollowUpForm({
   cancelTo: string;
 }) {
   const navigate = useNavigate();
+  const returnTo = useReturnToParam();
   const create = followUpApi.useCreate();
   const update = followUpApi.useUpdate(followUp?.id ?? '');
   const save = followUp === null ? create : update;
@@ -109,7 +114,8 @@ function FollowUpForm({
         applyServerFieldErrors(formApi, followUpServerErrors(error, value.party).fields);
         return;
       }
-      await navigate(followUpPaths.view(saved.id), { replace: true });
+      // Opened from another page (e.g. a lead's "Add activity"): back there, else the activity.
+      await navigate(returnTo ?? followUpPaths.view(saved.id), { replace: true });
     },
   });
   // The Alert text does not depend on the party (only field placement does).
@@ -117,7 +123,7 @@ function FollowUpForm({
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <PageHeader title={followUp === null ? 'New follow-up' : 'Edit follow-up'} />
+      <PageHeader title={followUp === null ? 'New activity' : 'Edit activity'} />
       <form.AppForm>
         <form.Form>
           <div className="flex flex-col gap-4">
@@ -147,7 +153,7 @@ function FollowUpForm({
                             if (isParty(value)) field.handleChange(value);
                           }}
                         >
-                          <TabsList aria-label="Follow-up with">
+                          <TabsList aria-label="Activity with">
                             <TabsTrigger value="lead">For a lead</TabsTrigger>
                             <TabsTrigger value="customer">For a customer</TabsTrigger>
                           </TabsList>

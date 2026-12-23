@@ -4,11 +4,12 @@ import type { RouteHandle } from '@/core/layout/breadcrumbs';
 import { RequirePermission } from '@/core/permissions/RequirePermission';
 
 /**
- * `/crm/follow-ups/*`, registered in core/router.tsx. Each page is lazy-loaded (its own chunk);
- * each route checks its permission and shows the 403 page without it.
+ * `/crm/activities/*` (the Activities screen; `follow-up` in code), registered in core/router.tsx.
+ * Each page is lazy-loaded (its own chunk); each route checks its permission and shows the 403 page
+ * without it.
  */
 export const followUpRoutes: RouteObject = {
-  path: 'follow-ups',
+  path: 'activities',
   handle: { breadcrumb: SCREENS['crm.followUp'].label } satisfies RouteHandle,
   element: <RequirePermission permission="crm.followUp.view" />,
   children: [

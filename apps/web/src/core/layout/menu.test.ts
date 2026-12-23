@@ -115,7 +115,7 @@ describe('the menu config', () => {
         '/settings/roles',
         '/crm/leads',
         '/masters/contact-persons',
-        '/crm/follow-ups',
+        '/crm/activities',
         '/crm/opportunities',
         '/sales/quotations',
         '/sales/orders',

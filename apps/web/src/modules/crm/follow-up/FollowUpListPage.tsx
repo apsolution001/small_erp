@@ -43,7 +43,7 @@ function FollowUpFilters<S extends string>({
           urlFilters.set({ assignedToId: mine ? null : currentUserId });
         }}
       >
-        My follow-ups
+        My activities
       </Button>
       <ListFilterSelect
         list={list}
@@ -86,7 +86,7 @@ function FollowUpFilters<S extends string>({
 }
 
 /**
- * `/crm/follow-ups`: calls, meetings and visits to do, filtered (mine, status, type, due dates),
+ * `/crm/activities`: calls, meetings, emails, WhatsApp messages and visits to do, filtered (mine, status, type, due dates),
  * sorted and paged on the server. Planned ones past their due time are marked Overdue.
  */
 export function FollowUpListPage() {
@@ -99,8 +99,8 @@ export function FollowUpListPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Follow-ups"
-        description="Calls, meetings and visits planned with leads and customers."
+        title="Activities"
+        description="Calls, meetings, emails, WhatsApp messages and visits planned with leads and customers."
         actions={
           <>
             <Can permission="crm.followUp.export">
@@ -121,7 +121,7 @@ export function FollowUpListPage() {
               <Button asChild>
                 <Link to={followUpPaths.create()}>
                   <Plus />
-                  New follow-up
+                  New activity
                 </Link>
               </Button>
             </Can>
@@ -136,12 +136,12 @@ export function FollowUpListPage() {
         list={list}
         query={query}
         rowHref={(followUp) => followUpPaths.view(followUp.id)}
-        searchPlaceholder="Search follow-ups…"
+        searchPlaceholder="Search activities…"
         filters={
           <FollowUpFilters list={list} urlFilters={urlFilters} currentUserId={session.user.id} />
         }
         hideStatusFilter
-        emptyMessage="No follow-ups yet."
+        emptyMessage="No activities yet."
       />
     </div>
   );

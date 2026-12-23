@@ -201,15 +201,16 @@ describe('Supplier view page', () => {
   });
 
   it('links the people and offers Add contact person with the contact permissions', () => {
+    const BACK = `%2Fmasters%2Fsuppliers%2F${STEEL.id}`;
     const html = render(
       `/masters/suppliers/${STEEL.id}`,
       session(['masters.supplier.view', 'crm.contact.view', 'crm.contact.create']),
       routes,
       withRecord(STEEL),
     );
-    expect(html).toContain(`href="/masters/contact-persons/${ANIL.id}"`);
+    expect(html).toContain(`href="/masters/contact-persons/${ANIL.id}?returnTo=${BACK}"`);
     expect(html).toContain(
-      `href="/masters/contact-persons/new?ownerType=SUPPLIER&amp;ownerId=${STEEL.id}"`,
+      `href="/masters/contact-persons/new?ownerType=SUPPLIER&amp;ownerId=${STEEL.id}&amp;returnTo=${BACK}"`,
     );
   });
 

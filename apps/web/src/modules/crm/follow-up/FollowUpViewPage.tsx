@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { serverFormErrors } from '@/core/forms/server-errors';
+import { useForwardReturnTo } from '@/core/navigation/use-return-to';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
@@ -35,7 +36,7 @@ function Party({ followUp }: { followUp: FollowUp }) {
   return null;
 }
 
-/** `/crm/follow-ups/:id`: one follow-up, with Mark done and Edit per permission. */
+/** `/crm/activities/:id`: one activity, with Mark done and Edit per permission. */
 export function FollowUpViewPage() {
   const id = useRecordId();
   const query = followUpApi.useRecord(id);
@@ -44,16 +45,18 @@ export function FollowUpViewPage() {
       <PageQueryState
         query={id === null ? null : query}
         backTo={followUpPaths.list}
-        backLabel="All follow-ups"
+        backLabel="All activities"
       />
     );
   }
   return <FollowUpView key={query.data.id} followUp={query.data} />;
 }
 
-/** The loaded follow-up. "Mark done" (planned only) saves it unchanged with status Done. */
+/** The loaded activity. "Mark done" (planned only) saves it unchanged with status Done. */
 function FollowUpView({ followUp }: { followUp: FollowUp }) {
   const markDone = followUpApi.useUpdate(followUp.id);
+  // Opened from a lead's page (`?returnTo=`): its Edit form returns there too.
+  const forwardReturnTo = useForwardReturnTo();
   const markDoneError = markDone.isError
     ? serverFormErrors(markDone.error, { fields: [] }).form
     : null;
@@ -61,7 +64,7 @@ function FollowUpView({ followUp }: { followUp: FollowUp }) {
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       <PageHeader
-        title={`${followUpTypeLabel(followUp.type)} follow-up`}
+        title={`${followUpTypeLabel(followUp.type)} activity`}
         description={<FollowUpDue followUp={followUp} />}
         badges={<FollowUpStatusBadge status={followUp.status} />}
         actions={
@@ -79,7 +82,7 @@ function FollowUpView({ followUp }: { followUp: FollowUp }) {
               </Button>
             )}
             <Button asChild>
-              <Link to={followUpPaths.edit(followUp.id)}>
+              <Link to={forwardReturnTo(followUpPaths.edit(followUp.id))}>
                 <Pencil />
                 Edit
               </Link>

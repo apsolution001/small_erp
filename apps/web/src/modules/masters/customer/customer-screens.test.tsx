@@ -179,22 +179,23 @@ describe('customer view page', () => {
     expect(html).toContain('Owner');
     expect(html).toContain('Neha Joshi');
     expect(html).toContain('>Primary<');
-    expect(html).not.toContain(`href="/masters/contact-persons/${AMIT_SHAH.id}"`);
+    expect(html).not.toContain(`href="/masters/contact-persons/${AMIT_SHAH.id}`);
     expect(html).not.toContain('Add contact person');
   });
 
   it('links each person and offers Add contact person with the contact permissions', () => {
+    const BACK = `%2Fmasters%2Fcustomers%2F${SHREE.id}`;
     const html = render(
       `/masters/customers/${SHREE.id}`,
       session(['masters.customer.view', 'crm.contact.view', 'crm.contact.create']),
       routes,
       withRecord(SHREE),
     );
-    expect(html).toContain(`href="/masters/contact-persons/${AMIT_SHAH.id}"`);
-    expect(html).toContain(`href="/masters/contact-persons/${NEHA_JOSHI.id}"`);
+    expect(html).toContain(`href="/masters/contact-persons/${AMIT_SHAH.id}?returnTo=${BACK}"`);
+    expect(html).toContain(`href="/masters/contact-persons/${NEHA_JOSHI.id}?returnTo=${BACK}"`);
     expect(html).toContain('Add contact person');
     expect(html).toContain(
-      `href="/masters/contact-persons/new?ownerType=CUSTOMER&amp;ownerId=${SHREE.id}"`,
+      `href="/masters/contact-persons/new?ownerType=CUSTOMER&amp;ownerId=${SHREE.id}&amp;returnTo=${BACK}"`,
     );
   });
 

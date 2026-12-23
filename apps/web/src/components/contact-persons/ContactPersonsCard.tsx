@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useLinkWithReturnTo } from '@/core/navigation/use-return-to';
 import { Can } from '@/core/permissions/Can';
 import { usePermission } from '@/core/permissions/use-permission';
 
@@ -19,7 +20,8 @@ import { usePermission } from '@/core/permissions/use-permission';
  * The (active) contact persons of a customer, supplier or lead on its View page, read-only: they
  * are typed in the owner's own form. A name opens the person on CRM → Contact Persons (with
  * `crm.contact.view`); "Add contact person" opens that screen's form with the owner chosen (with
- * `crm.contact.create`, and only when `addHref` is given).
+ * `crm.contact.create`, and only when `addHref` is given). Both links carry `?returnTo=` this page,
+ * so the person's form (Save / Cancel) comes back here.
  */
 export function ContactPersonsCard({
   title,
@@ -38,6 +40,7 @@ export function ContactPersonsCard({
   addHref: string | null;
 }) {
   const canOpen = usePermission('crm.contact.view');
+  const linkBack = useLinkWithReturnTo();
 
   return (
     <Card>
@@ -47,7 +50,7 @@ export function ContactPersonsCard({
           <Can permission="crm.contact.create">
             <CardAction>
               <Button variant="outline" asChild>
-                <Link to={addHref}>
+                <Link to={linkBack(addHref)}>
                   <Plus />
                   Add contact person
                 </Link>
@@ -76,7 +79,7 @@ export function ContactPersonsCard({
                     <TableCell>
                       <div className="flex items-center gap-2">
                         {canOpen ? (
-                          <Link className="underline" to={personHref(person.id)}>
+                          <Link className="underline" to={linkBack(personHref(person.id))}>
                             {person.name}
                           </Link>
                         ) : (
