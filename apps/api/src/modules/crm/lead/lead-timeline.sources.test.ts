@@ -15,6 +15,7 @@ const LEAD = '0b9a4c8e-6c2f-4f7e-9d43-0f6a3c1d2e5b';
 const OTHER = '1c0b5d9f-7d3a-4a8f-8e54-1a7b4d2e3f6c';
 const PERSON = '5d6e7f8a-9b0c-4d1e-8f2a-4b5c6d7e8f9a';
 const ACTIVITY = '6e7f8a9b-0c1d-4e2f-9a3b-5c6d7e8f9a0b';
+const QUOTATION = 'c2d3e4f5-6a7b-4c8d-9e0f-1a2b3c4d5e6f';
 
 function change(
   atMicros: string,
@@ -108,6 +109,18 @@ describe('membershipOf', () => {
     ]);
   });
 
+  it('a deleted draft quotation: shown up to and including its delete row', () => {
+    const quotation = { entityType: 'quotation', entityId: QUOTATION } as const;
+    const deleted = change('300', LEAD, null, quotation);
+    const window = { ...quotation, fromMicros: null, untilMicros: '300' };
+    expect(membershipOf(LEAD, [{ ...created('100', LEAD), ...quotation }, deleted], [])).toEqual({
+      whole: new Map(),
+      windows: [window],
+    });
+    // Linked before the trail recorded it: the delete row alone still shows its history.
+    expect(membershipOf(LEAD, [deleted], []).windows).toEqual([window]);
+  });
+
   it('a current member with no trail row is whole; nothing linked → nothing shown', () => {
     expect([
       ...membershipOf(LEAD, [], [{ entityType: 'contact', entityId: PERSON }]).whole.entries(),
@@ -119,12 +132,14 @@ describe('membershipOf', () => {
 });
 
 describe('TIMELINE_CHILD_SOURCES', () => {
-  it('shows contact persons with crm.contact.view and activities with crm.followUp.view, nothing else', () => {
+  it('shows contact persons, activities and quotations, each with its own view right, nothing else', () => {
     expect(TIMELINE_CHILD_SOURCES.map((source) => [source.type, source.permission])).toEqual([
       ['contact', 'crm.contact.view'],
       ['follow_up', 'crm.followUp.view'],
+      ['quotation', 'sales.quotation.view'],
     ]);
     const actions = TIMELINE_CHILD_SOURCES.flatMap((source) => source.actions);
     expect(actions.some((action) => action.includes('opportunity'))).toBe(false);
+    expect(actions).not.toContain('sales.quotation.export');
   });
 });

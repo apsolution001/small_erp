@@ -3,8 +3,8 @@
  * totals = sum of lines, the client's amounts ignored), reference rules (inactive / other company
  * / unknown customer, payment term, CRM lead and items; UOM decimals), the life cycle (post
  * assigns QUO-MMYY-NNNN from the document date, posted is never edited, cancel rules), no stock
- * movement, the CRM lead link (stage untouched), list filters, Excel export, audit, isolation
- * and permissions.
+ * movement, the CRM lead link, list filters, Excel export, audit, isolation and permissions.
+ * The lead's stage move and its customer rule are tested in quotation-lead.test.ts.
  */
 import {
   customerSchema,
@@ -325,7 +325,7 @@ describe.skipIf(testDatabaseUrl() === null)('quotations (needs the test database
       expect(quotationSchema.parse(kept.json()).notes).toBe('Edited');
     });
 
-    it('links a CRM lead of the company and never changes its stage', async () => {
+    it('links a CRM lead of the company; the draft moves it, posting never does', async () => {
       const lead = await addLeadDeal(a, 'Pune plant expansion');
       const quotation = await createQuotation(a, quotationInput(a, { leadId: lead.id }));
       expect(quotation.lead).toEqual({
@@ -333,11 +333,13 @@ describe.skipIf(testDatabaseUrl() === null)('quotations (needs the test database
         title: 'Pune plant expansion',
         personName: 'Buyer',
       });
+      const stageNow = async () =>
+        leadDetailSchema.parse((await a.admin.browser.get(`/api/crm/leads/${lead.id}`)).json())
+          .stage;
+      const moved = await stageNow();
+      expect(moved.name).toBe('Proposal');
       await postQuotation(a, quotation.id);
-      const after = leadDetailSchema.parse(
-        (await a.admin.browser.get(`/api/crm/leads/${lead.id}`)).json(),
-      );
-      expect(after.stage).toEqual(lead.stage);
+      expect(await stageNow()).toEqual(moved);
     });
   });
 

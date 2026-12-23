@@ -46,6 +46,8 @@ const LOOKUPS: TimelineLookups = {
     [S_WON, { name: 'Won', kind: 'WON' }],
     [S_LOST, { name: 'Lost', kind: 'LOST' }],
   ]),
+  paymentTerms: new Map(),
+  quotations: new Map(),
 };
 
 const AT = new Date('2026-12-23T10:15:00.000Z');
