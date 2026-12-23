@@ -275,6 +275,15 @@ function withAssignee(path: string, assignedToId: string | null): string {
     : `${path}?${new URLSearchParams({ [ASSIGNEE_PARAM]: assignedToId }).toString()}`;
 }
 
+/** URL param of the convert page naming what comes after the customer is created. */
+const CONVERT_NEXT_PARAM = 'next';
+const NEXT_QUOTATION = 'quotation';
+
+/** True for `/crm/leads/:id/convert?next=quotation`; any other value is ignored. */
+export function isQuotationNext(params: URLSearchParams): boolean {
+  return params.get(CONVERT_NEXT_PARAM) === NEXT_QUOTATION;
+}
+
 export const leadPaths = {
   list: '/crm/leads',
   board: '/crm/leads/board',
@@ -284,4 +293,7 @@ export const leadPaths = {
   view: (id: string) => `/crm/leads/${id}`,
   edit: (id: string) => `/crm/leads/${id}/edit`,
   convert: (id: string) => `/crm/leads/${id}/convert`,
+  /** Converting as the first step of a quotation: the new quotation opens after it. */
+  convertForQuotation: (id: string) =>
+    `/crm/leads/${id}/convert?${CONVERT_NEXT_PARAM}=${NEXT_QUOTATION}`,
 };

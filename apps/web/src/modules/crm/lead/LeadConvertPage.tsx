@@ -1,6 +1,6 @@
 import { INDIAN_STATES, type LeadDetail } from '@erp/shared';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ContactPersonsEditor } from '@/components/contact-persons/ContactPersonsEditor';
 import type { DuplicateExclude } from '@/components/duplicate-warning/contact-duplicates.api';
 import { DuplicateCheckedTextField } from '@/components/duplicate-warning/DuplicateCheckedTextField';
@@ -12,9 +12,12 @@ import { applyServerFieldErrors } from '@/core/forms/field-errors';
 import { FormAlert } from '@/core/forms/FormAlert';
 import { recordOptions } from '@/core/forms/select-options';
 import { serverFormErrors } from '@/core/forms/server-errors';
+import { setReturnTo } from '@/core/navigation/return-to';
+import { useReturnTo } from '@/core/navigation/use-return-to';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
+import { usePermission } from '@/core/permissions/use-permission';
 import {
   customerApi,
   customerPaths,
@@ -25,20 +28,38 @@ import {
   toCustomerRequest,
   type CustomerFormValues,
 } from '@/modules/masters/customer/customer-form';
-import { leadApi, leadPaths } from './lead.api';
+import { quotationPaths } from '@/modules/sales/quotation/quotation.api';
+import { isQuotationNext, leadApi, leadPaths } from './lead.api';
 import { toConvertCustomerValues } from './lead-form';
 
 const STATE_OPTIONS = recordOptions(INDIAN_STATES, { withKey: true });
 
 /**
- * `/crm/leads/:id/convert`: waits for the lead and the suggested customer code, then the customer
- * form prefilled from the lead. Only a lead without a customer converts (one chosen as "For
- * existing customer", or converted before, already has one).
+ * The new quotation of this lead when the page was opened with `?next=quotation` by a user who may
+ * create one, else `null`. It keeps the page the flow began on (`?returnTo=`, else the lead).
+ */
+function useNextQuotationPath(leadId: string): string | null {
+  const [params] = useSearchParams();
+  // The quotation pages need view as well: create alone would open a page the user may not see.
+  const canViewQuotation = usePermission('sales.quotation.view');
+  const canCreateQuotation = usePermission('sales.quotation.create') && canViewQuotation;
+  const returnTo = useReturnTo(leadPaths.view(leadId));
+  return isQuotationNext(params) && canCreateQuotation
+    ? setReturnTo(quotationPaths.createFromLead(leadId), returnTo)
+    : null;
+}
+
+/**
+ * `/crm/leads/:id/convert[?next=quotation]`: waits for the lead and the suggested customer code,
+ * then the customer form prefilled from the lead. Only a lead without a customer converts (one
+ * chosen as "For existing customer", or converted before, already has one). With
+ * `next=quotation` the lead's new quotation opens afterwards.
  */
 export function LeadConvertPage() {
   const id = useRecordId();
   const query = leadApi.useRecord(id);
   const nextCode = customerApi.useNextCode();
+  const nextQuotationPath = useNextQuotationPath(id ?? '');
 
   if (id === null || query.data === undefined) {
     return (
@@ -57,9 +78,18 @@ export function LeadConvertPage() {
         <p className="text-muted-foreground">
           This lead already belongs to the customer {lead.customer.code} — {lead.customer.name}.
         </p>
-        <Button asChild>
-          <Link to={customerPaths.view(lead.customer.id)}>Open the customer</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {nextQuotationPath !== null && (
+            <Button asChild>
+              <Link to={nextQuotationPath} replace>
+                Continue to quotation
+              </Link>
+            </Button>
+          )}
+          <Button variant={nextQuotationPath === null ? 'default' : 'outline'} asChild>
+            <Link to={customerPaths.view(lead.customer.id)}>Open the customer</Link>
+          </Button>
+        </div>
       </div>
     );
   }
@@ -72,6 +102,7 @@ export function LeadConvertPage() {
       lead={lead}
       suggestedCode={nextCode.data?.code ?? ''}
       codeSuggestionFailed={nextCode.isError}
+      nextQuotationPath={nextQuotationPath}
     />
   );
 }
@@ -79,16 +110,19 @@ export function LeadConvertPage() {
 /**
  * The customer form (same fields as the customer master). Saving creates the customer, links it to
  * the lead (its stage does not change), moves the lead's people to the customer and opens the
- * new customer.
+ * new customer, or the lead's new quotation when that comes next.
  */
 function ConvertForm({
   lead,
   suggestedCode,
   codeSuggestionFailed,
+  nextQuotationPath,
 }: {
   lead: LeadDetail;
   suggestedCode: string;
   codeSuggestionFailed: boolean;
+  /** Where to go after saving instead of the customer's page; `null` = the customer's page. */
+  nextQuotationPath: string | null;
 }) {
   const navigate = useNavigate();
   const convert = leadApi.useConvert(lead.id);
@@ -106,7 +140,7 @@ function ConvertForm({
         applyServerFieldErrors(formApi, serverFormErrors(error, CUSTOMER_FORM_ERRORS).fields);
         return;
       }
-      await navigate(customerPaths.view(customerId), { replace: true });
+      await navigate(nextQuotationPath ?? customerPaths.view(customerId), { replace: true });
     },
   });
   const formError = convert.isError
@@ -120,7 +154,11 @@ function ConvertForm({
     <div className="flex max-w-3xl flex-col gap-4">
       <PageHeader
         title="Convert to customer"
-        description={`Creates a customer from the lead ${lead.personName}.`}
+        description={
+          nextQuotationPath === null
+            ? `Creates a customer from the lead ${lead.personName}.`
+            : `A quotation needs a customer. First create one from the lead ${lead.personName}; the new quotation opens next.`
+        }
       />
       <form.AppForm>
         <form.Form>

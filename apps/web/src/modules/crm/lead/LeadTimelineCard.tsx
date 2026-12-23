@@ -6,7 +6,16 @@ import type {
   PermissionKey,
 } from '@erp/shared';
 import { format } from 'date-fns';
-import { CalendarClock, CircleAlert, CircleX, Contact, Kanban, Target, Trophy } from 'lucide-react';
+import {
+  CalendarClock,
+  CircleAlert,
+  CircleX,
+  Contact,
+  FileText,
+  Kanban,
+  Target,
+  Trophy,
+} from 'lucide-react';
 import { Link } from 'react-router';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -18,17 +27,19 @@ import { useLinkWithReturnTo } from '@/core/navigation/use-return-to';
 import { formatDateTime } from '@/core/page/format';
 import { usePermission } from '@/core/permissions/use-permission';
 import { customerPaths } from '@/modules/masters/customer/customer.api';
+import { quotationPaths } from '@/modules/sales/quotation/quotation.api';
 import { contactPaths } from '../contact/contact.api';
 import { followUpPaths } from '../follow-up/follow-up.api';
 import { leadTimelineApi } from './lead-timeline.api';
 
 /**
- * The rail icon of an event: its screen (contact person, activity), the pipeline for a stage move,
- * a trophy for won, a cross for lost, else the lead itself.
+ * The rail icon of an event: its screen (contact person, activity, quotation), the pipeline for a
+ * stage move, a trophy for won, a cross for lost, else the lead itself.
  */
 function KindIcon({ kind }: { kind: LeadTimelineEventKind }) {
   if (kind.startsWith('CONTACT_PERSON_')) return <Contact aria-hidden />;
   if (kind.startsWith('ACTIVITY_')) return <CalendarClock aria-hidden />;
+  if (kind.startsWith('QUOTATION_')) return <FileText aria-hidden />;
   if (kind === 'LEAD_STAGE_CHANGED') return <Kanban aria-hidden />;
   if (kind === 'LEAD_WON') return <Trophy aria-hidden />;
   if (kind === 'LEAD_LOST') return <CircleX aria-hidden />;
@@ -50,6 +61,11 @@ const LINK_TARGETS: Record<
     path: customerPaths.view,
     label: 'Open customer',
     permission: 'masters.customer.view',
+  },
+  QUOTATION: {
+    path: quotationPaths.view,
+    label: 'Open quotation',
+    permission: 'sales.quotation.view',
   },
 };
 
@@ -141,8 +157,8 @@ function Timeline({ events }: { events: readonly LeadTimelineEvent[] }) {
 
 /**
  * `/crm/leads/:id`: the lead's history, newest first (who did what and when) across the lead, its
- * stage moves (won, lost), contact persons and activities. The server builds every text and leaves
- * out the events of screens the user cannot view; "Load more" pages back in time.
+ * stage moves (won, lost), contact persons, activities and quotations. The server builds every text
+ * and leaves out the events of screens the user cannot view; "Load more" pages back in time.
  */
 export function LeadTimelineCard({ leadId }: { leadId: string }) {
   const query = leadTimelineApi.useTimeline(leadId);

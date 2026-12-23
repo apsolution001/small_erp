@@ -1,8 +1,9 @@
-import type { Quotation } from '@erp/shared';
+import type { LeadDetail, Quotation } from '@erp/shared';
 import { useSelector } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { documentFormErrors } from '@/components/document/document-errors';
@@ -15,6 +16,7 @@ import {
   useCanReadCustomers,
   useCustomerRecord,
 } from '@/components/document/document-parties';
+import { DocumentFormLoading } from '@/components/document/DocumentFormLoading';
 import { DocumentLinesEditor } from '@/components/document/DocumentLinesEditor';
 import { DocumentNotEditable } from '@/components/document/DocumentNotEditable';
 import { DocumentTotals } from '@/components/document/DocumentTotals';
@@ -22,24 +24,105 @@ import { useCompanyStateCode } from '@/components/document/use-document-defaults
 import { applyServerFieldErrors } from '@/core/forms/field-errors';
 import { useAppForm } from '@/core/forms/app-form';
 import { FormAlert } from '@/core/forms/FormAlert';
+import { useForwardReturnTo } from '@/core/navigation/use-return-to';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
-import { useRecordId } from '@/core/page/record-id';
-import { leadApi } from '@/modules/crm/lead/lead.api';
+import { parseRecordId, useRecordId } from '@/core/page/record-id';
+import { usePermission } from '@/core/permissions/use-permission';
+import { leadApi, leadDisplayName, leadPaths } from '@/modules/crm/lead/lead.api';
 import { customerApi } from '@/modules/masters/customer/customer.api';
 import { paymentTermApi } from '@/modules/masters/payment-term/payment-term.api';
-import { quotationApi, quotationPaths } from './quotation.api';
+import { QUOTATION_LEAD_PARAM, quotationApi, quotationPaths } from './quotation.api';
 import {
   emptyQuotationValues,
   QUOTATION_HEADER_FIELDS,
   QUOTATION_LINE_FIELDS,
   toQuotationFormValues,
   toQuotationInput,
+  type QuotationFormValues,
+  type QuotationLeadPrefill,
 } from './quotation-form';
 
-/** `/sales/quotations/new`: a new draft, dated today. */
+const BACK = { backTo: quotationPaths.list, backLabel: 'All quotations' };
+
+/**
+ * `/sales/quotations/new[?leadId=…]`: a new draft, dated today. Opened from a CRM lead ("Create
+ * quotation"), it waits for that lead and starts from it. A malformed id is ignored.
+ */
 export function QuotationCreatePage() {
-  return <QuotationForm quotation={null} />;
+  const [params] = useSearchParams();
+  const leadId = parseRecordId(params.get(QUOTATION_LEAD_PARAM) ?? undefined);
+  if (leadId === null) return <NewQuotationForm from={null} />;
+  return <QuotationFromLead key={leadId} leadId={leadId} />;
+}
+
+/** Loads the lead and its customer (for the payment term), then opens the prefilled form. */
+function QuotationFromLead({ leadId }: { leadId: string }) {
+  const lead = leadApi.useRecord(leadId);
+  const canReadCustomers = useCanReadCustomers();
+  const customer = customerApi.useRecord(
+    canReadCustomers ? (lead.data?.customer?.id ?? null) : null,
+  );
+
+  if (lead.data === undefined) return <PageQueryState query={lead} {...BACK} />;
+  if (lead.data.customer === null) {
+    // Right after converting, the cached lead still has no customer until its refetch answers.
+    if (lead.isFetching) return <DocumentFormLoading />;
+    if (lead.isError) return <PageQueryState query={lead} {...BACK} />;
+    return <LeadNeedsCustomer lead={lead.data} />;
+  }
+  // The term is only a prefill: a customer that failed to load does not block the form.
+  // `isFetchedAfterMount` stays true, so a later refetch never replaces the open form.
+  if (canReadCustomers && customer.data === undefined && !customer.isFetchedAfterMount) {
+    return <DocumentFormLoading />;
+  }
+  return (
+    <NewQuotationForm
+      from={{
+        leadId: lead.data.id,
+        customerId: lead.data.customer.id,
+        paymentTermId: customer.data?.paymentTerm?.id ?? null,
+      }}
+    />
+  );
+}
+
+/** Shown instead of the form: a quotation is always for a customer. */
+function LeadNeedsCustomer({ lead }: { lead: LeadDetail }) {
+  const canEditLead = usePermission('crm.lead.edit');
+  const canCreateCustomer = usePermission('masters.customer.create');
+  const canConvert = canEditLead && canCreateCustomer;
+  const forward = useForwardReturnTo();
+
+  return (
+    <div className="flex max-w-xl flex-col items-start gap-4">
+      <h1 className="font-heading text-2xl font-semibold">This lead is not a customer yet</h1>
+      <p className="text-muted-foreground">
+        A quotation needs a customer.{' '}
+        {canConvert
+          ? `Convert the lead ${leadDisplayName(lead)} to a customer first; the quotation comes next.`
+          : `Ask someone who may convert leads to convert ${leadDisplayName(lead)} to a customer first.`}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {canConvert && (
+          <Button asChild>
+            <Link to={forward(leadPaths.convertForQuotation(lead.id))} replace>
+              Convert to customer
+            </Link>
+          </Button>
+        )}
+        <Button variant="outline" asChild>
+          <Link to={leadPaths.view(lead.id)}>Open the lead</Link>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function NewQuotationForm({ from }: { from: QuotationLeadPrefill | null }) {
+  // Fixed at mount: later refetches of the lead or the customer never overwrite typing.
+  const [defaults] = useState(() => emptyQuotationValues(todayIso(), emptyPricedLine, from));
+  return <QuotationForm quotation={null} defaults={defaults} />;
 }
 
 /** `/sales/quotations/:id/edit`: loads the draft, then the same form. */
@@ -48,23 +131,29 @@ export function QuotationEditPage() {
   const query = quotationApi.useRecord(id);
 
   if (id === null || query.data === undefined) {
-    return (
-      <PageQueryState
-        query={id === null ? null : query}
-        backTo={quotationPaths.list}
-        backLabel="All quotations"
-      />
-    );
+    return <PageQueryState query={id === null ? null : query} {...BACK} />;
   }
   if (query.data.status !== 'DRAFT') {
     return <DocumentNotEditable viewTo={quotationPaths.view(query.data.id)} />;
   }
   // Keyed by id: the form starts from this draft and is not reset by refetches.
-  return <QuotationForm key={query.data.id} quotation={query.data} />;
+  return (
+    <QuotationForm
+      key={query.data.id}
+      quotation={query.data}
+      defaults={toQuotationFormValues(query.data)}
+    />
+  );
 }
 
 /** Create + edit form of a draft. After saving, the quotation's View page opens. */
-function QuotationForm({ quotation }: { quotation: Quotation | null }) {
+function QuotationForm({
+  quotation,
+  defaults,
+}: {
+  quotation: Quotation | null;
+  defaults: QuotationFormValues;
+}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const create = quotationApi.useCreate();
@@ -75,10 +164,7 @@ function QuotationForm({ quotation }: { quotation: Quotation | null }) {
   const companyStateCode = useCompanyStateCode();
 
   const form = useAppForm({
-    defaultValues:
-      quotation === null
-        ? emptyQuotationValues(todayIso(), emptyPricedLine)
-        : toQuotationFormValues(quotation),
+    defaultValues: defaults,
     onSubmit: async ({ value, formApi }) => {
       setFormError(null);
       let saved: Quotation;

@@ -1,5 +1,5 @@
 import type { LeadDetail } from '@erp/shared';
-import { Pencil, UserCheck } from 'lucide-react';
+import { FilePlus, Pencil, UserCheck } from 'lucide-react';
 import { Link } from 'react-router';
 import { ContactPersonsCard } from '@/components/contact-persons/ContactPersonsCard';
 import { formatAmount, formatDate } from '@/components/document/document-format';
@@ -12,14 +12,17 @@ import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
+import { useLinkWithReturnTo } from '@/core/navigation/use-return-to';
 import { Can } from '@/core/permissions/Can';
 import { usePermission } from '@/core/permissions/use-permission';
 import { customerPaths } from '@/modules/masters/customer/customer.api';
+import { quotationPaths } from '@/modules/sales/quotation/quotation.api';
 import { contactPaths } from '../contact/contact.api';
 import { PartyFollowUps } from '../follow-up/PartyFollowUps';
 import { leadStageApi } from '../lead-stage/lead-stage.api';
 import { LeadStageBadge } from '../lead-stage/LeadStageBadge';
 import { leadApi, leadDisplayName, leadPaths, leadSourceLabel, leadSubtitle } from './lead.api';
+import { LeadQuotationsCard } from './LeadQuotationsCard';
 import { LeadTimelineCard } from './LeadTimelineCard';
 import { MoveStageMenu } from './MoveStageMenu';
 
@@ -35,7 +38,11 @@ function CustomerLink({ customer }: { customer: NonNullable<LeadDetail['customer
   );
 }
 
-/** Move to… (another active stage), Convert to customer (only without a customer) and Edit. */
+/**
+ * Move to… (another active stage), Convert to customer (only without a customer), Edit and, while
+ * the lead is open, Create quotation. A quotation needs a customer, so for a lead without one that
+ * button opens the convert page first, which then goes on to the quotation.
+ */
 function LeadActions({
   lead,
   move,
@@ -48,6 +55,12 @@ function LeadActions({
   const canEditLead = usePermission('crm.lead.edit');
   const canCreateCustomer = usePermission('masters.customer.create');
   const canConvert = canEditLead && canCreateCustomer && lead.customer === null;
+  // The quotation pages need view as well: create alone would open a page the user may not see.
+  const canViewQuotation = usePermission('sales.quotation.view');
+  const canCreateQuotation = usePermission('sales.quotation.create') && canViewQuotation;
+  const canQuote =
+    canCreateQuotation && lead.stage.kind === 'OPEN' && (lead.customer !== null || canConvert);
+  const linkBack = useLinkWithReturnTo();
 
   return (
     <>
@@ -72,21 +85,35 @@ function LeadActions({
         </Button>
       )}
       <Can permission="crm.lead.edit">
-        <Button asChild>
+        <Button variant="outline" asChild>
           <Link to={leadPaths.edit(lead.id)}>
             <Pencil />
             Edit
           </Link>
         </Button>
       </Can>
+      {canQuote && (
+        <Button asChild>
+          <Link
+            to={linkBack(
+              lead.customer === null
+                ? leadPaths.convertForQuotation(lead.id)
+                : quotationPaths.createFromLead(lead.id),
+            )}
+          >
+            <FilePlus />
+            Create quotation
+          </Link>
+        </Button>
+      )}
     </>
   );
 }
 
 /**
- * `/crm/leads/:id`: one lead (deal) with its stage, value and customer, its other people, its
- * follow-ups and its timeline (history). Move to…, Convert to customer (only while it has no
- * customer) and Edit per permission; a lead with a customer stays editable.
+ * `/crm/leads/:id`: one lead (deal) with its stage, value and customer, its quotations, its
+ * activities, its other people and its timeline (history). The header actions (`LeadActions`)
+ * depend on permissions; a lead with a customer stays editable.
  */
 export function LeadViewPage() {
   const id = useRecordId();
@@ -153,6 +180,13 @@ export function LeadViewPage() {
               </DetailList>
             </CardContent>
           </Card>
+          <Can permission="sales.quotation.view">
+            {/* Keyed: another lead never shows the previous lead's rows while its own load. */}
+            <LeadQuotationsCard key={lead.id} leadId={lead.id} />
+          </Can>
+          <Can permission="crm.followUp.view">
+            <PartyFollowUps leadId={lead.id} />
+          </Can>
           <ContactPersonsCard
             title="Other contact persons"
             persons={lead.contactPersons}
@@ -160,9 +194,6 @@ export function LeadViewPage() {
             personHref={contactPaths.view}
             addHref={contactPaths.createFor('LEAD', lead.id)}
           />
-          <Can permission="crm.followUp.view">
-            <PartyFollowUps leadId={lead.id} />
-          </Can>
         </div>
         <LeadTimelineCard leadId={lead.id} />
       </div>

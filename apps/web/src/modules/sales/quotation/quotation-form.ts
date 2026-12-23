@@ -31,17 +31,26 @@ export const QUOTATION_HEADER_FIELDS = [
 
 export const QUOTATION_LINE_FIELDS = LINE_FIELDS.priced;
 
-/** A new quotation: dated `today`, one empty line. */
+/** What a new quotation opened from a CRM lead starts with. */
+export interface QuotationLeadPrefill {
+  readonly leadId: string;
+  readonly customerId: string;
+  /** The customer's default payment term; `null` when none (or not readable). */
+  readonly paymentTermId: string | null;
+}
+
+/** A new quotation: dated `today`, one empty line, and the lead's values when opened from one. */
 export function emptyQuotationValues(
   today: string,
   newLine: () => PricedLineValues,
+  from: QuotationLeadPrefill | null = null,
 ): QuotationFormValues {
   return {
-    customerId: '',
+    customerId: from?.customerId ?? '',
     documentDate: today,
     validUntil: '',
-    paymentTermId: '',
-    leadId: '',
+    paymentTermId: from?.paymentTermId ?? '',
+    leadId: from?.leadId ?? '',
     notes: '',
     lines: [newLine()],
   };
