@@ -3,13 +3,15 @@
  * names they need come in, plain-English events go out, so it is unit-testable without a database.
  *
  * - Values are shown with the labels of the fixed lists (LEAD_SOURCES, FOLLOW_UP_TYPES …) and the
- *   names of users, customers, suppliers, leads and lead stages (inactive stages too); an id that
- *   no longer resolves is shown as "Unknown user" (etc.), never as the raw id.
+ *   names of users, customers, suppliers, payment terms, leads and lead stages (inactive stages
+ *   too); an id that no longer resolves is shown as "Unknown user" (etc.), never as the raw id.
  * - A lead save or board move that changes the stage is a stage event (owner, 2026-12-23): into a
  *   WON stage "Marked as won", into a LOST stage "Marked as lost", else "Stage changed from A to
  *   B"; the other changed fields are its details. Rows written before leads and opportunities
  *   merged keep showing their lead status (`LEGACY_LEAD_STATUSES`) and converted customer;
  *   opportunity rows are no longer read (lead-timeline.sources.ts).
+ * - A quotation event links to the quotation only while it exists (a deleted draft has no page).
+ *   Its item lines are never written out: "Items: 2" when created, "Items: Changed" after an edit.
  * - Only the fields listed in `*_FIELDS` are shown, in form order. Derived stamps (`completedAt`,
  *   `closedAt`) and any field not listed are left out.
  * - Times: `at` is ISO (the browser shows it in the user's zone). The only time inside a title is
@@ -43,6 +45,8 @@ type FieldKind =
   | 'supplier'
   | 'lead'
   | 'stage'
+  | 'paymentTerm'
+  | 'itemLines'
   | 'dateTime'
   | 'date'
   | 'money'
@@ -96,6 +100,18 @@ const FOLLOW_UP_FIELDS: readonly FieldSpec[] = [
   { key: 'assignedTo', label: 'Assigned to', kind: 'user' },
   { key: 'status', label: 'Status', kind: { labels: FOLLOW_UP_STATUSES } },
   { key: 'outcome', label: 'Outcome', kind: 'text' },
+  { key: 'notes', label: 'Notes', kind: 'text' },
+];
+
+/** Labels of the quotation form; `grandTotal` is computed by the API from the lines. */
+const QUOTATION_FIELDS: readonly FieldSpec[] = [
+  { key: 'customerId', label: 'Customer', kind: 'customer' },
+  { key: 'documentDate', label: 'Date', kind: 'date' },
+  { key: 'validUntil', label: 'Valid until', kind: 'date' },
+  { key: 'paymentTermId', label: 'Payment term', kind: 'paymentTerm' },
+  { key: 'leadId', label: 'Lead', kind: 'lead' },
+  { key: 'lines', label: 'Items', kind: 'itemLines' },
+  { key: 'grandTotal', label: 'Total', kind: 'money' },
   { key: 'notes', label: 'Notes', kind: 'text' },
 ];
 
@@ -176,6 +192,8 @@ function referenceValue(kind: FieldKind, id: string, lookups: TimelineLookups): 
       return partyName(lookups.suppliers.get(id)) ?? 'Unknown supplier';
     case 'stage':
       return lookups.stages.get(id)?.name ?? 'Unknown stage';
+    case 'paymentTerm':
+      return lookups.paymentTerms.get(id) ?? 'Unknown payment term';
     default:
       return lookups.leads.get(id) ?? 'Unknown lead';
   }
@@ -209,6 +227,16 @@ export function displayValue(
   }
 }
 
+/** Item lines without their content: how many on a created document, else only that they changed. */
+function itemLinesDetail(
+  label: string,
+  entry: { from: unknown; to: unknown },
+): LeadTimelineDetail | null {
+  if (!Array.isArray(entry.to)) return null;
+  const to = entry.from === null ? String(entry.to.length) : 'Changed';
+  return { label, from: null, to };
+}
+
 /** The changed (or first) values of `fields` present in `changes`, in form order. */
 function detailsOf(
   changes: Record<string, unknown> | null,
@@ -221,6 +249,11 @@ function detailsOf(
     if (skip.includes(field.key)) continue;
     const entry = entryOf(changes, field.key);
     if (entry === null) continue;
+    if (field.kind === 'itemLines') {
+      const items = itemLinesDetail(field.label, entry);
+      if (items !== null) details.push(items);
+      continue;
+    }
     const from = displayValue(field.kind, entry.from, lookups);
     const to = displayValue(field.kind, entry.to, lookups);
     if (from === to) continue;
@@ -443,10 +476,50 @@ function followUpCreated(
   return body('ACTIVITY_PLANNED', title, details, link);
 }
 
+function quotationEvent({ row, lookups }: FormatInput): EventBody | null {
+  const { changes, entityId } = row;
+  const link = lookups.quotations.has(entityId)
+    ? { type: 'QUOTATION' as const, id: entityId }
+    : null;
+  const number = textOf(entryOf(changes, 'number')?.to) ?? lookups.quotations.get(entityId) ?? null;
+  const quotation = number === null ? 'Quotation' : `Quotation ${number}`;
+  switch (row.action) {
+    case 'sales.quotation.create': {
+      const total = displayValue('money', entryOf(changes, 'grandTotal')?.to, lookups);
+      const title = total === null ? 'Quotation created' : `Quotation created (${total})`;
+      const details = detailsOf(changes, QUOTATION_FIELDS, lookups, ['leadId', 'grandTotal']);
+      return body('QUOTATION_CREATED', title, details, link);
+    }
+    case 'sales.quotation.update':
+      return quotationChanged(changes, lookups, link);
+    case 'sales.quotation.post':
+      return body('QUOTATION_SENT', `${quotation} sent`, [], link);
+    case 'sales.quotation.cancel':
+      return body('QUOTATION_CANCELLED', `${quotation} cancelled`, [], link);
+    case 'sales.quotation.delete':
+      return body('QUOTATION_DELETED', 'Draft quotation deleted', [], null);
+    default:
+      return null;
+  }
+}
+
+/** A draft save: the title always names the fields, the details carry their values. */
+function quotationChanged(
+  changes: Record<string, unknown> | null,
+  lookups: TimelineLookups,
+  link: LeadTimelineLink | null,
+): EventBody {
+  const details = detailsOf(changes, QUOTATION_FIELDS, lookups);
+  const labels = details.map((detail) => detail.label).join(', ');
+  const title = labels === '' ? 'Quotation changed' : `Quotation changed (${labels})`;
+  return body('QUOTATION_UPDATED', title, details, link);
+}
+
 const FORMATTERS: Readonly<Record<string, (input: FormatInput) => EventBody | null>> = {
   lead: leadEvent,
   contact: contactEvent,
   follow_up: followUpEvent,
+  quotation: quotationEvent,
 };
 
 /** One audit row → its timeline event; null for a row the timeline does not show. */
@@ -473,11 +546,13 @@ const REFERENCE_KEYS: Readonly<Record<string, keyof TimelineReferences>> = {
   supplierId: 'suppliers',
   leadId: 'leads',
   stageId: 'stages',
+  paymentTermId: 'paymentTerms',
 };
 
 const RECORD_KEYS: Readonly<Record<string, keyof TimelineReferences>> = {
   contact: 'contacts',
   follow_up: 'followUps',
+  quotation: 'quotations',
 };
 
 /** Every id a page of rows refers to (names to load before formatting). */
@@ -490,6 +565,8 @@ export function timelineReferences(rows: readonly TimelineAuditRow[]): TimelineR
     contacts: new Set<string>(),
     followUps: new Set<string>(),
     stages: new Set<string>(),
+    paymentTerms: new Set<string>(),
+    quotations: new Set<string>(),
   };
   for (const row of rows) {
     const recordKey = RECORD_KEYS[row.entityType];

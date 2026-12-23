@@ -10,8 +10,9 @@
  *
  * Index use: the page query is a set of `(entity_type, entity_id)` lookups, which
  * `audit_log_entity_idx (entity_type, entity_id)` serves. The link-change scan (`findLeadLinkChanges`)
- * filters on `changes->'leadId'`, which no index covers: it reads the company's create / update
- * rows of contacts and follow-ups (see the lead-timeline report for the index proposal).
+ * filters on `changes->'leadId'` (and `changes->'deleted'->'leadId'`), which no index covers: it
+ * reads the company's create / update rows of contacts, follow-ups and quotations and its
+ * quotation delete rows (see the lead-timeline report for the index proposal).
  */
 import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import {
@@ -21,6 +22,8 @@ import {
   followUps,
   leads,
   leadStages,
+  paymentTerms,
+  quotations,
   suppliers,
   user,
 } from '../../../db/schema/index.js';
@@ -74,12 +77,17 @@ const microsOf = (column: SQL | typeof auditLog.createdAt): SQL<string> =>
 const fromMicros = (micros: string): SQL =>
   sql`(timestamptz 'epoch' + ${micros}::bigint * interval '1 microsecond')`;
 
-const leadIdFrom = sql<string | null>`nullif(${auditLog.changes} -> 'leadId' ->> 'from', '')`;
+/** The lead before the change; for a delete row, the lead the deleted record was on. */
+const leadIdFrom = sql<string | null>`coalesce(
+  nullif(${auditLog.changes} -> 'leadId' ->> 'from', ''),
+  nullif(${auditLog.changes} -> 'deleted' ->> 'leadId', '')
+)`;
 const leadIdTo = sql<string | null>`nullif(${auditLog.changes} -> 'leadId' ->> 'to', '')`;
 
 /**
- * Every create / update row that set `leadId` to this lead or changed it away from it, for the
- * related records the user may see (the rows `membershipOf` turns into windows).
+ * Every create / update row that set `leadId` to this lead or changed it away from it, and every
+ * delete row of a record that was on this lead, for the related records the user may see (the rows
+ * `membershipOf` turns into windows).
  */
 export async function findLeadLinkChanges(
   t: TenantTx,
@@ -141,6 +149,11 @@ function currentIdsOf(t: TenantTx, type: TimelineChildType, leadId: string) {
         .select({ id: followUps.id })
         .from(followUps)
         .where(and(eq(followUps.companyId, t.companyId), eq(followUps.leadId, leadId)));
+    case 'quotation':
+      return t.tx
+        .select({ id: quotations.id })
+        .from(quotations)
+        .where(and(eq(quotations.companyId, t.companyId), eq(quotations.leadId, leadId)));
   }
 }
 
@@ -239,6 +252,9 @@ export interface TimelineLookups {
   followUps: ReadonlyMap<string, string>;
   /** Name and kind of a lead stage (inactive ones too: a lead may have passed through them). */
   stages: ReadonlyMap<string, { name: string; kind: string }>;
+  paymentTerms: ReadonlyMap<string, string>;
+  /** Current number of a quotation (null: still a draft); a deleted quotation is absent. */
+  quotations: ReadonlyMap<string, string | null>;
 }
 
 /** The ids a page refers to, per kind of record. */
@@ -250,6 +266,8 @@ export interface TimelineReferences {
   contacts: ReadonlySet<string>;
   followUps: ReadonlySet<string>;
   stages: ReadonlySet<string>;
+  paymentTerms: ReadonlySet<string>;
+  quotations: ReadonlySet<string>;
 }
 
 async function namesOf<K>(
@@ -291,8 +309,16 @@ export async function loadTimelineLookups(
       .from(leads)
       .where(and(eq(leads.companyId, c), inArray(leads.id, ids))),
   );
-  const rest = await loadRecordNames(t, refs);
-  return { users, customers: customerNames, suppliers: supplierNames, leads: leadNames, ...rest };
+  const records = await loadRecordNames(t, refs);
+  const sales = await loadQuotationNames(t, refs);
+  return {
+    users,
+    customers: customerNames,
+    suppliers: supplierNames,
+    leads: leadNames,
+    ...records,
+    ...sales,
+  };
 }
 
 /** Current names of the related records (contact, activity type) and of the lead stages. */
@@ -320,4 +346,25 @@ async function loadRecordNames(
       .where(and(eq(leadStages.companyId, c), inArray(leadStages.id, ids))),
   );
   return { contacts: contactNames, followUps: followUpTypes, stages };
+}
+
+/** Payment term names and the numbers of the quotations that still exist. */
+async function loadQuotationNames(
+  t: TenantTx,
+  refs: TimelineReferences,
+): Promise<Pick<TimelineLookups, 'paymentTerms' | 'quotations'>> {
+  const c = t.companyId;
+  const terms = await namesOf(refs.paymentTerms, (ids) =>
+    t.tx
+      .select({ id: paymentTerms.id, value: paymentTerms.name })
+      .from(paymentTerms)
+      .where(and(eq(paymentTerms.companyId, c), inArray(paymentTerms.id, ids))),
+  );
+  const numbers = await namesOf(refs.quotations, (ids) =>
+    t.tx
+      .select({ id: quotations.id, value: quotations.number })
+      .from(quotations)
+      .where(and(eq(quotations.companyId, c), inArray(quotations.id, ids))),
+  );
+  return { paymentTerms: terms, quotations: numbers };
 }

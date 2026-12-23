@@ -3,20 +3,26 @@
  * lead (pure, so it is unit-testable without a database).
  *
  * Sources: the lead's own rows (`entity_type = 'lead'`: create, update, stage move on the board,
- * convert) plus its contact persons and activities (follow-ups). Opportunities were merged into
- * leads (owner, 2026-12-23); their old audit rows are not shown. A related record can change lead
- * over time:
+ * convert) plus its contact persons, activities (follow-ups) and quotations. Opportunities were
+ * merged into leads (owner, 2026-12-23); their old audit rows are not shown. A related record can
+ * change lead over time:
  * - a contact person is MOVED to the new customer on "Convert to customer", and CRM → Contact
  *   Persons can change any person's owner;
- * - an activity can be re-pointed to another lead or a customer on edit.
+ * - an activity can be re-pointed to another lead or a customer on edit;
+ * - a draft quotation can be linked to a lead, re-pointed or unlinked on edit, and deleted.
  * Every such change writes `changes.leadId = { from, to }` (and a create writes `{ to }`), so the
  * trail itself says when a record joined and left this lead. `membershipOf` turns those changes
  * into time windows, so the timeline shows a record's rows only while it belonged to the lead,
  * including the row that moved it in and the row that moved it out ("moved to customer …").
  *
+ * A deleted draft quotation has no row left to say which lead it was on. Its delete row does
+ * (`changes.deleted.leadId`), so that row counts as the quotation LEAVING the lead: its history up
+ * to and including the delete is still shown. Quotations linked by migration 0050 have no `leadId`
+ * in their older rows: being linked now (or when deleted or re-pointed) shows their whole trail.
+ *
  * The entity types and action names are the ones the CRM services write (`ENTITY` and
- * `writeAudit` in contact-persons.ts, contact.service.ts, follow-up.service.ts, lead.service.ts).
- * Keep them in step with those services.
+ * `writeAudit` in contact-persons.ts, contact.service.ts, follow-up.service.ts, lead.service.ts,
+ * quotation.service.ts). Keep them in step with those services.
  */
 import type { PermissionKey } from '@erp/shared';
 
@@ -29,7 +35,7 @@ export const LEAD_ACTIONS = [
   'crm.lead.convert',
 ] as const;
 
-export type TimelineChildType = 'contact' | 'follow_up';
+export type TimelineChildType = 'contact' | 'follow_up' | 'quotation';
 
 export interface TimelineChildSource {
   type: TimelineChildType;
@@ -37,7 +43,7 @@ export interface TimelineChildSource {
   permission: PermissionKey;
   /** Every action whose row may appear on the timeline. */
   actions: readonly string[];
-  /** The actions that can set or change `leadId` (create and update). */
+  /** The actions that say a record joined or left a lead (create, update, a draft's delete). */
   linkActions: readonly string[];
 }
 
@@ -59,9 +65,22 @@ export const TIMELINE_CHILD_SOURCES: readonly TimelineChildSource[] = [
     actions: ['crm.followUp.create', 'crm.followUp.update'],
     linkActions: ['crm.followUp.create', 'crm.followUp.update'],
   },
+  {
+    type: 'quotation',
+    permission: 'sales.quotation.view',
+    // `sales.quotation.export` is about a list, not about one quotation: never shown.
+    actions: [
+      'sales.quotation.create',
+      'sales.quotation.update',
+      'sales.quotation.post',
+      'sales.quotation.cancel',
+      'sales.quotation.delete',
+    ],
+    linkActions: ['sales.quotation.create', 'sales.quotation.update', 'sales.quotation.delete'],
+  },
 ];
 
-/** One audit row that set or changed a record's `leadId` to or from the lead. */
+/** One audit row that linked a record to the lead or took it away (a delete takes it away). */
 export interface LeadLinkChange {
   entityType: TimelineChildType;
   entityId: string;
@@ -69,7 +88,10 @@ export interface LeadLinkChange {
   atMicros: string;
   /** True for a create row (the record did not exist before it). */
   isCreate: boolean;
-  /** `changes.leadId.from` / `.to` as stored (null when absent or empty). */
+  /**
+   * `changes.leadId.from` / `.to` as stored (null when absent or empty). A delete row has
+   * `from` = the lead the record was on (`changes.deleted.leadId`) and `to` = null.
+   */
   from: string | null;
   to: string | null;
 }
