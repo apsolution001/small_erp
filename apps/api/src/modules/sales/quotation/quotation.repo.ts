@@ -105,6 +105,7 @@ export interface QuotationListQuery {
   dir: 'asc' | 'desc';
   status?: string | undefined;
   customerId?: string | undefined;
+  leadId?: string | undefined;
   dateFrom?: string | undefined;
   dateTo?: string | undefined;
 }
@@ -175,6 +176,7 @@ function listFilter(t: TenantTx, query: QuotationExportQuery): SQL | undefined {
     searchCondition(spec.search, query.q),
     query.status === undefined ? undefined : eq(quotations.status, query.status),
     query.customerId === undefined ? undefined : eq(quotations.customerId, query.customerId),
+    query.leadId === undefined ? undefined : eq(quotations.leadId, query.leadId),
     query.dateFrom === undefined ? undefined : gte(quotations.documentDate, query.dateFrom),
     query.dateTo === undefined ? undefined : lte(quotations.documentDate, query.dateTo),
   );
@@ -261,17 +263,36 @@ export function findQuotationLines(t: TenantTx, documentId: string): Promise<Quo
     .orderBy(asc(quotationLines.lineNo));
 }
 
-/** A CRM lead of the company by id (any stage) as a reference check sees it; or null. */
+/** A CRM lead as a quotation's checks see it: its reference display and its customer. */
+export interface QuotationLeadReference {
+  isActive: boolean;
+  display: string;
+  customerId: string | null;
+  customerCode: string | null;
+}
+
+/** A CRM lead of the company by id (any stage), with its customer; or null. */
 export async function findQuotationLeadReference(
   t: TenantTx,
   id: string,
-): Promise<{ isActive: boolean; display: string } | null> {
+): Promise<QuotationLeadReference | null> {
   const [row] = await t.tx
-    .select({ title: leads.title, personName: leads.personName })
+    .select({
+      title: leads.title,
+      personName: leads.personName,
+      customerId: leads.customerId,
+      customerCode: customers.code,
+    })
     .from(leads)
+    .leftJoin(
+      customers,
+      and(eq(customers.id, leads.customerId), eq(customers.companyId, t.companyId)),
+    )
     .where(and(eq(leads.companyId, t.companyId), eq(leads.id, id)));
   // Leads have no Active / Inactive status here: any lead (deal) of the company may be linked.
-  return row ? { isActive: true, display: row.title ?? row.personName } : null;
+  if (!row) return null;
+  const { customerId, customerCode } = row;
+  return { isActive: true, display: row.title ?? row.personName, customerId, customerCode };
 }
 
 // ---------- draft writes ----------

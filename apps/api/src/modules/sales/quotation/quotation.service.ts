@@ -6,7 +6,11 @@
  * - CANCEL: SENT → CANCELLED. A quotation never moves stock;
  * - customer, payment term and items must be ACTIVE records of the company when newly chosen;
  *   the ones already on the draft stay allowed (active-reference rule). The optional CRM lead
- *   (deal) must be a lead of the company (any stage); its stage is never changed here;
+ *   (deal) must be a lead of the company (any stage) that is for the SAME customer, checked when
+ *   the lead or the customer changes (`customer_mismatch` on `leadId`);
+ * - saving a draft that newly links a lead moves that lead forward to the company's quotation
+ *   stage (`crm/lead/lead-quotation-stage.ts`), in the same transaction. Post, cancel and delete
+ *   never change the lead's stage;
  * - line amounts and totals are computed HERE (`core/gst.ts`, split by the company's state and the
  *   customer's BILLING state); the client's amounts are never trusted;
  * - another company's id is simply "not found" (404).
@@ -26,12 +30,13 @@ import {
   writeAudit,
   type AuditEvent,
 } from '../../../core/audit/audit.js';
-import { AppError } from '../../../core/http/app-error.js';
+import { AppError, type FieldIssue } from '../../../core/http/app-error.js';
 import type { ListPage } from '../../../core/list/list-page.js';
 import { nextDocumentNumber } from '../../../core/numbering/numbering.service.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { pgErrorOf, PG_CODES } from '../../../db/pg-errors.js';
+import { moveLeadToQuotationStage } from '../../crm/lead/lead-quotation-stage.js';
 import { findPaymentTermReference } from '../../masters/payment-term/payment-term.repo.js';
 import {
   lineItemIssues,
@@ -68,6 +73,7 @@ import {
   type QuotationExportQuery,
   type QuotationHeaderRow,
   type QuotationHeaderValues,
+  type QuotationLeadReference,
   type QuotationLineRow,
   type QuotationListQuery,
 } from './quotation.repo.js';
@@ -200,11 +206,36 @@ interface SavedDraft {
 }
 
 /**
+ * The lead a save must check: newly chosen, or kept while the customer changed. Null when there is
+ * nothing to check (no lead, or the saved lead and customer unchanged) or it is not found.
+ */
+async function leadToCheck(
+  t: TenantTx,
+  input: QuotationValues,
+  saved: SavedDraft | null,
+): Promise<QuotationLeadReference | null> {
+  if (input.leadId === null) return null;
+  if (input.leadId === saved?.leadId && input.customerId === saved.customerId) return null;
+  return findQuotationLeadReference(t, input.leadId);
+}
+
+/** A quotation's lead must be for the quotation's customer. */
+function leadCustomerIssues(lead: QuotationLeadReference | null, customerId: string): FieldIssue[] {
+  if (!lead || lead.customerId === customerId) return [];
+  const message =
+    lead.customerId === null
+      ? 'This lead has no customer yet. Convert it to a customer first, then choose it here.'
+      : `This lead is for customer ${lead.customerCode ?? ''}. Choose a lead of this quotation's customer, or change the customer.`;
+  return [{ path: 'leadId', code: 'customer_mismatch', message }];
+}
+
+/**
  * Validates a draft save against the database and computes every amount. One
  * `validation_failed` lists all bad fields (customer, payment term, lead, items, decimals).
  */
 async function prepare(t: TenantTx, input: QuotationValues, saved: SavedDraft | null) {
   const customer = await findCustomerParty(t, input.customerId);
+  const lead = await leadToCheck(t, input, saved);
   const issues = await referenceIssues([
     customerCheck(customer, input.customerId, saved?.customerId),
     {
@@ -219,12 +250,14 @@ async function prepare(t: TenantTx, input: QuotationValues, saved: SavedDraft | 
       label: 'Lead',
       id: input.leadId,
       savedId: saved?.leadId,
-      load: (id) => findQuotationLeadReference(t, id),
+      load: () => Promise.resolve(lead),
     },
   ]);
   const lines = input.lines.map(normalisePricedLine);
   const checked = await lineItemIssues(t, lines, saved?.itemIds);
-  throwIssues([...issues, ...checked.issues]);
+  // An unknown customer is already an error of its own; the lead is compared with a real one.
+  const mismatch = customer ? leadCustomerIssues(lead, customer.id) : [];
+  throwIssues([...issues, ...mismatch, ...checked.issues]);
   if (!customer) throw new Error('Customer passed its reference check but was not loaded');
 
   const taxMode = taxModeFor(await companyStateCode(t), customer.stateCode);
@@ -293,6 +326,8 @@ export function createQuotation(ctx: ServiceContext, input: QuotationValues): Pr
       entityId: id,
       changes: createdFields(auditSnapshot(prepared.header, prepared.lines)),
     });
+    const { leadId } = prepared.header;
+    if (leadId !== null) await moveLeadToQuotationStage(t, ctx.scope, leadId);
     return reload(t, id);
   });
 }
@@ -320,6 +355,10 @@ export function updateQuotation(
     await updateQuotationHeader(t, id, prepared.header, ctx.scope.userId);
     await removingDraft(() => replaceQuotationLines(t, id, prepared.lines));
     await audit(t, ctx, { action: 'sales.quotation.update', entityId: id, changes });
+    const { leadId } = prepared.header;
+    if (leadId !== null && leadId !== before.leadId) {
+      await moveLeadToQuotationStage(t, ctx.scope, leadId);
+    }
     return reload(t, id);
   });
 }
@@ -384,6 +423,7 @@ export function exportQuotations(
           q: query.q ?? null,
           status: query.status ?? null,
           customerId: query.customerId ?? null,
+          leadId: query.leadId ?? null,
           dateFrom: query.dateFrom ?? null,
           dateTo: query.dateTo ?? null,
           sort: query.sort ?? null,

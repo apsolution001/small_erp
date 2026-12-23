@@ -229,6 +229,23 @@ export async function findLead(
 }
 
 /**
+ * Locks one lead for a stage move made while saving ANOTHER record, and returns its stage; null
+ * when it is not in the company. Two deliberate differences from `findLead({ forUpdate })`:
+ * - `NO KEY UPDATE`: the other record's foreign key already holds a KEY SHARE lock on the lead, so
+ *   two such saves asking for `FOR UPDATE` would deadlock;
+ * - no join: after waiting for a concurrent stage change, Postgres would re-check the old joined
+ *   stage and drop the row.
+ */
+export async function lockLeadStage(t: TenantTx, id: string): Promise<{ stageId: string } | null> {
+  const [row] = await t.tx
+    .select({ stageId: leads.stageId })
+    .from(leads)
+    .where(and(inCompany(t), eq(leads.id, id)))
+    .for('no key update');
+  return row ?? null;
+}
+
+/**
  * For records that reference a lead (follow-ups, contact persons, the timeline): its person name,
  * title and customer, or null when not found in the company.
  */
