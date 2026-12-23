@@ -14,6 +14,7 @@ import {
   testDatabaseUrl,
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { addRole, errorOf, fieldsOf } from '../../crm/lead/test-support.js';
 import {
@@ -33,8 +34,6 @@ import {
   setUpAccountsCompany,
   type AccountsCompany,
 } from '../test-support.js';
-
-const CRLF = String.fromCharCode(13, 10);
 
 describe.skipIf(testDatabaseUrl() === null)('payments (needs the test database)', () => {
   let tdb: TestDatabase;
@@ -467,7 +466,7 @@ describe.skipIf(testDatabaseUrl() === null)('payments (needs the test database)'
       ).toBe(404);
     });
 
-    it('filters by status, supplier, mode and dates; searches number, reference and supplier; exports CSV', async () => {
+    it('filters by status, supplier, mode and dates; searches number, reference and supplier; exports Excel', async () => {
       const supplier = await addAccountsSupplier(admin, 'SUP-LST');
       const upi = await postedPayment(
         admin,
@@ -492,15 +491,29 @@ describe.skipIf(testDatabaseUrl() === null)('payments (needs the test database)'
       expect((await list('dateFrom=2026-08-04')).total).toBe(1);
       expect((await list('sort=documentDate&dir=desc')).items[0]?.mode).toBe('BANK');
 
-      const csv = await admin.browser.get(`${PAYMENTS}/export?q=zeta-9`);
-      expect(csv.statusCode).toBe(200);
-      const lines = csv.body.slice(1).trim().split(CRLF);
-      expect(lines[0]).toBe(
-        'Number,Date,Status,Supplier code,Supplier,Mode,Reference no,Reference date,Amount,TDS,Allocated,On account,Notes',
-      );
-      expect(lines).toHaveLength(2);
-      expect(lines[1]).toContain('UTR-ZETA-9');
-      expect(lines[1]).toContain('UPI');
+      const exported = await admin.browser.get(`${PAYMENTS}/export?q=zeta-9`);
+      expect(exported.statusCode).toBe(200);
+      expect(exported.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(exported.headers['content-disposition']).toMatch(/payments-.*\.xlsx/);
+      const rows = await readXlsxRows(exported.rawPayload);
+      expect(rows[0]).toEqual([
+        'Number',
+        'Date',
+        'Status',
+        'Supplier code',
+        'Supplier',
+        'Mode',
+        'Reference no',
+        'Reference date',
+        'Amount',
+        'TDS',
+        'Allocated',
+        'On account',
+        'Notes',
+      ]);
+      expect(rows).toHaveLength(2);
+      expect(rows[1]?.[5]).toBe('UPI');
+      expect(rows[1]?.[6]).toBe('UTR-ZETA-9');
     });
   });
 

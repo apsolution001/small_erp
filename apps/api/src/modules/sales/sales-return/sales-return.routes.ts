@@ -3,7 +3,7 @@
  * declares its access, validates with the shared Zod schemas and calls the service.
  *
  *   GET    /api/sales/returns             list (paged, filters, search, sort)  sales.return.view
- *   GET    /api/sales/returns/export      CSV of all pages of the filters     sales.return.export
+ *   GET    /api/sales/returns/export      Excel of all pages of the filters   sales.return.export
  *   GET    /api/sales/returns/:id         one return with its lines            sales.return.view
  *   POST   /api/sales/returns             create a DRAFT                       sales.return.create
  *   PATCH  /api/sales/returns/:id         edit a DRAFT (full input)            sales.return.edit
@@ -24,7 +24,7 @@ import {
   salesReturnSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { SalesReturnRow } from './sales-return.repo.js';
@@ -41,7 +41,7 @@ import {
 
 const BASE = `${API_BASE_PATH}/sales/returns`;
 
-const CSV_COLUMNS: readonly CsvColumn<SalesReturnRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<SalesReturnRow>[] = [
   { header: 'Number', value: (row) => row.number },
   { header: 'Date', value: (row) => row.documentDate },
   { header: 'Status', value: (row) => DOCUMENT_STATUSES[row.status] },
@@ -75,7 +75,8 @@ export const salesReturnRoutes: FastifyPluginCallback = (app, _options, done) =>
     },
     async (request, reply) => {
       const rows = await exportSalesReturns(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('sales-returns'), toCsv(CSV_COLUMNS, rows));
+      const xlsx = await toXlsx(EXPORT_COLUMNS, rows, 'Sales returns');
+      return sendXlsx(reply, xlsxFileName('sales-returns'), xlsx);
     },
   );
 

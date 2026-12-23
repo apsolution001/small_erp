@@ -30,6 +30,7 @@ import {
   type SeedActor,
 } from '../../../core/stock/test-support.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { addRole, errorOf, fieldsOf } from '../../crm/lead/test-support.js';
 import {
@@ -47,7 +48,6 @@ import {
 } from '../bill/test-support.js';
 
 const BASE = '/api/purchase/returns';
-const CRLF = String.fromCharCode(13, 10);
 
 describe.skipIf(testDatabaseUrl() === null)('purchase returns (needs the test database)', () => {
   let tdb: TestDatabase;
@@ -401,13 +401,33 @@ describe.skipIf(testDatabaseUrl() === null)('purchase returns (needs the test da
       expect(posted.items.every((r) => r.status === 'POSTED')).toBe(true);
       expect((await list(`q=${posted.items[0]?.number ?? ''}`)).items).toHaveLength(1);
 
-      const csv = await admin.browser.get(`${BASE}/export?dateFrom=2026-10-01&dateTo=2026-10-31`);
-      expect(csv.statusCode).toBe(200);
-      expect(csv.body.charCodeAt(0)).toBe(0xfeff);
-      const lines = csv.body.slice(1).trim().split(CRLF);
-      expect(lines).toEqual([
-        'Number,Date,Status,Supplier code,Supplier,Goods receipt,Warehouse,Reason',
-        `,2026-10-20,Draft,SUPP-0001,Supplier SUPP-0001,${grn.number ?? ''},Main Store,Late`,
+      const exported = await admin.browser.get(
+        `${BASE}/export?dateFrom=2026-10-01&dateTo=2026-10-31`,
+      );
+      expect(exported.statusCode).toBe(200);
+      expect(exported.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(exported.headers['content-disposition']).toMatch(/purchase-returns-.*\.xlsx/);
+      expect(await readXlsxRows(exported.rawPayload)).toEqual([
+        [
+          'Number',
+          'Date',
+          'Status',
+          'Supplier code',
+          'Supplier',
+          'Goods receipt',
+          'Warehouse',
+          'Reason',
+        ],
+        [
+          '',
+          '2026-10-20',
+          'Draft',
+          'SUPP-0001',
+          'Supplier SUPP-0001',
+          grn.number ?? '',
+          'Main Store',
+          'Late',
+        ],
       ]);
       const [audit] = await tdb.db
         .select()

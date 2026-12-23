@@ -15,6 +15,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { balanceDrift } from '../../../core/stock/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { auditLog, stockBalances, stockLedger } from '../../../db/schema/index.js';
 import {
@@ -514,10 +515,15 @@ describe.skipIf(testDatabaseUrl() === null)(
         const badRange = await admin.browser.get(`${BASE}?dateFrom=2026-09-01&dateTo=2026-08-01`);
         expect(badRange.statusCode).toBe(400);
 
-        const csv = await admin.browser.get(`${BASE}/export?itemId=${fg2}&status=POSTED`);
-        expect(csv.statusCode).toBe(200);
-        expect(csv.body).toContain(entry.number ?? 'missing');
-        expect(csv.body).toContain('Listed FG 2 2 ');
+        const exported = await admin.browser.get(`${BASE}/export?itemId=${fg2}&status=POSTED`);
+        expect(exported.statusCode).toBe(200);
+        expect(exported.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+        expect(exported.headers['content-disposition']).toMatch(/daily-production-.*\.xlsx/);
+        const rows = await readXlsxRows(exported.rawPayload);
+        expect(rows[0]?.slice(0, 4)).toEqual(['Number', 'Date', 'Shift', 'Finished goods']);
+        expect(rows).toHaveLength(2);
+        expect(rows[1]?.[0]).toBe(entry.number ?? 'missing');
+        expect(rows[1]?.[3]).toContain('Listed FG 2 2 ');
         expect(
           await tdb.db
             .select()

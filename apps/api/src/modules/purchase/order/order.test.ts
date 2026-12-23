@@ -2,7 +2,7 @@
  * Purchase orders: draft CRUD with server-computed GST (INTRA vs INTER, totals = sum of lines, the
  * client's amounts ignored), reference rules (inactive / other company / unknown, UOM decimals),
  * the life cycle (post assigns POR-MMYY-NNNN from the document date, posted is never edited,
- * cancel rules), pending lines, list filters, CSV export, audit, isolation and permissions.
+ * cancel rules), pending lines, list filters, Excel export, audit, isolation and permissions.
  * Receiving (PARTLY_RECEIVED / RECEIVED, cancel refused after a receipt) is in receipt.test.ts.
  */
 import {
@@ -23,6 +23,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { balanceDrift } from '../../../core/stock/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { signInWithRole, type SignedInUser } from '../../settings/users/test-support.js';
 import {
@@ -467,21 +468,37 @@ describe.skipIf(testDatabaseUrl() === null)('purchase orders (needs the test dat
       expect(page.items[0]).not.toHaveProperty('lines');
     });
 
-    it('exports the filtered rows as CSV and audits the export', async () => {
+    it('exports the filtered rows as Excel and audits the export', async () => {
       const co = await setUpPurchaseCompany(app, tdb.db, 'PO Export Co');
       const posted = await postPo(co, (await createPo(co)).id);
       const response = await co.admin.browser.get(`${BASE}/export?status=SENT`);
       expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toContain('text/csv');
-      const lines = response.body
-        .replace(/^\uFEFF/, '')
-        .trim()
-        .split('\r\n');
-      expect(lines[0]).toBe(
-        'Number,Date,Supplier code,Supplier,Status,Expected date,Payment term,GST,Taxable,CGST,SGST,IGST,Total',
-      );
-      expect(lines).toHaveLength(2);
-      expect(lines[1]).toContain(`${posted.number ?? ''},2026-12-05,SUP-MH,Mumbai Metals,Sent`);
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(/purchase-orders-.*\.xlsx/);
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual([
+        'Number',
+        'Date',
+        'Supplier code',
+        'Supplier',
+        'Status',
+        'Expected date',
+        'Payment term',
+        'GST',
+        'Taxable',
+        'CGST',
+        'SGST',
+        'IGST',
+        'Total',
+      ]);
+      expect(rows).toHaveLength(2);
+      expect(rows[1]?.slice(0, 5)).toEqual([
+        posted.number ?? '',
+        '2026-12-05',
+        'SUP-MH',
+        'Mumbai Metals',
+        'Sent',
+      ]);
       const [audit] = await tdb.db
         .select()
         .from(auditLog)

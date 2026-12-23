@@ -3,7 +3,7 @@
  * totals = sum of lines, the client's amounts ignored), reference rules (inactive / other company
  * / unknown customer, payment term, opportunity and items; UOM decimals), the life cycle (post
  * assigns QUO-MMYY-NNNN from the document date, posted is never edited, cancel rules), no stock
- * movement, the opportunity link (stage untouched), list filters, CSV export, audit, isolation
+ * movement, the opportunity link (stage untouched), list filters, Excel export, audit, isolation
  * and permissions.
  */
 import {
@@ -25,6 +25,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { balanceDrift } from '../../../core/stock/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { signInWithRole, type SignedInUser } from '../../settings/users/test-support.js';
 import {
@@ -503,21 +504,38 @@ describe.skipIf(testDatabaseUrl() === null)('quotations (needs the test database
       expect((await co.admin.browser.get(`${BASE}?status=POSTED`)).statusCode).toBe(400);
     });
 
-    it('exports the filtered rows as CSV and audits the export', async () => {
+    it('exports the filtered rows as Excel and audits the export', async () => {
       const co = await setUpSalesCompany(app, tdb.db, 'Quotation Export Co');
       const sent = await postQuotation(co, (await createQuotation(co)).id);
       const response = await co.admin.browser.get(`${BASE}/export?status=SENT`);
       expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toContain('text/csv');
-      const lines = response.body
-        .replace(/^\uFEFF/, '')
-        .trim()
-        .split('\r\n');
-      expect(lines[0]).toBe(
-        'Number,Date,Customer code,Customer,Status,Valid until,Payment term,Opportunity,GST,Taxable,CGST,SGST,IGST,Total',
-      );
-      expect(lines).toHaveLength(2);
-      expect(lines[1]).toContain(`${sent.number ?? ''},2026-12-05,CUS-MH,Pune Engineering,Sent`);
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(/quotations-.*\.xlsx/);
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual([
+        'Number',
+        'Date',
+        'Customer code',
+        'Customer',
+        'Status',
+        'Valid until',
+        'Payment term',
+        'Opportunity',
+        'GST',
+        'Taxable',
+        'CGST',
+        'SGST',
+        'IGST',
+        'Total',
+      ]);
+      expect(rows).toHaveLength(2);
+      expect(rows[1]?.slice(0, 5)).toEqual([
+        sent.number ?? '',
+        '2026-12-05',
+        'CUS-MH',
+        'Pune Engineering',
+        'Sent',
+      ]);
       const [audit] = await tdb.db
         .select()
         .from(auditLog)

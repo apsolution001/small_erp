@@ -1,8 +1,8 @@
 /**
  * GST & TDS summary: month-wise input GST from posted purchase bills (CGST / SGST / IGST), TDS on
  * posted payments per supplier per month, the company's GSTIN and TAN, exact totals, the date
- * rules, CSV exports, isolation and permissions. Also the new master fields it relies on: the
- * company TAN format, supplier TDS % and party opening balances.
+ * rules, the Excel export (one worksheet per section), isolation and permissions. Also the new
+ * master fields it relies on: the company TAN format, supplier TDS % and party opening balances.
  */
 import {
   companySettingsSchema,
@@ -18,6 +18,7 @@ import {
   testDatabaseUrl,
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
+import { readXlsxSheets } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { addRole, fieldsOf } from '../../crm/lead/test-support.js';
 import { signInWithRole, signUpAdmin } from '../../settings/users/test-support.js';
@@ -30,7 +31,6 @@ import {
 } from '../test-support.js';
 
 const SUMMARY = '/api/accounts/gst-tds';
-const CRLF = String.fromCharCode(13, 10);
 
 describe.skipIf(testDatabaseUrl() === null)('GST & TDS summary (needs the test database)', () => {
   let tdb: TestDatabase;
@@ -179,21 +179,43 @@ describe.skipIf(testDatabaseUrl() === null)('GST & TDS summary (needs the test d
     expect((await summary('dateFrom=2024-01-01&dateTo=2026-12-31')).gst.months).toHaveLength(3);
   });
 
-  it('exports the GST and the TDS section as CSV with the company header', async () => {
-    const gst = await co.admin.browser.get(
-      `${SUMMARY}/export?dateFrom=2026-11-01&dateTo=2026-12-31&section=gst`,
+  it('exports one Excel file with a sheet per section, each with the company title lines', async () => {
+    const response = await co.admin.browser.get(
+      `${SUMMARY}/export?dateFrom=2026-11-01&dateTo=2026-12-31`,
     );
-    expect(gst.statusCode).toBe(200);
-    const gstLines = gst.body.slice(1).trim().split(CRLF);
-    expect(gstLines[0]).toBe('Month,Bills,Taxable,CGST,SGST,IGST,Total GST');
-    expect(gstLines.slice(1, 5).join('|')).toContain('TAN PNEA12345B');
-    expect(gstLines.at(-1)).toBe('Total,3,3500.50,135.05,135.04,360.00,630.09');
-    const tds = await co.admin.browser.get(
-      `${SUMMARY}/export?dateFrom=2026-11-01&dateTo=2026-12-31&section=tds`,
-    );
-    const tdsLines = tds.body.slice(1).trim().split(CRLF);
-    expect(tdsLines[0]).toBe('Month,Supplier code,Supplier,Payments,Paid,TDS');
-    expect(tdsLines.at(-1)).toBe('Total,,,,1750.59,15.00');
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+    expect(response.headers['content-disposition']).toMatch(/gst-tds-summary-.*\.xlsx/);
+    const sheets = await readXlsxSheets(response.rawPayload);
+    expect([...sheets.keys()]).toEqual(['Output GST', 'Input GST', 'Customer TDS', 'TDS']);
+
+    // Rows 0-3: company, GSTIN, TAN, period; row 4 blank; row 5 the header.
+    const gst = sheets.get('Input GST') ?? [];
+    expect(gst[2]).toEqual(['TAN PNEA12345B']);
+    expect(gst[3]).toEqual(['Period 2026-11-01 to 2026-12-31']);
+    expect(gst[4]).toEqual([]);
+    expect(gst[5]).toEqual(['Month', 'Bills', 'Taxable', 'CGST', 'SGST', 'IGST', 'Total GST']);
+    // Amounts and counts are number cells ('360' for 360.00).
+    expect(gst.at(-1)).toEqual(['Total', '3', '3500.5', '135.05', '135.04', '360', '630.09']);
+
+    const tds = sheets.get('TDS') ?? [];
+    expect(tds[2]).toEqual(['TAN PNEA12345B']);
+    expect(tds[5]).toEqual(['Month', 'Supplier code', 'Supplier', 'Payments', 'Paid', 'TDS']);
+    expect(tds.at(-1)).toEqual(['Total', '', '', '', '1750.59', '15']);
+
+    // No sales in this company: the sales sheets hold the header and the zero Total line only.
+    expect(sheets.get('Output GST')?.slice(5)).toEqual([
+      ['Month', 'Invoices', 'Taxable', 'CGST', 'SGST', 'IGST', 'Total GST'],
+      ['Total', '0', '0', '0', '0', '0', '0'],
+    ]);
+    expect(sheets.get('Customer TDS')?.[5]).toEqual([
+      'Month',
+      'Customer code',
+      'Customer',
+      'Receipts',
+      'Received',
+      'TDS',
+    ]);
   });
 
   it('another company sees only its own figures; permissions per action', async () => {

@@ -113,34 +113,29 @@ export function gstTdsSummary(ctx: ServiceContext, range: DateRange): Promise<Gs
   return withTenant(ctx.db, ctx.scope.companyId, (t) => summary(t, range));
 }
 
-/** How many lines one export section has. */
-function sectionRows(result: GstTdsSummary, section: GstTdsSection): number {
-  switch (section) {
-    case 'gst':
-      return result.gst.months.length;
-    case 'outputGst':
-      return result.outputGst.months.length;
-    case 'tds':
-      return result.tds.rows.length;
-    case 'customerTds':
-      return result.customerTds.rows.length;
-  }
+/** How many lines each export sheet has (Total lines not counted). */
+function sectionRows(result: GstTdsSummary): Readonly<Record<GstTdsSection, number>> {
+  return {
+    gst: result.gst.months.length,
+    outputGst: result.outputGst.months.length,
+    tds: result.tds.rows.length,
+    customerTds: result.customerTds.rows.length,
+  };
 }
 
-/** The summary for one export section, audited. */
-export function exportGstTds(
-  ctx: ServiceContext,
-  query: DateRange & { section: GstTdsSection },
-): Promise<GstTdsSummary> {
+/** The summary for the export (every section, one worksheet each), audited. */
+export function exportGstTds(ctx: ServiceContext, query: DateRange): Promise<GstTdsSummary> {
   assertRange(query);
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const result = await summary(t, query);
+    const sections = sectionRows(result);
     await writeAudit(t.tx, ctx.scope, {
       action: 'accounts.gstTds.export',
       entityType: 'gstTdsSummary',
       changes: {
-        filters: { dateFrom: query.dateFrom, dateTo: query.dateTo, section: query.section },
-        rows: sectionRows(result, query.section),
+        filters: { dateFrom: query.dateFrom, dateTo: query.dateTo },
+        rows: sections.gst + sections.outputGst + sections.tds + sections.customerTds,
+        sections,
       },
     });
     return result;

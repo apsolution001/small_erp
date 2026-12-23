@@ -1,41 +1,69 @@
 /**
  * GST & TDS summary routes (contract `accounts/reports.ts`, permissions `accounts.gstTds.*`).
  *
- *   GET /api/accounts/gst-tds?dateFrom&dateTo                  the summary        .view
- *   GET /api/accounts/gst-tds/export?dateFrom&dateTo&section   CSV (gst | outputGst | tds | customerTds) .export
+ *   GET /api/accounts/gst-tds?dateFrom&dateTo          the summary                       .view
+ *   GET /api/accounts/gst-tds/export?dateFrom&dateTo   Excel (.xlsx), one sheet per section .export
  *
- * Each CSV starts with the company name, GSTIN / TAN and the period, then the month (or month ×
- * supplier) lines and a Total line.
+ * The workbook has one worksheet per section, in the screen's order: Output GST, Input GST,
+ * Customer TDS, TDS. Each sheet starts with title lines (company name, GSTIN, TAN, period), then
+ * the header row, the month (or month × party) lines and a Total line. Counts and amounts are
+ * number cells so they add up in Excel.
  */
 import {
   API_BASE_PATH,
   gstTdsExportQuerySchema,
   gstTdsQuerySchema,
   gstTdsSummarySchema,
-  type GstTdsSection,
   type GstTdsSummary,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import {
+  sendXlsx,
+  toXlsxSheets,
+  xlsxFileName,
+  type XlsxCell,
+  type XlsxColumn,
+  type XlsxSheet,
+} from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import { exportGstTds, gstTdsSummary } from './gst-tds.service.js';
 
 const BASE = `${API_BASE_PATH}/accounts/gst-tds`;
 
-type Cells = Record<string, string>;
+type Cells = Readonly<Record<string, XlsxCell>>;
 
-function columns(headers: readonly string[]): CsvColumn<Cells>[] {
-  return headers.map((header) => ({ header, value: (row: Cells) => row[header] ?? '' }));
+/** Column headers that hold counts or amounts (number cells). */
+const NUMERIC_HEADERS: ReadonlySet<string> = new Set([
+  'Bills',
+  'Invoices',
+  'Taxable',
+  'CGST',
+  'SGST',
+  'IGST',
+  'Total GST',
+  'Payments',
+  'Paid',
+  'Receipts',
+  'Received',
+  'TDS',
+]);
+
+function columns(headers: readonly string[]): XlsxColumn<Cells>[] {
+  return headers.map((header) => ({
+    header,
+    value: (row: Cells) => row[header],
+    numeric: NUMERIC_HEADERS.has(header),
+  }));
 }
 
-/** Lines naming the company and the period, above the figures. */
-function headerLines(report: GstTdsSummary, first: string): Cells[] {
+/** Lines naming the company and the period, above the header row of every sheet. */
+function titleLines(report: GstTdsSummary): string[] {
   return [
-    { [first]: report.company.name },
-    { [first]: `GSTIN ${report.company.gstin ?? '-'}` },
-    { [first]: `TAN ${report.company.tan ?? '-'}` },
-    { [first]: `Period ${report.dateFrom} to ${report.dateTo}` },
+    report.company.name,
+    `GSTIN ${report.company.gstin ?? '-'}`,
+    `TAN ${report.company.tan ?? '-'}`,
+    `Period ${report.dateFrom} to ${report.dateTo}`,
   ];
 }
 
@@ -61,76 +89,75 @@ const CUSTOMER_TDS_HEADERS = [
 ] as const;
 
 /** Input GST (`gst`, "Bills") or output GST (`outputGst`, "Invoices"). */
-function gstCsv(report: GstTdsSummary, section: 'gst' | 'outputGst'): string {
+function gstSheet(report: GstTdsSummary, section: 'gst' | 'outputGst'): XlsxSheet<Cells> {
   const { months, totals } = report[section];
   const count = section === 'gst' ? 'Bills' : 'Invoices';
   const line = (month: string, row: typeof totals): Cells => ({
     Month: month,
-    [count]: String(row.billCount),
+    [count]: row.billCount,
     Taxable: row.taxable,
     CGST: row.cgst,
     SGST: row.sgst,
     IGST: row.igst,
     'Total GST': row.totalTax,
   });
-  return toCsv(columns(section === 'gst' ? GST_HEADERS : OUTPUT_GST_HEADERS), [
-    ...headerLines(report, 'Month'),
-    ...months.map((row) => line(row.month, row)),
-    line('Total', totals),
-  ]);
+  return {
+    name: section === 'gst' ? 'Input GST' : 'Output GST',
+    titleLines: titleLines(report),
+    columns: columns(section === 'gst' ? GST_HEADERS : OUTPUT_GST_HEADERS),
+    rows: [...months.map((row) => line(row.month, row)), line('Total', totals)],
+  };
 }
 
-function tdsCsv(report: GstTdsSummary): string {
+function tdsSheet(report: GstTdsSummary): XlsxSheet<Cells> {
   const { rows, totals } = report.tds;
-  return toCsv(columns(TDS_HEADERS), [
-    ...headerLines(report, 'Month'),
-    ...rows.map((row): Cells => ({
-      Month: row.month,
-      'Supplier code': row.supplier.code,
-      Supplier: row.supplier.name,
-      Payments: String(row.paymentCount),
-      Paid: row.paid,
-      TDS: row.tds,
-    })),
-    { Month: 'Total', Paid: totals.paid, TDS: totals.tds },
-  ]);
+  return {
+    name: 'TDS',
+    titleLines: titleLines(report),
+    columns: columns(TDS_HEADERS),
+    rows: [
+      ...rows.map((row): Cells => ({
+        Month: row.month,
+        'Supplier code': row.supplier.code,
+        Supplier: row.supplier.name,
+        Payments: row.paymentCount,
+        Paid: row.paid,
+        TDS: row.tds,
+      })),
+      { Month: 'Total', Paid: totals.paid, TDS: totals.tds },
+    ],
+  };
 }
 
-function customerTdsCsv(report: GstTdsSummary): string {
+function customerTdsSheet(report: GstTdsSummary): XlsxSheet<Cells> {
   const { rows, totals } = report.customerTds;
-  return toCsv(columns(CUSTOMER_TDS_HEADERS), [
-    ...headerLines(report, 'Month'),
-    ...rows.map((row): Cells => ({
-      Month: row.month,
-      'Customer code': row.customer.code,
-      Customer: row.customer.name,
-      Receipts: String(row.receiptCount),
-      Received: row.received,
-      TDS: row.tds,
-    })),
-    { Month: 'Total', Received: totals.received, TDS: totals.tds },
-  ]);
+  return {
+    name: 'Customer TDS',
+    titleLines: titleLines(report),
+    columns: columns(CUSTOMER_TDS_HEADERS),
+    rows: [
+      ...rows.map((row): Cells => ({
+        Month: row.month,
+        'Customer code': row.customer.code,
+        Customer: row.customer.name,
+        Receipts: row.receiptCount,
+        Received: row.received,
+        TDS: row.tds,
+      })),
+      { Month: 'Total', Received: totals.received, TDS: totals.tds },
+    ],
+  };
 }
 
-function sectionCsv(report: GstTdsSummary, section: GstTdsSection): string {
-  switch (section) {
-    case 'gst':
-    case 'outputGst':
-      return gstCsv(report, section);
-    case 'tds':
-      return tdsCsv(report);
-    case 'customerTds':
-      return customerTdsCsv(report);
-  }
+/** Every section, in the screen's order. */
+function reportSheets(report: GstTdsSummary): XlsxSheet<Cells>[] {
+  return [
+    gstSheet(report, 'outputGst'),
+    gstSheet(report, 'gst'),
+    customerTdsSheet(report),
+    tdsSheet(report),
+  ];
 }
-
-/** File name per section (`gst-summary`, `output-gst-summary`, …). */
-const SECTION_FILES: Readonly<Record<GstTdsSection, string>> = {
-  gst: 'gst-summary',
-  outputGst: 'output-gst-summary',
-  tds: 'tds-summary',
-  customerTds: 'customer-tds-summary',
-};
 
 export const gstTdsRoutes: FastifyPluginCallback = (app, _options, done) => {
   const routes = app.withTypeProvider<ZodTypeProvider>();
@@ -151,9 +178,9 @@ export const gstTdsRoutes: FastifyPluginCallback = (app, _options, done) => {
       schema: { querystring: gstTdsExportQuerySchema },
     },
     async (request, reply) => {
-      const { section } = request.query;
       const report = await exportGstTds(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName(SECTION_FILES[section]), sectionCsv(report, section));
+      const xlsx = await toXlsxSheets(reportSheets(report));
+      return sendXlsx(reply, xlsxFileName('gst-tds-summary'), xlsx);
     },
   );
 

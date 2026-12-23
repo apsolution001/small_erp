@@ -3,7 +3,7 @@
  * route declares its access, validates with the shared Zod schemas and calls the service.
  *
  *   GET    /api/purchase/returns             list (paged, filters, search, sort)  purchase.return.view
- *   GET    /api/purchase/returns/export      CSV of all pages of the filters     purchase.return.export
+ *   GET    /api/purchase/returns/export      Excel of all pages of the filters   purchase.return.export
  *   GET    /api/purchase/returns/:id         one return with its lines            purchase.return.view
  *   POST   /api/purchase/returns             create a DRAFT                       purchase.return.create
  *   PATCH  /api/purchase/returns/:id         edit a DRAFT (full input)            purchase.return.edit
@@ -23,7 +23,7 @@ import {
   purchaseReturnSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { ReturnRow } from './return.repo.js';
@@ -42,7 +42,7 @@ const BASE = `${API_BASE_PATH}/purchase/returns`;
 
 const STATUS_LABEL = { DRAFT: 'Draft', POSTED: 'Posted', CANCELLED: 'Cancelled' } as const;
 
-const CSV_COLUMNS: readonly CsvColumn<ReturnRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<ReturnRow>[] = [
   { header: 'Number', value: (row) => row.number },
   { header: 'Date', value: (row) => row.documentDate },
   { header: 'Status', value: (row) => STATUS_LABEL[row.status] },
@@ -76,7 +76,8 @@ export const purchaseReturnRoutes: FastifyPluginCallback = (app, _options, done)
     },
     async (request, reply) => {
       const rows = await exportReturns(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('purchase-returns'), toCsv(CSV_COLUMNS, rows));
+      const xlsx = await toXlsx(EXPORT_COLUMNS, rows, 'Purchase returns');
+      return sendXlsx(reply, xlsxFileName('purchase-returns'), xlsx);
     },
   );
 

@@ -36,6 +36,7 @@ import {
 import { postStock } from '../../../core/stock/stock.service.js';
 import { balanceDrift } from '../../../core/stock/test-support.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { signInWithRole, type SignedInUser } from '../../settings/users/test-support.js';
 import {
@@ -672,18 +673,34 @@ describe.skipIf(testDatabaseUrl() === null)('goods receipts (needs the test data
       expect(await list(`q=${encodeURIComponent(onPo.number ?? '')}`)).toEqual([onPo.id]);
     });
 
-    it('exports CSV and audits it', async () => {
+    it('exports Excel and audits it', async () => {
       const co = await setUpPurchaseCompany(app, tdb.db, 'GRN Export Co');
       const grn = await postGrn(co, (await createGrn(co, freeInput(co))).id);
       const response = await co.admin.browser.get(`${BASE}/export`);
       expect(response.statusCode).toBe(200);
-      const lines = response.body
-        .replace(/^\uFEFF/, '')
-        .trim()
-        .split('\r\n');
-      expect(lines).toEqual([
-        'Number,Date,Supplier code,Supplier,Purchase order,Warehouse,Supplier document no.,Status',
-        `${grn.number ?? ''},2026-12-06,SUP-MH,Mumbai Metals,,Main Store,DC-77,Posted`,
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(/goods-receipts-.*\.xlsx/);
+      expect(await readXlsxRows(response.rawPayload)).toEqual([
+        [
+          'Number',
+          'Date',
+          'Supplier code',
+          'Supplier',
+          'Purchase order',
+          'Warehouse',
+          'Supplier document no.',
+          'Status',
+        ],
+        [
+          grn.number ?? '',
+          '2026-12-06',
+          'SUP-MH',
+          'Mumbai Metals',
+          '',
+          'Main Store',
+          'DC-77',
+          'Posted',
+        ],
       ]);
       const [audit] = await tdb.db
         .select()

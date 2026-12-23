@@ -3,7 +3,7 @@
  * declares its access, validates with the shared Zod schemas and calls the service.
  *
  *   GET    /api/accounts/receipts                list (paged, filters, search, sort)     .view
- *   GET    /api/accounts/receipts/export         CSV of all pages of the filters        .export
+ *   GET    /api/accounts/receipts/export         Excel of all pages of the filters      .export
  *   GET    /api/accounts/receipts/open-items     a customer's invoices + opening to settle .view
  *   GET    /api/accounts/receipts/:id            one receipt with its allocations        .view
  *   POST   /api/accounts/receipts                create a DRAFT                          .create
@@ -27,7 +27,7 @@ import {
   receivableOpenItemsSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { ReceiptRow } from './receipt.repo.js';
@@ -45,7 +45,7 @@ import {
 
 const BASE = `${API_BASE_PATH}/accounts/receipts`;
 
-const CSV_COLUMNS: readonly CsvColumn<ReceiptRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<ReceiptRow>[] = [
   { header: 'Number', value: (row) => row.number },
   { header: 'Date', value: (row) => row.documentDate },
   { header: 'Status', value: (row) => DOCUMENT_STATUSES[row.status] },
@@ -54,10 +54,10 @@ const CSV_COLUMNS: readonly CsvColumn<ReceiptRow>[] = [
   { header: 'Mode', value: (row) => PAYMENT_MODES[row.mode] },
   { header: 'Reference no', value: (row) => row.referenceNo },
   { header: 'Reference date', value: (row) => row.referenceDate },
-  { header: 'Amount', value: (row) => row.amount },
-  { header: 'TDS', value: (row) => row.tdsAmount },
-  { header: 'Allocated', value: (row) => row.allocatedTotal },
-  { header: 'On account', value: (row) => row.onAccountAmount },
+  { header: 'Amount', value: (row) => row.amount, numeric: true },
+  { header: 'TDS', value: (row) => row.tdsAmount, numeric: true },
+  { header: 'Allocated', value: (row) => row.allocatedTotal, numeric: true },
+  { header: 'On account', value: (row) => row.onAccountAmount, numeric: true },
   { header: 'Notes', value: (row) => row.notes },
 ];
 
@@ -84,7 +84,8 @@ export const receiptRoutes: FastifyPluginCallback = (app, _options, done) => {
     },
     async (request, reply) => {
       const rows = await exportReceipts(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('receipts'), toCsv(CSV_COLUMNS, rows));
+      const xlsx = await toXlsx(EXPORT_COLUMNS, rows, 'Receipts');
+      return sendXlsx(reply, xlsxFileName('receipts'), xlsx);
     },
   );
 

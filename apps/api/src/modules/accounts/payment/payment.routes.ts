@@ -3,7 +3,7 @@
  * declares its access, validates with the shared Zod schemas and calls the service.
  *
  *   GET    /api/accounts/payments                list (paged, filters, search, sort)   .view
- *   GET    /api/accounts/payments/export         CSV of all pages of the filters      .export
+ *   GET    /api/accounts/payments/export         Excel of all pages of the filters    .export
  *   GET    /api/accounts/payments/open-items     a supplier's bills + opening to settle .view
  *   GET    /api/accounts/payments/:id            one payment with its allocations      .view
  *   POST   /api/accounts/payments                create a DRAFT                        .create
@@ -27,7 +27,7 @@ import {
   paymentSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { PaymentRow } from './payment.repo.js';
@@ -45,7 +45,7 @@ import {
 
 const BASE = `${API_BASE_PATH}/accounts/payments`;
 
-const CSV_COLUMNS: readonly CsvColumn<PaymentRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<PaymentRow>[] = [
   { header: 'Number', value: (row) => row.number },
   { header: 'Date', value: (row) => row.documentDate },
   { header: 'Status', value: (row) => DOCUMENT_STATUSES[row.status] },
@@ -54,10 +54,10 @@ const CSV_COLUMNS: readonly CsvColumn<PaymentRow>[] = [
   { header: 'Mode', value: (row) => PAYMENT_MODES[row.mode] },
   { header: 'Reference no', value: (row) => row.referenceNo },
   { header: 'Reference date', value: (row) => row.referenceDate },
-  { header: 'Amount', value: (row) => row.amount },
-  { header: 'TDS', value: (row) => row.tdsAmount },
-  { header: 'Allocated', value: (row) => row.allocatedTotal },
-  { header: 'On account', value: (row) => row.onAccountAmount },
+  { header: 'Amount', value: (row) => row.amount, numeric: true },
+  { header: 'TDS', value: (row) => row.tdsAmount, numeric: true },
+  { header: 'Allocated', value: (row) => row.allocatedTotal, numeric: true },
+  { header: 'On account', value: (row) => row.onAccountAmount, numeric: true },
   { header: 'Notes', value: (row) => row.notes },
 ];
 
@@ -84,7 +84,8 @@ export const paymentRoutes: FastifyPluginCallback = (app, _options, done) => {
     },
     async (request, reply) => {
       const rows = await exportPayments(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('payments'), toCsv(CSV_COLUMNS, rows));
+      const xlsx = await toXlsx(EXPORT_COLUMNS, rows, 'Payments');
+      return sendXlsx(reply, xlsxFileName('payments'), xlsx);
     },
   );
 

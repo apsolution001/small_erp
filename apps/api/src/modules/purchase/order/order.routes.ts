@@ -3,7 +3,7 @@
  * route declares its access, validates with the shared Zod schemas and calls the service.
  *
  *   GET    /api/purchase/orders              list (paged, search, filters, sort)   purchase.order.view
- *   GET    /api/purchase/orders/export       CSV of all pages of the filters       purchase.order.export
+ *   GET    /api/purchase/orders/export       Excel of all pages of the filters     purchase.order.export
  *   GET    /api/purchase/orders/:id          one PO with its lines                 purchase.order.view
  *   GET    /api/purchase/orders/:id/pending  lines still to receive (new GRN)      purchase.order.view
  *   POST   /api/purchase/orders              create a DRAFT                        purchase.order.create
@@ -26,7 +26,7 @@ import {
   purchaseOrderSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { sendPdf } from '../../../core/pdf/pdf.plugin.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
@@ -48,7 +48,7 @@ import {
 
 const BASE = `${API_BASE_PATH}/purchase/orders`;
 
-const CSV_COLUMNS: readonly CsvColumn<PurchaseOrderHeaderRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<PurchaseOrderHeaderRow>[] = [
   { header: 'Number', value: (row) => row.number ?? 'Draft' },
   { header: 'Date', value: (row) => row.documentDate },
   { header: 'Supplier code', value: (row) => row.supplierCode },
@@ -57,11 +57,11 @@ const CSV_COLUMNS: readonly CsvColumn<PurchaseOrderHeaderRow>[] = [
   { header: 'Expected date', value: (row) => row.expectedDate },
   { header: 'Payment term', value: (row) => row.paymentTermName },
   { header: 'GST', value: (row) => (row.taxMode === 'INTRA' ? 'CGST + SGST' : 'IGST') },
-  { header: 'Taxable', value: (row) => row.taxableTotal },
-  { header: 'CGST', value: (row) => row.cgstTotal },
-  { header: 'SGST', value: (row) => row.sgstTotal },
-  { header: 'IGST', value: (row) => row.igstTotal },
-  { header: 'Total', value: (row) => row.grandTotal },
+  { header: 'Taxable', value: (row) => row.taxableTotal, numeric: true },
+  { header: 'CGST', value: (row) => row.cgstTotal, numeric: true },
+  { header: 'SGST', value: (row) => row.sgstTotal, numeric: true },
+  { header: 'IGST', value: (row) => row.igstTotal, numeric: true },
+  { header: 'Total', value: (row) => row.grandTotal, numeric: true },
 ];
 
 export const purchaseOrderRoutes: FastifyPluginCallback = (app, _options, done) => {
@@ -87,7 +87,8 @@ export const purchaseOrderRoutes: FastifyPluginCallback = (app, _options, done) 
     },
     async (request, reply) => {
       const rows = await exportPurchaseOrders(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('purchase-orders'), toCsv(CSV_COLUMNS, rows));
+      const xlsx = await toXlsx(EXPORT_COLUMNS, rows, 'Purchase orders');
+      return sendXlsx(reply, xlsxFileName('purchase-orders'), xlsx);
     },
   );
 

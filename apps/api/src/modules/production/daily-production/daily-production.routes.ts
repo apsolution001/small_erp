@@ -4,7 +4,7 @@
  * schemas and calls the service.
  *
  *   GET    /api/production/daily-production              list (paged, filters)           .view
- *   GET    /api/production/daily-production/export       CSV of all pages of the filters .export
+ *   GET    /api/production/daily-production/export       Excel of all pages of the filters .export
  *   GET    /api/production/daily-production/:id          one entry with its lines        .view
  *   POST   /api/production/daily-production              create a draft (also Copy to New) .create
  *   PATCH  /api/production/daily-production/:id          replace a draft (full input)    .edit
@@ -24,7 +24,7 @@ import {
   idParamsSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { milliToDisplay, numericToMilli } from '../../../core/stock/quantity.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
@@ -52,7 +52,7 @@ function finishedGoodsText(row: ProductionListRow): string {
     .join('; ');
 }
 
-const CSV_COLUMNS: readonly CsvColumn<ProductionListRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<ProductionListRow>[] = [
   { header: 'Number', value: (row) => row.number },
   { header: 'Date', value: (row) => row.documentDate },
   { header: 'Shift', value: (row) => row.shift },
@@ -86,7 +86,8 @@ export const dailyProductionRoutes: FastifyPluginCallback = (app, _options, done
     },
     async (request, reply) => {
       const rows = await exportProductionEntries(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('daily-production'), toCsv(CSV_COLUMNS, rows));
+      const xlsx = await toXlsx(EXPORT_COLUMNS, rows, 'Daily production');
+      return sendXlsx(reply, xlsxFileName('daily-production'), xlsx);
     },
   );
 

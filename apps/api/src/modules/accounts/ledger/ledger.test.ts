@@ -1,7 +1,7 @@
 /**
  * Party Ledger (supplier side): the opening balance line, posted bills (credit), posted payments
  * incl. TDS (debit), the running balance, the balance before a date range, totals and closing
- * balance over all pages, paging and order, CSV export, validation, isolation and permissions.
+ * balance over all pages, paging and order, Excel export, validation, isolation and permissions.
  */
 import { partyLedgerResponseSchema } from '@erp/shared';
 import type { FastifyInstance } from 'fastify';
@@ -12,6 +12,7 @@ import {
   testDatabaseUrl,
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { addRole, fieldsOf } from '../../crm/lead/test-support.js';
 import { signInWithRole, signUpAdmin } from '../../settings/users/test-support.js';
@@ -25,7 +26,6 @@ import {
 } from '../test-support.js';
 
 const LEDGER = '/api/accounts/ledger';
-const CRLF = String.fromCharCode(13, 10);
 
 describe.skipIf(testDatabaseUrl() === null)('party ledger (needs the test database)', () => {
   let tdb: TestDatabase;
@@ -154,17 +154,28 @@ describe.skipIf(testDatabaseUrl() === null)('party ledger (needs the test databa
     expect(desc.items.map((row) => [row.number, row.balance])).toEqual([[p2.number, '4360.00']]);
   });
 
-  it('exports the range as CSV with the opening and closing lines (audited)', async () => {
+  it('exports the range as Excel with the opening and closing lines (audited)', async () => {
     const response = await co.admin.browser.get(
       `${LEDGER}/export?partyId=${co.supplierB}&dateFrom=2026-06-01`,
     );
     expect(response.statusCode).toBe(200);
-    expect(response.headers['content-disposition']).toContain('ledger-SUP-B-');
-    const lines = response.body.slice(1).trim().split(CRLF);
-    expect(lines[0]).toBe('Date,Entry,Number,Reference,Debit,Credit,TDS,Balance');
-    expect(lines[1]).toBe('2026-06-01,Balance before the range,,,,,,5000.00');
-    expect(lines.at(-1)).toBe(',Closing balance,,,,,,4360.00');
-    expect(lines).toHaveLength(5);
+    expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+    expect(response.headers['content-disposition']).toMatch(/ledger-SUP-B-.*\.xlsx/);
+    const rows = await readXlsxRows(response.rawPayload);
+    expect(rows[0]).toEqual([
+      'Date',
+      'Entry',
+      'Number',
+      'Reference',
+      'Debit',
+      'Credit',
+      'TDS',
+      'Balance',
+    ]);
+    // Balances are number cells: 5000.00 reads back as 5000.
+    expect(rows[1]).toEqual(['2026-06-01', 'Balance before the range', '', '', '', '', '', '5000']);
+    expect(rows.at(-1)).toEqual(['', 'Closing balance', '', '', '', '', '', '4360']);
+    expect(rows).toHaveLength(5);
   });
 
   it('validates the filters: a party is required and must be of this company; dates in order', async () => {

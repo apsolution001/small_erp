@@ -32,6 +32,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { balanceDrift } from '../../../core/stock/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { signInWithRole, type SignedInUser } from '../../settings/users/test-support.js';
 import {
@@ -685,15 +686,36 @@ describe.skipIf(testDatabaseUrl() === null)('delivery challans (needs the test d
       expect(await list(`q=${encodeURIComponent(onSo.number ?? '')}`)).toEqual([onSo.id]);
     });
 
-    it('exports CSV and audits it', async () => {
+    it('exports Excel and audits it', async () => {
       const co = await stockedCompany('DC Export Co');
       const dc = await postDc(co, (await createDc(co, freeInput(co))).id);
       const response = await co.admin.browser.get(`${BASE}/export`);
       expect(response.statusCode).toBe(200);
-      const lines = response.body.trim().split('\r\n');
-      expect(lines).toEqual([
-        'Number,Date,Customer code,Customer,Sales order,Warehouse,Vehicle no.,Transporter,Status',
-        `${dc.number ?? ''},2026-12-06,CUS-MH,Pune Engineering,,Main Store,MH12AB1234,Speed Logistics,Posted`,
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(/delivery-challans-.*\.xlsx/);
+      expect(await readXlsxRows(response.rawPayload)).toEqual([
+        [
+          'Number',
+          'Date',
+          'Customer code',
+          'Customer',
+          'Sales order',
+          'Warehouse',
+          'Vehicle no.',
+          'Transporter',
+          'Status',
+        ],
+        [
+          dc.number ?? '',
+          '2026-12-06',
+          'CUS-MH',
+          'Pune Engineering',
+          '',
+          'Main Store',
+          'MH12AB1234',
+          'Speed Logistics',
+          'Posted',
+        ],
       ]);
       const [audit] = await tdb.db
         .select()

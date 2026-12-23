@@ -28,6 +28,7 @@ import {
 import { postStock } from '../../../core/stock/stock.service.js';
 import { balanceDrift } from '../../../core/stock/test-support.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { addRole } from '../../crm/lead/test-support.js';
 import { signInWithRole, type SignedInUser } from '../../settings/users/test-support.js';
@@ -49,7 +50,6 @@ import {
 } from './test-support.js';
 
 const BASE = '/api/sales/returns';
-const CRLF = String.fromCharCode(13, 10);
 
 describe.skipIf(testDatabaseUrl() === null)('sales returns (needs the test database)', () => {
   let tdb: TestDatabase;
@@ -462,12 +462,33 @@ describe.skipIf(testDatabaseUrl() === null)('sales returns (needs the test datab
       expect(done.items.every((r) => r.status === 'POSTED')).toBe(true);
       expect((await list(`q=${done.items[0]?.number ?? ''}`)).items).toHaveLength(1);
 
-      const csv = await a.admin.browser.get(`${BASE}/export?dateFrom=2026-10-01&dateTo=2026-10-31`);
-      expect(csv.statusCode).toBe(200);
-      expect(csv.body.charCodeAt(0)).toBe(0xfeff);
-      expect(csv.body.slice(1).trim().split(CRLF)).toEqual([
-        'Number,Date,Status,Customer code,Customer,Delivery challan,Warehouse,Reason',
-        `,2026-10-20,Draft,CUS-MH,Pune Engineering,${challan.number ?? ''},Main Store,Late`,
+      const exported = await a.admin.browser.get(
+        `${BASE}/export?dateFrom=2026-10-01&dateTo=2026-10-31`,
+      );
+      expect(exported.statusCode).toBe(200);
+      expect(exported.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(exported.headers['content-disposition']).toMatch(/sales-returns-.*\.xlsx/);
+      expect(await readXlsxRows(exported.rawPayload)).toEqual([
+        [
+          'Number',
+          'Date',
+          'Status',
+          'Customer code',
+          'Customer',
+          'Delivery challan',
+          'Warehouse',
+          'Reason',
+        ],
+        [
+          '',
+          '2026-10-20',
+          'Draft',
+          'CUS-MH',
+          'Pune Engineering',
+          challan.number ?? '',
+          'Main Store',
+          'Late',
+        ],
       ]);
       const [audit] = await tdb.db
         .select()

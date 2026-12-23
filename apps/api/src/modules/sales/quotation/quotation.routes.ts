@@ -3,7 +3,7 @@
  * declares its access, validates with the shared Zod schemas and calls the service.
  *
  *   GET    /api/sales/quotations              list (paged, search, filters, sort)  sales.quotation.view
- *   GET    /api/sales/quotations/export       CSV of all pages of the filters      sales.quotation.export
+ *   GET    /api/sales/quotations/export       Excel of all pages of the filters    sales.quotation.export
  *   GET    /api/sales/quotations/:id          one quotation with its lines         sales.quotation.view
  *   POST   /api/sales/quotations              create a DRAFT                       sales.quotation.create
  *   PATCH  /api/sales/quotations/:id          update a DRAFT (full input)          sales.quotation.edit
@@ -23,7 +23,7 @@ import {
   quotationSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { QuotationHeaderRow } from './quotation.repo.js';
@@ -41,7 +41,7 @@ import {
 
 const BASE = `${API_BASE_PATH}/sales/quotations`;
 
-const CSV_COLUMNS: readonly CsvColumn<QuotationHeaderRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<QuotationHeaderRow>[] = [
   { header: 'Number', value: (row) => row.number ?? 'Draft' },
   { header: 'Date', value: (row) => row.documentDate },
   { header: 'Customer code', value: (row) => row.customerCode },
@@ -51,11 +51,11 @@ const CSV_COLUMNS: readonly CsvColumn<QuotationHeaderRow>[] = [
   { header: 'Payment term', value: (row) => row.paymentTermName },
   { header: 'Opportunity', value: (row) => row.opportunityTitle },
   { header: 'GST', value: (row) => (row.taxMode === 'INTRA' ? 'CGST + SGST' : 'IGST') },
-  { header: 'Taxable', value: (row) => row.taxableTotal },
-  { header: 'CGST', value: (row) => row.cgstTotal },
-  { header: 'SGST', value: (row) => row.sgstTotal },
-  { header: 'IGST', value: (row) => row.igstTotal },
-  { header: 'Total', value: (row) => row.grandTotal },
+  { header: 'Taxable', value: (row) => row.taxableTotal, numeric: true },
+  { header: 'CGST', value: (row) => row.cgstTotal, numeric: true },
+  { header: 'SGST', value: (row) => row.sgstTotal, numeric: true },
+  { header: 'IGST', value: (row) => row.igstTotal, numeric: true },
+  { header: 'Total', value: (row) => row.grandTotal, numeric: true },
 ];
 
 export const quotationRoutes: FastifyPluginCallback = (app, _options, done) => {
@@ -81,7 +81,8 @@ export const quotationRoutes: FastifyPluginCallback = (app, _options, done) => {
     },
     async (request, reply) => {
       const rows = await exportQuotations(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('quotations'), toCsv(CSV_COLUMNS, rows));
+      const xlsx = await toXlsx(EXPORT_COLUMNS, rows, 'Quotations');
+      return sendXlsx(reply, xlsxFileName('quotations'), xlsx);
     },
   );
 

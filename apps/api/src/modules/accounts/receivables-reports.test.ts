@@ -14,6 +14,7 @@ import {
   testDatabaseUrl,
   type TestDatabase,
 } from '../../db/testing/test-database.js';
+import { readXlsxRows } from '../../core/export/test-support.js';
 import { buildTestApp } from '../../core/testing.js';
 import { fieldsOf } from '../crm/lead/test-support.js';
 import { signUpAdmin } from '../settings/users/test-support.js';
@@ -27,8 +28,6 @@ import {
   type ReceivablesCompany,
 } from './receivables-test-support.js';
 import { addAccountsSupplier } from './test-support.js';
-
-const CRLF = String.fromCharCode(13, 10);
 
 describe.skipIf(testDatabaseUrl() === null)('receivable reports (needs the test database)', () => {
   let tdb: TestDatabase;
@@ -180,12 +179,15 @@ describe.skipIf(testDatabaseUrl() === null)('receivable reports (needs the test 
         net: '7060.00',
       }),
     ]);
-    const csv = await co.admin.browser.get(
+    const exported = await co.admin.browser.get(
       '/api/accounts/outstanding/export?partyType=CUSTOMER&asOf=2026-12-10',
     );
-    expect(csv.statusCode).toBe(200);
-    expect(csv.headers['content-disposition']).toContain('outstanding-receivable-as-of-2026-12-10');
-    expect(csv.body.slice(1).trim().split(CRLF)).toHaveLength(1 + 3 + 1);
+    expect(exported.statusCode).toBe(200);
+    expect(exported.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+    expect(exported.headers['content-disposition']).toMatch(
+      /outstanding-receivable-as-of-2026-12-10-.*\.xlsx/,
+    );
+    expect(await readXlsxRows(exported.rawPayload)).toHaveLength(1 + 3 + 1);
   });
 
   it('outstanding receivable as of a past date: later invoices out, later receipts not counted', async () => {

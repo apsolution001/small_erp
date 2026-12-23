@@ -2,8 +2,8 @@
  * Sales invoices: draft CRUD with server-computed GST (INTRA / INTER by the customer's BILLING
  * state, the browser's amounts ignored), due date from the payment term, multi-challan invoices,
  * the life cycle (post assigns INV-MMYY-NNNN from the document date and moves NO stock, posted is
- * never edited, cancel rules), list filters, CSV export, audit, the form helpers (challan options,
- * billable lines with their suggested price), isolation and permissions.
+ * never edited, cancel rules), list filters, Excel export, audit, the form helpers (challan
+ * options, billable lines with their suggested price), isolation and permissions.
  *
  * Challans and sales orders are seeded straight into the database (`./test-support.ts`).
  */
@@ -26,6 +26,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { balanceDrift } from '../../../core/stock/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { signInWithRole, type SignedInUser } from '../../settings/users/test-support.js';
 import {
@@ -321,7 +322,7 @@ describe.skipIf(testDatabaseUrl() === null)('sales invoices (needs the test data
   });
 
   describe('list and export', () => {
-    it('filters by status and customer, searches the number, and exports the filters as CSV', async () => {
+    it('filters by status and customer, searches the number, and exports the filters as Excel', async () => {
       const co = await setUpSalesCompany(app, tdb.db, 'Invoice List Co');
       await seedStock(tdb.db, co, co.steel.id, co.warehouse.id, '1000');
       await seedStock(tdb.db, co, co.bolt.id, co.warehouse.id, '1000');
@@ -343,11 +344,14 @@ describe.skipIf(testDatabaseUrl() === null)('sales invoices (needs the test data
       const [row] = (await list('status=POSTED')).items;
       expect(row?.deliveryChallans).toHaveLength(1);
 
-      const csv = await co.admin.browser.get(`${BASE}/export?status=POSTED`);
-      expectStatus(csv, 200);
-      expect(csv.headers['content-type']).toContain('text/csv');
-      expect(csv.body).toContain(posted.number ?? 'missing');
-      expect(csv.body).toContain('Delivery challans');
+      const exported = await co.admin.browser.get(`${BASE}/export?status=POSTED`);
+      expectStatus(exported, 200);
+      expect(exported.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(exported.headers['content-disposition']).toMatch(/sales-invoices-.*\.xlsx/);
+      const sheet = await readXlsxRows(exported.rawPayload);
+      expect(sheet[0]).toContain('Delivery challans');
+      expect(sheet).toHaveLength(2);
+      expect(sheet[1]?.[0]).toBe(posted.number ?? 'missing');
       const [audit] = await tdb.db
         .select()
         .from(auditLog)

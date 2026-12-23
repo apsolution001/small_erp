@@ -1,7 +1,7 @@
 /**
  * GST & TDS summary, sales side: output GST from posted sales invoices per month (drafts,
  * cancelled and out-of-range invoices never count), TDS customers deducted on posted receipts per
- * customer per month, the two CSV sections, and company isolation.
+ * customer per month, their two Excel worksheets, and company isolation.
  */
 import { gstTdsSummarySchema } from '@erp/shared';
 import type { FastifyInstance } from 'fastify';
@@ -12,6 +12,7 @@ import {
   testDatabaseUrl,
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
+import { readXlsxSheets } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { signUpAdmin } from '../../settings/users/test-support.js';
 import {
@@ -25,7 +26,6 @@ import {
 
 const GST_TDS = '/api/accounts/gst-tds';
 const RANGE = 'dateFrom=2026-10-01&dateTo=2026-11-30';
-const CRLF = String.fromCharCode(13, 10);
 
 describe.skipIf(testDatabaseUrl() === null)(
   'GST & TDS, sales side (needs the test database)',
@@ -121,20 +121,35 @@ describe.skipIf(testDatabaseUrl() === null)(
       expect(answer.tds.rows).toEqual([]);
     });
 
-    it('exports the output GST and customer TDS sections as CSV', async () => {
-      const output = await co.admin.browser.get(`${GST_TDS}/export?${RANGE}&section=outputGst`);
-      expect(output.statusCode).toBe(200);
-      expect(output.headers['content-disposition']).toContain('output-gst-summary');
-      const outputLines = output.body.slice(1).trim().split(CRLF);
-      expect(outputLines[0]).toBe('Month,Invoices,Taxable,CGST,SGST,IGST,Total GST');
-      expect(outputLines.at(-1)).toBe('Total,3,4000.00,180.00,180.00,360.00,720.00');
+    it('exports the output GST and customer TDS sheets in the Excel file', async () => {
+      const response = await co.admin.browser.get(`${GST_TDS}/export?${RANGE}`);
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(/gst-tds-summary-.*\.xlsx/);
+      const sheets = await readXlsxSheets(response.rawPayload);
+      expect([...sheets.keys()]).toEqual(['Output GST', 'Input GST', 'Customer TDS', 'TDS']);
 
-      const tds = await co.admin.browser.get(`${GST_TDS}/export?${RANGE}&section=customerTds`);
-      expect(tds.statusCode).toBe(200);
-      expect(tds.headers['content-disposition']).toContain('customer-tds-summary');
-      const tdsLines = tds.body.slice(1).trim().split(CRLF);
-      expect(tdsLines[0]).toBe('Month,Customer code,Customer,Receipts,Received,TDS');
-      expect(tdsLines.at(-1)).toBe('Total,,,,1683.00,17.00');
+      // Rows 0-3 are the title lines, row 4 blank, row 5 the header.
+      const output = sheets.get('Output GST') ?? [];
+      expect(output[3]).toEqual(['Period 2026-10-01 to 2026-11-30']);
+      expect(output[5]).toEqual([
+        'Month',
+        'Invoices',
+        'Taxable',
+        'CGST',
+        'SGST',
+        'IGST',
+        'Total GST',
+      ]);
+      expect(output.at(-1)).toEqual(['Total', '3', '4000', '180', '180', '360', '720']);
+
+      const tds = sheets.get('Customer TDS') ?? [];
+      expect(tds[5]).toEqual(['Month', 'Customer code', 'Customer', 'Receipts', 'Received', 'TDS']);
+      expect(tds.slice(6, -1).map((row) => [row[0], row[1], row[3], row[4], row[5]])).toEqual([
+        ['2026-10', 'CUS-A', '2', '1485', '15'],
+        ['2026-11', 'CUS-B', '1', '198', '2'],
+      ]);
+      expect(tds.at(-1)).toEqual(['Total', '', '', '', '1683', '17']);
     });
 
     it('another company sees none of these figures', async () => {

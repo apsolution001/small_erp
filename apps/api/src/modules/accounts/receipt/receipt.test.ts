@@ -19,6 +19,7 @@ import {
   testDatabaseUrl,
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { addRole, errorOf, fieldsOf } from '../../crm/lead/test-support.js';
 import {
@@ -39,8 +40,6 @@ import {
   setUpReceivablesCompany,
   type ReceivablesCompany,
 } from '../receivables-test-support.js';
-
-const CRLF = String.fromCharCode(13, 10);
 
 describe.skipIf(testDatabaseUrl() === null)('receipts (needs the test database)', () => {
   let tdb: TestDatabase;
@@ -462,7 +461,7 @@ describe.skipIf(testDatabaseUrl() === null)('receipts (needs the test database)'
       ).toBe(404);
     });
 
-    it('filters by status, customer, mode and dates; searches number, reference and customer; exports CSV', async () => {
+    it('filters by status, customer, mode and dates; searches number, reference and customer; exports Excel', async () => {
       const customer = await addAccountsCustomer(admin, 'CUS-LST');
       const upi = await postedReceipt(
         admin,
@@ -486,14 +485,28 @@ describe.skipIf(testDatabaseUrl() === null)('receipts (needs the test database)'
       expect((await list('q=zeta-9')).items.map((p) => p.id)).toEqual([upi.id]);
       expect((await list('dateFrom=2026-08-04')).total).toBe(1);
 
-      const csv = await admin.browser.get(`${RECEIPTS}/export?q=zeta-9`);
-      expect(csv.statusCode).toBe(200);
-      const lines = csv.body.slice(1).trim().split(CRLF);
-      expect(lines[0]).toBe(
-        'Number,Date,Status,Customer code,Customer,Mode,Reference no,Reference date,Amount,TDS,Allocated,On account,Notes',
-      );
-      expect(lines).toHaveLength(2);
-      expect(lines[1]).toContain('UTR-ZETA-9');
+      const exported = await admin.browser.get(`${RECEIPTS}/export?q=zeta-9`);
+      expect(exported.statusCode).toBe(200);
+      expect(exported.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(exported.headers['content-disposition']).toMatch(/receipts-.*\.xlsx/);
+      const rows = await readXlsxRows(exported.rawPayload);
+      expect(rows[0]).toEqual([
+        'Number',
+        'Date',
+        'Status',
+        'Customer code',
+        'Customer',
+        'Mode',
+        'Reference no',
+        'Reference date',
+        'Amount',
+        'TDS',
+        'Allocated',
+        'On account',
+        'Notes',
+      ]);
+      expect(rows).toHaveLength(2);
+      expect(rows[1]?.[6]).toBe('UTR-ZETA-9');
     });
   });
 

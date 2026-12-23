@@ -1,7 +1,7 @@
 /**
  * Outstanding (Payable tab): one row per open bill and the open part of the opening balance,
  * ageing by due date as of a date (Not due / 1–30 / 31–60 / 61–90 / 90+), party totals with the
- * money on account, sorting, the party filter, CSV export, isolation and permissions.
+ * money on account, sorting, the party filter, Excel export, isolation and permissions.
  */
 import { outstandingResponseSchema } from '@erp/shared';
 import type { FastifyInstance } from 'fastify';
@@ -12,6 +12,7 @@ import {
   testDatabaseUrl,
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { addRole, fieldsOf } from '../../crm/lead/test-support.js';
 import {
@@ -23,7 +24,6 @@ import { addAccountsSupplier, paymentBody, postedPayment, seedBill } from '../te
 
 const OUTSTANDING = '/api/accounts/outstanding';
 const AS_OF = '2026-12-10';
-const CRLF = String.fromCharCode(13, 10);
 
 describe.skipIf(testDatabaseUrl() === null)('outstanding payable (needs the test database)', () => {
   let tdb: TestDatabase;
@@ -184,17 +184,34 @@ describe.skipIf(testDatabaseUrl() === null)('outstanding payable (needs the test
     expect(outstandingResponseSchema.parse(response.json()).asOf).toBe(today);
   });
 
-  it('exports every open item and the party totals as CSV', async () => {
+  it('exports every open item and the party totals as Excel', async () => {
     const response = await admin.browser.get(`${OUTSTANDING}/export?asOf=${AS_OF}`);
     expect(response.statusCode).toBe(200);
-    const lines = response.body.slice(1).trim().split(CRLF);
-    expect(lines[0]).toBe(
-      'Party code,Party,Entry,Number,Reference,Date,Due date,Total,Paid,Balance,Days overdue,Ageing,On account,Net',
-    );
-    expect(lines).toHaveLength(1 + 5 + 2);
-    expect(lines[1]).toContain('Opening balance');
-    expect(lines.at(-1)).toContain('Party total');
-    expect(lines.at(-1)).toContain('-250.00');
+    expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+    expect(response.headers['content-disposition']).toMatch(/outstanding-payable-.*\.xlsx/);
+    const rows = await readXlsxRows(response.rawPayload);
+    expect(rows[0]).toEqual([
+      'Party code',
+      'Party',
+      'Entry',
+      'Number',
+      'Reference',
+      'Date',
+      'Due date',
+      'Total',
+      'Paid',
+      'Balance',
+      'Days overdue',
+      'Ageing',
+      'On account',
+      'Net',
+    ]);
+    expect(rows).toHaveLength(1 + 5 + 2);
+    expect(rows[1]?.[2]).toBe('Opening balance');
+    const last = rows.at(-1) ?? [];
+    expect(last[2]).toBe('Party total');
+    // On account and net are number cells: 250.00 / -250.00 read back as 250 / -250.
+    expect([last[9], last[12], last[13]]).toEqual(['0', '250', '-250']);
   });
 
   it('another company sees none of it; permissions per action', async () => {

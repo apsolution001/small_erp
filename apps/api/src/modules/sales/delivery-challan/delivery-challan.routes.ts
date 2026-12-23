@@ -4,7 +4,7 @@
  * schemas and calls the service.
  *
  *   GET    /api/sales/delivery-challans                 list (paged, search, filters)  view
- *   GET    /api/sales/delivery-challans/export          CSV of the filters             export
+ *   GET    /api/sales/delivery-challans/export          Excel of the filters           export
  *   GET    /api/sales/delivery-challans/:id             one challan with its lines     view
  *   GET    /api/sales/delivery-challans/:id/returnable  lines left to return           view
  *   POST   /api/sales/delivery-challans                 create a DRAFT                 create
@@ -26,7 +26,7 @@ import {
   idParamsSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { sendPdf } from '../../../core/pdf/pdf.plugin.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
@@ -48,7 +48,7 @@ import {
 
 const BASE = `${API_BASE_PATH}/sales/delivery-challans`;
 
-const CSV_COLUMNS: readonly CsvColumn<DeliveryChallanHeaderRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<DeliveryChallanHeaderRow>[] = [
   { header: 'Number', value: (row) => row.number ?? 'Draft' },
   { header: 'Date', value: (row) => row.documentDate },
   { header: 'Customer code', value: (row) => row.customerCode },
@@ -83,7 +83,8 @@ export const deliveryChallanRoutes: FastifyPluginCallback = (app, _options, done
     },
     async (request, reply) => {
       const rows = await exportDeliveryChallans(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('delivery-challans'), toCsv(CSV_COLUMNS, rows));
+      const xlsx = await toXlsx(EXPORT_COLUMNS, rows, 'Delivery challans');
+      return sendXlsx(reply, xlsxFileName('delivery-challans'), xlsx);
     },
   );
 

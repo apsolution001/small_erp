@@ -13,7 +13,7 @@
  *   GET /api/accounts/ledger?partyType&partyId&dateFrom&dateTo&page…        accounts.ledger.view
  *   GET /api/accounts/outstanding?partyType&partyId&asOf&page&sort…          accounts.outstanding.view
  *   GET /api/accounts/gst-tds?dateFrom&dateTo                                 accounts.gstTds.view
- *   …/export (CSV) of each                                                    <screen>.export
+ *   …/export (Excel .xlsx) of each                                            <screen>.export
  */
 import { z } from 'zod';
 import { codeNameRefSchema } from '../core/documents.js';
@@ -179,14 +179,16 @@ export const gstTdsQuerySchema = z.object({
   dateTo: z.iso.date('Choose the end date.'),
 });
 /**
- * CSV sections: `gst` input GST (purchase bills), `outputGst` output GST (sales invoices), `tds`
- * TDS we deducted on payments, `customerTds` TDS customers deducted on receipts.
+ * Summary sections: `gst` input GST (purchase bills), `outputGst` output GST (sales invoices),
+ * `tds` TDS we deducted on payments, `customerTds` TDS customers deducted on receipts.
  */
 export const GST_TDS_SECTIONS = ['gst', 'outputGst', 'tds', 'customerTds'] as const;
 export type GstTdsSection = (typeof GST_TDS_SECTIONS)[number];
-export const gstTdsExportQuerySchema = gstTdsQuerySchema.extend({
-  section: z.enum(GST_TDS_SECTIONS).default('gst'),
-});
+/**
+ * Export (owner, 2026-12-23): ONE Excel (.xlsx) file with one worksheet per section ("Output GST",
+ * "Input GST", "Customer TDS", "TDS"), so it takes only the date range of the summary.
+ */
+export const gstTdsExportQuerySchema = gstTdsQuerySchema;
 
 export const gstMonthSchema = z.object({
   /** `YYYY-MM`. */

@@ -2,10 +2,10 @@
  * Party Ledger report routes (contract `accounts/reports.ts`, permissions `accounts.ledger.*`).
  *
  *   GET /api/accounts/ledger          one party's rows, paged, running balance   .view
- *   GET /api/accounts/ledger/export   CSV of all rows of the range               .export
+ *   GET /api/accounts/ledger/export   Excel (.xlsx) of all rows of the range     .export
  *
- * The CSV starts with an "Opening balance" row (the balance before the range), then one row per
- * entry, and ends with a "Closing balance" row.
+ * The sheet starts with a "Balance before the range" row, then one row per entry, and ends with a
+ * "Closing balance" row. Debit, credit, TDS and balance are number cells.
  */
 import {
   API_BASE_PATH,
@@ -14,40 +14,49 @@ import {
   partyLedgerResponseSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import { exportPartyLedger, partyLedgerPage, type LedgerExport } from './ledger.service.js';
 
 const BASE = `${API_BASE_PATH}/accounts/ledger`;
 
-interface CsvRow {
+interface ExportRow {
   date: string;
   entry: string;
   number: string | null;
   reference: string | null;
-  debit: string;
-  credit: string;
-  tds: string;
+  debit: string | null;
+  credit: string | null;
+  tds: string | null;
   balance: string;
 }
 
-const CSV_COLUMNS: readonly CsvColumn<CsvRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<ExportRow>[] = [
   { header: 'Date', value: (row) => row.date },
   { header: 'Entry', value: (row) => row.entry },
   { header: 'Number', value: (row) => row.number },
   { header: 'Reference', value: (row) => row.reference },
-  { header: 'Debit', value: (row) => row.debit },
-  { header: 'Credit', value: (row) => row.credit },
-  { header: 'TDS', value: (row) => row.tds },
-  { header: 'Balance', value: (row) => row.balance },
+  { header: 'Debit', value: (row) => row.debit, numeric: true },
+  { header: 'Credit', value: (row) => row.credit, numeric: true },
+  { header: 'TDS', value: (row) => row.tds, numeric: true },
+  { header: 'Balance', value: (row) => row.balance, numeric: true },
 ];
 
-function summaryRow(date: string, entry: string, balance: string): CsvRow {
-  return { date, entry, number: null, reference: null, debit: '', credit: '', tds: '', balance };
+function summaryRow(date: string, entry: string, balance: string): ExportRow {
+  return {
+    date,
+    entry,
+    number: null,
+    reference: null,
+    debit: null,
+    credit: null,
+    tds: null,
+    balance,
+  };
 }
 
-function csvRows(report: LedgerExport): CsvRow[] {
+function exportRows(report: LedgerExport): ExportRow[] {
   return [
     summaryRow(report.dateFrom ?? '', 'Balance before the range', report.openingBalance),
     ...report.rows.map((row) => ({
@@ -87,8 +96,8 @@ export const partyLedgerRoutes: FastifyPluginCallback = (app, _options, done) =>
     },
     async (request, reply) => {
       const report = await exportPartyLedger(serviceContext(request), request.query);
-      const fileName = csvFileName(`ledger-${report.party.code}`);
-      return sendCsv(reply, fileName, toCsv(CSV_COLUMNS, csvRows(report)));
+      const xlsx = await toXlsx(EXPORT_COLUMNS, exportRows(report), 'Ledger');
+      return sendXlsx(reply, xlsxFileName(`ledger-${report.party.code}`), xlsx);
     },
   );
 

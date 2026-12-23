@@ -3,7 +3,7 @@
  * Each route declares its access, validates with the shared Zod schemas and calls the service.
  *
  *   GET    /api/purchase/receipts                 list (paged, search, filters)  purchase.receipt.view
- *   GET    /api/purchase/receipts/export          CSV of the filters             purchase.receipt.export
+ *   GET    /api/purchase/receipts/export          Excel of the filters           purchase.receipt.export
  *   GET    /api/purchase/receipts/:id             one GRN with its lines         purchase.receipt.view
  *   GET    /api/purchase/receipts/:id/returnable  lines left to return           purchase.receipt.view
  *   POST   /api/purchase/receipts                 create a DRAFT                 purchase.receipt.create
@@ -22,7 +22,7 @@ import {
   idParamsSchema,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import type { GoodsReceiptHeaderRow } from './receipt.repo.js';
@@ -41,7 +41,7 @@ import {
 
 const BASE = `${API_BASE_PATH}/purchase/receipts`;
 
-const CSV_COLUMNS: readonly CsvColumn<GoodsReceiptHeaderRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<GoodsReceiptHeaderRow>[] = [
   { header: 'Number', value: (row) => row.number ?? 'Draft' },
   { header: 'Date', value: (row) => row.documentDate },
   { header: 'Supplier code', value: (row) => row.supplierCode },
@@ -75,7 +75,8 @@ export const goodsReceiptRoutes: FastifyPluginCallback = (app, _options, done) =
     },
     async (request, reply) => {
       const rows = await exportGoodsReceipts(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('goods-receipts'), toCsv(CSV_COLUMNS, rows));
+      const xlsx = await toXlsx(EXPORT_COLUMNS, rows, 'Goods receipts');
+      return sendXlsx(reply, xlsxFileName('goods-receipts'), xlsx);
     },
   );
 

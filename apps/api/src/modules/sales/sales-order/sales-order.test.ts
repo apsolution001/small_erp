@@ -4,7 +4,7 @@
  * quotation lines of that quotation with the same item; re-checked at post), the life cycle (post
  * assigns SOR-MMYY-NNNN from the document date, posted is never edited), deliveries made through
  * `deliverOnSalesOrder` (PARTLY_DELIVERED / DELIVERED, pending lines, cancel refused after a
- * delivery), no stock movement, list filters, CSV export, audit, isolation and permissions.
+ * delivery), no stock movement, list filters, Excel export, audit, isolation and permissions.
  */
 import {
   quotationSchema,
@@ -26,6 +26,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import { balanceDrift } from '../../../core/stock/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
 import { signInWithRole, type SignedInUser } from '../../settings/users/test-support.js';
@@ -658,21 +659,45 @@ describe.skipIf(testDatabaseUrl() === null)('sales orders (needs the test databa
       expect((await co.admin.browser.get(`${BASE}?status=SENT`)).statusCode).toBe(400);
     });
 
-    it('exports the filtered rows as CSV and audits the export', async () => {
+    it('exports the filtered rows as Excel and audits the export', async () => {
       const co = await setUpSalesCompany(app, tdb.db, 'SO Export Co');
       const confirmed = await postOrder(co, (await createOrder(co)).id);
       const response = await co.admin.browser.get(`${BASE}/export?status=CONFIRMED`);
       expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toContain('text/csv');
-      // `trim()` also drops the CSV's leading byte-order mark (U+FEFF is white space in JS).
-      const lines = response.body.trim().split('\r\n');
-      expect(lines[0]).toBe(
-        'Number,Date,Customer code,Customer,Status,Quotation,Customer PO no.,Customer PO date,Expected delivery,Payment term,GST,Taxable,CGST,SGST,IGST,Total',
-      );
-      expect(lines).toHaveLength(2);
-      expect(lines[1]).toContain(
-        `${confirmed.number ?? ''},2026-12-05,CUS-MH,Pune Engineering,Confirmed,,PE/PO/4411,2026-12-03,2026-12-20,Net 30`,
-      );
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(/sales-orders-.*\.xlsx/);
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows[0]).toEqual([
+        'Number',
+        'Date',
+        'Customer code',
+        'Customer',
+        'Status',
+        'Quotation',
+        'Customer PO no.',
+        'Customer PO date',
+        'Expected delivery',
+        'Payment term',
+        'GST',
+        'Taxable',
+        'CGST',
+        'SGST',
+        'IGST',
+        'Total',
+      ]);
+      expect(rows).toHaveLength(2);
+      expect(rows[1]?.slice(0, 10)).toEqual([
+        confirmed.number ?? '',
+        '2026-12-05',
+        'CUS-MH',
+        'Pune Engineering',
+        'Confirmed',
+        '',
+        'PE/PO/4411',
+        '2026-12-03',
+        '2026-12-20',
+        'Net 30',
+      ]);
       const [audit] = await tdb.db
         .select()
         .from(auditLog)

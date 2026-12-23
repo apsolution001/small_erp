@@ -3,7 +3,7 @@
  * route declares its access, validates with the Zod schemas and calls the service.
  *
  *   GET    /api/sales/invoices                    list (paged, filters, search, sort)  sales.invoice.view
- *   GET    /api/sales/invoices/export             CSV of all pages of the filters     sales.invoice.export
+ *   GET    /api/sales/invoices/export             Excel of all pages of the filters   sales.invoice.export
  *   GET    /api/sales/invoices/challan-options    posted challans left to invoice     sales.invoice.view
  *   GET    /api/sales/invoices/billable/:id       a challan's lines left to invoice   sales.invoice.view
  *   GET    /api/sales/invoices/:id                one invoice with its lines          sales.invoice.view
@@ -34,7 +34,7 @@ import {
   toPaise,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { csvFileName, sendCsv, toCsv, type CsvColumn } from '../../../core/export/csv.js';
+import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { sendPdf } from '../../../core/pdf/pdf.plugin.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
@@ -64,7 +64,7 @@ const STATUS_LABEL: Readonly<Record<string, string>> = {
   CANCELLED: 'Cancelled',
 };
 
-const CSV_COLUMNS: readonly CsvColumn<InvoiceExportRow>[] = [
+const EXPORT_COLUMNS: readonly XlsxColumn<InvoiceExportRow>[] = [
   { header: 'Number', value: (row) => row.number ?? 'Draft' },
   { header: 'Date', value: (row) => row.documentDate },
   { header: 'Status', value: (row) => STATUS_LABEL[row.status] ?? row.status },
@@ -78,15 +78,16 @@ const CSV_COLUMNS: readonly CsvColumn<InvoiceExportRow>[] = [
     value: (row) => row.deliveryChallans.map((challan) => challan.number).join(' '),
   },
   { header: 'GST', value: (row) => (row.taxMode === 'INTRA' ? 'CGST + SGST' : 'IGST') },
-  { header: 'Taxable', value: (row) => row.taxableTotal },
-  { header: 'CGST', value: (row) => row.cgstTotal },
-  { header: 'SGST', value: (row) => row.sgstTotal },
-  { header: 'IGST', value: (row) => row.igstTotal },
-  { header: 'Total', value: (row) => row.grandTotal },
-  { header: 'Paid', value: (row) => row.paidAmount },
+  { header: 'Taxable', value: (row) => row.taxableTotal, numeric: true },
+  { header: 'CGST', value: (row) => row.cgstTotal, numeric: true },
+  { header: 'SGST', value: (row) => row.sgstTotal, numeric: true },
+  { header: 'IGST', value: (row) => row.igstTotal, numeric: true },
+  { header: 'Total', value: (row) => row.grandTotal, numeric: true },
+  { header: 'Paid', value: (row) => row.paidAmount, numeric: true },
   {
     header: 'Balance',
     value: (row) => paiseToMoney(toPaise(row.grandTotal) - toPaise(row.paidAmount)),
+    numeric: true,
   },
   {
     header: 'Payment',
@@ -117,7 +118,8 @@ export const salesInvoiceRoutes: FastifyPluginCallback = (app, _options, done) =
     },
     async (request, reply) => {
       const rows = await exportInvoices(serviceContext(request), request.query);
-      return sendCsv(reply, csvFileName('sales-invoices'), toCsv(CSV_COLUMNS, rows));
+      const xlsx = await toXlsx(EXPORT_COLUMNS, rows, 'Sales invoices');
+      return sendXlsx(reply, xlsxFileName('sales-invoices'), xlsx);
     },
   );
 

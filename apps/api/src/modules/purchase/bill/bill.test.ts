@@ -1,7 +1,7 @@
 /**
  * Purchase bills: draft create / edit / delete, post (PBL numbering, monthly series), cancel, the
  * server-computed GST (INTRA / INTER), the due date rule, no stock movement, list filters / search
- * / sort, CSV export, company isolation and permissions per action.
+ * / sort, Excel export, company isolation and permissions per action.
  * GRN links, the billed-qty limit and the supplier bill number rule: `bill-limits.test.ts`.
  */
 import {
@@ -27,6 +27,7 @@ import {
   seedWarehouse,
   type SeedActor,
 } from '../../../core/stock/test-support.js';
+import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { addRole, errorOf, fieldsOf } from '../../crm/lead/test-support.js';
 import {
@@ -43,7 +44,6 @@ import {
 } from './test-support.js';
 
 const BASE = '/api/purchase/bills';
-const CRLF = String.fromCharCode(13, 10);
 
 describe.skipIf(testDatabaseUrl() === null)('purchase bills (needs the test database)', () => {
   let tdb: TestDatabase;
@@ -457,18 +457,37 @@ describe.skipIf(testDatabaseUrl() === null)('purchase bills (needs the test data
       ]);
     });
 
-    it('exports every row of the filters as CSV (audited)', async () => {
+    it('exports every row of the filters as Excel (audited)', async () => {
       const response = await admin.browser.get(`${BASE}/export?q=zeta-77`);
       expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toContain('text/csv');
-      expect(response.body.charCodeAt(0)).toBe(0xfeff);
-      const lines = response.body.slice(1).trim().split(CRLF);
-      expect(lines[0]).toBe(
-        'Number,Date,Status,Supplier code,Supplier,Supplier bill no,Supplier bill date,Due date,Payment term,Purchase order,Goods receipts,Tax,Taxable,CGST,SGST,IGST,Total,Paid,Balance,Payment',
-      );
-      expect(lines).toHaveLength(2);
-      expect(lines[1]).toContain('ZETA-77');
-      expect(lines[1]).toContain('Draft');
+      expect(response.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
+      expect(response.headers['content-disposition']).toMatch(/purchase-bills-.*\.xlsx/);
+      const sheet = await readXlsxRows(response.rawPayload);
+      expect(sheet[0]).toEqual([
+        'Number',
+        'Date',
+        'Status',
+        'Supplier code',
+        'Supplier',
+        'Supplier bill no',
+        'Supplier bill date',
+        'Due date',
+        'Payment term',
+        'Purchase order',
+        'Goods receipts',
+        'Tax',
+        'Taxable',
+        'CGST',
+        'SGST',
+        'IGST',
+        'Total',
+        'Paid',
+        'Balance',
+        'Payment',
+      ]);
+      expect(sheet).toHaveLength(2);
+      expect(sheet[1]?.[2]).toBe('Draft');
+      expect(sheet[1]?.[5]).toBe('ZETA-77');
       const rows = await tdb.db
         .select()
         .from(auditLog)
