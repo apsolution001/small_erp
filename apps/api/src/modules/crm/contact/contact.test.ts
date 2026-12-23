@@ -339,7 +339,8 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contact persons (needs the test
         {
           path: 'ownerId',
           code: 'reference_inactive',
-          message: 'Lead Convert Later was converted to a customer. Choose the customer instead.',
+          message:
+            'Lead Convert Later is for a customer (converted or chosen on the lead). Choose the customer instead.',
         },
       ]);
 
@@ -873,18 +874,15 @@ describe.skipIf(testDatabaseUrl() === null)('CRM contact persons (needs the test
     it('exports “Belongs to” per type, a lead with no owner code', async () => {
       const response = await mixed.browser.get(`${BASE}/export?sort=owner`);
       expect(response.statusCode).toBe(200);
-      const lines = response.body
-        .replace(/^\uFEFF/, '')
-        .trim()
-        .split('\r\n');
-      expect(lines).toEqual([
+      const rows = await readXlsxRows(response.rawPayload);
+      expect(rows.map((row) => row.join(','))).toEqual([
         'Name,Designation,Belongs to,Owner code,Owner,Mobile,Email,Primary,Status',
         'Cust P,,Customer,BANYAN,Banyan Foods,,,No,Active',
         'Supp P,,Supplier,METAL,Metal Mart,,,Yes,Active',
         'Lead P,,Lead,,Zoya Khan,9000000001,,No,Active',
       ]);
       const ofLead = await mixed.browser.get(`${BASE}/export?ownerType=LEAD`);
-      expect(ofLead.body.trim().split('\r\n')).toHaveLength(2);
+      expect(await readXlsxRows(ofLead.rawPayload)).toHaveLength(2);
     });
   });
 

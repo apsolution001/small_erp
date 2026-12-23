@@ -128,7 +128,8 @@ describe.skipIf(testDatabaseUrl() === null)('Supplier master (needs the test dat
         paymentTerm: { id: net30, name: 'Net 30' },
         isActive: true,
       });
-      expect((await admin.browser.get(`${BASE}/${created.id}`)).json()).toEqual(created);
+      // `created` is the supplier's own fields; the answer also carries its contact persons.
+      expect((await admin.browser.get(`${BASE}/${created.id}`)).json()).toMatchObject(created);
 
       const [audit] = await tdb.db
         .select()

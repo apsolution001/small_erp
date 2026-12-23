@@ -283,8 +283,13 @@ describe.skipIf(testDatabaseUrl() === null)('contact duplicates (needs the test 
     // A person's owner is named even when the user cannot view that owner's screen.
     expect(people.mobile.find((m) => m.id === ids.dev)?.owner?.name).toBe('Anand Traders');
 
-    const staff = await signInWithRole(app, admin, 'Staff');
-    expect(await check({ mobile: MOBILE, email: EMAIL }, staff)).toEqual({ mobile: [], email: [] });
+    // Not the default Staff role: it may view every master, so it is rightly shown matches.
+    await addRole(admin, 'Dup No Party View', ['projects.project.view']);
+    const noView = await signInWithRole(app, admin, 'Dup No Party View');
+    expect(await check({ mobile: MOBILE, email: EMAIL }, noView)).toEqual({
+      mobile: [],
+      email: [],
+    });
   });
 
   it('anonymous is 401', async () => {
