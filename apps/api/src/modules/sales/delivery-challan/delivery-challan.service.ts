@@ -45,6 +45,7 @@ import {
   referenceIssues,
   throwIssues,
   unitOf,
+  withoutRefusedQuantities,
 } from '../../documents/document-lines.js';
 import {
   lineQuantities,
@@ -254,7 +255,8 @@ async function prepare(t: TenantTx, input: DeliveryChallanValues, saved: SavedDr
   issues.push(...lineIssues);
   // Order rules only make sense against a valid customer.
   if (!issues.some((issue) => issue.path === 'customerId')) {
-    issues.push(...(await salesOrderIssues(t, input, lines)));
+    const orderIssues = await salesOrderIssues(t, input, lines);
+    issues.push(...withoutRefusedQuantities(orderIssues, lineIssues));
   }
   throwIssues(issues);
   const savedBinIds = saved?.lines.map((line) => line.binId);

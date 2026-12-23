@@ -160,6 +160,18 @@ export async function returnLineUnits(
   return resolveLineUnits(unitLines, { items, sources, saved });
 }
 
+/**
+ * `issues` without a second message about the quantity of a line that `lineIssues` already refuses
+ * for its unit or quantity: such a line has no main-unit quantity to compare with what is pending.
+ */
+export function withoutRefusedQuantities(
+  issues: readonly FieldIssue[],
+  lineIssues: readonly FieldIssue[],
+): FieldIssue[] {
+  const refused = new Set(lineIssues.map((issue) => issue.path.replace(/\.uomId$/, '.qty')));
+  return issues.filter((issue) => !(issue.path.endsWith('.qty') && refused.has(issue.path)));
+}
+
 /** Pairs each input line with its stored quantities (both in input order). */
 export function unitOf(units: readonly LineUnitValues[], index: number): LineUnitValues {
   const unit = units[index];

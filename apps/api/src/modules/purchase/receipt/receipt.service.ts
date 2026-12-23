@@ -65,6 +65,7 @@ import {
   referenceIssues,
   throwIssues,
   unitOf,
+  withoutRefusedQuantities,
 } from '../../documents/document-lines.js';
 import { findSupplierParty, supplierCheck } from '../../documents/document-parties.js';
 import {
@@ -371,7 +372,8 @@ async function prepare(t: TenantTx, input: GoodsReceiptValues, saved: SavedDraft
   issues.push(...lineIssues);
   // Order rules only make sense against a valid supplier.
   if (!issues.some((issue) => issue.path === 'supplierId')) {
-    issues.push(...(await purchaseOrderIssues(t, input, lines)));
+    const orderIssues = await purchaseOrderIssues(t, input, lines);
+    issues.push(...withoutRefusedQuantities(orderIssues, lineIssues));
   }
   throwIssues(issues);
   const savedBinIds = saved?.lines.map((line) => line.binId);
