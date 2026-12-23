@@ -49,8 +49,13 @@ export const stateCodeSchema = z.enum(Object.keys(INDIAN_STATES) as [StateCode, 
   error: 'Choose a state.',
 });
 
-/** GST rates (percent) an item can carry. Owner-approved list. */
-export const GST_RATES = [0, 5, 12, 18, 28] as const;
+/**
+ * GST rates (percent) a saved item or document line can carry. Owner-approved list. 12 and 28 were
+ * replaced on 2025-09-22; they stay valid for records that already use them.
+ */
+export const GST_RATES = [0, 5, 12, 18, 28, 40] as const;
+/** The rates a new item, or an item whose rate changes, can choose (owner, 2026-12-23). */
+export const CURRENT_GST_RATES = [0, 5, 18, 40] as const satisfies readonly GstRate[];
 export type GstRate = (typeof GST_RATES)[number];
 export const gstRateSchema = z.union(
   GST_RATES.map((rate) => z.literal(rate)),

@@ -1,23 +1,38 @@
 /**
  * Excel import of items (`masters.item.import`). Each row becomes the body the create API takes
- * and is checked with `itemInputSchema`, plus the service's unit rules: the unit is referred to by
- * CODE and must be an active unit of the session's company, and the reorder level may not use more
- * decimals than that unit allows. Item type and GST rate are fixed backend lists (dropdowns in the
- * template). Codes must be new in the company and appear once in the file.
+ * and is checked with `itemInputSchema`, plus the item service's own rules (`gstIssues`,
+ * `quantityIssues`). The unit, default supplier and default warehouse are referred to by CODE and
+ * must be active records of the session's company. Item type, GST rate and tax type are fixed
+ * backend lists (dropdowns in the template). Codes and barcodes must be new in the company and
+ * appear once in the file.
+ *
+ * Every column added after the first template is optional, so files made from an older template
+ * (without those columns) still import: a missing column reads as blank.
  */
-import { GST_RATES, ITEM_TYPES, itemInputSchema } from '@erp/shared';
+import { CURRENT_GST_RATES, ITEM_TAX_TYPES, ITEM_TYPES, itemInputSchema } from '@erp/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { SheetColumn } from '../../../core/excel/sheet-columns.js';
 import type { SheetRow } from '../../../core/excel/sheet-reader.js';
 import { batches } from '../../../core/import/batches.js';
-import { columnMap, resolveRef, type CompanyRef } from '../../../core/import/company-lookups.js';
+import {
+  columnMap,
+  companyRefs,
+  existingKeys,
+  resolveRef,
+  type CompanyRef,
+} from '../../../core/import/company-lookups.js';
 import type { Importer, RowIssue } from '../../../core/import/importer.js';
 import { validateMasterRows } from '../../../core/import/master-rows.js';
-import { lowerKey, rowIssuesFromZod } from '../../../core/import/row-checks.js';
+import {
+  duplicateIssues,
+  lowerKey,
+  rowIssuesFromFields,
+  rowIssuesFromZod,
+} from '../../../core/import/row-checks.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
-import { items, uoms } from '../../../db/schema/index.js';
+import { items, suppliers, uoms, warehouses } from '../../../db/schema/index.js';
 import type { ItemValues } from './item.repo.js';
-import { decimalsMessage, usedDecimals } from './item.service.js';
+import { gstIssues, quantityIssues } from './item.service.js';
 
 type Key =
   | 'code'
@@ -29,9 +44,17 @@ type Key =
   | 'salePrice'
   | 'purchasePrice'
   | 'reorderLevel'
-  | 'description';
+  | 'description'
+  | 'taxType'
+  | 'minOrderQty'
+  | 'defaultSupplier'
+  | 'defaultWarehouse'
+  | 'brand'
+  | 'partNumber'
+  | 'barcode';
 
 const ITEM_TYPE_CODES = Object.keys(ITEM_TYPES);
+const TAX_TYPE_LABELS = Object.values(ITEM_TAX_TYPES);
 
 const COLUMNS: readonly SheetColumn<Key>[] = [
   {
@@ -81,9 +104,18 @@ const COLUMNS: readonly SheetColumn<Key>[] = [
     header: 'GST rate',
     required: true,
     format: 'general',
-    list: GST_RATES.map(String),
-    hint: `GST percent: one of ${GST_RATES.join(', ')}. Pick from the list.`,
+    list: CURRENT_GST_RATES.map(String),
+    hint: `GST percent: one of ${CURRENT_GST_RATES.join(', ')}. Pick from the list.`,
     example: '18',
+  },
+  {
+    key: 'taxType',
+    header: 'Tax type',
+    required: false,
+    format: 'text',
+    list: TAX_TYPE_LABELS,
+    hint: `Optional (blank = Taxable): ${TAX_TYPE_LABELS.join(', ')}. Every type but Taxable needs a GST rate of 0.`,
+    example: 'Taxable',
   },
   {
     key: 'salePrice',
@@ -110,6 +142,54 @@ const COLUMNS: readonly SheetColumn<Key>[] = [
     example: '500',
   },
   {
+    key: 'minOrderQty',
+    header: 'Minimum order quantity',
+    required: false,
+    format: 'general',
+    hint: 'Optional (blank = 0, none). Smallest quantity worth ordering, in the unit; no more decimals than the unit allows.',
+    example: '100',
+  },
+  {
+    key: 'defaultSupplier',
+    header: 'Default supplier',
+    required: false,
+    format: 'text',
+    hint: 'Optional. The CODE of an active supplier of your company (Masters → Suppliers).',
+    example: 'SUP-0001',
+  },
+  {
+    key: 'defaultWarehouse',
+    header: 'Default warehouse',
+    required: false,
+    format: 'text',
+    hint: 'Optional. The CODE of an active warehouse of your company (Masters → Warehouses).',
+    example: 'WH-0001',
+  },
+  {
+    key: 'brand',
+    header: 'Brand',
+    required: false,
+    format: 'text',
+    hint: 'Optional, up to 80 characters.',
+    example: 'Tata',
+  },
+  {
+    key: 'partNumber',
+    header: 'Part number',
+    required: false,
+    format: 'text',
+    hint: 'Optional, up to 60 characters.',
+    example: 'RB-12-2062',
+  },
+  {
+    key: 'barcode',
+    header: 'Barcode',
+    required: false,
+    format: 'text',
+    hint: 'Optional, up to 50 characters. Must not be used by another item.',
+    example: '8901234567894',
+  },
+  {
     key: 'description',
     header: 'Description',
     required: false,
@@ -131,18 +211,36 @@ const columnOf = columnMap({
   purchasePrice: 'purchasePrice',
   reorderLevel: 'reorderLevel',
   description: 'description',
+  taxType: 'taxType',
+  defaultSupplierId: 'defaultSupplier',
+  minOrderQty: 'minOrderQty',
+  defaultWarehouseId: 'defaultWarehouse',
+  brand: 'brand',
+  partNumber: 'partNumber',
+  barcode: 'barcode',
 });
 
-const TYPE_BY_TEXT = new Map<string, string>(
-  Object.entries(ITEM_TYPES).flatMap(([code, label]) => [
-    [code.toLowerCase(), code],
-    [label.toLowerCase(), code],
-  ]),
-);
+/** A fixed list by lower-cased code AND label, to its code. */
+function codeByText(list: Readonly<Record<string, string>>): ReadonlyMap<string, string> {
+  return new Map(
+    Object.entries(list).flatMap(([code, label]) => [
+      [code.toLowerCase(), code],
+      [label.toLowerCase(), code],
+    ]),
+  );
+}
+
+const TYPE_BY_TEXT = codeByText(ITEM_TYPES);
+const TAX_TYPE_BY_TEXT = codeByText(ITEM_TAX_TYPES);
 
 /** `RM` / `fg` / `Raw material` → the type code; anything else as typed (the schema refuses it). */
 export function itemTypeOf(text: string): string {
   return TYPE_BY_TEXT.get(lowerKey(text)) ?? text.trim();
+}
+
+/** `Nil-rated` / `nil_rated` → the tax type code; anything else as typed (the schema refuses it). */
+function taxTypeOf(text: string): string {
+  return TAX_TYPE_BY_TEXT.get(lowerKey(text)) ?? text.trim();
 }
 
 /** `18%` → `18`. */
@@ -176,62 +274,152 @@ async function loadUnits(
   return found;
 }
 
+/** The company's records the file refers to, by lower-cased code (any status). */
+interface ItemRefs {
+  readonly units: ReadonlyMap<string, UnitRef>;
+  readonly suppliers: ReadonlyMap<string, CompanyRef>;
+  readonly warehouses: ReadonlyMap<string, CompanyRef>;
+}
+
+async function loadRefs(t: TenantTx, rows: readonly SheetRow<Key>[]): Promise<ItemRefs> {
+  return {
+    units: await loadUnits(t, rows),
+    suppliers: await companyRefs(
+      t,
+      {
+        table: suppliers,
+        companyId: suppliers.companyId,
+        key: suppliers.code,
+        id: suppliers.id,
+        isActive: suppliers.isActive,
+      },
+      rows.map((row) => row.values.defaultSupplier),
+    ),
+    warehouses: await companyRefs(
+      t,
+      {
+        table: warehouses,
+        companyId: warehouses.companyId,
+        key: warehouses.code,
+        id: warehouses.id,
+        isActive: warehouses.isActive,
+      },
+      rows.map((row) => row.values.defaultWarehouse),
+    ),
+  };
+}
+
+/** The records one row refers to; an unknown or inactive one is null plus an issue. */
+function rowRefs(refs: ItemRefs, { rowNumber: row, values: v }: SheetRow<Key>, issues: RowIssue[]) {
+  return {
+    unit: resolveRef(
+      refs.units,
+      v.uom,
+      { row, column: 'uom', label: 'Unit', addFirst: 'add it under Units' },
+      issues,
+    ) as UnitRef | null,
+    supplier: resolveRef(
+      refs.suppliers,
+      v.defaultSupplier,
+      { row, column: 'defaultSupplier', label: 'Supplier', addFirst: 'add it under Suppliers' },
+      issues,
+    ),
+    warehouse: resolveRef(
+      refs.warehouses,
+      v.defaultWarehouse,
+      { row, column: 'defaultWarehouse', label: 'Warehouse', addFirst: 'add it under Warehouses' },
+      issues,
+    ),
+  };
+}
+
+/** One row → the values the create API would save; null (with its issues) when it is invalid. */
+function parseItemRow(refs: ItemRefs, row: SheetRow<Key>, issues: RowIssue[]): ItemValues | null {
+  const { rowNumber, values: v } = row;
+  const rowIssues: RowIssue[] = [];
+  const { unit, supplier, warehouse } = rowRefs(refs, row, rowIssues);
+  const parsed = itemInputSchema.safeParse({
+    code: v.code,
+    name: v.name,
+    itemType: itemTypeOf(v.itemType),
+    // A missing or unusable unit is already reported on the Unit column.
+    uomId: unit?.id ?? '00000000-0000-0000-0000-000000000000',
+    hsnCode: v.hsnCode,
+    gstRate: gstText(v.gstRate),
+    salePrice: orDefault(v.salePrice),
+    purchasePrice: orDefault(v.purchasePrice),
+    reorderLevel: orDefault(v.reorderLevel),
+    description: v.description,
+    taxType: orDefault(taxTypeOf(v.taxType)),
+    defaultSupplierId: supplier?.id ?? null,
+    minOrderQty: orDefault(v.minOrderQty),
+    defaultWarehouseId: warehouse?.id ?? null,
+    brand: v.brand,
+    partNumber: v.partNumber,
+    barcode: v.barcode,
+  });
+  if (!parsed.success) {
+    issues.push(...rowIssues, ...rowIssuesFromZod(rowNumber, parsed.error, columnOf));
+    return null;
+  }
+  const ruleIssues = [
+    ...gstIssues(parsed.data),
+    ...(unit ? quantityIssues(parsed.data, { code: unit.display, decimals: unit.decimals }) : []),
+  ];
+  rowIssues.push(...rowIssuesFromFields(rowNumber, ruleIssues, columnOf));
+  if (rowIssues.length > 0) {
+    issues.push(...rowIssues);
+    return null;
+  }
+  return parsed.data;
+}
+
+/** Barcodes already used by an item of the company, or repeated in the file. Blank is fine. */
+async function barcodeIssues(t: TenantTx, rows: readonly SheetRow<Key>[]): Promise<RowIssue[]> {
+  const barcodes = rows.map((row) => ({
+    row: row.rowNumber,
+    key: lowerKey(row.values.barcode),
+    display: row.values.barcode.trim(),
+  }));
+  const taken = await existingKeys(
+    t,
+    { table: items, companyId: items.companyId, key: items.barcode },
+    barcodes.map((barcode) => barcode.key),
+  );
+  const used = barcodes
+    .filter((barcode) => taken.has(barcode.key))
+    .map(({ row, display }) => ({
+      row,
+      column: 'barcode',
+      message: `Barcode ${display} is already used by another item. Use a different barcode.`,
+    }));
+  return [...used, ...duplicateIssues(barcodes, 'barcode', 'Barcode')];
+}
+
 export const itemImporter: Importer<Key, ItemValues> = {
   target: 'item',
   sheetName: 'Items',
   columns: COLUMNS,
-  rules: ['The unit is typed by its code and must already exist (active) in Masters → Units.'],
+  rules: [
+    'The unit is typed by its code and must already exist (active) in Masters → Units.',
+    'The default supplier and default warehouse are typed by their codes and must already exist (active).',
+  ],
   entityType: 'item',
 
-  validate: (t, rows) =>
-    validateMasterRows(t, rows, {
+  async validate(t, rows) {
+    const { issues, prepared } = await validateMasterRows<Key, ItemValues>(t, rows, {
       lookup: { table: items, companyId: items.companyId, key: items.code },
       keyColumn: 'code',
       what: 'Code',
       label: 'items',
       keyOf: (values) => values.code,
       prepare: async (tx, all) => {
-        const units = await loadUnits(tx, all);
-        return ({ rowNumber, values: v }, issues) => {
-          const rowIssues: RowIssue[] = [];
-          const unit = resolveRef(
-            units,
-            v.uom,
-            { row: rowNumber, column: 'uom', label: 'Unit', addFirst: 'add it under Units' },
-            rowIssues,
-          ) as UnitRef | null;
-          const parsed = itemInputSchema.safeParse({
-            code: v.code,
-            name: v.name,
-            itemType: itemTypeOf(v.itemType),
-            // A missing or unusable unit is already reported on the Unit column.
-            uomId: unit?.id ?? '00000000-0000-0000-0000-000000000000',
-            hsnCode: v.hsnCode,
-            gstRate: gstText(v.gstRate),
-            salePrice: orDefault(v.salePrice),
-            purchasePrice: orDefault(v.purchasePrice),
-            reorderLevel: orDefault(v.reorderLevel),
-            description: v.description,
-          });
-          if (!parsed.success) {
-            issues.push(...rowIssues, ...rowIssuesFromZod(rowNumber, parsed.error, columnOf));
-            return null;
-          }
-          if (unit && usedDecimals(parsed.data.reorderLevel) > unit.decimals) {
-            rowIssues.push({
-              row: rowNumber,
-              column: 'reorderLevel',
-              message: decimalsMessage(unit.display, unit.decimals),
-            });
-          }
-          if (rowIssues.length > 0) {
-            issues.push(...rowIssues);
-            return null;
-          }
-          return parsed.data;
-        };
+        const refs = await loadRefs(tx, all);
+        return (row, rowIssues) => parseItemRow(refs, row, rowIssues);
       },
-    }),
+    });
+    return { issues: [...issues, ...(await barcodeIssues(t, rows))], prepared };
+  },
 
   async write(t, prepared, { scope }) {
     for (const batch of batches(prepared)) {

@@ -10,17 +10,17 @@
  *
  * - `companies` is a global table: the query filters by `t.companyId` (the session's company).
  * - The logo is read with the session's company id and the stored, pattern-checked file name
- *   (company-logo.storage.ts), so one company's PDF can never carry another's logo.
+ *   (core/files/image-store.ts), so one company's PDF can never carry another's logo.
  * - A logo file that is missing or unreadable prints the document WITHOUT a logo (logged): a
  *   purchase order must not become unprintable because of a picture.
  */
 import { eq } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
+import { fileStorageOf, type FileStorage } from '../../../core/files/file-storage.js';
 import type { PrintCompany } from '../../../core/pdf/printable-document.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import { companies } from '../../../db/schema/index.js';
-import type { LogoFiles } from './company-logo.service.js';
-import { readLogoFile, requireStorageRoot } from './company-logo.storage.js';
+import { logoStore } from './company-logo.storage.js';
 
 export interface PrintCompanyRow extends Omit<PrintCompany, 'logo'> {
   id: string;
@@ -50,19 +50,19 @@ export async function findPrintCompanyRow(t: TenantTx): Promise<PrintCompanyRow>
 }
 
 /** Where a print route reads the logo from: `FILE_STORAGE_DIR` and the request's logger. */
-export function printFilesOf(request: FastifyRequest): LogoFiles {
-  return { root: requireStorageRoot(request.server.fileStorageDir), log: request.log };
+export function printFilesOf(request: FastifyRequest): FileStorage {
+  return fileStorageOf(request);
 }
 
 /** Adds the logo bytes (read for `row.id`, the session company) to the printable details. */
 export async function toPrintCompany(
   row: PrintCompanyRow,
-  files: LogoFiles,
+  files: FileStorage,
 ): Promise<PrintCompany> {
   const { id, logoFileName, ...details } = row;
   if (logoFileName === null) return { ...details, logo: null };
   try {
-    const stored = await readLogoFile(files.root, id, logoFileName);
+    const stored = await logoStore.read(files.root, id, logoFileName);
     if (stored === null) {
       files.log.warn({ companyId: id, fileName: logoFileName }, 'print: logo file missing on disk');
       return { ...details, logo: null };

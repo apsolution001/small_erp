@@ -23,6 +23,11 @@ small_erp/
 │  │  │  │  ├─ config/env.ts        environment variables, validated at startup
 │  │  │  │  ├─ http/               errors (+ DB error translation), validation, security, origin check, rate limit, request id + logs
 │  │  │  │  ├─ health/             GET /api/health
+│  │  │  │  ├─ files/              uploaded pictures (company logo, item photo), one set of rules for all
+│  │  │  │  │  ├─ image-type.ts          PNG / JPEG / WebP by the file's first bytes, 1 MB
+│  │  │  │  │  ├─ file-storage.ts        app.fileStorageDir (FILE_STORAGE_DIR), fileStorageOf(request)
+│  │  │  │  │  ├─ image-store.ts         imageStore({ prefix }): <root>/<companyId>/<prefix>-<hex>.<ext>, safe replace
+│  │  │  │  │  └─ image-upload.ts        multipart reading (one file field → field errors), sendImage (safe headers)
 │  │  │  │  ├─ auth/               login system (Better Auth sessions + our flows)
 │  │  │  │  │  ├─ better-auth.ts         Better Auth instance, session lifetime, server-only session endpoints
 │  │  │  │  │  ├─ auth.plugin.ts         request.auth, app.resolveSession, app.betterAuth, app.loginThrottle
@@ -118,6 +123,7 @@ small_erp/
 │  │  │  │                         shared reads: dashboard-dates, sales-totals.repo, purchase-totals.repo, outstanding-totals.repo
 │  │  │  ├─ modules/settings/company/  company details + prefixes, logo (company-logo.*), sales posting switches
 │  │  │  │                         (sales-posting.repo / .service; the sales services read them in their transaction)
+│  │  │  ├─ modules/masters/item/  item CRUD, Excel import, photo (item-photo.*: PUT / DELETE / GET …/:id/photo)
 │  │  │  ├─ modules/sales/<feature>/<feature>-editable.ts  quotation, sales-order: the one rule behind PATCH and `editable`
 │  │  │  ├─ modules/settings/subscription/  GET /api/settings/subscription (summary + payments) and
 │  │  │  │                         GET /api/settings/subscription/payments/:id/receipt.pdf (the platform
@@ -183,6 +189,7 @@ small_erp/
 │  │  │  │                            (return-to.ts) and hooks (use-return-to.ts) for pages opened from another feature
 │  │  │  ├─ components/contact-persons/  the "Contact persons" editor + view card shared by the customer,
 │  │  │  │                            supplier, lead and lead-convert forms (a person is typed once, in its owner)
+│  │  │  ├─ components/image-upload/  upload / change / remove one picture (company logo, item photo)
 │  │  │  └─ components/data-table/    the one shared DataTable for all lists (TanStack Table v9, server paging/sort/search)
 │  │  │     ├─ list-state.ts            list state ⇄ URL (pure, tested); use-list-state.ts (the hook)
 │  │  │     ├─ columns.ts               table features + `dataTableColumnHelper<Row>()`

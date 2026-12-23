@@ -3,13 +3,16 @@
  * inside a transaction bound to the session's company; each query ALSO filters by `t.companyId`
  * (RLS is the second safety net, not the only one).
  *
- * Every read joins the item's unit (`uoms`) so the record carries `{ id, code, name, decimals }`.
- * The join condition also pins the unit to the same company: a foreign key skips RLS, so the
- * company filter on the joined table is stated explicitly rather than assumed.
+ * Every read joins the item's unit (`uoms`) so the record carries `{ id, code, name, decimals }`,
+ * and its optional default supplier and warehouse as `{ id, code, name }` or null. Each join
+ * condition also pins the record to the same company: a foreign key skips RLS, so the company
+ * filter on the joined table is stated explicitly rather than assumed.
+ *
+ * The photo columns are written by `item-photo.repo.ts`; reads here only carry `photoUpdatedAt`.
  */
-import type { ItemType, OptionsResponse } from '@erp/shared';
+import type { ItemTaxType, ItemType, OptionsResponse } from '@erp/shared';
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
-import { items, uoms } from '../../../db/schema/index.js';
+import { items, suppliers, uoms, warehouses } from '../../../db/schema/index.js';
 import {
   allRows,
   listOrderBy,
@@ -26,6 +29,17 @@ import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 
 /** The unique index behind "code already used in this company" (any case). */
 export const ITEM_CODE_UNIQUE = 'items_company_code_uq';
+/** The unique index behind "barcode already used in this company" (any case; none = no clash). */
+export const ITEM_BARCODE_UNIQUE = 'items_company_barcode_uq';
+
+/** What a user finds an item by, on every screen that searches items (each has a trigram index). */
+export const ITEM_SEARCH_COLUMNS = [
+  items.code,
+  items.name,
+  items.brand,
+  items.partNumber,
+  items.barcode,
+];
 
 /** Columns `nextCode` scans for the highest `ITEM-NNNN`. */
 export const ITEM_CODE_COLUMNS: CodeColumns = {
@@ -46,10 +60,25 @@ const columns = {
   purchasePrice: items.purchasePrice,
   reorderLevel: items.reorderLevel,
   description: items.description,
+  taxType: items.taxType,
+  defaultSupplier: { id: suppliers.id, code: suppliers.code, name: suppliers.name },
+  minOrderQty: items.minOrderQty,
+  defaultWarehouse: { id: warehouses.id, code: warehouses.code, name: warehouses.name },
+  brand: items.brand,
+  partNumber: items.partNumber,
+  barcode: items.barcode,
+  photoUpdatedAt: items.photoUpdatedAt,
   isActive: items.isActive,
   createdAt: items.createdAt,
   updatedAt: items.updatedAt,
 };
+
+/** A linked master as the item shows it. */
+interface CodeNameRef {
+  id: string;
+  code: string;
+  name: string;
+}
 
 /** One item as stored: decimals are the database's `numeric` text (scale 2 / 3). */
 export interface ItemRow {
@@ -65,6 +94,15 @@ export interface ItemRow {
   purchasePrice: string;
   reorderLevel: string;
   description: string | null;
+  /** Guarded by the `items_tax_type_ck` check constraint. */
+  taxType: string;
+  defaultSupplier: CodeNameRef | null;
+  minOrderQty: string;
+  defaultWarehouse: CodeNameRef | null;
+  brand: string | null;
+  partNumber: string | null;
+  barcode: string | null;
+  photoUpdatedAt: Date | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -82,6 +120,13 @@ export interface ItemValues {
   purchasePrice: string;
   reorderLevel: string;
   description: string | null;
+  taxType: ItemTaxType;
+  defaultSupplierId: string | null;
+  minOrderQty: string;
+  defaultWarehouseId: string | null;
+  brand: string | null;
+  partNumber: string | null;
+  barcode: string | null;
 }
 
 export type ItemSort = 'code' | 'name' | 'itemType';
@@ -90,7 +135,7 @@ export type ItemListQuery = ListQuery<ItemSort> & { itemType?: ItemType | undefi
 export type ItemExportQuery = Pick<ItemListQuery, 'q' | 'status' | 'sort' | 'dir' | 'itemType'>;
 
 const spec = listSpec<ItemSort>({
-  search: [items.code, items.name],
+  search: ITEM_SEARCH_COLUMNS,
   sort: { code: items.code, name: sql`lower(${items.name})`, itemType: items.itemType },
   defaultSort: 'code',
   id: items.id,
@@ -102,6 +147,22 @@ const inCompany = (t: TenantTx) => eq(items.companyId, t.companyId);
 /** The item's unit, in the same company (explicit, because foreign keys skip RLS). */
 const unitJoin = (t: TenantTx) => and(eq(uoms.id, items.uomId), eq(uoms.companyId, t.companyId));
 
+const supplierJoin = (t: TenantTx) =>
+  and(eq(suppliers.id, items.defaultSupplierId), eq(suppliers.companyId, t.companyId));
+
+const warehouseJoin = (t: TenantTx) =>
+  and(eq(warehouses.id, items.defaultWarehouseId), eq(warehouses.companyId, t.companyId));
+
+/** `items` with its unit, default supplier and default warehouse, all of the same company. */
+function selectItems(t: TenantTx) {
+  return t.tx
+    .select(columns)
+    .from(items)
+    .innerJoin(uoms, unitJoin(t))
+    .leftJoin(suppliers, supplierJoin(t))
+    .leftJoin(warehouses, warehouseJoin(t));
+}
+
 function itemWhere(t: TenantTx, query: ItemExportQuery): SQL | undefined {
   const byType = query.itemType === undefined ? undefined : eq(items.itemType, query.itemType);
   return listWhere(spec, query, inCompany(t), byType);
@@ -109,10 +170,7 @@ function itemWhere(t: TenantTx, query: ItemExportQuery): SQL | undefined {
 
 function selectRows(t: TenantTx, where: SQL | undefined, query: ItemExportQuery) {
   return (limit: number, offset: number): Promise<ItemRow[]> =>
-    t.tx
-      .select(columns)
-      .from(items)
-      .innerJoin(uoms, unitJoin(t))
+    selectItems(t)
       .where(where)
       .orderBy(...listOrderBy(spec, query))
       .limit(limit)
@@ -140,6 +198,19 @@ const optionColumns = {
   isActive: items.isActive,
 };
 
+/**
+ * Dropdown order: the item whose barcode is exactly the search text, then the one whose code is
+ * (any case, like the unique indexes), then the rest by code. So a scan always offers the right
+ * item first, even when more than one page of items contains the same text.
+ */
+function optionsOrder(q: string | undefined): SQL[] {
+  const byCode = [asc(items.code), asc(items.id)];
+  const text = (q ?? '').trim();
+  if (text === '') return byCode;
+  const exactFirst = sql`case when lower(${items.barcode}) = lower(${text}::text) then 0 when lower(${items.code}) = lower(${text}::text) then 1 else 2 end`;
+  return [exactFirst, ...byCode];
+}
+
 /** Parsed `itemOptionsQuerySchema`: search, the saved value, and an optional item type. */
 export interface ItemOptionsQuery {
   q?: string | undefined;
@@ -166,7 +237,7 @@ export function itemOptions(t: TenantTx, query: ItemOptionsQuery): Promise<Optio
             searchCondition(spec.search, query.q),
           ),
         )
-        .orderBy(asc(items.code), asc(items.id))
+        .orderBy(...optionsOrder(query.q))
         .limit(limit),
     byId: async (id) => {
       const [row] = await t.tx
@@ -179,19 +250,15 @@ export function itemOptions(t: TenantTx, query: ItemOptionsQuery): Promise<Optio
 }
 
 /**
- * One item of the company with its unit, or null. `forUpdate` locks the item row (not its unit)
- * until the transaction ends.
+ * One item of the company with its linked masters, or null. `forUpdate` locks the item row (not
+ * the masters) until the transaction ends.
  */
 export async function findItem(
   t: TenantTx,
   id: string,
   options: { forUpdate?: boolean } = {},
 ): Promise<ItemRow | null> {
-  const query = t.tx
-    .select(columns)
-    .from(items)
-    .innerJoin(uoms, unitJoin(t))
-    .where(and(inCompany(t), eq(items.id, id)));
+  const query = selectItems(t).where(and(inCompany(t), eq(items.id, id)));
   const [row] = options.forUpdate === true ? await query.for('update', { of: items }) : await query;
   return row ?? null;
 }
@@ -201,7 +268,7 @@ function toColumns(values: ItemValues) {
   return { ...values, gstRate: String(values.gstRate) };
 }
 
-/** Inserts the item and returns its id (read it back with `findItem` for the unit). */
+/** Inserts the item and returns its id (read it back with `findItem` for the joins). */
 export async function insertItem(t: TenantTx, values: ItemValues, userId: string): Promise<string> {
   const [row] = await t.tx
     .insert(items)

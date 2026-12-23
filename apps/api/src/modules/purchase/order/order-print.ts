@@ -25,7 +25,7 @@ import { renderDocumentHtml } from '../../../core/pdf/templates/tax-document.tem
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
 import { findItemHsnCodes } from '../../documents/document-print.repo.js';
-import type { LogoFiles } from '../../settings/company/company-logo.service.js';
+import type { FileStorage } from '../../../core/files/file-storage.js';
 import { findPrintCompanyRow, toPrintCompany } from '../../settings/company/company-print.js';
 import { findSupplierPrintDetails, type SupplierPrintDetails } from './order-print.repo.js';
 import {
@@ -101,7 +101,7 @@ export function toPrintablePurchaseOrder(data: PurchaseOrderPrintData): Printabl
 /** Loads everything the print needs for the session's company (404 for anything else). */
 export async function loadPurchaseOrderPrint(
   ctx: ServiceContext,
-  files: LogoFiles,
+  files: FileStorage,
   id: string,
 ): Promise<PurchaseOrderPrintData> {
   const loaded = await withTenant(ctx.db, ctx.scope.companyId, async (t) => {
@@ -129,7 +129,7 @@ export async function loadPurchaseOrderPrint(
 /** The purchase order as a PDF. */
 export async function printPurchaseOrder(
   ctx: ServiceContext,
-  files: LogoFiles,
+  files: FileStorage,
   renderer: PdfRenderer,
   id: string,
 ): Promise<PrintedPdf> {

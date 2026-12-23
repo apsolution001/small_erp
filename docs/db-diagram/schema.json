@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-23T10:06:11.057Z",
-  "migration": "0052_drop_opportunities",
+  "generatedAt": "2026-12-23T11:27:50.566Z",
+  "migration": "0055_item_master_fields",
   "tables": [
     {
       "name": "payment_allocations",
@@ -2454,6 +2454,22 @@
           "unique": false
         },
         {
+          "name": "quotation_posting_required",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true",
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "sales_order_posting_required",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true",
+          "primaryKey": false,
+          "unique": false
+        },
+        {
           "name": "created_at",
           "type": "timestamp with time zone",
           "nullable": false,
@@ -3062,6 +3078,14 @@
           "default": "true",
           "primaryKey": false,
           "unique": false
+        },
+        {
+          "name": "is_quotation_stage",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false",
+          "primaryKey": false,
+          "unique": false
         }
       ],
       "foreignKeys": [
@@ -3118,6 +3142,14 @@
           "unique": true
         },
         {
+          "name": "lead_stages_company_quotation_uq",
+          "columns": [
+            "company_id"
+          ],
+          "unique": true,
+          "where": "\"lead_stages\".\"is_quotation_stage\""
+        },
+        {
           "name": "lead_stages_company_sort_idx",
           "columns": [
             "company_id",
@@ -3130,6 +3162,10 @@
         {
           "name": "lead_stages_kind_ck",
           "sql": "\"lead_stages\".\"kind\" in ('OPEN', 'WON', 'LOST')"
+        },
+        {
+          "name": "lead_stages_quotation_open_ck",
+          "sql": "not \"lead_stages\".\"is_quotation_stage\" or \"lead_stages\".\"kind\" = 'OPEN'"
         }
       ],
       "policies": [
@@ -5408,6 +5444,78 @@
           "default": null,
           "primaryKey": false,
           "unique": false
+        },
+        {
+          "name": "tax_type",
+          "type": "text",
+          "nullable": false,
+          "default": "'TAXABLE'",
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "default_supplier_id",
+          "type": "uuid",
+          "nullable": true,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "min_order_qty",
+          "type": "numeric(15, 3)",
+          "nullable": false,
+          "default": "'0'",
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "default_warehouse_id",
+          "type": "uuid",
+          "nullable": true,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "brand",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "part_number",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "barcode",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "photo_file_name",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "name": "photo_updated_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "default": null,
+          "primaryKey": false,
+          "unique": false
         }
       ],
       "foreignKeys": [
@@ -5428,6 +5536,28 @@
             "created_by"
           ],
           "refTable": "user",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "no action"
+        },
+        {
+          "name": "items_default_supplier_id_suppliers_id_fk",
+          "columns": [
+            "default_supplier_id"
+          ],
+          "refTable": "suppliers",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "no action"
+        },
+        {
+          "name": "items_default_warehouse_id_warehouses_id_fk",
+          "columns": [
+            "default_warehouse_id"
+          ],
+          "refTable": "warehouses",
           "refColumns": [
             "id"
           ],
@@ -5458,11 +5588,34 @@
       ],
       "indexes": [
         {
+          "name": "items_barcode_trgm_idx",
+          "columns": [
+            "barcode"
+          ],
+          "unique": false
+        },
+        {
+          "name": "items_brand_trgm_idx",
+          "columns": [
+            "brand"
+          ],
+          "unique": false
+        },
+        {
           "name": "items_code_trgm_idx",
           "columns": [
             "code"
           ],
           "unique": false
+        },
+        {
+          "name": "items_company_barcode_uq",
+          "columns": [
+            "company_id",
+            "lower(\"barcode\")"
+          ],
+          "unique": true,
+          "where": "\"items\".\"barcode\" is not null"
         },
         {
           "name": "items_company_code_uq",
@@ -5488,9 +5641,30 @@
           "unique": false
         },
         {
+          "name": "items_default_supplier_idx",
+          "columns": [
+            "default_supplier_id"
+          ],
+          "unique": false
+        },
+        {
+          "name": "items_default_warehouse_idx",
+          "columns": [
+            "default_warehouse_id"
+          ],
+          "unique": false
+        },
+        {
           "name": "items_name_trgm_idx",
           "columns": [
             "name"
+          ],
+          "unique": false
+        },
+        {
+          "name": "items_part_number_trgm_idx",
+          "columns": [
+            "part_number"
           ],
           "unique": false
         },
@@ -5509,11 +5683,23 @@
         },
         {
           "name": "items_gst_rate_ck",
-          "sql": "\"items\".\"gst_rate\" in (0, 5, 12, 18, 28)"
+          "sql": "\"items\".\"gst_rate\" in (0, 5, 12, 18, 28, 40)"
         },
         {
           "name": "items_item_type_ck",
           "sql": "\"items\".\"item_type\" in ('RM', 'FG', 'SCRAP')"
+        },
+        {
+          "name": "items_min_order_qty_ck",
+          "sql": "\"items\".\"min_order_qty\" >= 0"
+        },
+        {
+          "name": "items_tax_type_ck",
+          "sql": "\"items\".\"tax_type\" in ('TAXABLE', 'NIL_RATED', 'EXEMPT', 'NON_GST')"
+        },
+        {
+          "name": "items_tax_type_rate_ck",
+          "sql": "\"items\".\"tax_type\" = 'TAXABLE' or \"items\".\"gst_rate\" = 0"
         }
       ],
       "policies": [
@@ -14080,6 +14266,28 @@
         "id"
       ],
       "name": "items_created_by_user_id_fk"
+    },
+    {
+      "from": "items",
+      "fromColumns": [
+        "default_supplier_id"
+      ],
+      "to": "suppliers",
+      "toColumns": [
+        "id"
+      ],
+      "name": "items_default_supplier_id_suppliers_id_fk"
+    },
+    {
+      "from": "items",
+      "fromColumns": [
+        "default_warehouse_id"
+      ],
+      "to": "warehouses",
+      "toColumns": [
+        "id"
+      ],
+      "name": "items_default_warehouse_id_warehouses_id_fk"
     },
     {
       "from": "items",

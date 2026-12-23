@@ -1,30 +1,45 @@
 /**
  * Item business rules (copied from the UOM reference service):
  * - every call runs in ONE tenant transaction (`withTenant`) with its audit row;
- * - a duplicate code (any case) is a field error on `code`;
- * - the unit (`uomId`) must be an ACTIVE unit of the same company when it is newly chosen (on
- *   create, and on update only when it changes); a saved unit that was deactivated later may stay;
- * - the reorder level may not have more decimals than the chosen unit allows (`NOS` → none);
+ * - a duplicate code (any case) is a field error on `code`, a duplicate barcode one on `barcode`;
+ * - the unit, the default supplier and the default warehouse must be ACTIVE records of the same
+ *   company when newly chosen (on create, and on update only when they change); a saved one that
+ *   was deactivated later may stay;
+ * - the reorder level and the minimum order quantity may not have more decimals than the chosen
+ *   unit allows (`NOS` → none);
+ * - a new item, or a changed rate, takes one of `CURRENT_GST_RATES`; an item saved with 12% or 28%
+ *   may keep it. Only a TAXABLE item has a rate above 0;
  * - codes are auto-suggested (`ITEM-0001` …) and editable;
  * - another company's id is simply "not found" (404).
  *
  * Decimal amounts are compared and audited in one canonical text form (`toScale`), so "100" and
  * the stored "100.00" are the same value and an unchanged price never shows up as a change.
  */
-import { ITEM_TYPES, itemTypeSchema, type Item, type OptionsResponse } from '@erp/shared';
+import {
+  CURRENT_GST_RATES,
+  ITEM_TAX_TYPES,
+  ITEM_TYPES,
+  itemTaxTypeSchema,
+  itemTypeSchema,
+  type Item,
+  type OptionsResponse,
+} from '@erp/shared';
 import { changedFields, createdFields, writeAudit } from '../../../core/audit/audit.js';
-import { AppError, fieldErrors } from '../../../core/http/app-error.js';
+import { AppError, fieldErrors, type FieldIssue } from '../../../core/http/app-error.js';
 import type { ListPage } from '../../../core/list/list-page.js';
 import { assertActiveReferences } from '../../../core/masters/active-reference.js';
 import { CODE_PREFIXES, nextCode } from '../../../core/masters/next-code.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { isUniqueViolation } from '../../../db/pg-errors.js';
+import { findSupplierReference } from '../supplier/supplier.repo.js';
 import { findUom } from '../uom/uom.repo.js';
+import { findWarehouseReference } from '../warehouse/warehouse.repo.js';
 import {
   allItems,
   findItem,
   insertItem,
+  ITEM_BARCODE_UNIQUE,
   ITEM_CODE_COLUMNS,
   ITEM_CODE_UNIQUE,
   itemOptions,
@@ -38,9 +53,9 @@ import {
 } from './item.repo.js';
 
 const ENTITY = 'item';
-const NOT_FOUND = 'This item was not found. It may have been removed.';
+export const ITEM_NOT_FOUND = 'This item was not found. It may have been removed.';
 
-/** Database scales of the decimal columns (`numeric(15,2)` prices, `numeric(15,3)` reorder). */
+/** Database scales of the decimal columns (`numeric(15,2)` prices, `numeric(15,3)` quantities). */
 const MONEY_SCALE = 2;
 const QUANTITY_SCALE = 3;
 
@@ -67,12 +82,49 @@ export function decimalsMessage(unitCode: string, allowed: number): string {
   return `${unitCode} allows at most ${String(allowed)} decimal${allowed === 1 ? '' : 's'}.`;
 }
 
+/** "0, 5, 18 or 40" */
+const CURRENT_RATES_TEXT = CURRENT_GST_RATES.join(', ').replace(/, (?=\d+$)/, ' or ');
+
+/**
+ * The GST rules of a save. `savedRate` is the rate already on the item (none for a new one): an
+ * old rate may stay on it, but cannot be newly chosen.
+ */
+export function gstIssues(
+  values: Pick<ItemValues, 'gstRate' | 'taxType'>,
+  savedRate?: number,
+): FieldIssue[] {
+  const { gstRate, taxType } = values;
+  if (taxType !== 'TAXABLE' && gstRate !== 0) {
+    const message = `The GST rate must be 0 when the tax type is ${ITEM_TAX_TYPES[taxType]}.`;
+    return [{ path: 'gstRate', code: 'tax_type_rate', message }];
+  }
+  const isCurrent = CURRENT_GST_RATES.some((rate) => rate === gstRate);
+  if (isCurrent || gstRate === savedRate) return [];
+  const message = `The 12% and 28% GST rates ended on 22 September 2025. Choose ${CURRENT_RATES_TEXT}.`;
+  return [{ path: 'gstRate', code: 'gst_rate_ended', message }];
+}
+
+/** The quantities of an item that use more decimals than its unit allows (all of them). */
+export function quantityIssues(
+  values: Pick<ItemValues, 'reorderLevel' | 'minOrderQty'>,
+  unit: { code: string; decimals: number },
+): FieldIssue[] {
+  return (['reorderLevel', 'minOrderQty'] as const)
+    .filter((path) => usedDecimals(values[path]) > unit.decimals)
+    .map((path) => ({
+      path,
+      code: 'too_many_decimals',
+      message: decimalsMessage(unit.code, unit.decimals),
+    }));
+}
+
 function normalise(input: ItemValues): ItemValues {
   return {
     ...input,
     salePrice: toScale(input.salePrice, MONEY_SCALE),
     purchasePrice: toScale(input.purchasePrice, MONEY_SCALE),
     reorderLevel: toScale(input.reorderLevel, QUANTITY_SCALE),
+    minOrderQty: toScale(input.minOrderQty, QUANTITY_SCALE),
   };
 }
 
@@ -89,6 +141,13 @@ function savedValues(row: ItemRow): ItemValues {
     purchasePrice: toScale(row.purchasePrice, MONEY_SCALE),
     reorderLevel: toScale(row.reorderLevel, QUANTITY_SCALE),
     description: row.description,
+    taxType: itemTaxTypeSchema.parse(row.taxType),
+    defaultSupplierId: row.defaultSupplier?.id ?? null,
+    minOrderQty: toScale(row.minOrderQty, QUANTITY_SCALE),
+    defaultWarehouseId: row.defaultWarehouse?.id ?? null,
+    brand: row.brand,
+    partNumber: row.partNumber,
+    barcode: row.barcode,
   };
 }
 
@@ -105,6 +164,14 @@ export function toItem(row: ItemRow): Item {
     purchasePrice: row.purchasePrice,
     reorderLevel: row.reorderLevel,
     description: row.description,
+    taxType: itemTaxTypeSchema.parse(row.taxType),
+    defaultSupplier: row.defaultSupplier,
+    minOrderQty: row.minOrderQty,
+    defaultWarehouse: row.defaultWarehouse,
+    brand: row.brand,
+    partNumber: row.partNumber,
+    barcode: row.barcode,
+    photoUpdatedAt: row.photoUpdatedAt?.toISOString() ?? null,
     isActive: row.isActive,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -117,55 +184,82 @@ export function itemTypeLabel(itemType: string): string {
   return parsed.success ? ITEM_TYPES[parsed.data] : itemType;
 }
 
-function duplicateCode(code: string): AppError {
+/** Display text of a tax type for the export ("Nil-rated"). */
+export function taxTypeLabel(taxType: string): string {
+  const parsed = itemTaxTypeSchema.safeParse(taxType);
+  return parsed.success ? ITEM_TAX_TYPES[parsed.data] : taxType;
+}
+
+function duplicate(path: 'code' | 'barcode', what: string, value: string): AppError {
   return fieldErrors([
     {
-      path: 'code',
+      path,
       code: 'duplicate',
-      message: `Code ${code} is already used by another item. Use a different code.`,
+      message: `${what} ${value} is already used by another item. Use a different ${path}.`,
     },
   ]);
 }
 
-/** Runs a write; a clash on the code's unique index becomes a field error. */
-async function savingCode<T>(code: string, work: () => Promise<T>): Promise<T> {
+/** Runs a write; a clash on the code's or the barcode's unique index becomes its field error. */
+async function savingUnique<T>(
+  values: Pick<ItemValues, 'code' | 'barcode'>,
+  work: () => Promise<T>,
+): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    if (isUniqueViolation(error, ITEM_CODE_UNIQUE)) throw duplicateCode(code);
+    if (isUniqueViolation(error, ITEM_CODE_UNIQUE)) throw duplicate('code', 'Code', values.code);
+    if (isUniqueViolation(error, ITEM_BARCODE_UNIQUE)) {
+      throw duplicate('barcode', 'Barcode', values.barcode ?? '');
+    }
     throw error;
   }
 }
 
 async function existing(t: TenantTx, id: string): Promise<ItemRow> {
   const row = await findItem(t, id, { forUpdate: true });
-  if (!row) throw new AppError('not_found', NOT_FOUND);
+  if (!row) throw new AppError('not_found', ITEM_NOT_FOUND);
   return row;
 }
 
-async function reload(t: TenantTx, id: string): Promise<ItemRow> {
+export async function reloadItem(t: TenantTx, id: string): Promise<ItemRow> {
   const row = await findItem(t, id);
   if (!row) throw new Error(`Item ${id} vanished inside its own transaction`);
   return row;
 }
 
 /**
- * The unit rules of a save: the unit must exist in this company and be active unless it is the
- * one already saved (`savedUomId`); the reorder level may not use more decimals than it allows.
+ * The rules of a save that need the database or the saved item (`before`; none on create): the
+ * linked masters exist in this company and are active unless already saved, the GST rate and tax
+ * type fit together, and the quantities fit the unit.
  */
-async function checkUnit(t: TenantTx, values: ItemValues, savedUomId?: string): Promise<void> {
+async function checkItem(t: TenantTx, values: ItemValues, before?: ItemRow): Promise<void> {
   const unit = await findUom(t, values.uomId);
   await assertActiveReferences([
     {
       path: 'uomId',
       label: 'Unit',
       id: values.uomId,
-      savedId: savedUomId,
+      savedId: before?.uom.id,
       load: () => Promise.resolve(unit ? { isActive: unit.isActive, display: unit.code } : null),
+    },
+    {
+      path: 'defaultSupplierId',
+      label: 'Supplier',
+      id: values.defaultSupplierId,
+      savedId: before?.defaultSupplier?.id,
+      load: (id) => findSupplierReference(t, id),
+    },
+    {
+      path: 'defaultWarehouseId',
+      label: 'Warehouse',
+      id: values.defaultWarehouseId,
+      savedId: before?.defaultWarehouse?.id,
+      load: (id) => findWarehouseReference(t, id),
     },
   ]);
   // Unreachable when the unit is the saved one (foreign key + same-company join), kept so the
-  // rule below never runs against a missing unit.
+  // rules below never runs against a missing unit.
   if (!unit) {
     throw fieldErrors([
       {
@@ -175,15 +269,9 @@ async function checkUnit(t: TenantTx, values: ItemValues, savedUomId?: string): 
       },
     ]);
   }
-  if (usedDecimals(values.reorderLevel) > unit.decimals) {
-    throw fieldErrors([
-      {
-        path: 'reorderLevel',
-        code: 'too_many_decimals',
-        message: decimalsMessage(unit.code, unit.decimals),
-      },
-    ]);
-  }
+  const savedRate = before === undefined ? undefined : Number(before.gstRate);
+  const issues = [...gstIssues(values, savedRate), ...quantityIssues(values, unit)];
+  if (issues.length > 0) throw fieldErrors(issues);
 }
 
 export async function listItemPage(
@@ -210,15 +298,15 @@ export function suggestItemCode(ctx: ServiceContext): Promise<{ code: string }> 
 
 export async function getItem(ctx: ServiceContext, id: string): Promise<Item> {
   const row = await withTenant(ctx.db, ctx.scope.companyId, (t) => findItem(t, id));
-  if (!row) throw new AppError('not_found', NOT_FOUND);
+  if (!row) throw new AppError('not_found', ITEM_NOT_FOUND);
   return toItem(row);
 }
 
 export function createItem(ctx: ServiceContext, input: ItemValues): Promise<Item> {
   const values = normalise(input);
-  return savingCode(values.code, () =>
+  return savingUnique(values, () =>
     withTenant(ctx.db, ctx.scope.companyId, async (t) => {
-      await checkUnit(t, values);
+      await checkItem(t, values);
       const id = await insertItem(t, values, ctx.scope.userId);
       await writeAudit(t.tx, ctx.scope, {
         action: 'masters.item.create',
@@ -226,7 +314,7 @@ export function createItem(ctx: ServiceContext, input: ItemValues): Promise<Item
         entityId: id,
         changes: createdFields(values),
       });
-      return toItem(await reload(t, id));
+      return toItem(await reloadItem(t, id));
     }),
   );
 }
@@ -237,12 +325,12 @@ export function updateItemRecord(
   input: ItemValues,
 ): Promise<Item> {
   const values = normalise(input);
-  return savingCode(values.code, () =>
+  return savingUnique(values, () =>
     withTenant(ctx.db, ctx.scope.companyId, async (t) => {
       const before = await existing(t, id);
       const changes = changedFields(savedValues(before), values);
       if (!changes) return toItem(before);
-      await checkUnit(t, values, before.uom.id);
+      await checkItem(t, values, before);
       await updateItem(t, id, values, ctx.scope.userId);
       await writeAudit(t.tx, ctx.scope, {
         action: 'masters.item.update',
@@ -250,7 +338,7 @@ export function updateItemRecord(
         entityId: id,
         changes,
       });
-      return toItem(await reload(t, id));
+      return toItem(await reloadItem(t, id));
     }),
   );
 }
@@ -267,7 +355,7 @@ export function setItemActive(ctx: ServiceContext, id: string, isActive: boolean
       entityId: id,
       changes: { isActive: { from: before.isActive, to: isActive } },
     });
-    return toItem(await reload(t, id));
+    return toItem(await reloadItem(t, id));
   });
 }
 

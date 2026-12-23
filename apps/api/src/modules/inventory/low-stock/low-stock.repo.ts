@@ -4,12 +4,14 @@
  *
  * A row = an ACTIVE item with a reorder level above 0 whose total stock across ALL the company's
  * warehouses (`stock_balances`, 0 when it has none) is below that level.
- * shortage = reorder level − total stock.
+ * shortage = reorder level − total stock. The item's default supplier and minimum order quantity
+ * come along, so the user sees who to order from and how much at least.
  */
 import { and, asc, count, desc, eq, gt, sql, type SQL } from 'drizzle-orm';
 import { allRows, listPage, searchCondition, type ListPage } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
-import { items, stockBalances, uoms } from '../../../db/schema/index.js';
+import { items, stockBalances, suppliers, uoms } from '../../../db/schema/index.js';
+import { ITEM_SEARCH_COLUMNS } from '../../masters/item/item.repo.js';
 
 export type LowStockSort = 'item' | 'shortage';
 
@@ -33,6 +35,11 @@ export interface LowStockRow {
   totalQty: string;
   reorderLevel: string;
   shortage: string;
+  /** The item's default supplier; all three are null when it has none. */
+  supplierId: string | null;
+  supplierCode: string | null;
+  supplierName: string | null;
+  minOrderQty: string;
 }
 
 /** Total stock per item across all warehouses of the company. */
@@ -57,7 +64,7 @@ function reportRows(t: TenantTx, q: string | undefined) {
     eq(items.isActive, true),
     gt(items.reorderLevel, '0'),
     sql`${total} < ${items.reorderLevel}`,
-    searchCondition([items.code, items.name], q),
+    searchCondition(ITEM_SEARCH_COLUMNS, q),
   );
   const query = t.tx
     .select({
@@ -70,9 +77,17 @@ function reportRows(t: TenantTx, q: string | undefined) {
       totalQty: sql<string>`${total}::numeric(15,3)::text`.as('total_qty'),
       reorderLevel: items.reorderLevel,
       shortage: sql<string>`${shortage}::numeric(15,3)::text`.as('shortage'),
+      supplierId: suppliers.id,
+      supplierCode: suppliers.code,
+      supplierName: suppliers.name,
+      minOrderQty: items.minOrderQty,
     })
     .from(items)
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, items.companyId)))
+    .leftJoin(
+      suppliers,
+      and(eq(suppliers.id, items.defaultSupplierId), eq(suppliers.companyId, items.companyId)),
+    )
     .leftJoin(totals, eq(totals.itemId, items.id))
     .where(where)
     .$dynamic();

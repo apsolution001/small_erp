@@ -23,6 +23,11 @@ import {
 
 export type LowStockAnswer = z.infer<typeof lowStockRowSchema>;
 
+function supplierOf(row: LowStockRow): LowStockAnswer['defaultSupplier'] {
+  const { supplierId: id, supplierCode: code, supplierName: name } = row;
+  return id === null || code === null || name === null ? null : { id, code, name };
+}
+
 function toAnswer(row: LowStockRow): LowStockAnswer {
   return {
     item: {
@@ -35,6 +40,8 @@ function toAnswer(row: LowStockRow): LowStockAnswer {
     totalQty: row.totalQty,
     reorderLevel: row.reorderLevel,
     shortage: row.shortage,
+    defaultSupplier: supplierOf(row),
+    minOrderQty: row.minOrderQty,
   };
 }
 

@@ -162,6 +162,9 @@ export const lowStockRowSchema = z.object({
   totalQty: z.string(),
   reorderLevel: z.string(),
   shortage: z.string(),
+  /** Who to buy it from and the least worth ordering (0 = none), from the item. */
+  defaultSupplier: codeNameRefSchema.nullable(),
+  minOrderQty: z.string(),
 });
 export const lowStockResponseSchema = listResponseSchema(lowStockRowSchema);
 export const lowStockCountSchema = z.object({ count: z.int().nonnegative() });

@@ -12,6 +12,7 @@ import { and, asc, count, desc, eq, gt, ne, sql, type SQL } from 'drizzle-orm';
 import { allRows, listPage, searchCondition, type ListPage } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import { bins, items, stockBalances, uoms, warehouses } from '../../../db/schema/index.js';
+import { ITEM_SEARCH_COLUMNS } from '../../masters/item/item.repo.js';
 
 export type ItemType = 'RM' | 'FG' | 'SCRAP';
 export type StockOnHandSort = 'item' | 'warehouse' | 'bin' | 'qty';
@@ -120,7 +121,7 @@ function filterWhere(
     query.warehouseId === undefined ? undefined : eq(stockBalances.warehouseId, query.warehouseId),
     query.binId === undefined ? undefined : eq(stockBalances.binId, query.binId),
     query.belowReorder === true ? and(gt(items.reorderLevel, '0'), belowReorder) : undefined,
-    searchCondition([items.code, items.name], query.q),
+    searchCondition(ITEM_SEARCH_COLUMNS, query.q),
   );
 }
 

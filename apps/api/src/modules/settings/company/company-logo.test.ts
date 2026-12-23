@@ -27,8 +27,9 @@ import {
 import { Browser } from '../../../core/auth/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
 import { signInWithRole, signUpAdmin, type SignedInUser } from '../users/test-support.js';
-import { LOGO_MAX_BYTES, LOGO_MISSING_MESSAGE, LOGO_RULE_MESSAGE } from './company-logo.image.js';
-import { fileStoragePlugin } from './company-logo.storage.js';
+import { fileStoragePlugin } from '../../../core/files/file-storage.js';
+import { IMAGE_MAX_BYTES, IMAGE_RULE_MESSAGE } from '../../../core/files/image-type.js';
+import { LOGO_FIELD } from './company-logo.storage.js';
 import {
   GIF,
   JPEG,
@@ -245,22 +246,22 @@ describe.skipIf(testDatabaseUrl() === null)('Company logo (needs the test databa
         expectLogoError(
           await upload(admin, logoUpload(data, name, type)),
           'invalid_type',
-          LOGO_RULE_MESSAGE,
+          IMAGE_RULE_MESSAGE,
         );
       }
       await expectUnchanged();
     });
 
     it('a file over 1 MB is refused (while streaming and by Content-Length)', async () => {
-      const justOver = Buffer.concat([PNG, Buffer.alloc(LOGO_MAX_BYTES + 1 - PNG.length)]);
-      expectLogoError(await upload(admin, logoUpload(justOver)), 'too_large', LOGO_RULE_MESSAGE);
-      const huge = Buffer.concat([PNG, Buffer.alloc(3 * LOGO_MAX_BYTES)]);
-      expectLogoError(await upload(admin, logoUpload(huge)), 'too_large', LOGO_RULE_MESSAGE);
+      const justOver = Buffer.concat([PNG, Buffer.alloc(IMAGE_MAX_BYTES + 1 - PNG.length)]);
+      expectLogoError(await upload(admin, logoUpload(justOver)), 'too_large', IMAGE_RULE_MESSAGE);
+      const huge = Buffer.concat([PNG, Buffer.alloc(3 * IMAGE_MAX_BYTES)]);
+      expectLogoError(await upload(admin, logoUpload(huge)), 'too_large', IMAGE_RULE_MESSAGE);
       await expectUnchanged();
     });
 
     it('exactly 1 MB is accepted', async () => {
-      const exact = Buffer.concat([PNG, Buffer.alloc(LOGO_MAX_BYTES - PNG.length)]);
+      const exact = Buffer.concat([PNG, Buffer.alloc(IMAGE_MAX_BYTES - PNG.length)]);
       const saved = await uploadOk(admin, exact, 'big.png', 'image/png');
       expect(saved.logoUpdatedAt).not.toBeNull();
       expect((await admin.browser.get(URL)).rawPayload.equals(exact)).toBe(true);
@@ -272,11 +273,11 @@ describe.skipIf(testDatabaseUrl() === null)('Company logo (needs the test databa
       const filesBefore = await filesOf(companyId);
 
       const cases: { parts: MultipartPart[]; code: string; message: string }[] = [
-        { parts: [], code: 'required', message: LOGO_MISSING_MESSAGE },
+        { parts: [], code: 'required', message: LOGO_FIELD.missingMessage },
         {
           parts: [{ name: 'image', filename: 'logo.png', contentType: 'image/png', data: PNG }],
           code: 'required',
-          message: LOGO_MISSING_MESSAGE,
+          message: LOGO_FIELD.missingMessage,
         },
         {
           parts: [
@@ -284,7 +285,7 @@ describe.skipIf(testDatabaseUrl() === null)('Company logo (needs the test databa
             { name: 'logo', filename: 'b.png', contentType: 'image/png', data: PNG },
           ],
           code: 'too_many_files',
-          message: LOGO_RULE_MESSAGE,
+          message: IMAGE_RULE_MESSAGE,
         },
         {
           parts: [
@@ -292,7 +293,7 @@ describe.skipIf(testDatabaseUrl() === null)('Company logo (needs the test databa
             { name: 'logo', filename: 'a.png', contentType: 'image/png', data: PNG },
           ],
           code: 'too_many_files',
-          message: LOGO_RULE_MESSAGE,
+          message: IMAGE_RULE_MESSAGE,
         },
       ];
       for (const { parts, code, message } of cases) {
@@ -304,7 +305,7 @@ describe.skipIf(testDatabaseUrl() === null)('Company logo (needs the test databa
         url: URL,
         payload: { logo: 'iVBORw0KGgo=' },
       });
-      expectLogoError(json, 'required', LOGO_MISSING_MESSAGE);
+      expectLogoError(json, 'required', LOGO_FIELD.missingMessage);
 
       expect(await filesOf(companyId)).toEqual(filesBefore);
       expect(await logoAudits(companyId)).toHaveLength(auditCount);

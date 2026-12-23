@@ -1,10 +1,9 @@
 /**
  * Company logo rules (TECH-STACK "File storage", multi-tenant-rules skill "Files"):
  * - the company is ALWAYS the session's company;
- * - upload: the file is written to disk FIRST (temporary name, then rename), then the company row
- *   and its audit row (`masters.company.logo_upload`) are saved in ONE tenant transaction. Only
- *   after the commit is the previous file deleted, so the database never points at a missing file.
- *   If the transaction fails, the new file is deleted again;
+ * - upload: the file is written to disk FIRST, then the company row and its audit row
+ *   (`masters.company.logo_upload`) are saved in ONE tenant transaction, and only after the commit
+ *   is the previous file deleted (`imageStore().replace`);
  * - remove: the columns are cleared with an audit row (`masters.company.logo_remove`) in one
  *   transaction, then the file is deleted. No logo: nothing to do, no audit row;
  * - a file that cannot be deleted after the commit is only logged: it is unreachable (no row points
@@ -12,29 +11,17 @@
  * - concurrent changes of one company's logo are serialized by the company row lock.
  */
 import type { CompanySettings } from '@erp/shared';
-import type { FastifyBaseLogger } from 'fastify';
 import { writeAudit } from '../../../core/audit/audit.js';
+import type { FileStorage } from '../../../core/files/file-storage.js';
+import type { StoredImage, UploadedImage } from '../../../core/files/image-store.js';
 import { AppError } from '../../../core/http/app-error.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
-import type { LogoImageType } from './company-logo.image.js';
-import {
-  deleteLogoFile,
-  readLogoFile,
-  writeLogoFile,
-  type StoredLogo,
-} from './company-logo.storage.js';
+import { logoStore } from './company-logo.storage.js';
 import { findCompany, findCompanyLogo, findPrefixes, setCompanyLogo } from './company.repo.js';
 import { toCompanySettings } from './company.service.js';
 
 const ENTITY = 'company';
-
-/** Where logo files live and where to report a file that could not be cleaned up. */
-export interface LogoFiles {
-  /** Absolute file storage root (`app.fileStorageDir`). */
-  root: string;
-  log: FastifyBaseLogger;
-}
 
 async function lockedLogoOf(t: TenantTx): Promise<string | null> {
   const row = await findCompanyLogo(t, { forUpdate: true });
@@ -43,28 +30,15 @@ async function lockedLogoOf(t: TenantTx): Promise<string | null> {
   return row.logoFileName;
 }
 
-/** Deletes a file no row points at any more; failures are logged, never thrown. */
-async function discardFile(files: LogoFiles, companyId: string, fileName: string): Promise<void> {
-  try {
-    await deleteLogoFile(files.root, companyId, fileName);
-  } catch (error) {
-    files.log.error({ err: error, companyId, fileName }, 'company logo: could not delete a file');
-  }
-}
-
-/** Stores `bytes` (already checked to be `type`) as the company's logo. */
-export async function uploadCompanyLogo(
+/** Stores an uploaded image as the company's logo. */
+export function uploadCompanyLogo(
   ctx: ServiceContext,
-  files: LogoFiles,
-  bytes: Uint8Array,
-  type: LogoImageType,
+  files: FileStorage,
+  image: UploadedImage,
 ): Promise<CompanySettings> {
   const { companyId } = ctx.scope;
-  const fileName = await writeLogoFile(files.root, companyId, bytes, type.extension);
-
-  let result: { settings: CompanySettings; previous: string | null };
-  try {
-    result = await withTenant(ctx.db, companyId, async (t) => {
+  return logoStore.replace(files, companyId, image, (fileName) =>
+    withTenant(ctx.db, companyId, async (t) => {
       const previous = await lockedLogoOf(t);
       const company = await setCompanyLogo(t, fileName);
       await writeAudit(t.tx, ctx.scope, {
@@ -73,27 +47,19 @@ export async function uploadCompanyLogo(
         entityId: company.id,
         changes: {
           logo: { from: previous, to: fileName },
-          contentType: type.contentType,
-          bytes: bytes.length,
+          contentType: image.type.contentType,
+          bytes: image.bytes.length,
         },
       });
-      return { settings: toCompanySettings(company, await findPrefixes(t)), previous };
-    });
-  } catch (error) {
-    await discardFile(files, companyId, fileName);
-    throw error;
-  }
-
-  if (result.previous !== null && result.previous !== fileName) {
-    await discardFile(files, companyId, result.previous);
-  }
-  return result.settings;
+      return { result: toCompanySettings(company, await findPrefixes(t)), previous };
+    }),
+  );
 }
 
 /** Removes the company's logo (no logo: unchanged, no audit row). */
 export async function removeCompanyLogo(
   ctx: ServiceContext,
-  files: LogoFiles,
+  files: FileStorage,
 ): Promise<CompanySettings> {
   const { companyId } = ctx.scope;
   const result = await withTenant(ctx.db, companyId, async (t) => {
@@ -113,23 +79,17 @@ export async function removeCompanyLogo(
     return { settings: toCompanySettings(company, await findPrefixes(t)), previous };
   });
 
-  if (result.previous !== null) await discardFile(files, companyId, result.previous);
+  if (result.previous !== null) await logoStore.discard(files, companyId, result.previous);
   return result.settings;
 }
 
 /** The session company's logo file, or null (no logo, or its file is missing on disk). */
 export async function getCompanyLogo(
   ctx: ServiceContext,
-  files: LogoFiles,
-): Promise<StoredLogo | null> {
+  files: FileStorage,
+): Promise<StoredImage | null> {
   const { companyId } = ctx.scope;
   const row = await withTenant(ctx.db, companyId, (t) => findCompanyLogo(t));
   const fileName = row?.logoFileName ?? null;
-  if (fileName === null) return null;
-  const stored = await readLogoFile(files.root, companyId, fileName);
-  if (stored === null) {
-    // The row points at a file that is gone (restored database without the files folder).
-    files.log.warn({ companyId, fileName }, 'company logo: file missing on disk');
-  }
-  return stored;
+  return fileName === null ? null : logoStore.load(files, companyId, fileName);
 }

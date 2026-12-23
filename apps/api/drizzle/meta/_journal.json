@@ -386,6 +386,13 @@
       "when": 1798024148089,
       "tag": "0054_sales_posting_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798024910974,
+      "tag": "0055_item_master_fields",
+      "breakpoints": true
     }
   ]
 }

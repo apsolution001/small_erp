@@ -5,6 +5,7 @@ import { authRoutes } from './core/auth/auth.routes.js';
 import type { EmailSender } from './core/email/email.js';
 import emailPlugin from './core/email/email.plugin.js';
 import type { AppConfig } from './core/config/env.js';
+import { fileStoragePlugin } from './core/files/file-storage.js';
 import { healthRoutes } from './core/health/health.routes.js';
 import errorsPlugin from './core/http/errors.js';
 import originCheckPlugin from './core/http/origin-check.js';
@@ -25,7 +26,6 @@ import redisPlugin, { createRedisClient } from './core/redis.js';
 import dbPlugin, { openDatabase, type DatabaseHandle } from './db/plugin.js';
 import { moduleRoutes } from './modules/routes.js';
 import { platformAdminRoutes } from './modules/platform/platform.routes.js';
-import { fileStoragePlugin } from './modules/settings/company/company-logo.storage.js';
 
 /** JSON bodies up to 1 MiB (Fastify's default): ERP documents are small. */
 const JSON_BODY_LIMIT_BYTES = 1024 * 1024;
@@ -99,7 +99,7 @@ export async function buildApp(
     await app.register(healthRoutes);
     await app.register(authRoutes);
     await app.register(platformAuthRoutes);
-    // Where uploaded files live (FILE_STORAGE_DIR, absolute); the logo routes read it per request.
+    // Where uploaded files live (FILE_STORAGE_DIR, absolute); the upload and print routes read it.
     await app.register(fileStoragePlugin, { root: config.FILE_STORAGE_DIR });
     // Document PDFs (`app.pdf`); the print routes render through it.
     await app.register(pdfPlugin, { renderer: deps.pdf, maxConcurrent: config.PDF_CONCURRENCY });

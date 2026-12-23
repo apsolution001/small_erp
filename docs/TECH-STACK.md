@@ -42,7 +42,7 @@
 | PDF (invoice, PO, challan) | Headless Chromium (Playwright) with HTML/CSS templates | Templates with the organization's logo |
 | Excel import / export | exceljs | Upload masters and opening stock (Basic ERP feature). **Every export is Excel (.xlsx), never CSV** (owner, 2026-12-23) |
 | File storage (logos, PDFs, uploads) | **Our own server disk** | No Cloudflare R2, no AWS S3 |
-| File upload | **@fastify/multipart** (official Fastify plugin, exact version) | Company logo now; Excel import and attachments later. Size and type limits set per route |
+| File upload | **@fastify/multipart** (official Fastify plugin, exact version) | Company logo, item photo and Excel import now; attachments later. Size and type limits set per route |
 | Tests | Vitest (unit + integration) + Playwright (e2e) | Same tools for frontend and API |
 | Marketing website | **Astro** + Tailwind CSS, static output, in `apps/site` | **Display only** (product, features, pricing, contact). Fast and good for Google search. No login, data or business logic: sign-up and login buttons link to the React app, and any form posts to the Fastify API |
 | Hosting | Own VPS, Docker Compose, Nginx + Let's Encrypt | Same as our other apps |

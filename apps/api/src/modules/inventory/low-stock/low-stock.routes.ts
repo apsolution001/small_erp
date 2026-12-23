@@ -27,6 +27,9 @@ const EXPORT_COLUMNS: readonly XlsxColumn<LowStockRow>[] = [
   { header: 'Total stock', value: (row) => row.totalQty, numeric: true },
   { header: 'Reorder level', value: (row) => row.reorderLevel, numeric: true },
   { header: 'Shortage', value: (row) => row.shortage, numeric: true },
+  { header: 'Supplier code', value: (row) => row.supplierCode },
+  { header: 'Supplier name', value: (row) => row.supplierName },
+  { header: 'Minimum order quantity', value: (row) => row.minOrderQty, numeric: true },
 ];
 
 export const lowStockRoutes: FastifyPluginCallback = (app, _options, done) => {

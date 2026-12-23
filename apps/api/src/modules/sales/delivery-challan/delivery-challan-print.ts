@@ -26,7 +26,7 @@ import { renderDocumentHtml } from '../../../core/pdf/templates/tax-document.tem
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
 import { findItemHsnCodes } from '../../documents/document-print.repo.js';
-import type { LogoFiles } from '../../settings/company/company-logo.service.js';
+import type { FileStorage } from '../../../core/files/file-storage.js';
 import { findPrintCompanyRow, toPrintCompany } from '../../settings/company/company-print.js';
 import { findCustomerPrintParties } from '../sales-common/customer-print.repo.js';
 import {
@@ -86,7 +86,7 @@ export function toPrintableDeliveryChallan(data: DeliveryChallanPrintData): Prin
 /** Loads everything the print needs for the session's company (404 for anything else). */
 export async function loadDeliveryChallanPrint(
   ctx: ServiceContext,
-  files: LogoFiles,
+  files: FileStorage,
   id: string,
 ): Promise<DeliveryChallanPrintData> {
   const loaded = await withTenant(ctx.db, ctx.scope.companyId, async (t) => {
@@ -114,7 +114,7 @@ export async function loadDeliveryChallanPrint(
 /** The delivery challan as a PDF. */
 export async function printDeliveryChallan(
   ctx: ServiceContext,
-  files: LogoFiles,
+  files: FileStorage,
   renderer: PdfRenderer,
   id: string,
 ): Promise<PrintedPdf> {

@@ -12,7 +12,9 @@
  *   POST  /api/masters/items/:id/deactivate  deactivate                                   masters.item.deactivate
  *   POST  /api/masters/items/:id/activate    activate                                     masters.item.deactivate
  *
- * Bulk import (`masters.item.import`) comes with the Excel import feature.
+ * The photo (upload, remove, read) is in item-photo.routes.ts, registered from here in its own
+ * context because only those routes accept multipart. Bulk import (`masters.item.import`) is
+ * item.import.ts, served by the shared Excel import routes.
  */
 import {
   API_BASE_PATH,
@@ -29,6 +31,7 @@ import type { FastifyPluginCallback } from 'fastify';
 import { sendXlsx, toXlsx, xlsxFileName, type XlsxColumn } from '../../../core/export/xlsx.js';
 import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
+import { itemPhotoRoutes } from './item-photo.routes.js';
 import type { ItemRow } from './item.repo.js';
 import {
   createItem,
@@ -39,6 +42,7 @@ import {
   listItemPage,
   setItemActive,
   suggestItemCode,
+  taxTypeLabel,
   updateItemRecord,
 } from './item.service.js';
 
@@ -51,9 +55,16 @@ const EXPORT_COLUMNS: readonly XlsxColumn<ItemRow>[] = [
   { header: 'Unit', value: (row) => row.uom.code },
   { header: 'HSN code', value: (row) => row.hsnCode },
   { header: 'GST rate', value: (row) => Number(row.gstRate), numeric: true },
+  { header: 'Tax type', value: (row) => taxTypeLabel(row.taxType) },
   { header: 'Sale price', value: (row) => row.salePrice, numeric: true },
   { header: 'Purchase price', value: (row) => row.purchasePrice, numeric: true },
   { header: 'Reorder level', value: (row) => row.reorderLevel, numeric: true },
+  { header: 'Minimum order quantity', value: (row) => row.minOrderQty, numeric: true },
+  { header: 'Default supplier', value: (row) => row.defaultSupplier?.code ?? null },
+  { header: 'Default warehouse', value: (row) => row.defaultWarehouse?.code ?? null },
+  { header: 'Brand', value: (row) => row.brand },
+  { header: 'Part number', value: (row) => row.partNumber },
+  { header: 'Barcode', value: (row) => row.barcode },
   { header: 'Description', value: (row) => row.description },
   { header: 'Status', value: (row) => (row.isActive ? 'Active' : 'Inactive') },
 ];
@@ -150,6 +161,8 @@ export const itemRoutes: FastifyPluginCallback = (app, _options, done) => {
     },
     (request) => setItemActive(serviceContext(request), request.params.id, true),
   );
+
+  void app.register(itemPhotoRoutes);
 
   done();
 };
