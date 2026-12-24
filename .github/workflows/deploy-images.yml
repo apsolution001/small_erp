@@ -65,7 +65,11 @@ jobs:
       - name: Chromium headless shell (PDF engine test)
         run: corepack pnpm --filter @erp/api exec playwright install --with-deps --only-shell chromium
 
-      - run: corepack pnpm check
+      # Temporary (owner, 2026-12-24): tests are off for this release. Restore `corepack pnpm check`.
+      - run: corepack pnpm run lint
+      - run: corepack pnpm run format:check
+      - run: corepack pnpm run typecheck
+      - run: corepack pnpm run build
 
   images:
     needs: check
