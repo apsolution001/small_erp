@@ -4,12 +4,13 @@ import {
   MAX_DOCUMENT_LINES,
   STOCK_DIRECTIONS,
   type Item,
+  type Option,
   type TaxMode,
 } from '@erp/shared';
 import { useSelector, type AnyFormApi } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/ui/field';
 import {
@@ -92,8 +93,11 @@ export interface DocumentLinesEditorProps<TLine extends DocumentLineValues> {
   readonly prefillRate?: 'purchasePrice' | 'salePrice';
   /** Hide "Add line" and "Remove" (lines come only from another document, e.g. a return). */
   readonly fixedLines?: boolean;
-  /** The item picker's source; default every item. E.g. only FG items (`itemOptionsByType.FG`). */
-  readonly itemSource?: OptionsSource;
+  /**
+   * The item picker's source; default every item. E.g. only FG items (`itemOptionsByType.FG`), or a
+   * function when it depends on the line (its own warehouse, add or remove).
+   */
+  readonly itemSource?: OptionsSource | ((line: TLine) => OptionsSource);
   /** Called after the user picks an item on a line (e.g. to fill a warehouse). */
   readonly onItemChosen?: (itemId: string, index: number) => void;
   /**
@@ -103,6 +107,15 @@ export interface DocumentLinesEditorProps<TLine extends DocumentLineValues> {
   readonly units?: DocumentLineUnits<TLine>;
   /** Show "Minimum order is …" under a quantity below the item's minimum (purchase orders). */
   readonly showMinOrderHint?: boolean;
+}
+
+/**
+ * A line's item as the option its closed picker shows. A saved line's item carries no active state,
+ * so without the item's master record an inactive item gets its badge only once the list was opened.
+ */
+function toKnownOption(item: DocumentItemRef | null, record: Item | undefined): Option | null {
+  if (item === null) return null;
+  return { id: item.id, code: item.code, name: item.name, isActive: record?.isActive ?? true };
 }
 
 /** Focus a cell once it is on the screen (the id of a cell is its field name). */
@@ -140,6 +153,9 @@ export function DocumentLinesEditor<TLine extends DocumentLineValues>(
     const value = (state.values as Record<string, unknown> | undefined)?.[arrayName];
     return Array.isArray(value) ? value.length : 0;
   });
+  // Items picked on any line. Rows are positions, so after "Remove" a row shows its neighbour's item:
+  // its picker must know that one too, or every row below would request its name.
+  const [pickedItems, setPickedItems] = useState<ReadonlyMap<string, Option>>(new Map());
   const listMessages = errorMessages(lines.state.meta.errors);
   const canAdd = !fixedLines && count < MAX_DOCUMENT_LINES;
 
@@ -213,6 +229,10 @@ export function DocumentLinesEditor<TLine extends DocumentLineValues>(
                   base={`${arrayName}[${String(index)}]`}
                   index={index}
                   onEnter={onEnter}
+                  pickedItems={pickedItems}
+                  onItemPicked={(option) => {
+                    setPickedItems((items) => new Map(items).set(option.id, option));
+                  }}
                   onRemove={() => {
                     lines.removeValue(index);
                   }}
@@ -253,6 +273,8 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
   units: unitSource,
   showMinOrderHint = false,
   onEnter,
+  pickedItems,
+  onItemPicked,
   onRemove,
 }: DocumentLinesEditorProps<TLine> & {
   form: AnyFormApi;
@@ -262,6 +284,9 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
   base: string;
   index: number;
   onEnter: (index: number) => void;
+  /** Items picked in this editor, by id. */
+  pickedItems: ReadonlyMap<string, Option>;
+  onItemPicked: (option: Option) => void;
   onRemove: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -282,6 +307,8 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
   const units = unitsOf(item, record);
   const unit = units.find((entry) => entry.uomId === (line.uomId ?? null));
 
+  const knownOption = pickedItems.get(itemId) ?? toKnownOption(item, record);
+  const source = typeof itemSource === 'function' ? itemSource(line) : itemSource;
   const lineNo = index + 1;
   const locked = isItemLocked?.(line) ?? false;
   const enter = () => {
@@ -350,8 +377,10 @@ function DocumentLineRow<TLine extends DocumentLineValues>({
           label={`Item, line ${String(lineNo)}`}
           locked={locked}
           item={item}
-          {...(itemSource === undefined ? {} : { source: itemSource })}
-          onItemChosen={(chosenId) => {
+          knownOption={knownOption}
+          {...(source === undefined ? {} : { source })}
+          onItemChosen={(chosenId, option) => {
+            if (option) onItemPicked(option);
             // Another item starts in its main unit.
             if (unitSource !== undefined) changeUnit({ uomId: null, uomFactor: MAIN_UNIT_FACTOR });
             void prefill(chosenId);

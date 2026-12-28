@@ -14,6 +14,7 @@
  *   POST   /api/sales/delivery-challans/:id/cancel      SO qty back + stock IN again   cancel
  *   GET    /api/sales/delivery-challans/:id/pdf         the challan as an A4 PDF       print
  *
+ * `returnable=true` keeps only POSTED challans with something left to return (list and export).
  * Deleting a draft uses `edit`: the permission registry has no `delete` action for documents.
  */
 import {

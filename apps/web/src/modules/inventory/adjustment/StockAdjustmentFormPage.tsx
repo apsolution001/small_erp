@@ -21,6 +21,7 @@ import { recordOptions } from '@/core/forms/select-options';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
+import { inStockItemOptions, itemApi } from '@/modules/masters/item/item.api';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
 import { useBinColumn } from '../bin/bin.api';
 import { stockAdjustmentApi, stockAdjustmentPaths } from './adjustment.api';
@@ -166,6 +167,10 @@ function StockAdjustmentForm({
                       newLine={emptyAdjustmentLine}
                       knownItems={knownItems}
                       binColumns={binColumns}
+                      // Only stock that is there can be removed; anything can be added.
+                      itemSource={(line) =>
+                        line.direction === 'OUT' ? inStockItemOptions(warehouseId) : itemApi.options
+                      }
                       onItemChosen={prefillWarehouse}
                     />
                   )}

@@ -24,7 +24,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { useBinColumn } from '@/modules/inventory/bin/bin.api';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
-import { postedChallanOptions, type KnownChallan } from './posted-challan-options';
+import { returnableChallanOptions, type KnownChallan } from './posted-challan-options';
 import {
   returnableQuery,
   salesReturnApi,
@@ -171,7 +171,7 @@ function SalesReturnForm({
   const deliveryChallanId = useSelector(form.store, (state) => state.values.deliveryChallanId);
   const lineCount = useSelector(form.store, (state) => state.values.lines.length);
   const challanSource = useMemo(
-    () => postedChallanOptions(knownChallan, 'Saved on this return'),
+    () => returnableChallanOptions(knownChallan, 'Saved on this return'),
     [knownChallan],
   );
   const returnable = salesReturnApi.useReturnable(

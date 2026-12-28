@@ -4,7 +4,7 @@
  * company, checked on save); the purchase order is a LEFT join (optional). Every join states the
  * company condition itself (foreign keys skip RLS).
  */
-import { and, asc, count, eq, gte, lte, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, exists, gt, gte, lte, ne, sql, type SQL } from 'drizzle-orm';
 import {
   bins,
   goodsReceiptLines,
@@ -98,6 +98,7 @@ export interface GoodsReceiptListQuery {
   status?: string | undefined;
   supplierId?: string | undefined;
   purchaseOrderId?: string | undefined;
+  returnable?: 'true' | undefined;
   dateFrom?: string | undefined;
   dateTo?: string | undefined;
 }
@@ -155,6 +156,24 @@ const spec = listSpec<GoodsReceiptSort>({
   isActive: null,
 });
 
+/**
+ * A POSTED receipt with something left to return on at least one line: the list form of
+ * `GET :id/returnable`, so every document it keeps answers there with at least one line.
+ */
+function isReturnable(t: TenantTx): SQL | undefined {
+  const lineLeft = t.tx
+    .select({ one: sql`1` })
+    .from(goodsReceiptLines)
+    .where(
+      and(
+        eq(goodsReceiptLines.companyId, t.companyId),
+        eq(goodsReceiptLines.documentId, goodsReceipts.id),
+        gt(goodsReceiptLines.qty, goodsReceiptLines.returnedQty),
+      ),
+    );
+  return and(eq(goodsReceipts.status, 'POSTED'), exists(lineLeft));
+}
+
 function listFilter(t: TenantTx, query: GoodsReceiptExportQuery): SQL | undefined {
   return and(
     inCompany(t),
@@ -166,6 +185,7 @@ function listFilter(t: TenantTx, query: GoodsReceiptExportQuery): SQL | undefine
       : eq(goodsReceipts.purchaseOrderId, query.purchaseOrderId),
     query.dateFrom === undefined ? undefined : gte(goodsReceipts.documentDate, query.dateFrom),
     query.dateTo === undefined ? undefined : lte(goodsReceipts.documentDate, query.dateTo),
+    query.returnable === undefined ? undefined : isReturnable(t),
   );
 }
 

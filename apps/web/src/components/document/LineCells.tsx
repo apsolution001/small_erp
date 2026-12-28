@@ -1,3 +1,4 @@
+import type { Option } from '@erp/shared';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { AnyFormApi } from '@tanstack/react-form';
 import { FieldError } from '@/components/ui/field';
@@ -52,16 +53,19 @@ export function LineItemCell({
   label,
   locked,
   item,
+  knownOption,
   source = itemApi.options,
   onItemChosen,
 }: CellProps & {
   readonly locked: boolean;
   /** The chosen item when known (for the locked text). */
   readonly item: DocumentItemRef | null;
+  /** The chosen item as a dropdown option when known: the closed picker then requests nothing. */
+  readonly knownOption: Option | null;
   /** Where the items come from; default every item (`itemApi.options`). */
   readonly source?: OptionsSource;
   /** Called after the user picks another item (prefill). */
-  readonly onItemChosen?: (itemId: string) => void;
+  readonly onItemChosen?: (itemId: string, option: Option | null) => void;
 }) {
   const props = useLineField<string>(form, name);
   return (
@@ -75,15 +79,16 @@ export function LineItemCell({
           id={props.id}
           source={source}
           value={props.value === '' ? null : props.value}
+          knownOption={knownOption}
           placeholder="Choose an item"
           invalid={props.invalid}
           describedBy={props.errorId}
           onBlur={props.onBlur}
-          onChange={(id) => {
+          onChange={(id, option) => {
             const next = id ?? '';
             if (next === props.value) return;
             props.onChange(next);
-            if (next !== '') onItemChosen?.(next);
+            if (next !== '') onItemChosen?.(next, option);
           }}
         />
       )}

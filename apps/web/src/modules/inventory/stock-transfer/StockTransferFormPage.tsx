@@ -15,6 +15,7 @@ import { FormAlert } from '@/core/forms/FormAlert';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
+import { inStockItemOptions } from '@/modules/masters/item/item.api';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
 import { useBinColumn } from '../bin/bin.api';
 import { stockTransferApi, stockTransferPaths } from './stock-transfer.api';
@@ -154,6 +155,7 @@ function StockTransferForm({
                       newLine={emptyTransferLine}
                       knownItems={knownItems}
                       binColumns={binColumns}
+                      itemSource={inStockItemOptions(fromWarehouseId)}
                     />
                   )}
                 </form.AppField>

@@ -1,5 +1,5 @@
 import type { Option } from '@erp/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ChevronsUpDown } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ import { useDebouncedValue } from '../hooks/use-debounced-value';
 import {
   optionLabel,
   optionsQuery,
+  placeholderOptions,
   resolveSelectedOption,
   selectableOptions,
   TRUNCATED_HINT,
@@ -31,6 +32,11 @@ export interface OptionsComboboxProps {
   readonly source: OptionsSource;
   /** The chosen record id, or `null`. */
   readonly value: string | null;
+  /**
+   * The chosen record when the screen already has it (a saved line's item): its name shows without
+   * a request while the dropdown is closed. Ignored when it is not the record in `value`.
+   */
+  readonly knownOption?: Option | null;
   readonly onChange: (id: string | null, option: Option | null) => void;
   readonly placeholder?: string;
   /** Offer "Clear" (optional references). */
@@ -44,12 +50,14 @@ export interface OptionsComboboxProps {
 /**
  * Server-searched dropdown for a master reference (shadcn Popover + Command). The server filters,
  * so cmdk's own filter is off. The saved value is requested with `include`, so its name shows even
- * when it is not in the first 50 or is inactive (then with an "Inactive" badge).
+ * when it is not in the first 50 or is inactive (then with an "Inactive" badge). A closed dropdown
+ * whose chosen record is known (`knownOption`, or picked here) requests nothing; opening it does.
  */
 export function OptionsCombobox({
   id,
   source,
   value,
+  knownOption = null,
   onChange,
   placeholder = 'Choose…',
   clearable = false,
@@ -60,22 +68,25 @@ export function OptionsCombobox({
 }: OptionsComboboxProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const [known, setKnown] = useState<Option | null>(null);
+  const [picked, setPicked] = useState<Option | null>(null);
   const debouncedSearch = useDebouncedValue(search, SEARCH_DELAY_MS);
-  const selectedFromKnown = resolveSelectedOption(value, undefined, known);
+  const givenOption = resolveSelectedOption(value, undefined, knownOption);
+  const known = resolveSelectedOption(value, undefined, picked) ?? givenOption;
   // Closed: only load when the saved value's name is not known yet.
   const query = optionsQuery(open ? debouncedSearch : '', value);
   const options = useQuery({
     queryKey: [...source.key, query],
     queryFn: ({ signal }) => source.fetch(query, signal),
-    enabled: open || (value !== null && value !== '' && selectedFromKnown === null),
-    placeholderData: keepPreviousData,
+    enabled: open || (value !== null && value !== '' && known === null),
+    placeholderData: (previous, previousQuery) =>
+      placeholderOptions(previous, previousQuery?.queryKey, source.key, value) ??
+      (givenOption === null ? undefined : { items: [givenOption], truncated: false }),
   });
   const selected = resolveSelectedOption(value, options.data?.items, known);
   const items = selectableOptions(options.data?.items ?? [], value);
 
   const choose = (option: Option | null) => {
-    setKnown(option);
+    setPicked(option);
     onChange(option?.id ?? null, option);
     setSearch('');
     setOpen(false);
@@ -128,7 +139,7 @@ export function OptionsCombobox({
             ) : options.isPending ? (
               <CommandEmpty>Searching…</CommandEmpty>
             ) : (
-              <CommandEmpty>No match.</CommandEmpty>
+              <CommandEmpty>{source.emptyText ?? 'No match.'}</CommandEmpty>
             )}
             {items.length > 0 && (
               <CommandGroup heading={options.data?.truncated ? TRUNCATED_HINT : undefined}>

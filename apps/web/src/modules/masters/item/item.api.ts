@@ -17,6 +17,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import type { ListConfig } from '@/components/data-table/list-state';
 import { api } from '@/core/api/client';
+import { DASHBOARD_WIDGETS_KEY, INVENTORY_KEY } from '@/core/api/shared-query-keys';
 import type { OptionsSource } from '@/core/options/options';
 import { createMasterApi } from '../master-api';
 
@@ -28,6 +29,8 @@ export const itemApi = createMasterApi<Item, ItemInput>({
   recordSchema: itemSchema,
   listSchema: itemListResponseSchema,
   exportFileName: 'items.xlsx',
+  // Low stock follows the item's reorder level and active state.
+  relatedKeys: [INVENTORY_KEY, DASHBOARD_WIDGETS_KEY],
 });
 
 /** Query key of the suggested next code (below the item key, so item invalidations reach it). */
@@ -98,6 +101,36 @@ export const purchaseItemOptions: OptionsSource = {
       signal,
     }),
 };
+
+const inStockSources = new Map<string, OptionsSource>();
+
+/**
+ * Items that can be taken out of stock (`GET /masters/items/options?inStock=true`): stock above 0
+ * in `warehouseId`, or in any active warehouse while none is chosen (`''`); of one type when given. Made
+ * once per warehouse and type. The key sits under `['inventory']`, not the item options key: every
+ * post or cancel that moves stock refreshes it, and so does saving an item.
+ */
+export function inStockItemOptions(warehouseId: string, itemType?: ItemType): OptionsSource {
+  const cacheKey = `${itemType ?? ''}|${warehouseId}`;
+  const made = inStockSources.get(cacheKey);
+  if (made !== undefined) return made;
+  const source: OptionsSource = {
+    key: [...INVENTORY_KEY, 'item-options', itemType ?? '', warehouseId],
+    fetch: (query, signal) =>
+      api.get(`${PATH}/options`, optionsResponseSchema, {
+        query: {
+          ...query,
+          itemType,
+          inStock: 'true',
+          warehouseId: warehouseId === '' ? undefined : warehouseId,
+        },
+        signal,
+      }),
+    emptyText: warehouseId === '' ? 'No item with stock.' : 'No item with stock in this warehouse.',
+  };
+  inStockSources.set(cacheKey, source);
+  return source;
+}
 
 /** `RM` → "Raw material" (the backend's fixed list). */
 export function itemTypeLabel(type: ItemType): string {

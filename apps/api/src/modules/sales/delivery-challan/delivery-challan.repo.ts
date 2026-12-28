@@ -4,7 +4,7 @@
  * checked on save); the sales order is a LEFT join (optional). Every join states the company
  * condition itself (foreign keys skip RLS).
  */
-import { and, asc, count, eq, gte, lte, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, exists, gt, gte, lte, ne, sql, type SQL } from 'drizzle-orm';
 import {
   bins,
   customers,
@@ -101,6 +101,7 @@ export interface DeliveryChallanListQuery {
   status?: string | undefined;
   customerId?: string | undefined;
   salesOrderId?: string | undefined;
+  returnable?: 'true' | undefined;
   dateFrom?: string | undefined;
   dateTo?: string | undefined;
 }
@@ -156,6 +157,24 @@ const spec = listSpec<DeliveryChallanSort>({
   isActive: null,
 });
 
+/**
+ * A POSTED challan with something left to return on at least one line: the list form of
+ * `GET :id/returnable`, so every document it keeps answers there with at least one line.
+ */
+function isReturnable(t: TenantTx): SQL | undefined {
+  const lineLeft = t.tx
+    .select({ one: sql`1` })
+    .from(deliveryChallanLines)
+    .where(
+      and(
+        eq(deliveryChallanLines.companyId, t.companyId),
+        eq(deliveryChallanLines.documentId, deliveryChallans.id),
+        gt(deliveryChallanLines.qty, deliveryChallanLines.returnedQty),
+      ),
+    );
+  return and(eq(deliveryChallans.status, 'POSTED'), exists(lineLeft));
+}
+
 function listFilter(t: TenantTx, query: DeliveryChallanExportQuery): SQL | undefined {
   return and(
     inCompany(t),
@@ -167,6 +186,7 @@ function listFilter(t: TenantTx, query: DeliveryChallanExportQuery): SQL | undef
       : eq(deliveryChallans.salesOrderId, query.salesOrderId),
     query.dateFrom === undefined ? undefined : gte(deliveryChallans.documentDate, query.dateFrom),
     query.dateTo === undefined ? undefined : lte(deliveryChallans.documentDate, query.dateTo),
+    query.returnable === undefined ? undefined : isReturnable(t),
   );
 }
 

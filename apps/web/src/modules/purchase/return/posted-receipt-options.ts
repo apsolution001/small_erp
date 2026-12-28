@@ -8,7 +8,8 @@
  * edit form still shows it. The list endpoint needs `purchase.receipt.view`; without it the dropdown
  * shows the server's refusal.
  *
- * Used by the return form (any supplier) and the bill form (the bill's supplier).
+ * The bill form lists every posted GRN of its supplier (`postedReceiptOptions`); the return form only
+ * those with something left to return (`returnableReceiptOptions`).
  */
 import {
   OPTIONS_LIMIT,
@@ -19,6 +20,7 @@ import {
 import type { z } from 'zod';
 import { formatDate } from '@/components/document/document-format';
 import { api } from '@/core/api/client';
+import { INVENTORY_KEY } from '@/core/api/shared-query-keys';
 import type { OptionsQuery, OptionsSource } from '@/core/options/options';
 
 type GoodsReceiptPage = z.infer<typeof goodsReceiptListResponseSchema>;
@@ -53,6 +55,25 @@ export function toPostedReceiptOptions(
   return { items, truncated: page.total > page.items.length };
 }
 
+/** One page of posted GRNs, newest first, narrowed by `filter`. */
+function fetchPostedReceipts(
+  query: OptionsQuery,
+  filter: { readonly supplierId?: string; readonly returnable?: 'true' },
+  signal: AbortSignal,
+): Promise<GoodsReceiptPage> {
+  return api.get('/purchase/receipts', goodsReceiptListResponseSchema, {
+    query: {
+      q: query.q,
+      status: 'POSTED',
+      ...filter,
+      sort: 'documentDate',
+      dir: 'desc',
+      pageSize: OPTIONS_LIMIT,
+    },
+    signal,
+  });
+}
+
 /**
  * Options source of posted GRNs (`supplierId` `''` = any supplier). Build it with `useMemo` on its
  * inputs: its key decides the cache entry. The key sits under `['purchase', 'receipt']`, so posting
@@ -66,18 +87,28 @@ export function postedReceiptOptions(
   return {
     key: ['purchase', 'receipt', 'posted-options', supplierId, known?.id ?? ''],
     fetch: async (query: OptionsQuery, signal: AbortSignal) => {
-      const page = await api.get('/purchase/receipts', goodsReceiptListResponseSchema, {
-        query: {
-          q: query.q,
-          status: 'POSTED',
-          supplierId: supplierId === '' ? undefined : supplierId,
-          sort: 'documentDate',
-          dir: 'desc',
-          pageSize: OPTIONS_LIMIT,
-        },
-        signal,
-      });
+      const filter = supplierId === '' ? {} : { supplierId };
+      const page = await fetchPostedReceipts(query, filter, signal);
       return toPostedReceiptOptions(page, query.include, known, knownLabel);
     },
+  };
+}
+
+/**
+ * Options source of posted GRNs with something left to return, any supplier. Build it with
+ * `useMemo`. The key sits under `['inventory']`: posting or cancelling a GRN or a purchase return
+ * changes what is left, and refreshes it.
+ */
+export function returnableReceiptOptions(
+  known: KnownReceipt | null,
+  knownLabel: string,
+): OptionsSource {
+  return {
+    key: [...INVENTORY_KEY, 'returnable-receipts', known?.id ?? ''],
+    fetch: async (query: OptionsQuery, signal: AbortSignal) => {
+      const page = await fetchPostedReceipts(query, { returnable: 'true' }, signal);
+      return toPostedReceiptOptions(page, query.include, known, knownLabel);
+    },
+    emptyText: 'No posted goods receipt with something left to return.',
   };
 }

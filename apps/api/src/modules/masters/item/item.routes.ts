@@ -12,6 +12,9 @@
  *   POST  /api/masters/items/:id/deactivate  deactivate                                   masters.item.deactivate
  *   POST  /api/masters/items/:id/activate    activate                                     masters.item.deactivate
  *
+ * Options also filter by itemType, isSales, isPurchase and inStock (stock above 0 in `warehouseId`,
+ * or in any active warehouse without it).
+ *
  * The photo (upload, remove, read) is in item-photo.routes.ts, registered from here in its own
  * context because only those routes accept multipart. Bulk import (`masters.item.import`) is
  * item.import.ts, served by the shared Excel import routes.
@@ -95,7 +98,8 @@ export const itemRoutes: FastifyPluginCallback = (app, _options, done) => {
     {
       // Dropdown rule (owner, 2026-12-09): any signed-in user of the company may pick an item on
       // the screens they are allowed to use without needing the Item screen itself. It returns
-      // only id, code, name and active flag of the company's own records.
+      // only id, code, name and active flag of the company's own records. `inStock` shows only
+      // that an item has some stock, never how much.
       config: { access: 'authenticated' },
       schema: { querystring: itemOptionsQuerySchema, response: { 200: optionsResponseSchema } },
     },

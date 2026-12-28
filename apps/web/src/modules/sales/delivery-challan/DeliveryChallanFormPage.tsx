@@ -29,6 +29,7 @@ import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
 import { cn } from '@/core/lib/cn';
 import { customerApi } from '@/modules/masters/customer/customer.api';
+import { inStockItemOptions } from '@/modules/masters/item/item.api';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
 import {
   deliveryChallanApi,
@@ -291,6 +292,7 @@ function DeliveryChallanForm({
                       extraColumns={extraColumns}
                       binColumns={binColumns}
                       units={units}
+                      itemSource={inStockItemOptions(warehouseId)}
                       onItemChosen={prefillWarehouse}
                     />
                   )}

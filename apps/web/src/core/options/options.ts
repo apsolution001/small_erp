@@ -7,6 +7,7 @@
  * Pure helpers, unit-tested; the component is `OptionsCombobox`.
  */
 import { optionsResponseSchema, type Option, type OptionsResponse } from '@erp/shared';
+import { hashKey } from '@tanstack/react-query';
 import { api, type ApiClient } from '../api/client';
 
 /** Where a combobox gets its options: a query-key prefix and the fetch. One per master. */
@@ -14,6 +15,8 @@ export interface OptionsSource {
   /** Query-key prefix, e.g. `['masters', 'uom', 'options']`. */
   readonly key: readonly unknown[];
   readonly fetch: (query: OptionsQuery, signal: AbortSignal) => Promise<OptionsResponse>;
+  /** Said when the list is empty, for a source that leaves records out; default "No match.". */
+  readonly emptyText?: string;
 }
 
 export interface OptionsQuery {
@@ -76,6 +79,24 @@ export function resolveSelectedOption(
   const fromAnswer = items?.find((option) => option.id === selectedId);
   if (fromAnswer) return fromAnswer;
   return known?.id === selectedId ? known : null;
+}
+
+/**
+ * What to show while an answer loads: the previous answer of the same source (typing does not make
+ * the list blink). After the source changed (another warehouse), only the chosen option stays: its
+ * name keeps showing, and nothing the new source may leave out can be picked.
+ */
+export function placeholderOptions(
+  previous: OptionsResponse | undefined,
+  previousKey: readonly unknown[] | undefined,
+  sourceKey: readonly unknown[],
+  selectedId: string | null,
+): OptionsResponse | undefined {
+  if (previous === undefined || previousKey === undefined) return undefined;
+  // A query's key is its source's key plus the request.
+  if (hashKey(previousKey.slice(0, -1)) === hashKey(sourceKey)) return previous;
+  const chosen = previous.items.filter((option) => option.id === selectedId);
+  return chosen.length === 0 ? undefined : { items: chosen, truncated: false };
 }
 
 /** Shown under the list when more than the first 50 records match. */

@@ -80,6 +80,8 @@ export const deliveryChallanListQuerySchema = documentListQuerySchema([
   status: documentStatusSchema.optional(),
   customerId: z.uuid().optional(),
   salesOrderId: z.uuid().optional(),
+  /** Only posted challans with something left to return on at least one line. */
+  returnable: z.literal('true').optional(),
 });
 export const deliveryChallanListResponseSchema = listResponseSchema(deliveryChallanRowSchema);
 

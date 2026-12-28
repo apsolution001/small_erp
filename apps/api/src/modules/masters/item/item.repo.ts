@@ -12,9 +12,9 @@
  * The photo columns are written by `item-photo.repo.ts`; reads here only carry `photoUpdatedAt`.
  */
 import type { ItemTaxType, ItemType, OptionsResponse } from '@erp/shared';
-import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, exists, gt, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { items, suppliers, uoms, warehouses } from '../../../db/schema/index.js';
+import { items, stockBalances, suppliers, uoms, warehouses } from '../../../db/schema/index.js';
 import {
   allRows,
   listOrderBy,
@@ -254,24 +254,61 @@ function optionsOrder(q: string | undefined): SQL[] {
   return [exactFirst, ...byCode];
 }
 
-/** Parsed `itemOptionsQuerySchema`: search, the saved value, an optional item type, sales or purchase items only. */
+/**
+ * Parsed `itemOptionsQuerySchema`: search, the saved value, an optional item type, sales or purchase
+ * items only, and items in stock only (`warehouseId` narrows `inStock` and is ignored without it).
+ */
 export interface ItemOptionsQuery {
   q?: string | undefined;
   include?: string | undefined;
   itemType?: ItemType | undefined;
   isSales?: 'true' | undefined;
   isPurchase?: 'true' | undefined;
+  inStock?: 'true' | undefined;
+  warehouseId?: string | undefined;
+}
+
+/**
+ * The item has stock on hand: in the given warehouse (any of its bins), or in any ACTIVE warehouse
+ * of the company (a new document cannot choose an inactive one). Balances are never negative (`stock_balances_not_negative_ck`), so one row above 0 means
+ * the total is above 0.
+ */
+function hasStock(t: TenantTx, warehouseId: string | undefined): SQL {
+  return exists(
+    t.tx
+      .select({ one: sql`1` })
+      .from(stockBalances)
+      .innerJoin(
+        warehouses,
+        and(
+          eq(warehouses.id, stockBalances.warehouseId),
+          eq(warehouses.companyId, stockBalances.companyId),
+        ),
+      )
+      .where(
+        and(
+          eq(stockBalances.companyId, t.companyId),
+          eq(stockBalances.itemId, items.id),
+          gt(stockBalances.qty, '0'),
+          warehouseId === undefined
+            ? eq(warehouses.isActive, true)
+            : eq(stockBalances.warehouseId, warehouseId),
+        ),
+      ),
+  );
 }
 
 /**
  * Active items for a dropdown, optionally of one type only (FG / RM / SCRAP pickers), sales items
- * only (sales order) or purchase items only (purchase order). `include` still returns the saved item
- * whatever its type or status, so a form can show its name.
+ * only (sales order), purchase items only (purchase order) or items in stock only (documents that
+ * take stock out). `include` still returns the saved item whatever its type, status or stock, so a
+ * form can show its name.
  */
 export function itemOptions(t: TenantTx, query: ItemOptionsQuery): Promise<OptionsResponse> {
   const byType = query.itemType === undefined ? undefined : eq(items.itemType, query.itemType);
   const salesOnly = query.isSales === undefined ? undefined : eq(items.isSales, true);
   const purchaseOnly = query.isPurchase === undefined ? undefined : eq(items.isPurchase, true);
+  const inStockOnly = query.inStock === undefined ? undefined : hasStock(t, query.warehouseId);
   return optionsPage(query, {
     search: (limit) =>
       t.tx
@@ -284,6 +321,7 @@ export function itemOptions(t: TenantTx, query: ItemOptionsQuery): Promise<Optio
             byType,
             salesOnly,
             purchaseOnly,
+            inStockOnly,
             searchCondition(spec.search, query.q),
           ),
         )

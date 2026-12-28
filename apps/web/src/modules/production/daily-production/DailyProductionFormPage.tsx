@@ -24,7 +24,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
 import { Can } from '@/core/permissions/Can';
-import { itemOptionsByType } from '@/modules/masters/item/item.api';
+import { inStockItemOptions, itemOptionsByType } from '@/modules/masters/item/item.api';
 import { shiftApi } from '@/modules/masters/shift/shift.api';
 import { DeleteTemplateButton } from './components/DeleteTemplateButton';
 import { ProductionWarehouseCell } from './components/ProductionWarehouseCell';
@@ -143,6 +143,14 @@ const WAREHOUSE_HEADERS: Readonly<Record<ProductionSection, string>> = {
   rmLines: 'Taken from warehouse',
   scrapLines: 'Goes into warehouse',
 };
+
+/** Raw material is taken out of stock: only what the line's own warehouse has. The rest goes in. */
+function itemSourceOf(section: ProductionSection) {
+  const { itemType } = PRODUCTION_SECTIONS[section];
+  return section === 'rmLines'
+    ? (line: ProductionLineValues) => inStockItemOptions(line.warehouseId, itemType)
+    : itemOptionsByType[itemType];
+}
 
 /** Create + edit form of a draft. After saving, the entry's View page opens. */
 function DailyProductionForm({
@@ -271,7 +279,7 @@ function DailyProductionForm({
                         onItemChosen={(itemId, index) => {
                           prefillWarehouse(section, itemId, index);
                         }}
-                        itemSource={itemOptionsByType[PRODUCTION_SECTIONS[section].itemType]}
+                        itemSource={itemSourceOf(section)}
                       />
                     )}
                   </form.AppField>

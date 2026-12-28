@@ -150,6 +150,8 @@ export const goodsReceiptListQuerySchema = documentListQuerySchema([
   status: documentStatusSchema.optional(),
   supplierId: z.uuid().optional(),
   purchaseOrderId: z.uuid().optional(),
+  /** Only posted receipts with something left to return on at least one line. */
+  returnable: z.literal('true').optional(),
 });
 export const goodsReceiptListResponseSchema = listResponseSchema(goodsReceiptRowSchema);
 

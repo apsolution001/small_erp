@@ -186,4 +186,11 @@ export const itemOptionsQuerySchema = optionsQuerySchema.extend({
   itemType: itemTypeSchema.optional(),
   isSales: z.literal('true').optional(),
   isPurchase: z.literal('true').optional(),
+  /**
+   * Only items with stock above 0: in `warehouseId` (all its bins), or in any active warehouse
+   * without it.
+   */
+  inStock: z.literal('true').optional(),
+  /** Used only with `inStock`. */
+  warehouseId: z.uuid().optional(),
 });

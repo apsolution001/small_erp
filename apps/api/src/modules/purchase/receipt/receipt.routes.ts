@@ -11,6 +11,8 @@
  *   DELETE /api/purchase/receipts/:id             delete a DRAFT                 purchase.receipt.edit
  *   POST   /api/purchase/receipts/:id/post        number + stock IN + PO qty     purchase.receipt.post
  *   POST   /api/purchase/receipts/:id/cancel      stock reversed + PO qty back   purchase.receipt.cancel
+ *
+ * `returnable=true` keeps only POSTED receipts with something left to return (list and export).
  */
 import {
   API_BASE_PATH,

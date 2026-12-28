@@ -29,7 +29,7 @@ import { useBinColumn } from '@/modules/inventory/bin/bin.api';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { parseRecordId, useRecordId } from '@/core/page/record-id';
 import { usePurchasePosting } from '../use-purchase-posting';
-import { postedReceiptOptions, type KnownReceipt } from './posted-receipt-options';
+import { returnableReceiptOptions, type KnownReceipt } from './posted-receipt-options';
 import {
   purchaseReturnApi,
   purchaseReturnPaths,
@@ -187,7 +187,7 @@ function PurchaseReturnForm({
   const goodsReceiptId = useSelector(form.store, (state) => state.values.goodsReceiptId);
   const lineCount = useSelector(form.store, (state) => state.values.lines.length);
   const receiptSource = useMemo(
-    () => postedReceiptOptions('', knownReceipt, 'Saved on this return'),
+    () => returnableReceiptOptions(knownReceipt, 'Saved on this return'),
     [knownReceipt],
   );
   const returnable = purchaseReturnApi.useReturnable(goodsReceiptId === '' ? null : goodsReceiptId);
