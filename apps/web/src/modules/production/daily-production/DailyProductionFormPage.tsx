@@ -144,10 +144,13 @@ const WAREHOUSE_HEADERS: Readonly<Record<ProductionSection, string>> = {
   scrapLines: 'Goes into warehouse',
 };
 
-/** Raw material is taken out of stock: only what the line's own warehouse has. The rest goes in. */
+/** Raw material is taken out of stock; finished goods and scrap go in. */
+const takesStockOut = (section: ProductionSection) => section === 'rmLines';
+
+/** Raw material: only what the line's own warehouse has in stock. The rest: every item of the type. */
 function itemSourceOf(section: ProductionSection) {
   const { itemType } = PRODUCTION_SECTIONS[section];
-  return section === 'rmLines'
+  return takesStockOut(section)
     ? (line: ProductionLineValues) => inStockItemOptions(line.warehouseId, itemType)
     : itemOptionsByType[itemType];
 }
@@ -277,7 +280,7 @@ function DailyProductionForm({
                           },
                         ]}
                         onItemChosen={(itemId, index) => {
-                          prefillWarehouse(section, itemId, index);
+                          prefillWarehouse(section, itemId, index, takesStockOut(section));
                         }}
                         itemSource={itemSourceOf(section)}
                       />

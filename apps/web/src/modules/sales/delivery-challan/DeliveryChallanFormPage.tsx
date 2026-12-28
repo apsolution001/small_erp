@@ -193,7 +193,7 @@ function DeliveryChallanForm({
   const orderId = useSelector(form.store, (state) => state.values.salesOrderId);
   const warehouseId = useSelector(form.store, (state) => state.values.warehouseId);
   const binColumns = useBinColumn(warehouseId);
-  const prefillWarehouse = useDefaultWarehousePrefill(form, challan === null);
+  const prefillWarehouse = useDefaultWarehousePrefill(form, challan === null, () => true);
   const orderSource = useMemo(
     () => openSalesOrderOptions(customerId, knownOrder),
     [customerId, knownOrder],

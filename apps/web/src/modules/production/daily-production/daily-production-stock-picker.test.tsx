@@ -2,14 +2,19 @@
  * The item dropdowns of a production entry: raw material only from the stock of the LINE's own
  * warehouse; finished goods and scrap are put into stock, so any item of their type. The real
  * dropdowns and lines editor, on a fake API (`picker-test-utils.tsx`).
+ *
+ * Also the line's warehouse, prefilled with the item's default one (`useLineWarehousePrefill`): for
+ * raw material only when that warehouse has stock of it.
  */
-import type { DailyProduction, Option } from '@erp/shared';
+import type { DailyProduction, Item, Option, ProductionTemplate } from '@erp/shared';
 import type { RouteObject } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   callsTo,
+  refusal,
   unmountPages,
   type ApiCall,
+  type ApiHandler,
 } from '@/components/document/client-render-test-utils';
 import {
   BOLT,
@@ -24,8 +29,10 @@ import {
   ROD,
   serveStock,
   YARD,
+  type Stock,
 } from '@/components/document/picker-test-utils';
-import { dailyProductionApi } from './daily-production.api';
+import { PLAIN_ITEM } from '@/modules/masters/item/item-test-data';
+import { dailyProductionApi, dailyProductionPaths } from './daily-production.api';
 import { DailyProductionCreatePage, DailyProductionEditPage } from './DailyProductionFormPage';
 
 vi.mock('@/components/ui/popover', async () =>
@@ -183,5 +190,113 @@ describe('finished goods and scrap', () => {
     expect(itemQueries(calls).filter((query) => query.itemType === itemType)).toEqual([
       { itemType, include: PIPE.id },
     ]);
+  });
+});
+
+describe("the line's warehouse after choosing an item", () => {
+  /** Steel rod, kept in the main store. */
+  const ROD_ITEM: Item = {
+    ...PLAIN_ITEM,
+    id: ROD.id,
+    defaultWarehouse: { id: MAIN.id, code: MAIN.code ?? '', name: MAIN.name },
+  };
+  /** The one request that asks whether the main store has the rod: never with `include`. */
+  const STOCK_QUERY = { inStock: 'true', warehouseId: MAIN.id, q: ROD_ITEM.code };
+  const stockQueries = (calls: ApiCall[]) =>
+    itemQueries(calls).filter((query) => query.q !== undefined);
+  /** Lets answers that already arrived reach the form, before checking that nothing changed. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+  /** A template with one line per section and no warehouses: a new entry has no scrap line. */
+  const templateLine: ProductionTemplate['fgLines'][number] = {
+    item: { id: PIPE.id, code: PIPE.code ?? '', name: PIPE.name, uomCode: 'KG', uomDecimals: 3 },
+    warehouse: null,
+  };
+  const TEMPLATE: ProductionTemplate = {
+    id: '3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d',
+    name: 'Daily pipes',
+    fgLines: [templateLine],
+    rmLines: [templateLine],
+    scrapLines: [templateLine],
+  };
+
+  /** Chooses the rod on the first line of a section of a new entry. */
+  async function chooseRod(
+    section: string,
+    stock: Stock,
+    itemOptions?: ApiHandler,
+    url: string = NEW_URL,
+  ) {
+    const calls = serveStock(stock, {
+      [`GET /masters/items/${ROD.id}`]: () => ROD_ITEM,
+      [`GET /production/daily-production/templates/${TEMPLATE.id}`]: () => TEMPLATE,
+      ...(itemOptions === undefined ? {} : { [ITEM_OPTIONS]: itemOptions }),
+    });
+    const page = await openForm(url, routes, undefined, ['masters.item.view']);
+    const warehouse = picker(page, `${section}[0].warehouseId`);
+    const empty = warehouse.shown();
+    expect(empty).not.toBe(label(MAIN));
+    await picker(page, `${section}[0].itemId`).choose(label(ROD));
+    return { calls, page, warehouse, empty };
+  }
+  /** The dropdown offers the rod; the stock request (the one with a search text) gets `answer`. */
+  const stockAnswer =
+    (answer: () => unknown): ApiHandler =>
+    ({ query }) =>
+      query.q === undefined ? { items: [ROD], truncated: false } : answer();
+
+  it('raw material: filled when that warehouse has stock of it', async () => {
+    const { calls, page, warehouse, empty } = await chooseRod('rmLines', { [MAIN.id]: [ROD] });
+    await vi.waitFor(() => {
+      expect(warehouse.shown()).toBe(label(MAIN));
+    });
+    expect(stockQueries(calls)).toEqual([STOCK_QUERY]);
+    // Only the line of the chosen item.
+    expect(picker(page, 'fgLines[0].warehouseId').shown()).toBe(empty);
+  });
+
+  it.each<[string, Stock, ApiHandler?]>([
+    ['only another warehouse has stock of it', { [MAIN.id]: [BOLT], [YARD.id]: [ROD] }],
+    [
+      'the stock can not be read',
+      {},
+      stockAnswer(() => refusal(500, 'internal', 'Something went wrong.')),
+    ],
+  ])('raw material: left empty when %s', async (_why, stock, itemOptions) => {
+    const { calls, warehouse, empty } = await chooseRod('rmLines', stock, itemOptions);
+    await vi.waitFor(() => {
+      expect(stockQueries(calls)).toEqual([STOCK_QUERY]);
+    });
+    await settle();
+    expect(warehouse.shown()).toBe(empty);
+  });
+
+  it('raw material: keeps the warehouse the user picked while the stock was read', async () => {
+    const stock = held<unknown>();
+    const { calls, warehouse } = await chooseRod(
+      'rmLines',
+      {},
+      stockAnswer(() => stock.promise),
+    );
+    await vi.waitFor(() => {
+      expect(stockQueries(calls)).toEqual([STOCK_QUERY]);
+    });
+    await warehouse.choose(label(YARD));
+    stock.answer({ items: [ROD], truncated: false });
+    await settle();
+    expect(warehouse.shown()).toBe(label(YARD));
+  });
+
+  it.each(['fgLines', 'scrapLines'])('%s: filled without asking for stock', async (section) => {
+    const { calls, warehouse } = await chooseRod(
+      section,
+      {},
+      undefined,
+      dailyProductionPaths.fromTemplate(TEMPLATE.id),
+    );
+    await vi.waitFor(() => {
+      expect(warehouse.shown()).toBe(label(MAIN));
+    });
+    expect(itemQueries(calls).filter((query) => query.inStock !== undefined)).toEqual([]);
   });
 });

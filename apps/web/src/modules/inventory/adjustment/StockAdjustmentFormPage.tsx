@@ -110,7 +110,11 @@ function StockAdjustmentForm({
 
   const warehouseId = useSelector(form.store, (state) => state.values.warehouseId);
   const binColumns = useBinColumn(warehouseId);
-  const prefillWarehouse = useDefaultWarehousePrefill(form, adjustment === null);
+  // A line that removes needs stock in the warehouse. The item is chosen before "Add or remove", so a
+  // line without a direction may still become one that removes: it is checked too.
+  const prefillWarehouse = useDefaultWarehousePrefill(form, adjustment === null, (itemId) =>
+    form.getFieldValue('lines').some((line) => line.itemId === itemId && line.direction !== 'IN'),
+  );
 
   const knownItems = useMemo<DocumentItemRef[]>(
     () => adjustment?.lines.map((line) => line.item) ?? [],

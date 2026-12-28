@@ -1,7 +1,8 @@
 /**
  * The chosen item's default warehouse on a new stock document (`useDefaultWarehousePrefill`): fills
  * an empty warehouse, never replaces one, and stays out of the way when the warehouse is inactive,
- * the item can't be read, or a saved draft is edited. Then the four forms that use it.
+ * the item can't be read, or a saved draft is edited. On a document that takes stock out, only a
+ * warehouse with stock of the item is filled in. Then the four forms that use it.
  *
  * The lines editor and the dropdowns need a real browser; the tests call what the form gave them.
  */
@@ -23,8 +24,10 @@ import {
   serveApi,
   unmountPages,
   type ApiCall,
+  type ApiHandler,
 } from './client-render-test-utils';
 import { testSession } from './document-screen-test-utils';
+import { held, ITEM_OPTIONS } from './picker-test-utils';
 import { useDefaultWarehousePrefill, type WarehousePrefillForm } from './use-document-defaults';
 
 const seen = vi.hoisted(() => ({
@@ -69,6 +72,25 @@ const warehouses = (isActive = true) => ({
   truncated: false,
 });
 
+/** The one request that asks whether the default warehouse has stock: never with `include`. */
+const STOCK_QUERY = { inStock: 'true', warehouseId: DEFAULT_ID, q: FULL_ITEM.code };
+/**
+ * The item dropdown: `inStock` tells whether the default warehouse has stock of the item. Another
+ * item always matches the search, and `include` adds its item without stock, like the server.
+ */
+const itemOptions =
+  (inStock: boolean) =>
+  ({ query }: ApiCall) => ({
+    items: [
+      { id: PLAIN_ITEM.id, code: PLAIN_ITEM.code, name: PLAIN_ITEM.name, isActive: true },
+      ...((inStock && query.warehouseId === DEFAULT_ID) || query.include === FULL_ITEM.id
+        ? [{ id: FULL_ITEM.id, code: FULL_ITEM.code, name: FULL_ITEM.name, isActive: true }]
+        : []),
+    ],
+    truncated: false,
+  });
+const stockQueries = (calls: ApiCall[]) => callsTo(calls, ITEM_OPTIONS).map((call) => call.query);
+
 function form(): WarehousePrefillForm {
   if (seen.form === undefined) throw new Error('The page has no form.');
   return seen.form;
@@ -92,11 +114,20 @@ afterEach(() => {
 });
 
 describe('useDefaultWarehousePrefill', () => {
-  function Probe({ enabled, saved }: { enabled: boolean; saved: string }) {
+  interface ProbeProps {
+    enabled: boolean;
+    saved: string;
+    takesStockOut: boolean | undefined;
+  }
+  function Probe({ enabled, saved, takesStockOut }: ProbeProps) {
     const probe = useAppForm({
       defaultValues: { warehouseId: saved, lines: [{ itemId: FULL_ITEM.id }] },
     });
-    const prefill = useDefaultWarehousePrefill(probe, enabled);
+    const prefill = useDefaultWarehousePrefill(
+      probe,
+      enabled,
+      takesStockOut === undefined ? undefined : () => takesStockOut,
+    );
     seen.form = probe;
     seen.choose = prefill;
     return null;
@@ -107,6 +138,8 @@ describe('useDefaultWarehousePrefill', () => {
     enabled?: boolean;
     /** The warehouse already on the form. */
     saved?: string;
+    /** Left out: a document that brings stock in. */
+    takesStockOut?: boolean;
     item?: Item;
     handlers?: Parameters<typeof serveApi>[0];
   }
@@ -118,7 +151,10 @@ describe('useDefaultWarehousePrefill', () => {
       ...setup.handlers,
     });
     const routes: RouteObject[] = [
-      { path: '/', element: <Probe enabled={enabled} saved={saved} /> },
+      {
+        path: '/',
+        element: <Probe enabled={enabled} saved={saved} takesStockOut={setup.takesStockOut} />,
+      },
     ];
     renderClient('/', testSession(permissions), routes);
     await vi.waitFor(() => {
@@ -214,26 +250,129 @@ describe('useDefaultWarehousePrefill', () => {
     expect(warehouseId()).toBe('');
     expect(calls).toHaveLength(expected.length);
   });
+
+  describe('where stock is taken out', () => {
+    const openOut = (answer: ApiHandler) =>
+      open({ takesStockOut: true, handlers: { [ITEM_OPTIONS]: answer } });
+
+    it('fills the default warehouse when it has stock of the item', async () => {
+      const calls = await openOut(itemOptions(true));
+      choose(FULL_ITEM.id);
+      await vi.waitFor(() => {
+        expect(warehouseId()).toBe(DEFAULT_ID);
+      });
+      expect(stockQueries(calls)).toEqual([STOCK_QUERY]);
+    });
+
+    it.each<[string, ApiHandler]>([
+      ['the default warehouse has no stock of the item', itemOptions(false)],
+      ['the stock can not be read', () => refusal(500, 'internal', 'Something went wrong.')],
+    ])('leaves it to the user when %s', async (_why, answer) => {
+      const calls = await openOut(answer);
+      choose(FULL_ITEM.id);
+      await vi.waitFor(() => {
+        expect(stockQueries(calls)).toEqual([STOCK_QUERY]);
+      });
+      await settle();
+      expect(warehouseId()).toBe('');
+    });
+
+    it('keeps the warehouse the user picked while the stock was read', async () => {
+      const stock = held<unknown>();
+      const calls = await openOut(() => stock.promise);
+      choose(FULL_ITEM.id);
+      await vi.waitFor(() => {
+        expect(stockQueries(calls)).toEqual([STOCK_QUERY]);
+      });
+      form().setFieldValue('warehouseId', OTHER_ID);
+      stock.answer({
+        items: [{ id: FULL_ITEM.id, code: FULL_ITEM.code, name: FULL_ITEM.name, isActive: true }],
+        truncated: false,
+      });
+      await settle();
+      expect(warehouseId()).toBe(OTHER_ID);
+    });
+
+    it('asks for no stock when the default warehouse is inactive', async () => {
+      const calls = await open({
+        takesStockOut: true,
+        handlers: { [GET_WAREHOUSES]: () => warehouses(false), [ITEM_OPTIONS]: itemOptions(true) },
+      });
+      choose(FULL_ITEM.id);
+      await vi.waitFor(() => {
+        expect(callsTo(calls, GET_WAREHOUSES)).toHaveLength(1);
+      });
+      await settle();
+      expect(warehouseId()).toBe('');
+      expect(stockQueries(calls)).toEqual([]);
+    });
+  });
 });
 
 describe('the forms that use it', () => {
-  it.each([
-    ['opening stock', <OpeningStockCreatePage key="page" />],
-    ['stock adjustment', <StockAdjustmentCreatePage key="page" />],
-    ['goods receipt', <GoodsReceiptCreatePage key="page" />],
-    ['delivery challan', <DeliveryChallanCreatePage key="page" />],
-  ])('new %s: choosing an item fills the warehouse', async (_name, element) => {
-    serveApi({ [GET_ITEM]: () => FULL_ITEM, [GET_WAREHOUSES]: () => warehouses() });
+  /** Opens a new document and chooses the item on its first line, after `fill`. */
+  async function chooseOn(element: ReactNode, inStock: boolean, fill?: () => void) {
+    const calls = serveApi({
+      [GET_ITEM]: () => FULL_ITEM,
+      [GET_WAREHOUSES]: () => warehouses(),
+      [ITEM_OPTIONS]: itemOptions(inStock),
+    });
     renderClient('/', testSession(READER), [{ path: '/', element }]);
     await vi.waitFor(() => {
       expect(seen.choose).toBeDefined();
     });
     // Two active warehouses, so the form opens without one.
     expect(warehouseId()).toBe('');
+    fill?.();
     form().setFieldValue('lines[0].itemId', FULL_ITEM.id);
     choose(FULL_ITEM.id);
+    return calls;
+  }
+  const direction = (value: string) => () => {
+    form().setFieldValue('lines[0].direction', value);
+  };
+
+  // No stock anywhere: a document that brings stock in fills the warehouse and never asks.
+  it.each<[string, ReactNode, (() => void)?]>([
+    ['opening stock', <OpeningStockCreatePage key="page" />],
+    ['goods receipt', <GoodsReceiptCreatePage key="page" />],
+    [
+      'stock adjustment, a line that adds',
+      <StockAdjustmentCreatePage key="page" />,
+      direction('IN'),
+    ],
+  ])('new %s: fills the warehouse without asking for stock', async (_name, element, fill) => {
+    const calls = await chooseOn(element, false, fill);
     await vi.waitFor(() => {
       expect(warehouseId()).toBe(DEFAULT_ID);
+    });
+    expect(stockQueries(calls)).toEqual([]);
+  });
+
+  describe.each<[string, ReactNode, (() => void)?]>([
+    ['delivery challan', <DeliveryChallanCreatePage key="page" />],
+    [
+      'stock adjustment, a line that removes',
+      <StockAdjustmentCreatePage key="page" />,
+      direction('OUT'),
+    ],
+    ['stock adjustment, a line without a direction yet', <StockAdjustmentCreatePage key="page" />],
+  ])('new %s', (_name, element, fill) => {
+    it('fills the warehouse when it has stock of the item', async () => {
+      const calls = await chooseOn(element, true, fill);
+      await vi.waitFor(() => {
+        expect(warehouseId()).toBe(DEFAULT_ID);
+      });
+      expect(stockQueries(calls)).toEqual([STOCK_QUERY]);
+    });
+
+    it('leaves the warehouse empty when it has none', async () => {
+      const calls = await chooseOn(element, false, fill);
+      await vi.waitFor(() => {
+        expect(stockQueries(calls)).toEqual([STOCK_QUERY]);
+      });
+      await settle();
+      expect(warehouseId()).toBe('');
     });
   });
 });
