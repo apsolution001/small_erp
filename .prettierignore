@@ -11,4 +11,8 @@ apps/api/drizzle/*.sql
 # Agent instructions, and Claude worktrees (full copies of this repo on other branches):
 # never format another branch's files from here
 .claude/
+
+# Skills installed by `npx skills add`: vendor code, not ours
+.agents/
+skills-lock.json
 graphify/

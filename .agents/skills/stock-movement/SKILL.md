@@ -107,3 +107,14 @@ Both are needed: tests check the code, reconcile checks the data already saved.
 
 4. **Returned material is not usable.** What goes back to the supplier on a posted purchase return, all or part of it, leaves stock at once and cannot be used in any document.
 5. **Show an item only if stock is available**, in lists used to take stock out: delivery challan, stock transfer (From warehouse), production raw material (the line's warehouse) and stock adjustment "Remove". Use `inStockItemOptions` (web), which calls `GET /api/masters/items/options?inStock=true&warehouseId=…`. The return forms list only receipts and challans with something left to return (`returnable=true`). Lists that bring stock in, and orders and quotations, are not filtered by stock.
+
+## Standard rules (2026-12-28, chosen by Claude because the owner delegated them)
+
+6. **Returns lower what can be billed.** Purchase bill: received − returned − billed. Sales invoice: delivered − returned − invoiced. A bill already posted is not changed by a later return.
+7. **Fixed after use:** an item's main unit and a unit's decimals (no lowering) once any document uses the item, drafts too; a warehouse's "Uses bins" once it has stock history.
+8. **An item or warehouse holding stock can't be deactivated.** A cancel is still allowed later and can put stock back there; reactivate it to use that stock.
+9. **No future date on a stock posting** (India date, checked in the stock service, field `documentDate`). Drafts may have one. Cancels are not checked.
+10. **The default warehouse** is prefilled on stock-out lines only when it has stock of the item.
+11. **The purchase return's receipt list** also needs stock of the item in the receipt's warehouse.
+
+A new document line table with a quantity must be added to `QUANTITY_TABLES` in `modules/masters/item/item-usage.repo.ts`.
