@@ -3,8 +3,9 @@
  * after its first render (effects, fetches, a second render). The web tests run without a browser
  * and without a DOM library, so everything else is rendered to HTML (`renderPage`).
  *
- * Only what `react-dom/client` calls while it creates, updates and removes elements. There is no
- * layout, focus or event dispatch: a test acts through the handlers a page gave its components.
+ * Only what `react-dom/client` calls while it creates, updates and removes elements, and what
+ * Radix's checkbox reads when it is shown. There is no layout, focus or event dispatch: a test acts
+ * through the handlers a page gave its components.
  * Test-only: imported by `client-render-test-utils.tsx`.
  */
 const XHTML = 'http://www.w3.org/1999/xhtml';
@@ -12,6 +13,21 @@ const XHTML = 'http://www.w3.org/1999/xhtml';
 /** There is nothing to listen to: tests never dispatch DOM events. */
 function ignoreListener(): undefined {
   return undefined;
+}
+
+/**
+ * There are no style sheets, so no element is animated. Radix's `Presence` (a checkbox's tick, for
+ * one) reads this from every element it shows; without an animation it removes them at once.
+ */
+function miniComputedStyle(): { readonly animationName: string; readonly display: string } {
+  return { animationName: 'none', display: 'block' };
+}
+
+/** There is no layout, so no element ever changes size. */
+export class MiniResizeObserver {
+  readonly observe = ignoreListener;
+  readonly unobserve = ignoreListener;
+  readonly disconnect = ignoreListener;
 }
 
 export class MiniText {
@@ -120,6 +136,14 @@ export class MiniElement {
     this.#attributes.delete(name);
   }
 
+  /** This element or the nearest one around it with this tag name (no other selectors). */
+  closest(tag: string): MiniElement | null {
+    if (!/^[a-z][a-z0-9]*$/i.test(tag)) throw new Error(`closest: "${tag}" is not a tag name.`);
+    const wanted = tag.toLowerCase();
+    if (this.nodeName.toLowerCase() === wanted) return this;
+    return this.parentNode?.closest(tag) ?? null;
+  }
+
   /** Every element below this one, in document order. */
   descendants(): MiniElement[] {
     return this.childNodes.flatMap((child) =>
@@ -132,6 +156,24 @@ export type MiniNode = MiniElement | MiniText;
 
 /** React asks whether the focused element is an iframe; nothing is ever focused here. */
 class MiniIframe extends MiniElement {}
+
+/** Radix sets `checked` through the setter of the input's prototype, as a browser has it. */
+class MiniInput extends MiniElement {
+  #checked = false;
+
+  get checked(): boolean {
+    return this.#checked;
+  }
+
+  set checked(checked: boolean) {
+    this.#checked = checked;
+  }
+
+  /** Nothing listens (see `ignoreListener`). */
+  dispatchEvent(): boolean {
+    return true;
+  }
+}
 
 export class MiniDocument {
   readonly nodeType = 9;
@@ -146,10 +188,14 @@ export class MiniDocument {
   readonly defaultView = {
     event: undefined,
     HTMLIFrameElement: MiniIframe,
+    HTMLInputElement: MiniInput,
+    ResizeObserver: MiniResizeObserver,
+    getComputedStyle: miniComputedStyle,
     location: { origin: 'http://localhost', href: 'http://localhost/' },
   };
 
   createElement(name: string): MiniElement {
+    if (name === 'input') return new MiniInput(this, name, XHTML);
     return new MiniElement(this, name, XHTML);
   }
 

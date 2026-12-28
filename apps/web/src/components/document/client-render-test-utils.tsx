@@ -39,9 +39,15 @@ export function renderClient(
   routes: RouteObject[],
   fill?: (client: QueryClient) => void,
 ): ClientPage {
-  // React reads `window.event`. Set here, after the imports, and left for the rest of the file.
+  // React reads `window.event`; Radix uses the globals `getComputedStyle` and `ResizeObserver`. Set
+  // here, after the imports, and left for the rest of the file.
   if (typeof window === 'undefined') {
-    Object.assign(globalThis, { window: miniDocument.defaultView });
+    const { defaultView } = miniDocument;
+    Object.assign(globalThis, {
+      window: defaultView,
+      getComputedStyle: defaultView.getComputedStyle,
+      ResizeObserver: defaultView.ResizeObserver,
+    });
   }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   fill?.(client);

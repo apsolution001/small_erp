@@ -13,6 +13,7 @@ import { ApiError } from '@/core/api/api-error';
 import { visibleMenu } from '@/core/layout/menu';
 import { optionsQuery } from '@/core/options/options';
 import { ledgerDocumentPage } from '@/modules/inventory/stock-ledger/ledger-documents';
+import { shiftApi } from '@/modules/masters/shift/shift.api';
 import { warehouseApi } from '@/modules/masters/warehouse/warehouse.api';
 import { dailyProductionApi, dailyProductionPaths } from './daily-production.api';
 import {
@@ -53,11 +54,13 @@ const OFFCUT = {
   uomDecimals: 3,
 };
 
+const DAY = { id: '7b6c5d4e-3f2a-4b1c-9d0e-8f7a6b5c4d3e', name: 'Day' };
+const NIGHT = { id: '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b', name: 'Night' };
 const POSTED: DailyProduction = {
   id: '4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a',
   number: 'PRD-1226-0003',
   documentDate: '2026-12-05',
-  shift: { id: '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b', name: 'Night' },
+  shift: NIGHT,
   notes: 'Line 2',
   createdAt: '2026-12-05T10:00:00.000Z',
   updatedAt: '2026-12-05T10:00:00.000Z',
@@ -130,6 +133,22 @@ const withTwoWarehouses = (client: QueryClient) => {
   client.setQueryData([...warehouseApi.options.key, optionsQuery('', MAIN.id)], answer);
   client.setQueryData([...warehouseApi.options.key, optionsQuery('', FLOOR.id)], answer);
 };
+
+/** The shift dropdown's options, as asked for with nothing chosen and with the saved shift. */
+const withShifts = (client: QueryClient) => {
+  const answer = {
+    items: [DAY, NIGHT].map((shift) => ({ ...shift, code: null, isActive: true })),
+    truncated: false,
+  };
+  client.setQueryData([...shiftApi.options.key, optionsQuery('', null)], answer);
+  client.setQueryData([...shiftApi.options.key, optionsQuery('', NIGHT.id)], answer);
+};
+
+/** What the closed shift dropdown shows. */
+function shownShift(html: string): string | undefined {
+  const button = /<button[^>]*id="shiftId"[^>]*>(.*?)<\/button>/s.exec(html)?.[1];
+  return button?.replace(/<[^>]*>/g, '');
+}
 
 const both =
   (...fills: ((client: QueryClient) => void)[]) =>
@@ -288,14 +307,15 @@ describe('Daily production form page', () => {
       dailyProductionPaths.copy(POSTED.id),
       testSession([], true),
       [{ path: '/production/daily-production/new', element: <DailyProductionCreatePage /> }],
-      both(withRecord(POSTED), withTwoWarehouses),
+      both(withRecord(POSTED), withTwoWarehouses, withShifts),
     );
     expect(html).toContain('New production entry (copy of PRD-1226-0003)');
     expect(html).toContain('id="scrapLines[0].itemId"');
     expect(html).toContain('NOS');
     expect(html).not.toContain('value="120"');
     expect(html).not.toContain('value="45.500"');
-    expect(html).not.toContain('value="Night"');
+    expect(shownShift(html)).toBe('No shift');
+    expect(html).not.toContain('Night');
   });
 
   it('an invalid copy id shows "not found"', () => {
@@ -316,11 +336,11 @@ describe('Daily production form page', () => {
       `/production/daily-production/${DRAFT.id}/edit`,
       testSession([], true),
       editRoutes,
-      both(withRecord(DRAFT), withTwoWarehouses),
+      both(withRecord(DRAFT), withTwoWarehouses, withShifts),
     );
     expect(draft).toContain('Edit draft production entry');
     expect(draft).toContain('value="45.500"');
-    expect(draft).toContain('value="Night"');
+    expect(shownShift(draft)).toBe('Night');
 
     const posted = renderPage(
       `/production/daily-production/${POSTED.id}/edit`,

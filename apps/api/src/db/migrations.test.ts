@@ -88,7 +88,13 @@ describe.skipIf(testDatabaseUrl() === null)('roles backfill migration', () => {
         .sort();
     // The SQL snapshot equals the live registry today; a later registry change is fine.
     expect(keysOf('Manager')).toEqual([...DEFAULT_ROLES.manager.permissions].sort());
-    expect(keysOf('Staff')).toEqual([...DEFAULT_ROLES.staff.permissions].sort());
+    // Migration 0059 leaves the shift master of existing Staff roles to the company admin; only new
+    // companies get it by default.
+    const newCompaniesOnly = ['masters.shift.create', 'masters.shift.view'];
+    expect(DEFAULT_ROLES.staff.permissions).toEqual(expect.arrayContaining(newCompaniesOnly));
+    expect(keysOf('Staff')).toEqual(
+      DEFAULT_ROLES.staff.permissions.filter((key) => !newCompaniesOnly.includes(key)).sort(),
+    );
     expect(keysOf('Admin')).toEqual([]);
 
     const nullable = await tdb.db.execute<{ is_nullable: string }>(sql`

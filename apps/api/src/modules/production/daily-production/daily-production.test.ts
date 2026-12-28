@@ -534,14 +534,14 @@ describe.skipIf(testDatabaseUrl() === null)(
     });
 
     describe('list, export, ledger link and item pickers', () => {
-      it('lists finished goods with quantities and filters by item (any section), status and date', async () => {
+      it('lists finished goods with warehouses and quantities and filters by item (any section), status and date', async () => {
         const { fg, rm } = await trio('Listed', '20');
         const fg2 = await kit.item('Listed FG 2', { itemType: 'FG' });
         const entry = await kit.posted({
           documentDate: '2026-08-14',
           fgLines: [
-            { itemId: fg, qty: '3' },
-            { itemId: fg2, qty: '2' },
+            { itemId: fg, qty: '3', warehouseId: kit.yard },
+            { itemId: fg2, qty: '2', warehouseId: kit.main },
           ],
           rmLines: [{ itemId: rm, qty: '1' }],
         });
@@ -556,8 +556,16 @@ describe.skipIf(testDatabaseUrl() === null)(
         );
         expect(byRm.items.map((row) => row.id)).toEqual([entry.id, draft.id]);
         expect(byRm.items[0]?.finishedGoods).toEqual([
-          { item: expect.objectContaining({ id: fg }) as unknown, qty: '3.000' },
-          { item: expect.objectContaining({ id: fg2 }) as unknown, qty: '2.000' },
+          {
+            item: expect.objectContaining({ id: fg }) as unknown,
+            warehouse: expect.objectContaining({ id: kit.yard, name: 'Yard' }) as unknown,
+            qty: '3.000',
+          },
+          {
+            item: expect.objectContaining({ id: fg2 }) as unknown,
+            warehouse: expect.objectContaining({ id: kit.main, name: 'Main Store' }) as unknown,
+            qty: '2.000',
+          },
         ]);
 
         const filtered = dailyProductionListResponseSchema.parse(

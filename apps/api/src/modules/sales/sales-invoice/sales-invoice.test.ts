@@ -364,9 +364,10 @@ describe.skipIf(testDatabaseUrl() === null)('sales invoices (needs the test data
 
   describe('form helpers', () => {
     it('billable lines: delivered − posted invoices, priced from the SO line or the item', async () => {
+      // The order line differs from the item (150.00, no discount, 18 %) in every price field.
       const so = await seedSalesOrder(tdb.db, a, {
         customerId: a.customerMh.id,
-        lines: [{ itemId: a.steel.id, qty: '20', rate: '140', discountPct: '2.5', gstRate: 18 }],
+        lines: [{ itemId: a.steel.id, qty: '20', rate: '140', discountPct: '2.5', gstRate: 5 }],
       });
       const dc = await seedChallan(tdb.db, a, {
         customerId: a.customerMh.id,
@@ -418,7 +419,7 @@ describe.skipIf(testDatabaseUrl() === null)('sales invoices (needs the test data
           sourceRate: '140.00',
           sourceUomFactor: '1.000',
           discountPct: '2.50',
-          gstRate: 18,
+          gstRate: 5,
         }),
         expect.objectContaining({
           deliveryChallanLineId: dc.lineIds[1],
@@ -429,7 +430,7 @@ describe.skipIf(testDatabaseUrl() === null)('sales invoices (needs the test data
           sourceRate: '12.50',
           sourceUomFactor: '1.000',
           discountPct: '0.00',
-          gstRate: 12,
+          gstRate: 18,
         }),
       ]);
     });
