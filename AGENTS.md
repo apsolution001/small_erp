@@ -35,6 +35,7 @@ A multi-organization small ERP. Read these before any work:
 | Simple, isolated CRUD screens that follow an existing feature | `jr-coder` (user level) |
 | Is this Basic or Big / Custom ERP? | `erp-scope-checker` (project) |
 | ERP tests (tenant leaks, stock posting, e2e) | `erp-tester` (project), alongside `tester` (user level) |
+| Stock tests: does stock go up and down correctly? | `stock-tester` (project) |
 | ERP review (tenant, stock, scope, stack) | `erp-reviewer` (project), alongside `bug-finder`, `security-scanner`, `feature-security-auditor` (user level) |
 
 ## Git

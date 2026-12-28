@@ -27,6 +27,7 @@ You test the behaviour that makes or breaks an ERP: **data never leaks between c
 - After save, the stock ledger has the right rows (item, warehouse, qty in/out, document reference), and stock on hand changed by exactly that.
 - If the save fails halfway (force an error), **no** ledger rows and no document row are left. The transaction rolled back.
 - Edit and cancel reverse or repost, so stock on hand returns to the right value.
+- For deep stock checks (all 8 documents, two at once, second unit, reconcile), hand over to `stock-tester`.
 
 ### Document flows (e2e, Playwright)
 - Sales: Quotation → Sales Order → Delivery Challan (stock out) → Invoice → Receipt (outstanding goes down).
