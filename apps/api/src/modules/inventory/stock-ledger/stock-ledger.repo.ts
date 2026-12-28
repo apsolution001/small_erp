@@ -19,11 +19,13 @@ import { allRows, listPage, type ListPage } from '../../../core/list/list-page.j
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import {
   bins,
+  deliveryChallans,
   goodsReceipts,
   items,
   openingStocks,
   productionEntries,
   purchaseReturns,
+  salesReturns,
   stockAdjustments,
   stockLedger,
   stockTransfers,
@@ -147,7 +149,7 @@ function selectRows(t: TenantTx, openingBalance: string) {
       documentId: stockLedger.documentId,
       documentNumber: sql<
         string | null
-      >`coalesce(${openingStocks.number}, ${stockAdjustments.number}, ${goodsReceipts.number}, ${purchaseReturns.number}, ${stockTransfers.number}, ${productionEntries.number})`,
+      >`coalesce(${openingStocks.number}, ${stockAdjustments.number}, ${goodsReceipts.number}, ${purchaseReturns.number}, ${stockTransfers.number}, ${productionEntries.number}, ${deliveryChallans.number}, ${salesReturns.number})`,
       warehouseId: stockLedger.warehouseId,
       warehouseCode: warehouses.code,
       warehouseName: warehouses.name,
@@ -172,7 +174,9 @@ function selectRows(t: TenantTx, openingBalance: string) {
     .leftJoin(goodsReceipts, documentJoin('goodsReceipt', goodsReceipts))
     .leftJoin(purchaseReturns, documentJoin('purchaseReturn', purchaseReturns))
     .leftJoin(stockTransfers, documentJoin('stockTransfer', stockTransfers))
-    .leftJoin(productionEntries, documentJoin('dailyProduction', productionEntries));
+    .leftJoin(productionEntries, documentJoin('dailyProduction', productionEntries))
+    .leftJoin(deliveryChallans, documentJoin('deliveryChallan', deliveryChallans))
+    .leftJoin(salesReturns, documentJoin('salesReturn', salesReturns));
 }
 
 function orderOf(dir: 'asc' | 'desc'): SQL[] {
