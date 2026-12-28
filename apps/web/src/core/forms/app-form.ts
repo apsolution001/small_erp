@@ -10,7 +10,7 @@
  *     <form.FormActions cancelTo="/masters/uoms" />
  *   </form.Form></form.AppForm>
  *
- * Field components: TextField, TextareaField, NumberField, DateField (`YYYY-MM-DD`), SelectField
+ * Field components: TextField, PasswordField (show / hide button), TextareaField, NumberField, DateField (`YYYY-MM-DD`), SelectField
  * (small fixed lists from the backend constants), ComboboxField (server-searched master
  * reference), SwitchField (switch or checkbox). Form components: Form, SubmitButton, FormActions (Save + Cancel).
  *
@@ -27,6 +27,7 @@ import { fieldContext, formContext } from './form-context';
 import { FormActions } from './FormActions';
 import { FormElement } from './FormElement';
 import { NumberField } from './NumberField';
+import { PasswordField } from './PasswordField';
 import { SelectField } from './SelectField';
 import { SubmitButton } from './SubmitButton';
 import { SwitchField } from './SwitchField';
@@ -38,6 +39,7 @@ export const { useAppForm, withForm } = createFormHook({
   formContext,
   fieldComponents: {
     TextField,
+    PasswordField,
     TextareaField,
     NumberField,
     DateField,

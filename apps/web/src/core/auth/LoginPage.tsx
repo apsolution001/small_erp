@@ -53,9 +53,8 @@ export function LoginPage() {
               </form.AppField>
               <form.AppField name="password">
                 {(field) => (
-                  <field.TextField
+                  <field.PasswordField
                     label="Password"
-                    type="password"
                     autoComplete="current-password"
                     required
                     description="Forgot your password? Your company admin can reset it, or contact Small ERP support."

@@ -46,12 +46,7 @@ export function PlatformLoginPage() {
               </form.AppField>
               <form.AppField name="password">
                 {(field) => (
-                  <field.TextField
-                    label="Password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                  />
+                  <field.PasswordField label="Password" autoComplete="current-password" required />
                 )}
               </form.AppField>
               <Field>

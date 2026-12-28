@@ -146,7 +146,7 @@ small_erp/
 │  │  │  │  ├─ theme/              Light / Dark / System: rules (theme.ts), ThemeProvider + useTheme; index.html applies it before first paint
 │  │  │  │  ├─ forms/              useAppForm (TanStack Form), field components, server error → field mapping
 │  │  │  │  │  ├─ FieldShell.tsx, use-field-props.ts   shared label / error / a11y frame of every field
-│  │  │  │  │  ├─ TextField, TextareaField, NumberField, SelectField, ComboboxField, SwitchField
+│  │  │  │  │  ├─ TextField, PasswordField, TextareaField, NumberField, SelectField, ComboboxField, SwitchField
 │  │  │  │  │  ├─ FormActions.tsx       Save + Cancel row
 │  │  │  │  │  └─ select-options.ts     SelectField options from the shared backend constants
 │  │  │  │  ├─ options/            server-searched dropdown: options.ts (pure, include / inactive rules), OptionsCombobox
