@@ -4,12 +4,13 @@
  *   GET /sales/invoices/challan-options?customerId&q   posted challans of the customer with
  *                                                      something left to invoice (dropdown)
  *   GET /sales/invoices/billable/:deliveryChallanId     the challan's lines: delivered, invoiced on
- *                                                      posted invoices, left to invoice, and the
- *                                                      price to suggest (SO line, else item)
+ *                                                      posted invoices, left to invoice (less
+ *                                                      posted returns), and the price to suggest
+ *                                                      (SO line, else item)
  *
  * Both need only `sales.invoice.view`, which every invoice screen already requires. Cached under
- * `['sales', 'invoice', …]`, so posting or cancelling an invoice (which changes what is left to
- * invoice) refreshes them.
+ * `['sales', 'invoice', …]`, so posting or cancelling an invoice or a sales return (which
+ * changes what is left to invoice) refreshes them.
  */
 import {
   optionsResponseSchema,

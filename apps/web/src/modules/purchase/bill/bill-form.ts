@@ -6,12 +6,13 @@
  * (`''` from a combobox) are sent as `null`; an empty due date is sent as `''`, which the API fills
  * from the payment term (supplier bill date + term days).
  */
-import type {
-  GoodsReceipt,
-  Item,
-  PurchaseBill,
-  PurchaseBillInput,
-  PurchaseOrder,
+import {
+  remainingQty,
+  type GoodsReceipt,
+  type Item,
+  type PurchaseBill,
+  type PurchaseBillInput,
+  type PurchaseOrder,
 } from '@erp/shared';
 import {
   MAIN_UNIT_FACTOR,
@@ -162,17 +163,20 @@ export function priceFromItem(item: Pick<Item, 'purchasePrice' | 'gstRate'>): Li
 }
 
 /**
- * One bill line per GRN line, linked to it, with the received quantity in the GRN line's unit (the
- * user can lower it; the API refuses more than is left to bill). `priceOf` gives the price per GRN
- * line id, converted to that unit; without one the rate and GST are left for the user.
+ * One bill line per GRN line, linked to it, with received − returned as its quantity: in the GRN
+ * line's unit when exact in it, else in the main unit. A line returned in full is left out. The user
+ * can lower the quantity; the API also takes off what other posted bills hold. `priceOf` gives the
+ * price per GRN line id, converted to that unit; without one the rate and GST are left for the user.
  */
 export function linesFromReceipt(
   receipt: Pick<GoodsReceipt, 'lines'>,
   priceOf: ReadonlyMap<string, LinePrice>,
 ): PurchaseBillLineValues[] {
-  return receipt.lines.map((line) => {
+  return receipt.lines.flatMap((line) => {
+    const kept = remainingQty(line.qty, line.returnedQty);
+    if (kept === null) return [];
     const price = priceOf.get(line.id);
-    const { qty, uomId, uomFactor } = prefillLineUnit(line, line.qty);
+    const { qty, uomId, uomFactor } = prefillLineUnit(line, kept);
     return {
       itemId: line.item.id,
       qty,
@@ -199,7 +203,7 @@ export function isBlankLine(line: PurchaseBillLineValues): boolean {
 
 /**
  * The lines after a GRN is added: blank lines dropped, the GRN's lines appended unless a line for
- * that GRN line is already there.
+ * that GRN line is already there. With nothing to add, an empty bill keeps one blank line.
  */
 export function addReceiptLines(
   current: readonly PurchaseBillLineValues[],
@@ -207,12 +211,13 @@ export function addReceiptLines(
 ): PurchaseBillLineValues[] {
   const kept = current.filter((line) => !isBlankLine(line));
   const linked = new Set(kept.map((line) => line.goodsReceiptLineId).filter((id) => id !== null));
-  return [
+  const lines = [
     ...kept,
     ...added.filter(
       (line) => line.goodsReceiptLineId === null || !linked.has(line.goodsReceiptLineId),
     ),
   ];
+  return lines.length > 0 ? lines : [emptyPurchaseBillLine()];
 }
 
 /** The lines after a GRN is removed: its linked lines go; an empty bill keeps one blank line. */

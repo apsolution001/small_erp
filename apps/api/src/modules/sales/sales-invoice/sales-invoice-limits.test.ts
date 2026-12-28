@@ -1,8 +1,9 @@
 /**
  * Sales invoice limits: challan links (same customer, posted, not cancelled, of this company), the
  * challan-line checks (on the invoice's challans, same item), the billable-qty limit (on save, at
- * post under a lock, two posts at the same time, returns do not reduce it, cancelled invoices free
- * it), the sales order rules (and its challans' orders) and the unit's decimals.
+ * post under a lock, two posts at the same time, returned goods reduce it, cancelled invoices free
+ * it), the sales order rules (and its challans' orders) and the unit's decimals. Invoices after real
+ * sales returns: `sales-invoice-after-return.test.ts`.
  */
 import { salesInvoiceSchema, type SalesInvoice, type SalesInvoiceInput } from '@erp/shared';
 import { eq } from 'drizzle-orm';
@@ -224,10 +225,19 @@ describe.skipIf(testDatabaseUrl() === null)(
         ]);
       });
 
-      it('returns do NOT reduce what can be invoiced', async () => {
+      it('returned goods reduce what can be invoiced: 10 delivered, 4 returned, 6 left', async () => {
         const dc = await steelChallan('10');
         await setReturnedQty(tdb.db, co, dc.lineIds[0] ?? '', '4');
-        const invoice = await create(invoiceOf(dc, '10'));
+        const refused = await co.admin.browser.post(BASE, invoiceOf(dc, '10'));
+        expect(refused.statusCode).toBe(400);
+        expect(fieldsOf(refused)).toEqual([
+          {
+            path: 'lines.0.qty',
+            code: 'exceeds_billable',
+            message: `Only 6 KG of STEEL on ${dc.number ?? ''} is left to invoice.`,
+          },
+        ]);
+        const invoice = await create(invoiceOf(dc, '6'));
         expectStatus(await postInvoice(invoice.id), 200);
       });
 

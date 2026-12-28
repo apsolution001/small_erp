@@ -3,8 +3,9 @@
  *
  * - Always made from one or more POSTED delivery challans of the same customer (1 to 50); no
  *   invoice without a challan. Optional sales order reference.
- * - Priced lines in the item's main or second unit, each billing a challan line: main-unit qty ≤ delivered − already invoiced on posted
- *   invoices (returned qty does NOT reduce what can be billed, same as Purchase).
+ * - Priced lines in the item's main or second unit, each billing a challan line:
+ *   main-unit qty ≤ delivered − returned on posted returns − already invoiced on posted invoices
+ *   (the same rule as Purchase). A return posted after the invoice leaves the invoice as it is.
  * - Due date: empty → invoice date + the payment term's days (set by the API).
  * - Life cycle: DRAFT → POSTED (number `INV-MMYY-NNNN`) → CANCELLED. A posted invoice can't be
  *   cancelled while a receipt that is not cancelled (draft or posted) settles it.
@@ -112,9 +113,9 @@ export const salesInvoiceBillableLineSchema = z.object({
   ...lineUnitSchema.shape,
   /** Delivered on the challan line. */
   deliveredQty: z.string(),
-  /** On POSTED invoices (drafts and cancelled invoices do not count; returns never do). */
+  /** On POSTED invoices (drafts and cancelled invoices do not count). */
   invoicedQty: z.string(),
-  /** delivered − invoiced, never below 0. */
+  /** delivered − returned on POSTED sales returns − invoiced, never below 0. */
   billableQty: z.string(),
   /**
    * Suggested price PER `enteredUom`: the sales order line's when the challan line has one, else the

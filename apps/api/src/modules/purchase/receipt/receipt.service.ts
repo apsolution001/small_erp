@@ -518,7 +518,8 @@ export function getGoodsReceipt(ctx: ServiceContext, id: string): Promise<GoodsR
 
 /**
  * Lines that can still be returned (qty − returned), for a new purchase return. Only a POSTED
- * receipt can be returned against; any other status answers with no lines.
+ * receipt can be returned against; any other status answers with no lines. Stock is not checked
+ * here: posting the return refuses what is no longer in the warehouse.
  */
 export function getGoodsReceiptReturnable(
   ctx: ServiceContext,

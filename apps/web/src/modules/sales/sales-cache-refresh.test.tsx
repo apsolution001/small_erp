@@ -1,7 +1,7 @@
 /**
- * What a write on a sales order or quotation makes other screens ask for again: the quotation (its
- * "Open sales order" link) and the quotation dropdown after an order changed, the leads after a
- * quotation changed.
+ * What a write on a sales order, quotation or sales return makes other screens ask for again: the
+ * quotation (its "Open sales order" link) and the quotation dropdown after an order changed, the
+ * leads after a quotation changed, what is left to invoice after a return was posted or cancelled.
  */
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -11,9 +11,17 @@ import { leadApi } from '@/modules/crm/lead/lead.api';
 import { leadStageKeys } from '@/modules/crm/lead-stage/lead-stage.api';
 import { toQuotationFormValues, toQuotationInput } from './quotation/quotation-form';
 import { quotationApi, SENT_OPTIONS_KEY } from './quotation/quotation.api';
+import { billableChallanOptions, billableQuery } from './sales-invoice/sales-invoice-billable';
 import { toSalesOrderFormValues, toSalesOrderInput } from './sales-order/sales-order-form';
 import { salesOrderApi } from './sales-order/sales-order.api';
-import { CONFIRMED_ORDER, DRAFT_ORDER, DRAFT_QUOTATION, SENT_QUOTATION } from './sales-test-data';
+import { salesReturnApi } from './sales-return/sales-return.api';
+import {
+  CONFIRMED_ORDER,
+  CUSTOMER,
+  DRAFT_ORDER,
+  DRAFT_QUOTATION,
+  SENT_QUOTATION,
+} from './sales-test-data';
 
 const QUOTATION_KEY = quotationApi.keys.detail(SENT_QUOTATION.id);
 /** One loaded page of the order form's quotation dropdown. */
@@ -125,5 +133,36 @@ describe('after a quotation is written', () => {
     await writes.created?.(client);
     expect(client.getQueryData(QUOTATION_KEY)).toEqual(SENT_QUOTATION);
     expect(isStale(client, QUOTATION_KEY)).toBe(false);
+  });
+});
+
+describe('after a sales return is posted or cancelled', () => {
+  const RETURN_ID = 'e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b';
+  const RETURN = `/sales/returns/${RETURN_ID}`;
+  /** The invoice form's reads: a challan's lines left to invoice, and its challan dropdown. */
+  const BILLABLE_KEY = billableQuery('4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a').queryKey;
+  const CHALLANS_KEY = [...billableChallanOptions(CUSTOMER.id).key, '', '', {}];
+  const writes: Record<string, (client: QueryClient) => Promise<unknown>> = {
+    posted: (client) => callHook(client, () => salesReturnApi.usePost(RETURN_ID)).mutateAsync(),
+    cancelled: (client) =>
+      callHook(client, () => salesReturnApi.useCancel(RETURN_ID)).mutateAsync(),
+  };
+
+  it.each(Object.keys(writes))('%s: what is left to invoice is refreshed', async (name) => {
+    serveApi({ [`POST ${RETURN}/post`]: () => ({}), [`POST ${RETURN}/cancel`]: () => ({}) });
+    const client = cacheWith(['sales', 'invoice'], BILLABLE_KEY, CHALLANS_KEY, QUOTATION_KEY);
+    await writes[name]?.(client);
+    expect(isStale(client, ['sales', 'invoice'])).toBe(true);
+    expect(isStale(client, BILLABLE_KEY)).toBe(true);
+    expect(isStale(client, CHALLANS_KEY)).toBe(true);
+    expect(isStale(client, QUOTATION_KEY)).toBe(false);
+  });
+
+  it.each(Object.keys(writes))('%s but refused: nothing is refreshed', async (name) => {
+    const refuse = () => refusal(409, 'not_allowed', 'Not enough stock.');
+    serveApi({ [`POST ${RETURN}/post`]: refuse, [`POST ${RETURN}/cancel`]: refuse });
+    const client = cacheWith(BILLABLE_KEY);
+    await expect(writes[name]?.(client)).rejects.toThrow('Not enough stock.');
+    expect(isStale(client, BILLABLE_KEY)).toBe(false);
   });
 });

@@ -157,6 +157,7 @@ function PurchaseBillForm({ bill }: { bill: PurchaseBill | null }) {
     // Choosing the same supplier again changes nothing (keeps the PO, GRNs and links).
     if (supplierId === lastSupplierId.current) return;
     lastSupplierId.current = supplierId;
+    setFormError(null);
     if (form.getFieldValue('purchaseOrderId') !== '') {
       form.setFieldValue('purchaseOrderId', '', { dontRunListeners: true });
     }
@@ -178,11 +179,15 @@ function PurchaseBillForm({ bill }: { bill: PurchaseBill | null }) {
     form.setFieldValue('paymentTermId', supplier.paymentTerm?.id ?? '');
   };
 
-  /** A GRN was added: its lines are appended, priced from its PO (or the item master). */
+  /**
+   * A GRN was added: its lines are appended, priced from its PO (or the item master). A GRN returned
+   * in full has none; the form says so.
+   */
   const onReceiptAdded = async (goodsReceiptId: string) => {
+    let receipt: GoodsReceipt;
     let added: PurchaseBillLineValues[];
     try {
-      ({ lines: added } = await fetchReceiptLines(queryClient, goodsReceiptId, {
+      ({ receipt, lines: added } = await fetchReceiptLines(queryClient, goodsReceiptId, {
         canReadOrders,
         canReadItems,
       }));
@@ -194,7 +199,11 @@ function PurchaseBillForm({ bill }: { bill: PurchaseBill | null }) {
     // The user may have removed it (or changed the supplier) meanwhile.
     if (!form.getFieldValue('goodsReceiptIds').includes(goodsReceiptId)) return;
     clearServerErrors(form);
-    setFormError(null);
+    setFormError(
+      added.length > 0
+        ? null
+        : `Everything on ${receipt.number ?? 'this goods receipt'} was returned to the supplier, so nothing on it is left to bill. Remove it from the bill.`,
+    );
     form.setFieldValue('lines', addReceiptLines(form.getFieldValue('lines'), added), {
       dontRunListeners: true,
     });
@@ -202,6 +211,8 @@ function PurchaseBillForm({ bill }: { bill: PurchaseBill | null }) {
 
   /** A GRN was removed: the lines taken from it go too (when its lines are known). */
   const onReceiptRemoved = (goodsReceiptId: string) => {
+    // The message may be about this GRN (returned in full, or its lines could not be read).
+    setFormError(null);
     const receipt = queryClient.getQueryData<GoodsReceipt>(
       goodsReceiptQuery(goodsReceiptId).queryKey,
     );
@@ -410,7 +421,7 @@ function PurchaseBillForm({ bill }: { bill: PurchaseBill | null }) {
   );
 }
 
-/** "GRN" and "Received" next to each line taken from a GRN (none while no GRN is loaded). */
+/** "GRN", "Received" and "Returned" next to each line taken from a GRN (none while none is loaded). */
 function receivedColumns(
   receipts: ReadonlyMap<string, GoodsReceipt>,
 ): DocumentLineExtraColumn<PurchaseBillLineValues>[] {
@@ -435,6 +446,16 @@ function receivedColumns(
         if (entry === undefined) return '—';
         const { item, qty } = entry.line;
         return `${formatQuantity(qty, item.uomDecimals)} ${item.uomCode}`;
+      },
+    },
+    {
+      header: 'Returned',
+      align: 'end',
+      cell: (line) => {
+        const entry = found(line);
+        if (entry === undefined) return '—';
+        const { item, returnedQty } = entry.line;
+        return `${formatQuantity(returnedQty, item.uomDecimals)} ${item.uomCode}`;
       },
     },
   ];

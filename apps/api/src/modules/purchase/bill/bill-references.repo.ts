@@ -5,7 +5,8 @@
  *
  * Lock order of a bill post (kept the same everywhere to avoid deadlocks): the bill row → the
  * supplier-bill-number advisory lock → the GRN headers (`FOR SHARE`, so a GRN cannot be cancelled
- * underneath) → the GRN lines (`FOR UPDATE`, sorted by id, so two bills of the same GRN line queue).
+ * underneath) → the GRN lines (`FOR UPDATE`, sorted by id, so two bills of the same GRN line queue,
+ * and so do a bill and a purchase return of it).
  */
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
@@ -54,6 +55,8 @@ export interface GoodsReceiptLineRef {
   itemId: string;
   /** Received quantity (`numeric` text, 3 decimals). */
   qty: string;
+  /** Sent back on POSTED purchase returns (`numeric` text, 3 decimals). */
+  returnedQty: string;
 }
 
 export async function findSupplierRef(t: TenantTx, id: string): Promise<SupplierRef | null> {
@@ -135,7 +138,8 @@ export async function findGoodsReceiptRefs(
 /**
  * GRN lines by id, limited to the given GRNs (a line of another GRN is "not found"). `lock`
  * takes `FOR UPDATE` in id order (posting), so two bills billing the same line queue here and
- * the second one sees the first one's posted quantity.
+ * the second one sees the first one's posted quantity. A purchase return post or cancel takes the
+ * same lock before it moves `returned_qty`, so the quantity read here is the latest one.
  */
 export async function findGoodsReceiptLineRefs(
   t: TenantTx,
@@ -150,6 +154,7 @@ export async function findGoodsReceiptLineRefs(
       goodsReceiptId: goodsReceiptLines.documentId,
       itemId: goodsReceiptLines.itemId,
       qty: goodsReceiptLines.qty,
+      returnedQty: goodsReceiptLines.returnedQty,
     })
     .from(goodsReceiptLines)
     .where(

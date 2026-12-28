@@ -23,7 +23,7 @@ vi.mock('@/components/ui/command', async () =>
 
 const LIST = 'GET /purchase/receipts';
 const NEW_URL = '/purchase/returns/new';
-const EMPTY = 'No posted goods receipt with something left to return.';
+const EMPTY = 'No posted goods receipt with goods left to return and still in stock.';
 const RECEIPT_LABEL = 'GRN-1226-0003 — Steel Traders, 09 Dec 2026';
 const OTHER_RECEIPT: GoodsReceipt = {
   ...BOX_RECEIPT,

@@ -1,8 +1,8 @@
 /**
  * Reads behind the invoice form's challan picker and line prefill (contract `sales/sales-invoice.ts`):
  * the customer's posted challans that still have something to invoice, and one challan's lines
- * with their delivered and invoiced quantities and the price to suggest. Every query filters by
- * `t.companyId` (RLS is the second net); joined rows are limited to the same company.
+ * with their delivered, returned and invoiced quantities and the price to suggest. Every query
+ * filters by `t.companyId` (RLS is the second net); joined rows are limited to the same company.
  */
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import {
@@ -42,7 +42,7 @@ export interface BillableChallanHeader {
   salesOrderNumber: string | null;
 }
 
-/** `qty` and `invoicedQty` are in the main unit; the rest is the unit the line was entered in. */
+/** The three quantities are in the main unit; the rest is the unit the line was entered in. */
 export interface BillableChallanLine extends LineUnitRow {
   id: string;
   itemId: string;
@@ -50,6 +50,8 @@ export interface BillableChallanLine extends LineUnitRow {
   itemName: string;
   uomCode: string;
   uomDecimals: number;
+  /** Taken back on POSTED sales returns (`numeric` text). */
+  returnedQty: string;
   /** Sum on POSTED invoices (`numeric` text). */
   invoicedQty: string;
   /** The SO line's price, per ITS unit; null when the challan line has no SO line. */
@@ -75,8 +77,8 @@ const invoicedSum = (t: TenantTx) => sql<string>`coalesce((
 ), 0)`;
 
 /**
- * The customer's POSTED challans with at least one line not fully invoiced, newest first, at most
- * `limit`, searched on the challan number.
+ * The customer's POSTED challans with something left to invoice on at least one line (delivered −
+ * returned − invoiced above 0), newest first, at most `limit`, searched on the challan number.
  */
 export function billableChallanOptions(
   t: TenantTx,
@@ -88,7 +90,7 @@ export function billableChallanOptions(
     select 1 from ${deliveryChallanLines}
      where ${deliveryChallanLines.companyId} = ${t.companyId}
        and ${deliveryChallanLines.documentId} = ${deliveryChallans.id}
-       and ${deliveryChallanLines.qty} > ${invoicedSum(t)}
+       and ${deliveryChallanLines.qty} - ${deliveryChallanLines.returnedQty} > ${invoicedSum(t)}
   )`;
   return t.tx
     .select({
@@ -149,7 +151,7 @@ export async function findBillableChallan(
   return row ?? null;
 }
 
-/** The challan's lines in line order, with invoiced qty, SO line price and item sale price. */
+/** The challan's lines in line order: returned and invoiced qty, SO line price, item sale price. */
 export function findBillableChallanLines(
   t: TenantTx,
   deliveryChallanId: string,
@@ -163,6 +165,7 @@ export function findBillableChallanLines(
       uomCode: uoms.code,
       uomDecimals: uoms.decimals,
       ...lineUnitColumns(deliveryChallanLines),
+      returnedQty: deliveryChallanLines.returnedQty,
       invoicedQty: sql<string>`(${invoicedSum(t)})::text`,
       orderRate: salesOrderLines.rate,
       orderUomFactor: salesOrderLines.uomFactor,

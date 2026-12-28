@@ -80,7 +80,7 @@ export function BillReceiptsField({
       <FieldDescription id={descriptionId}>
         {disabled
           ? 'Choose the supplier first.'
-          : 'Optional. Posted receipts of this supplier; adding one fills its lines (received quantity, rate from its PO).'}
+          : 'Optional. Posted receipts of this supplier; adding one fills its lines (quantity received less returned, rate from its PO).'}
       </FieldDescription>
       <FieldError errors={messages.map((message) => ({ message }))} />
       {ids.length > 0 && (

@@ -7,8 +7,9 @@
  * - GRNs: of this company, same supplier, POSTED (a cancelled or draft GRN cannot be billed);
  *   the same GRN listed twice counts once;
  * - each line's optional `goodsReceiptLineId` must be a line of one of the bill's GRNs, for the
- *   same item; a GRN line can't be billed beyond its received qty minus the qty already billed on
- *   other POSTED bills (checked on every save, and again at post time under a row lock);
+ *   same item; a GRN line can't be billed beyond received − returned (POSTED purchase returns) −
+ *   billed on other POSTED bills (checked on every save, and again at post time under a row lock).
+ *   A return posted after the bill leaves the bill as it is;
  * - a line is entered in the item's main or second unit (`documents/line-units.ts`); the rate is per
  *   that unit, the billed-qty limit counts the main-unit quantity;
  * - `supplierBillNo` is unique per supplier among bills that are not cancelled (any case);
@@ -145,8 +146,8 @@ export function goodsReceiptIssues(
 
 /**
  * Each line's GRN line must belong to one of the bill's GRNs and carry the same item; per GRN line
- * the bill's total may not exceed received − billed on other posted bills. With `lock`, the GRN
- * lines are locked `FOR UPDATE` first (post time).
+ * the bill's total may not exceed received − returned − billed on other posted bills. With
+ * `lock`, the GRN lines are locked `FOR UPDATE` first (post time).
  */
 export async function billableQtyIssues(
   t: TenantTx,
@@ -197,7 +198,10 @@ export async function billableQtyIssues(
   for (const [grnLineId, entry] of wanted) {
     const grnLine = grnLines.get(grnLineId);
     if (!grnLine) continue;
-    const left = numericToMilli(grnLine.qty) - numericToMilli(billed.get(grnLineId) ?? '0');
+    const left =
+      numericToMilli(grnLine.qty) -
+      numericToMilli(grnLine.returnedQty) -
+      numericToMilli(billed.get(grnLineId) ?? '0');
     if (entry.milli <= left) continue;
     const item = items.get(grnLine.itemId);
     const available = milliToDisplay(left > 0n ? left : 0n);

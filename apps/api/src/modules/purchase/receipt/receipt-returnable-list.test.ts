@@ -1,8 +1,8 @@
 /**
  * `returnable=true` on the goods receipt list (used to choose the goods receipt of a purchase
- * return): only POSTED ones with something left to return on at least one line. The total and the
- * Excel export must match the list, and every listed document must answer lines on
- * `GET :id/returnable`.
+ * return): only POSTED ones with something left to return on at least one line, here with every item
+ * in stock (goods no longer in stock: `receipt-returnable-stock.test.ts`). The total and the Excel
+ * export must match the list, and every listed document must answer lines on `GET :id/returnable`.
  */
 import {
   goodsReceiptListResponseSchema,

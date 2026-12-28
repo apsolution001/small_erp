@@ -65,7 +65,7 @@ export const purchaseBillPaths = {
 
 /**
  * One goods receipt, in the same cache entry as the GRN View page (`goodsReceiptApi.useRecord`).
- * The bill form reads the chosen GRNs' lines from it (prefill, "Received" column).
+ * The bill form reads the chosen GRNs' lines from it (prefill, "Received" and "Returned" columns).
  */
 export function goodsReceiptQuery(id: string) {
   return {

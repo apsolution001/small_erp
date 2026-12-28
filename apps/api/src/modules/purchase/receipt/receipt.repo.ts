@@ -12,6 +12,7 @@ import {
   items,
   purchaseOrders,
   purchaseReturns,
+  stockBalances,
   suppliers,
   uoms,
   warehouses,
@@ -157,10 +158,23 @@ const spec = listSpec<GoodsReceiptSort>({
 });
 
 /**
- * A POSTED receipt with something left to return on at least one line: the list form of
- * `GET :id/returnable`, so every document it keeps answers there with at least one line.
+ * A POSTED receipt with at least one line that has something left to return AND whose item is in
+ * stock in the receipt's warehouse (any bin): a return takes the goods out of that warehouse, so
+ * without stock it could never be posted. Every receipt it keeps answers `GET :id/returnable` with
+ * at least one line; that read itself does not look at stock.
  */
 function isReturnable(t: TenantTx): SQL | undefined {
+  const itemInStock = t.tx
+    .select({ one: sql`1` })
+    .from(stockBalances)
+    .where(
+      and(
+        eq(stockBalances.companyId, t.companyId),
+        eq(stockBalances.itemId, goodsReceiptLines.itemId),
+        eq(stockBalances.warehouseId, goodsReceipts.warehouseId),
+        gt(stockBalances.qty, '0'),
+      ),
+    );
   const lineLeft = t.tx
     .select({ one: sql`1` })
     .from(goodsReceiptLines)
@@ -169,6 +183,7 @@ function isReturnable(t: TenantTx): SQL | undefined {
         eq(goodsReceiptLines.companyId, t.companyId),
         eq(goodsReceiptLines.documentId, goodsReceipts.id),
         gt(goodsReceiptLines.qty, goodsReceiptLines.returnedQty),
+        exists(itemInStock),
       ),
     );
   return and(eq(goodsReceipts.status, 'POSTED'), exists(lineLeft));

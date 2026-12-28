@@ -53,6 +53,17 @@ export function toEnteredQty(mainQty: string, uomFactor: string, decimals: numbe
 }
 
 /**
+ * What is left of a quantity after `used` is taken off (received − returned), exact, as 3-decimal
+ * text ("60.000"); null when nothing is left.
+ */
+export function remainingQty(total: string, used: string): string | null {
+  const left = toThousandths(total) - toThousandths(used);
+  if (left <= 0n) return null;
+  const digits = left.toString().padStart(4, '0');
+  return `${digits.slice(0, -3)}.${digits.slice(-3)}`;
+}
+
+/**
  * A rate per one unit as a rate per another, rounded half-up to the paisa. Equal factors return
  * the rate unchanged. Use it only to SUGGEST a rate when the unit changes: rounding makes
  * 100.00 per box of 12 into 8.33 per piece.

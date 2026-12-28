@@ -12,8 +12,9 @@
  *   GET    /sales/returns/export?<list filters>                                     → useExport
  *   GET    /sales/delivery-challans/:id/returnable (challan lines left to return)  → useReturnable
  *
- * Posting or cancelling a return changes its challan's returned quantities and the stock, so those
- * caches are refreshed too.
+ * Posting or cancelling a return changes its challan's returned quantities, what is left to invoice
+ * on it (the invoice form's reads sit under `['sales', 'invoice']`) and the stock, so those caches
+ * are refreshed too.
  */
 import {
   deliveryChallanReturnableSchema,
@@ -45,7 +46,7 @@ const documentApi = createDocumentApi<SalesReturn, SalesReturnRow, SalesReturnIn
   recordSchema: salesReturnSchema,
   listSchema: salesReturnListResponseSchema,
   exportFileName: 'sales-returns.xlsx',
-  related: [[...DELIVERY_CHALLAN_KEY], ['inventory']],
+  related: [[...DELIVERY_CHALLAN_KEY], ['sales', 'invoice'], ['inventory']],
 });
 
 /**

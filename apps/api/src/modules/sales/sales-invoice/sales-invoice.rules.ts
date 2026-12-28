@@ -10,9 +10,9 @@
  *   is written, so a challan cannot be cancelled while an invoice is being saved or posted
  *   (`sales-common/delivery-challan-reference.ts`);
  * - every line bills a challan line of one of the invoice's challans, for the same item; per
- *   challan line the invoice's total may not exceed delivered − invoiced on other POSTED invoices
- *   (returns do NOT reduce what can be billed). Checked on every save, and again at post time with
- *   the challan lines locked `FOR UPDATE`;
+ *   challan line the invoice's total may not exceed delivered − returned (POSTED sales
+ *   returns) − invoiced on other POSTED invoices. Checked on every save, and again at post time with
+ *   the challan lines locked `FOR UPDATE`. A return posted after the invoice leaves it as it is;
  * - a line is entered in the item's main or second unit (`documents/line-units.ts`); the rate is per
  *   that unit, the billable-qty limit counts the main-unit quantity;
  * - due date: as entered, else invoice date + payment term days, else none;
@@ -168,8 +168,9 @@ export function challanIssues(
 
 /**
  * Each line's challan line must belong to one of the invoice's challans and carry the same item;
- * per challan line the invoice's total may not exceed delivered − invoiced on other posted
- * invoices. With `lock`, the challan lines are locked `FOR UPDATE` (id order) first (post time).
+ * per challan line the invoice's total may not exceed delivered − returned − invoiced on other
+ * posted invoices. With `lock`, the challan lines are locked `FOR UPDATE` (id order) first (post
+ * time).
  */
 export async function billableQtyIssues(
   t: TenantTx,
@@ -216,7 +217,10 @@ export async function billableQtyIssues(
   for (const [lineId, entry] of wanted) {
     const challanLine = challanLines.get(lineId);
     if (!challanLine) continue;
-    const left = numericToMilli(challanLine.qty) - numericToMilli(invoiced.get(lineId) ?? '0');
+    const left =
+      numericToMilli(challanLine.qty) -
+      numericToMilli(challanLine.returnedQty) -
+      numericToMilli(invoiced.get(lineId) ?? '0');
     if (entry.milli <= left) continue;
     const item = items.get(challanLine.itemId);
     const available = milliToDisplay(left > 0n ? left : 0n);

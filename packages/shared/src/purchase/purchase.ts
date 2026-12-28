@@ -128,6 +128,7 @@ export const goodsReceiptLineSchema = z.object({
   item: documentItemRefSchema,
   bin: binRefSchema,
   ...lineQuantitiesSchema.shape,
+  /** On POSTED purchase returns; it also lowers what a bill may still take from this line. */
   returnedQty: z.string(),
   purchaseOrderLineId: z.uuid().nullable(),
 });
@@ -150,7 +151,7 @@ export const goodsReceiptListQuerySchema = documentListQuerySchema([
   status: documentStatusSchema.optional(),
   supplierId: z.uuid().optional(),
   purchaseOrderId: z.uuid().optional(),
-  /** Only posted receipts with something left to return on at least one line. */
+  /** Only posted receipts with a line left to return whose item is in stock in their warehouse. */
   returnable: z.literal('true').optional(),
 });
 export const goodsReceiptListResponseSchema = listResponseSchema(goodsReceiptRowSchema);
@@ -195,6 +196,7 @@ export function billPaymentStatus(grandTotal: string, paidAmount: string): BillP
 }
 
 export const purchaseBillLineInputSchema = pricedLineInputSchema.extend({
+  /** Set when billing a GRN line: at most received − returned − billed on other posted bills. */
   goodsReceiptLineId: z.uuid().nullable().prefault(null),
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convertRate, prefillUnit, toEnteredQty, toMainQty } from './line-units.js';
+import { convertRate, prefillUnit, remainingQty, toEnteredQty, toMainQty } from './line-units.js';
 
 const BAD_NUMBERS = ['', '  ', 'abc', '-1', '1,5', '1e3', '.5', '1.', '1.2345'];
 
@@ -66,6 +66,37 @@ describe('toEnteredQty', () => {
       expect(() => toEnteredQty(bad, '12', 0), `"${bad}"`).toThrow('Not a number');
     }
     expect(() => toEnteredQty('24', '0', 0)).toThrow('above 0');
+  });
+});
+
+describe('remainingQty', () => {
+  it('takes the used part off, as text with 3 decimals', () => {
+    expect(remainingQty('100.000', '40.000')).toBe('60.000');
+    expect(remainingQty('100', '40')).toBe('60.000');
+    expect(remainingQty('24.000', '0.000')).toBe('24.000');
+  });
+
+  it('is null when nothing is left: used exactly, or more than the total', () => {
+    expect(remainingQty('24.000', '24.000')).toBeNull();
+    expect(remainingQty('24', '24.000')).toBeNull();
+    expect(remainingQty('0', '0')).toBeNull();
+    expect(remainingQty('24.000', '24.001')).toBeNull();
+    expect(remainingQty('24.000', '30.000')).toBeNull();
+  });
+
+  it('is exact to the third decimal, never through a floating-point number', () => {
+    expect(remainingQty('2.500', '2.499')).toBe('0.001');
+    expect(remainingQty('1', '0.95')).toBe('0.050');
+    expect(remainingQty('0.3', '0.1')).toBe('0.200');
+    // As a floating-point number the total has no room for a third decimal.
+    expect(remainingQty('99999999999999.999', '0.001')).toBe('99999999999999.998');
+  });
+
+  it('refuses bad input', () => {
+    for (const bad of BAD_NUMBERS) {
+      expect(() => remainingQty(bad, '1'), `total "${bad}"`).toThrow('Not a number');
+      expect(() => remainingQty('1', bad), `used "${bad}"`).toThrow('Not a number');
+    }
   });
 });
 

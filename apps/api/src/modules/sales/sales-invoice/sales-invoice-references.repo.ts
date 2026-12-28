@@ -9,7 +9,8 @@
  * the invoice row (`FOR UPDATE`, edit / post) → the challan headers (`FOR SHARE`, id order, so a
  * challan cannot be cancelled underneath) → the sales order (`FOR SHARE`, so it cannot be edited or
  * cancelled underneath) → at post time the challan lines (`FOR UPDATE`, id
- * order, so two invoices billing the same line queue and the second sees the first one's qty).
+ * order, so two invoices billing the same line queue and the second sees the first one's qty; an
+ * invoice and a sales return of one line queue the same way).
  */
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
@@ -41,6 +42,8 @@ export interface ChallanLineRef {
   itemId: string;
   /** Delivered quantity (`numeric` text, 3 decimals). */
   qty: string;
+  /** Taken back on POSTED sales returns (`numeric` text, 3 decimals). */
+  returnedQty: string;
 }
 
 export async function findPaymentTermRef(t: TenantTx, id: string): Promise<PaymentTermRef | null> {
@@ -73,7 +76,8 @@ export async function lockSalesOrderRef(t: TenantTx, id: string): Promise<SalesO
 
 /**
  * Challan lines by id, limited to the given challans (a line of another challan is "not found").
- * `lock` takes `FOR UPDATE` in id order (post time).
+ * `lock` takes `FOR UPDATE` in id order (post time). A sales return post or cancel takes the same
+ * lock before it moves `returned_qty`, so the quantity read here is the latest one.
  */
 export async function findChallanLineRefs(
   t: TenantTx,
@@ -88,6 +92,7 @@ export async function findChallanLineRefs(
       deliveryChallanId: deliveryChallanLines.documentId,
       itemId: deliveryChallanLines.itemId,
       qty: deliveryChallanLines.qty,
+      returnedQty: deliveryChallanLines.returnedQty,
     })
     .from(deliveryChallanLines)
     .where(
@@ -104,9 +109,9 @@ export async function findChallanLineRefs(
 
 /**
  * Quantity already invoiced per challan line on POSTED invoices other than `exceptInvoiceId`
- * (`numeric` text). Drafts and cancelled invoices do not count, and returns never reduce it. Run
- * it AFTER locking the challan lines, so it reads a snapshot taken once the lock is held (READ
- * COMMITTED: each statement sees the latest commits).
+ * (`numeric` text). Drafts and cancelled invoices do not count. Run it AFTER locking the challan
+ * lines, so it reads a snapshot taken once the lock is held (READ COMMITTED: each statement sees
+ * the latest commits).
  */
 export async function invoicedQtyByChallanLine(
   t: TenantTx,

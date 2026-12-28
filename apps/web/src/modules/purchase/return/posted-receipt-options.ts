@@ -9,7 +9,7 @@
  * shows the server's refusal.
  *
  * The bill form lists every posted GRN of its supplier (`postedReceiptOptions`); the return form only
- * those with something left to return (`returnableReceiptOptions`).
+ * those with something left to return that is still in stock (`returnableReceiptOptions`).
  */
 import {
   OPTIONS_LIMIT,
@@ -95,9 +95,9 @@ export function postedReceiptOptions(
 }
 
 /**
- * Options source of posted GRNs with something left to return, any supplier. Build it with
- * `useMemo`. The key sits under `['inventory']`: posting or cancelling a GRN or a purchase return
- * changes what is left, and refreshes it.
+ * Options source of posted GRNs with something left to return that is still in stock in their
+ * warehouse, any supplier. Build it with `useMemo`. The key sits under `['inventory']`: whatever
+ * moves stock (a GRN, a purchase return, an issue …) changes the list, and refreshes it.
  */
 export function returnableReceiptOptions(
   known: KnownReceipt | null,
@@ -109,6 +109,6 @@ export function returnableReceiptOptions(
       const page = await fetchPostedReceipts(query, { returnable: 'true' }, signal);
       return toPostedReceiptOptions(page, query.include, known, knownLabel);
     },
-    emptyText: 'No posted goods receipt with something left to return.',
+    emptyText: 'No posted goods receipt with goods left to return and still in stock.',
   };
 }

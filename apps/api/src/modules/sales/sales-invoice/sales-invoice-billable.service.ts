@@ -4,10 +4,10 @@
  *
  * - challan options: the customer's POSTED challans with something left to invoice;
  * - billable lines of one POSTED challan: delivered, invoiced on posted invoices, left to invoice
- *   (delivered − invoiced; returns never reduce it), and the price to suggest: the sales order
- *   line's rate, discount and GST when the challan line was delivered against one, else the item's
- *   sale price and GST rate with no discount. Quantities are in the main unit; `rate` is per the
- *   unit of the challan line, `sourceRate` the untouched price per its own unit.
+ *   (delivered − returned on posted returns − invoiced, never below 0), and the price to suggest:
+ *   the sales order line's rate, discount and GST when the challan line was delivered against one,
+ *   else the item's sale price and GST rate with no discount. Quantities are in the main unit;
+ *   `rate` is per the unit of the challan line, `sourceRate` the untouched price per its own unit.
  *
  * A challan of another company is "not found" (404); a draft or cancelled challan is refused
  * (409), as it cannot be invoiced.
@@ -52,7 +52,8 @@ export async function listBillableChallanOptions(
 }
 
 function toBillableLine(line: BillableChallanLine): SalesInvoiceBillableLine {
-  const left = numericToMilli(line.qty) - numericToMilli(line.invoicedQty);
+  const left =
+    numericToMilli(line.qty) - numericToMilli(line.returnedQty) - numericToMilli(line.invoicedQty);
   const fromOrder = line.orderRate !== null;
   const sourceRate = line.orderRate ?? line.itemSalePrice;
   const sourceUomFactor = line.orderUomFactor ?? MAIN_UNIT_FACTOR;
