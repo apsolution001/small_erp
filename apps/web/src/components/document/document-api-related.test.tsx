@@ -1,17 +1,20 @@
 /**
  * `createDocumentApi`: which cached data is asked for again after each write. `related` is always
- * refreshed by delete, post and cancel, and by create and edit only with `relatedOnSave`.
+ * refreshed by delete, post and cancel, and by create and edit only with `relatedOnSave`. The
+ * dashboard's figures follow the same rule, except that deleting a draft leaves them alone.
  */
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { callHook, isStale } from '@/core/api/hook-test-utils';
+import { dashboardKeys } from '@/modules/dashboard/dashboard.api';
 import { refusal, serveApi } from './client-render-test-utils';
 import { createDocumentApi } from './document-api';
 
 const RECORD = { id: '1', number: 'TST-1226-0001' };
 const RELATED_KEY = ['other', 'thing', 'detail', '7'];
 const UNRELATED_KEY = ['another', 'thing'];
+const WIDGET_KEY = dashboardKeys.widget('low-stock-count');
 const recordSchema = z.object({ id: z.string(), number: z.string() });
 
 function documentApi(relatedOnSave?: boolean) {
@@ -53,6 +56,8 @@ function filledClient(api: TestApi): QueryClient {
   client.setQueryData(api.keys.list(LIST_QUERY), { items: [RECORD], total: 1, ...LIST_QUERY });
   client.setQueryData(RELATED_KEY, 'related');
   client.setQueryData(UNRELATED_KEY, 'unrelated');
+  client.setQueryData(WIDGET_KEY, 'figures');
+  client.setQueryData(dashboardKeys.layout, 'layout');
   return client;
 }
 
@@ -92,12 +97,33 @@ describe('data related to a document', () => {
     expect(isStale(client, api.keys.list(LIST_QUERY))).toBe(true);
   });
 
+  it.each([
+    ['create', undefined, false],
+    ['edit', undefined, false],
+    ['create', true, true],
+    ['edit', true, true],
+    ['delete', undefined, false],
+    ['post', undefined, true],
+    ['cancel', undefined, true],
+  ] as const)(
+    '%s with relatedOnSave = %s: dashboard figures refreshed = %s, never the layout',
+    async (write, onSave, refreshed) => {
+      serveDocuments();
+      const api = documentApi(onSave);
+      const client = filledClient(api);
+      await WRITES[write](api, client);
+      expect(isStale(client, WIDGET_KEY)).toBe(refreshed);
+      expect(isStale(client, dashboardKeys.layout)).toBe(false);
+    },
+  );
+
   it('a refused save refreshes nothing', async () => {
     serveApi({ 'POST /test/documents': () => refusal(409, 'not_allowed', 'Not now.') });
     const api = documentApi(true);
     const client = filledClient(api);
     await expect(WRITES.create(api, client)).rejects.toThrow('Not now.');
     expect(isStale(client, RELATED_KEY)).toBe(false);
+    expect(isStale(client, WIDGET_KEY)).toBe(false);
     expect(isStale(client, api.keys.list(LIST_QUERY))).toBe(false);
   });
 });

@@ -22,11 +22,12 @@ import {
 } from '@erp/shared';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api } from '@/core/api/client';
+import { DASHBOARD_WIDGETS_KEY } from '@/core/api/shared-query-keys';
 
 export const dashboardKeys = {
   all: ['dashboard'] as const,
   layout: ['dashboard', 'layout'] as const,
-  widget: (id: DashboardWidgetId) => ['dashboard', 'widget', id] as const,
+  widget: (id: DashboardWidgetId) => [...DASHBOARD_WIDGETS_KEY, id] as const,
 };
 
 export function useDashboardLayout() {

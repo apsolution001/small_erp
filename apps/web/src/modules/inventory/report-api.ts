@@ -2,7 +2,8 @@
  * TanStack Query hooks of an inventory report (Stock Ledger, Stock on Hand, Low Stock): one paged,
  * filtered read and its Excel export, both under `['inventory', <report>]`. Every document that moves
  * stock (GRN, purchase return, opening stock, adjustment) refreshes the `['inventory']` prefix after
- * post / cancel, so the reports never show stock from before the action.
+ * post / cancel, so the reports never show stock from before the action. Other users' postings show
+ * when the user comes back to the tab (`refetchOnWindowFocus`; the app's default is off).
  *
  *   GET <path>?<filters>&page&pageSize&sort&dir   → useReport(query | null, select?)
  *   GET <path>/export?<filters>&sort&dir          → useExport()
@@ -58,6 +59,7 @@ export function createReportApi<TAnswer>(config: ReportApiConfig<TAnswer>) {
         },
         enabled: query !== null,
         placeholderData: keepPreviousData,
+        refetchOnWindowFocus: true,
         select,
       });
     },

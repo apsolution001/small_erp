@@ -11,6 +11,7 @@ import { lowStockCountKey } from './low-stock.api';
  * loading or failed: the menu then shows no badge.
  *
  * Its key is under `['inventory']`, which every stock-moving document refreshes after post / cancel.
+ * Other users' postings show when the user comes back to the tab.
  */
 export function useLowStockCount(): number | undefined {
   const allowed = usePermission('inventory.lowStock.view');
@@ -18,6 +19,7 @@ export function useLowStockCount(): number | undefined {
     queryKey: lowStockCountKey,
     queryFn: ({ signal }) => api.get('/inventory/low-stock/count', lowStockCountSchema, { signal }),
     enabled: allowed,
+    refetchOnWindowFocus: true,
   });
   return allowed ? count.data?.count : undefined;
 }

@@ -16,12 +16,16 @@
  * quantities and the stock reports). Their answers are not parsed: the next read shows the
  * server's state, so an action that succeeded never shows as failed. A document whose save already
  * changes other data (a sales order takes its quotation) sets `relatedOnSave`.
+ *
+ * The dashboard's figures count posted documents, so they refresh after post and cancel, and after
+ * a save with `relatedOnSave` (it may post the document). Drafts are in no figure.
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import type { ListQueryParams } from '@/components/data-table/list-state';
 import { api } from '@/core/api/client';
 import { saveFile } from '@/core/api/save-file';
+import { DASHBOARD_WIDGETS_KEY } from '@/core/api/shared-query-keys';
 
 interface DocumentRecord {
   readonly id: string;
@@ -46,7 +50,7 @@ export interface DocumentApiConfig<TRecord extends DocumentRecord, TRow extends 
   readonly exportFileName: string;
   /** Other query-key prefixes to refresh after delete / post / cancel. */
   readonly related?: readonly (readonly unknown[])[];
-  /** `true`: refresh `related` after create and edit too. */
+  /** `true`: refresh `related` and the dashboard's figures after create and edit too. */
   readonly relatedOnSave?: boolean;
 }
 
@@ -73,18 +77,19 @@ export function createDocumentApi<
       queryClient.setQueryData(keys.detail(record.id), record);
       void queryClient.invalidateQueries({ queryKey: keys.lists });
       if (config.relatedOnSave !== true) return;
-      for (const queryKey of config.related ?? []) {
+      for (const queryKey of [...(config.related ?? []), DASHBOARD_WIDGETS_KEY]) {
         void queryClient.invalidateQueries({ queryKey });
       }
     };
   }
 
-  /** After post / cancel: refresh this document type and the related data. */
+  /** After post / cancel: refresh this document type, the related data and the dashboard. */
   function useAfterAction() {
     const queryClient = useQueryClient();
     return async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: keys.all }),
+        queryClient.invalidateQueries({ queryKey: DASHBOARD_WIDGETS_KEY }),
         ...(config.related ?? []).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       ]);
     };

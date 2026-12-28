@@ -48,7 +48,8 @@ export interface MasterApiConfig<TRecord extends MasterRecord> {
   readonly exportFileName: string;
   /**
    * Query-key prefixes of other screens that show what a save of this master writes (a
-   * customer's contact persons on CRM → Contact Persons): refreshed after every save.
+   * customer's contact persons on CRM → Contact Persons): refreshed after every save and
+   * (de)activation.
    */
   readonly relatedKeys?: readonly (readonly unknown[])[];
 }
@@ -91,9 +92,9 @@ export function createMasterApi<
   }
 
   /**
-   * After (de)activating: refresh lists and dropdowns. The answer is the list row: it replaces the
-   * cached record of a plain master, and is merged into the cached detail of a richer one (its
-   * extra parts, e.g. contact persons, do not change with the status).
+   * After (de)activating: refresh lists, dropdowns and related screens. The answer is the list row:
+   * it replaces the cached record of a plain master, and is merged into the cached detail of a
+   * richer one (its extra parts, e.g. contact persons, do not change with the status).
    */
   function useAfterStatusChange() {
     const queryClient = useQueryClient();
@@ -107,6 +108,7 @@ export function createMasterApi<
       }
       void queryClient.invalidateQueries({ queryKey: keys.lists });
       void queryClient.invalidateQueries({ queryKey: keys.options });
+      for (const queryKey of relatedKeys) void queryClient.invalidateQueries({ queryKey });
     };
   }
 

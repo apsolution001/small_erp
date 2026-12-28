@@ -26,6 +26,7 @@ import type { z } from 'zod';
 import { ApiError, apiErrorFromResponse } from '@/core/api/api-error';
 import { api } from '@/core/api/client';
 import { saveFile } from '@/core/api/save-file';
+import { DASHBOARD_WIDGETS_KEY, INVENTORY_KEY } from '@/core/api/shared-query-keys';
 
 /** What the file picker offers (the API checks the file's content, not this). */
 export const IMPORT_ACCEPT =
@@ -106,13 +107,19 @@ export function usePreviewImport(target: ImportTarget) {
   return useMutation({ mutationFn: (file: File) => previewImport(target, file) });
 }
 
-/** The import; on success every cache under `invalidate` (the list, its dropdowns) refreshes. */
+/**
+ * The import; on success every cache under `invalidate` (the list, its dropdowns) refreshes, plus
+ * the stock and the dashboard's figures: opening stock changes them, and so do new items with a
+ * reorder level (low stock).
+ */
 export function useCommitImport(target: ImportTarget, invalidate: QueryKey) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (file: File) => commitImport(target, file),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: invalidate });
+      for (const queryKey of [invalidate, INVENTORY_KEY, DASHBOARD_WIDGETS_KEY]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
     },
   });
 }

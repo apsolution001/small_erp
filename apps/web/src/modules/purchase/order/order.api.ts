@@ -43,6 +43,8 @@ const documentApi = createDocumentApi<PurchaseOrder, PurchaseOrderRow, PurchaseO
   recordSchema: purchaseOrderSchema,
   listSchema: purchaseOrderListResponseSchema,
   exportFileName: 'purchase-orders.xlsx',
+  // Saving posts the order when posting is not required: the dashboard's figures count it.
+  relatedOnSave: true,
 });
 
 /**

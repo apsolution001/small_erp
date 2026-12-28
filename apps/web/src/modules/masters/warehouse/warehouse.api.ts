@@ -10,6 +10,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import type { ListConfig } from '@/components/data-table/list-state';
 import { api } from '@/core/api/client';
+import { INVENTORY_KEY } from '@/core/api/shared-query-keys';
 import { createMasterApi } from '../master-api';
 
 const PATH = '/masters/warehouses';
@@ -20,6 +21,8 @@ export const warehouseApi = createMasterApi<Warehouse, WarehouseInput>({
   recordSchema: warehouseSchema,
   listSchema: warehouseListResponseSchema,
   exportFileName: 'warehouses.xlsx',
+  // Stock lists (e.g. the items in stock) count active warehouses only.
+  relatedKeys: [INVENTORY_KEY],
 });
 
 /** Query key of the suggested next code (`GET /masters/warehouses/next-code`). */
