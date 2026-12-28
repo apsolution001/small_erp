@@ -6,8 +6,10 @@
  * - an inactive warehouse is "do not use for new work": never deleted, refused when newly selected
  *   (`findWarehouseReference` + `assertActiveReferences`), still shown by name on old records;
  * - another company's id is simply "not found" (404);
- * - "Uses bins" turns on only while the warehouse is empty, and off only while its bins are
- *   empty (`assertBinSwitch`).
+ * - "Uses bins" is fixed once any stock has moved in the warehouse (`assertBinSwitch`);
+ * - a warehouse holding stock can't be deactivated (the stock would be stuck). For both rules the
+ *   row is locked `FOR UPDATE` and postings share-lock their warehouses, so no stock can arrive
+ *   between the check and the change.
  */
 import type { OptionsResponse, Warehouse } from '@erp/shared';
 import { changedFields, createdFields, writeAudit } from '../../../core/audit/audit.js';
@@ -24,8 +26,9 @@ import {
   nextWarehouseCode,
   updateWarehouse,
   WAREHOUSE_CODE_UNIQUE,
+  warehouseHasStock,
+  warehouseHasStockHistory,
   warehouseOptions,
-  warehouseStockState,
   type WarehouseRow,
   type WarehouseSort,
   type WarehouseValues,
@@ -68,31 +71,20 @@ async function savingCode<T>(code: string, work: () => Promise<T>): Promise<T> {
 }
 
 /**
- * "Uses bins" (ERP standard): on only while the warehouse holds no stock (its stock has no bin to
- * sit in), off only while none of its bins holds stock. Called with the warehouse row locked.
+ * "Uses bins" is fixed, both ways, once the warehouse has stock history: cancelling an old document
+ * puts stock back exactly where it was, which the new setting would have no place for. Called with
+ * the warehouse row locked.
  */
-async function assertBinSwitch(t: TenantTx, id: string, usesBins: boolean): Promise<void> {
-  const state = await warehouseStockState(t, id);
-  if (usesBins && state.hasStock) {
-    throw fieldErrors([
-      {
-        path: 'usesBins',
-        code: 'warehouse_has_stock',
-        message:
-          'This warehouse holds stock. Bins can be turned on only while it is empty: move the stock out first.',
-      },
-    ]);
-  }
-  if (!usesBins && state.hasBinStock) {
-    throw fieldErrors([
-      {
-        path: 'usesBins',
-        code: 'bins_have_stock',
-        message:
-          'Bins of this warehouse hold stock. Bins can be turned off only while they are empty.',
-      },
-    ]);
-  }
+async function assertBinSwitch(t: TenantTx, id: string): Promise<void> {
+  if (!(await warehouseHasStockHistory(t, id))) return;
+  throw fieldErrors([
+    {
+      path: 'usesBins',
+      code: 'warehouse_has_history',
+      message:
+        'This warehouse already has stock history, so "Uses bins" can\'t be changed. Create a new warehouse and transfer the stock to it.',
+    },
+  ]);
 }
 
 async function existing(t: TenantTx, id: string): Promise<WarehouseRow> {
@@ -158,7 +150,7 @@ export function updateWarehouseRecord(
       const before = await existing(t, id);
       const changes = changedFields(before, input);
       if (!changes) return toWarehouse(before);
-      if (before.usesBins !== input.usesBins) await assertBinSwitch(t, id, input.usesBins);
+      if (before.usesBins !== input.usesBins) await assertBinSwitch(t, id);
       const row = await updateWarehouse(t, id, input, ctx.scope.userId);
       await writeAudit(t.tx, ctx.scope, {
         action: 'masters.warehouse.update',
@@ -171,7 +163,7 @@ export function updateWarehouseRecord(
   );
 }
 
-/** Deactivate / activate. Already in that state: no change, no audit row. */
+/** Deactivate / activate. One holding stock can't be deactivated. Same state: no change. */
 export function setWarehouseActive(
   ctx: ServiceContext,
   id: string,
@@ -180,6 +172,12 @@ export function setWarehouseActive(
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await existing(t, id);
     if (before.isActive === isActive) return toWarehouse(before);
+    if (!isActive && (await warehouseHasStock(t, id))) {
+      throw new AppError(
+        'not_allowed',
+        `Warehouse ${before.code} holds stock, so it can't be deactivated. Transfer the stock to another warehouse first.`,
+      );
+    }
     const row = await updateWarehouse(t, id, { isActive }, ctx.scope.userId);
     await writeAudit(t.tx, ctx.scope, {
       action: isActive ? 'masters.warehouse.activate' : 'masters.warehouse.deactivate',

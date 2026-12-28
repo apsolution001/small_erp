@@ -5,8 +5,8 @@
  * Code: auto-suggested `WH-0001` (`nextWarehouseCode`), editable, unique per company in any case.
  */
 import type { OptionsResponse } from '@erp/shared';
-import { and, asc, eq, sql } from 'drizzle-orm';
-import { stockBalances, warehouses } from '../../../db/schema/index.js';
+import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import { stockBalances, stockLedger, warehouses } from '../../../db/schema/index.js';
 import {
   allRows,
   listOrderBy,
@@ -163,22 +163,34 @@ export async function findWarehouseReference(
 }
 
 /**
- * Whether the warehouse holds any stock at all, and any stock in a bin (for the "Uses bins"
- * switch). Read under the warehouse's `FOR UPDATE` lock: postings share-lock the warehouse, so no
- * stock can arrive between this check and the switch.
+ * True once any stock ever moved in the warehouse (for the "Uses bins" switch). Every balance comes
+ * from ledger rows, which are never deleted, so this covers stock on hand too. Read under the
+ * warehouse's `FOR UPDATE` lock: postings share-lock the warehouse, so no stock can arrive between
+ * this check and the switch.
  */
-export async function warehouseStockState(
-  t: TenantTx,
-  id: string,
-): Promise<{ hasStock: boolean; hasBinStock: boolean }> {
+export async function warehouseHasStockHistory(t: TenantTx, id: string): Promise<boolean> {
   const [row] = await t.tx
-    .select({
-      hasStock: sql<boolean>`coalesce(bool_or(${stockBalances.qty} <> 0), false)`,
-      hasBinStock: sql<boolean>`coalesce(bool_or(${stockBalances.qty} <> 0 and ${stockBalances.binId} is not null), false)`,
-    })
+    .select({ id: stockLedger.id })
+    .from(stockLedger)
+    .where(and(eq(stockLedger.companyId, t.companyId), eq(stockLedger.warehouseId, id)))
+    .limit(1);
+  return row !== undefined;
+}
+
+/** True when the warehouse holds stock of any item (read under its `FOR UPDATE` lock). */
+export async function warehouseHasStock(t: TenantTx, id: string): Promise<boolean> {
+  const [row] = await t.tx
+    .select({ id: stockBalances.warehouseId })
     .from(stockBalances)
-    .where(and(eq(stockBalances.companyId, t.companyId), eq(stockBalances.warehouseId, id)));
-  return { hasStock: row?.hasStock ?? false, hasBinStock: row?.hasBinStock ?? false };
+    .where(
+      and(
+        eq(stockBalances.companyId, t.companyId),
+        eq(stockBalances.warehouseId, id),
+        gt(stockBalances.qty, '0'),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
 }
 
 /** Suggested next code: `WH-0001`, `WH-0002` … (editable; the unique index is the real guard). */

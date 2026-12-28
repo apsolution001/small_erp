@@ -26,6 +26,7 @@ import {
 import { Browser } from '../../../core/auth/test-support.js';
 import { readXlsxRows } from '../../../core/export/test-support.js';
 import { buildTestApp } from '../../../core/testing.js';
+import { inventoryKit } from '../../inventory/test-support.js';
 import {
   signInWithRole,
   signUpAdmin,
@@ -254,6 +255,27 @@ describe.skipIf(testDatabaseUrl() === null)('Warehouse master (needs the test da
 
       const on = await admin.browser.post(`${BASE}/${wh.id}/activate`);
       expect(warehouseSchema.parse(on.json()).isActive).toBe(true);
+    });
+
+    it('one holding stock can’t be deactivated; at 0 it can', async () => {
+      const co = await signUpAdmin(app, 'Stocked Stores Co');
+      const kit = await inventoryKit(co);
+      const rod = await kit.item('Rod');
+      const opening = await kit.openingStock(kit.main, [{ itemId: rod, qty: '0.001' }]);
+      const url = `${BASE}/${kit.main}`;
+
+      const refused = await co.browser.post(`${url}/deactivate`);
+      expect(refused.statusCode, refused.body).toBe(409);
+      expect(errorOf(refused).code).toBe('not_allowed');
+      expect(errorOf(refused).message).toContain(opening.warehouse.code);
+      expect(warehouseSchema.parse((await co.browser.get(url)).json()).isActive).toBe(true);
+      // Stock elsewhere does not count.
+      expect((await co.browser.post(`${BASE}/${kit.yard}/deactivate`)).statusCode).toBe(200);
+
+      await kit.adjustment(kit.main, [{ itemId: rod, qty: '0.001', direction: 'OUT' }]);
+      const off = await co.browser.post(`${url}/deactivate`);
+      expect(off.statusCode, off.body).toBe(200);
+      expect(warehouseSchema.parse(off.json()).isActive).toBe(false);
     });
 
     it('a company with one active warehouse gets exactly that one option', async () => {

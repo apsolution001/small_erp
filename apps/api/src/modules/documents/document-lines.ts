@@ -19,6 +19,7 @@ import {
   assertActiveReferences,
   type ReferenceCheck,
 } from '../../core/masters/active-reference.js';
+import { lockItemsAndUnits } from '../../core/masters/item-unit-lock.js';
 import type { TenantTx } from '../../core/tenant/with-tenant.js';
 import { secondUnitJoin, secondUoms } from '../masters/item/item.repo.js';
 import { toScale } from '../masters/item/item.service.js';
@@ -46,13 +47,19 @@ export interface DocumentItem extends ItemUnits {
   isPurchase: boolean;
 }
 
-/** Items of the company by id (whatever their status), with their units. Unknown ids are absent. */
+/**
+ * Items of the company by id (whatever their status), with their units. Unknown ids are absent.
+ * For document SAVES only: the items and their main units stay locked until the transaction ends, so
+ * the unit the quantities are worked out in can't change before the lines are stored
+ * (`item-unit-lock.ts`).
+ */
 export async function loadDocumentItems(
   t: TenantTx,
   ids: readonly string[],
 ): Promise<Map<string, DocumentItem>> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return new Map();
+  await lockItemsAndUnits(t, unique);
   const rows = await t.tx
     .select({
       id: items.id,

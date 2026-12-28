@@ -4,6 +4,11 @@
  * - a duplicate code (any case) is a field error on `code` naming the value and the fix;
  * - an inactive UOM is "do not use for new work": never deleted, refused when newly selected
  *   elsewhere (`findUomReference` + `assertActiveReferences`), still shown by name on old records;
+ * - decimals can be raised at any time, but not lowered once an item with this MAIN unit is used on
+ *   any document (drafts too): 2.5 KG in stock could never be issued in whole KG. A second unit is
+ *   only how a line is entered (its stock is kept, and can be issued, in the main unit), so it does
+ *   not count. The unit row is locked `FOR UPDATE` and document saves lock their items' units, so
+ *   no line can be saved in between;
  * - another company's id is simply "not found" (404).
  */
 import type { OptionsResponse, Uom } from '@erp/shared';
@@ -13,6 +18,7 @@ import type { ListPage, ListQuery } from '../../../core/list/list-page.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { isUniqueViolation } from '../../../db/pg-errors.js';
+import { mainUnitIsUsed } from '../item/item-usage.repo.js';
 import {
   allUoms,
   findUom,
@@ -58,6 +64,18 @@ async function savingCode<T>(code: string, work: () => Promise<T>): Promise<T> {
     if (isUniqueViolation(error, UOM_CODE_UNIQUE)) throw duplicateCode(code);
     throw error;
   }
+}
+
+/** Lowering the decimals of a unit whose items are already used is refused. */
+async function assertDecimalsChange(t: TenantTx, before: UomRow, decimals: number): Promise<void> {
+  if (decimals >= before.decimals || !(await mainUnitIsUsed(t, before.id))) return;
+  throw fieldErrors([
+    {
+      path: 'decimals',
+      code: 'decimals_in_use',
+      message: `Decimals can't be lowered below ${String(before.decimals)}: items in ${before.code} are already used, and a part quantity could no longer be issued. Create a new unit for new items.`,
+    },
+  ]);
 }
 
 async function existing(t: TenantTx, id: string): Promise<UomRow> {
@@ -108,6 +126,7 @@ export function updateUomRecord(ctx: ServiceContext, id: string, input: UomValue
       const before = await existing(t, id);
       const changes = changedFields(before, input);
       if (!changes) return toUom(before);
+      await assertDecimalsChange(t, before, input.decimals);
       const row = await updateUom(t, id, input, ctx.scope.userId);
       await writeAudit(t.tx, ctx.scope, {
         action: 'masters.uom.update',

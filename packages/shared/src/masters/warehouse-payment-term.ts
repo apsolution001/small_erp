@@ -12,9 +12,8 @@ import {
 
 /**
  * Stock location. When a company has only one active warehouse, screens pick it automatically.
- * `usesBins` (off by default): stock is kept per bin and every stock line must name a bin. It can be
- * turned on only while the warehouse holds no stock, and off only while none of its bins holds
- * stock (checked by the API).
+ * `usesBins` (off by default): stock is kept per bin and every stock line must name a bin. It
+ * can't be changed once any stock has moved in the warehouse (checked by the API).
  */
 export const warehouseInputSchema = z.object({
   code: masterCodeSchema,

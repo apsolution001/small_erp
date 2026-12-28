@@ -23,6 +23,7 @@ import {
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
 import {
+  ADJUSTMENT_URL,
   expectStatus,
   inventoryKit,
   OPENING_STOCK_URL,
@@ -133,7 +134,12 @@ describe.skipIf(testDatabaseUrl() === null)('items in stock (needs the test data
       { itemId: inactive, qty: '5' },
       { itemId: stocked, qty: '5' },
     ]);
-    expectStatus(await admin.browser.post(`/api/masters/items/${inactive}/deactivate`), 200);
+    // Refused while in stock; cancelling an old document can still put stock back afterwards.
+    const url = `/api/masters/items/${inactive}/deactivate`;
+    expect((await admin.browser.post(url)).statusCode).toBe(409);
+    const used = await kit.adjustment(kit.main, [{ itemId: inactive, qty: '5', direction: 'OUT' }]);
+    expectStatus(await admin.browser.post(url), 200);
+    expectStatus(await admin.browser.post(`${ADJUSTMENT_URL}/${used.id}/cancel`), 200);
 
     expect(await idsOf('inStock=true&q=Saved')).toEqual([stocked]);
     expect(await idsOf(`inStock=true&q=Saved&include=${empty}`)).toEqual([empty, stocked]);
@@ -151,7 +157,15 @@ describe.skipIf(testDatabaseUrl() === null)('items in stock (needs the test data
     ]);
     await kit.openingStock(kit.main, [{ itemId: both, qty: '1' }]);
     expect(await idsOf('inStock=true&q=Closed')).toEqual([onlyClosed, both]);
-    expectStatus(await admin.browser.post(`/api/masters/warehouses/${closed}/deactivate`), 200);
+    // Refused while it holds stock; cancelling an old document can still put stock back afterwards.
+    const url = `/api/masters/warehouses/${closed}/deactivate`;
+    expect((await admin.browser.post(url)).statusCode).toBe(409);
+    const used = await kit.adjustment(
+      closed,
+      [onlyClosed, both].map((itemId) => ({ itemId, qty: '5', direction: 'OUT' as const })),
+    );
+    expectStatus(await admin.browser.post(url), 200);
+    expectStatus(await admin.browser.post(`${ADJUSTMENT_URL}/${used.id}/cancel`), 200);
 
     expect(await idsOf('inStock=true&q=Closed')).toEqual([both]);
     // Named by a saved draft, the closed warehouse still answers for itself.

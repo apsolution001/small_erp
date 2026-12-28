@@ -25,6 +25,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Browser } from '../../../core/auth/test-support.js';
+import { todayInIndia } from '../../../core/dates/india-date.js';
 import { buildTestApp } from '../../../core/testing.js';
 import type { Db } from '../../../db/client.js';
 import {
@@ -33,7 +34,6 @@ import {
   testDatabaseUrl,
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
-import { todayInIndia } from '../../accounts/accounts-dates.js';
 import {
   postedReceipt,
   receiptBody,

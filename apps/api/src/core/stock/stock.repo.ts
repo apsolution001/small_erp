@@ -167,12 +167,27 @@ export async function documentNetRows(
     );
 }
 
-/** Items of the company by id (whatever their status), with their UOM code. */
+/**
+ * Items of the company by id (whatever their status), with their UOM code. `share` locks the items
+ * `FOR SHARE` until the transaction ends, so an item can't be deactivated (`FOR UPDATE` in the item
+ * service) while stock of it is being posted. The lock is a statement of its own BEFORE the joined
+ * read: after waiting for an edit that changed the unit, a locking join would lose the row.
+ */
 export async function loadItemRefs(
   t: TenantTx,
   ids: readonly string[],
+  options: { share?: boolean } = {},
 ): Promise<Map<string, ItemRef>> {
   if (ids.length === 0) return new Map();
+  const wanted = and(eq(items.companyId, t.companyId), inArray(items.id, [...ids]));
+  if (options.share === true) {
+    await t.tx
+      .select({ id: items.id })
+      .from(items)
+      .where(wanted)
+      .orderBy(asc(items.id))
+      .for('share');
+  }
   const rows = await t.tx
     .select({
       id: items.id,
@@ -183,14 +198,14 @@ export async function loadItemRefs(
     })
     .from(items)
     .innerJoin(uoms, and(eq(uoms.id, items.uomId), eq(uoms.companyId, items.companyId)))
-    .where(and(eq(items.companyId, t.companyId), inArray(items.id, [...ids])));
+    .where(wanted);
   return new Map(rows.map((row) => [row.id, row]));
 }
 
 /**
  * Warehouses of the company by id (whatever their status). `share` locks them `FOR SHARE` until
- * the transaction ends, so "Uses bins" can't be switched (`FOR UPDATE` in the warehouse service)
- * while new stock is being posted into them.
+ * the transaction ends, so "Uses bins" can't be switched and the warehouse can't be deactivated
+ * (`FOR UPDATE` in the warehouse service) while new stock is being posted into them.
  */
 export async function loadWarehouseRefs(
   t: TenantTx,

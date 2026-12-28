@@ -326,14 +326,14 @@ describe.skipIf(testDatabaseUrl() === null)(
         // Stock in another warehouse does not count: only the line's warehouse.
         await kit.openingStock(kit.yard, [{ itemId: rm, qty: '100' }]);
         const first = await kit.posted({
-          documentDate: '2027-03-01',
+          documentDate: '2026-03-01',
           fgLines: [{ itemId: fg, qty: '1' }],
           rmLines: [{ itemId: rm, qty: '1' }],
         });
-        expect(first.number).toBe('PRD-0327-0000');
+        expect(first.number).toBe('PRD-0326-0000');
 
         const tooMuch = await kit.draft({
-          documentDate: '2027-03-02',
+          documentDate: '2026-03-02',
           fgLines: [{ itemId: fg, qty: '10' }],
           rmLines: [{ itemId: rm, qty: '4.5' }],
           scrapLines: [{ itemId: scrap, qty: '1' }],
@@ -364,11 +364,11 @@ describe.skipIf(testDatabaseUrl() === null)(
         });
 
         const next = await kit.posted({
-          documentDate: '2027-03-03',
+          documentDate: '2026-03-03',
           fgLines: [{ itemId: fg, qty: '2' }],
           rmLines: [{ itemId: rm, qty: '4' }],
         });
-        expect(next.number).toBe('PRD-0327-0001');
+        expect(next.number).toBe('PRD-0326-0001');
         expect(await balance(rm, kit.main)).toBe('0.000');
       });
 

@@ -16,6 +16,7 @@
 import type { DOCUMENT_STATUSES } from '@erp/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import { assertActiveReferences } from '../../core/masters/active-reference.js';
+import { lockItemsAndUnits } from '../../core/masters/item-unit-lock.js';
 import { AppError, fieldErrors, type FieldIssue } from '../../core/http/app-error.js';
 import type { TenantTx } from '../../core/tenant/with-tenant.js';
 import { items, uoms } from '../../db/schema/index.js';
@@ -50,9 +51,13 @@ interface LineItem {
   uomDecimals: number;
 }
 
-/** Items of the company by id (whatever their status), with their unit's code and decimals. */
+/**
+ * Items of the company by id (whatever their status), with their unit's code and decimals, locked
+ * with their units until the save or post ends (`item-unit-lock.ts`).
+ */
 async function loadLineItems(t: TenantTx, ids: readonly string[]): Promise<Map<string, LineItem>> {
   if (ids.length === 0) return new Map();
+  await lockItemsAndUnits(t, ids);
   const rows = await t.tx
     .select({
       id: items.id,

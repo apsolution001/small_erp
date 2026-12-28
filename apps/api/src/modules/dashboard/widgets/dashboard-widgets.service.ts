@@ -3,9 +3,9 @@
  * India. Not audited (looking is never audited; reports audit only exports).
  */
 import type { DashboardWidgetDataOf, DashboardWidgetId } from '@erp/shared';
+import { todayInIndia } from '../../../core/dates/india-date.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
-import { todayInIndia } from '../../accounts/accounts-dates.js';
 import { WIDGET_LOADERS } from './widget-loaders.js';
 
 export function loadWidget<Id extends DashboardWidgetId>(

@@ -99,7 +99,7 @@ function UomForm({ uom }: { uom: Uom | null }) {
                       label="Decimals"
                       decimals={0}
                       required
-                      description="How many decimals a quantity in this unit may have (0 to 3)."
+                      description="How many decimals a quantity in this unit may have (0 to 3). It can't be lowered once items in this unit are used on a document."
                     />
                   )}
                 </form.AppField>

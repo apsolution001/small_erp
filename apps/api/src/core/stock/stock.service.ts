@@ -22,6 +22,7 @@
  *   (`FOR UPDATE` on its `stock_balances` row, sorted order) before the check, so two saves at the
  *   same time cannot both pass it. Lines of the same key are netted for the check.
  *   `stock_balances_not_negative_ck` is the database's second safety net.
+ * - No future date on new stock work (`posting-date.ts`). A reversal is never refused for its date.
  * - The ledger is append-only: a reversal writes opposite rows (same line, same posting date), so
  *   the history of a document stays traceable and the balance always equals the ledger sum.
  * - Quantity only, no valuation (owner). Quantities are decimal strings; no float math.
@@ -32,6 +33,7 @@ import { parseIsoDate } from '../numbering/document-number.js';
 import type { TenantTx } from '../tenant/with-tenant.js';
 import { isValidQuantity, milliToNumeric, numericToMilli, quantityToMilli } from './quantity.js';
 import { assertBinsWith, loadBinCheckRefs, type BinCheck } from './bin-rules.js';
+import { assertPostingDateNotFuture } from './posting-date.js';
 import {
   applyBalanceDeltas,
   documentNetRows,
@@ -108,6 +110,8 @@ function movementsOf(posting: StockPosting): Movement[] {
   if (parseIsoDate(posting.postingDate) === null) {
     throw new Error(`Stock service: invalid posting date "${posting.postingDate}"`);
   }
+  // Only new lines are new stock work: an edit that leaves no lines just reverses the old ones.
+  if (posting.lines.length > 0) assertPostingDateNotFuture(posting.postingDate);
   const issues: FieldIssue[] = [];
   const movements = posting.lines.map((line, index): Movement => {
     const path = line.path ?? `lines.${String(index)}`;
@@ -167,9 +171,16 @@ function binChecksOf(movements: readonly Movement[]): BinCheck[] {
 }
 
 /**
- * Items, warehouses and bins of the movements. With `share` (new stock work) the warehouses and
- * bins are locked `FOR SHARE`, so "Uses bins" can't be switched and a bin can't be deactivated
- * while this posting is checking and writing them.
+ * Items, warehouses and bins of the movements. With `share` (new stock work) they are locked
+ * `FOR SHARE`, so none of them can be deactivated, and "Uses bins" can't be switched, while this
+ * posting is checking and writing them.
+ *
+ * Lock order: document → items → warehouses → bins (each sorted by id) → item + warehouse advisory
+ * locks → balances. A save that posts already holds its items and units `FOR KEY SHARE`
+ * (`core/masters/item-unit-lock.ts`); taking the items again here never waits, since nobody else can
+ * hold them `FOR UPDATE` meanwhile. Postings and saves never block each other on these locks. Only a
+ * master's service takes one of these rows `FOR UPDATE`, and it waits for other masters at most,
+ * never for a document or a balance, so it cannot deadlock with a posting.
  */
 async function loadRefs(
   t: TenantTx,
@@ -178,7 +189,7 @@ async function loadRefs(
 ): Promise<Refs> {
   const itemIds = [...new Set(movements.map((m) => m.itemId))];
   // A transaction is one connection: run the lookups one after the other.
-  const items = await loadItemRefs(t, itemIds);
+  const items = await loadItemRefs(t, itemIds, options);
   const { warehouses, bins } = await loadBinCheckRefs(t, binChecksOf(movements), options);
   return { items, warehouses, bins };
 }
@@ -361,7 +372,7 @@ async function applyMovements(
  *
  * @throws AppError `insufficient_stock` (422) when an item + warehouse would go below zero.
  * @throws AppError `validation_failed` (400) for an invalid quantity, or an item / warehouse that
- *   is not in the company or is inactive.
+ *   is not in the company or is inactive, or a posting date after today in India.
  * @throws Error when the document already has stock posted (use `replaceStock`).
  */
 export async function postStock(t: TenantTx, posting: StockPosting): Promise<StockPostingResult> {
@@ -403,7 +414,8 @@ export async function replaceStock(
 
 /**
  * Cancel / delete: reverses whatever stock effect the document still has (nothing → no rows).
- * Inactive items and warehouses are fine here.
+ * Inactive items and warehouses are fine here, so a cancel (of a challan, for example) can put stock
+ * back on one that was deactivated since. Reactivate it to use or move that stock.
  *
  * @throws AppError `insufficient_stock` (422) when the stock it brought in was already used
  *   (cancelling a GRN whose goods were already delivered).

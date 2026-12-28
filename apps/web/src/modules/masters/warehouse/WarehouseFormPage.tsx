@@ -132,7 +132,7 @@ function WarehouseForm({
                   {(field) => (
                     <field.SwitchField
                       label="Uses bins"
-                      description="Keep stock per bin (rack / shelf). Turn on only while the warehouse is empty."
+                      description="Keep stock per bin (rack / shelf). It can't be changed once stock has moved in the warehouse."
                     />
                   )}
                 </form.AppField>

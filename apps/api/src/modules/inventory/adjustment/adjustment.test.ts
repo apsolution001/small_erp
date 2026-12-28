@@ -244,12 +244,12 @@ describe.skipIf(testDatabaseUrl() === null)('stock adjustment (needs the test da
       const first = await kit.adjustment(
         kit.main,
         [{ itemId: scarce, qty: '1', direction: 'IN' }],
-        '2027-02-01',
+        '2026-02-01',
       );
-      expect(first.number).toBe('ADJ-0227-0000');
+      expect(first.number).toBe('ADJ-0226-0000');
 
       const tooMuch = await draft([{ itemId: scarce, qty: '3.5', direction: 'OUT' }], {
-        documentDate: '2027-02-02',
+        documentDate: '2026-02-02',
       });
       const refused = await post(tooMuch.id);
       expect(refused.statusCode).toBe(422);
@@ -268,9 +268,9 @@ describe.skipIf(testDatabaseUrl() === null)('stock adjustment (needs the test da
       const next = await kit.adjustment(
         kit.main,
         [{ itemId: scarce, qty: '3', direction: 'OUT' }],
-        '2027-02-03',
+        '2026-02-03',
       );
-      expect(next.number).toBe('ADJ-0227-0001');
+      expect(next.number).toBe('ADJ-0226-0001');
       expect(await balance(scarce)).toBe('0.000');
     });
 

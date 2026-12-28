@@ -101,7 +101,7 @@ Decided to the common ERP standard (as in Odoo / ERPNext / SAP storage bins):
 - **Bin master:** code (unique within its warehouse), name, warehouse, active / inactive. One level only: the code carries the location, for example `A-01-03` (aisle A, rack 01, shelf 03). No separate zone / rack / shelf tables in Basic ERP.
 - **On stock lines** (opening stock, GRN, purchase return, delivery challan, sales return, adjustment, transfer, production entry): a bin is **required when the warehouse uses bins**, and hidden otherwise.
 - **Stock:** the stock ledger and stock on hand are kept per item + warehouse + bin. Negative stock stays blocked, now checked per bin. A **bin-to-bin move** inside one warehouse is a stock transfer.
-- A bin with stock can't be deactivated or deleted. "Uses bins" can only be turned on while the warehouse has no stock.
+- A bin with stock can't be deactivated or deleted. "Uses bins" is fixed once the warehouse has stock history (2026-12-28).
 
 ### 10. Deploy files (~3%) — can start now (owner: "only make the Docker files")
 **Owner's direction (2026-12-14):** we only make the files for deploying. The image is built by GitHub Actions and pushed to **GHCR** (GitHub Container Registry), and the owner deploys it on their own VPS.

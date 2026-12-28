@@ -64,6 +64,7 @@ export const ItemDetailsCard = withForm({
                     label="Unit (UOM)"
                     source={uomApi.options}
                     placeholder="Choose a unit"
+                    description="It can't be changed once the item is used on a document or in stock."
                   />
                 )}
               </form.AppField>

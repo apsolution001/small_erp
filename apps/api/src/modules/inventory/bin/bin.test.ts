@@ -33,6 +33,7 @@ import {
   type SignedInUser,
 } from '../../settings/users/test-support.js';
 import {
+  ADJUSTMENT_URL,
   addRole,
   errorOf,
   expectStatus,
@@ -240,49 +241,64 @@ describe.skipIf(testDatabaseUrl() === null)('bins (needs the test database)', ()
   });
 
   describe('warehouse "Uses bins" switch', () => {
-    it('turns on only while the warehouse holds no stock', async () => {
-      const warehouseId = await kit.warehouse('Switch on');
-      const rod = await kit.item('Switch rod');
-      const response = await admin.browser.get(`${WAREHOUSES}/${warehouseId}`);
-      const warehouse = warehouseSchema.parse(response.json());
-      await kit.openingStock(warehouseId, [{ itemId: rod, qty: '1' }]);
-      const refused = await patch(admin, `${WAREHOUSES}/${warehouseId}`, {
-        code: warehouse.code,
-        name: warehouse.name,
-        usesBins: true,
+    async function switchBins(id: string, usesBins: boolean) {
+      const url = `${WAREHOUSES}/${id}`;
+      const { code, name } = warehouseSchema.parse((await admin.browser.get(url)).json());
+      return patch(admin, url, { code, name, usesBins });
+    }
+
+    /** The switch away from `usesBins` is refused and nothing changed. */
+    async function expectFixed(id: string, usesBins: boolean) {
+      const refused = await switchBins(id, !usesBins);
+      expect(refused.statusCode, refused.body).toBe(400);
+      expect(fieldsOf(refused)).toEqual([
+        expect.objectContaining({ path: 'usesBins', code: 'warehouse_has_history' }),
+      ]);
+      const saved = await admin.browser.get(`${WAREHOUSES}/${id}`);
+      expect(warehouseSchema.parse(saved.json()).usesBins).toBe(usesBins);
+    }
+
+    it('can be changed both ways while no stock ever moved (a draft moves none)', async () => {
+      const id = await kit.warehouse('Never used');
+      const draft = await admin.browser.post(OPENING_STOCK_URL, {
+        documentDate: '2026-12-01',
+        warehouseId: id,
+        lines: [{ itemId: await kit.item('Never used rod'), qty: '1' }],
       });
-      expect(refused.statusCode).toBe(400);
-      expect(fieldsOf(refused)[0]).toMatchObject({
-        path: 'usesBins',
-        code: 'warehouse_has_stock',
-      });
-      const empty = await kit.warehouse('Empty');
-      const emptyRow = warehouseSchema.parse(
-        (await admin.browser.get(`${WAREHOUSES}/${empty}`)).json(),
-      );
-      const on = await patch(admin, `${WAREHOUSES}/${empty}`, {
-        code: emptyRow.code,
-        name: emptyRow.name,
-        usesBins: true,
-      });
-      expectStatus(on, 200);
-      expect(warehouseSchema.parse(on.json()).usesBins).toBe(true);
+      expectStatus(draft, 201);
+      for (const usesBins of [true, false, true]) {
+        const switched = await switchBins(id, usesBins);
+        expectStatus(switched, 200);
+        expect(warehouseSchema.parse(switched.json()).usesBins).toBe(usesBins);
+      }
     });
 
-    it('turns off only while its bins hold no stock', async () => {
-      const warehouseId = await binWarehouse('Switch off');
-      const bin = await createBin(warehouseId, 'F-01');
-      const rod = await kit.item('Switch off rod');
-      await postedOpening(warehouseId, [{ itemId: rod, qty: '2', binId: bin.id }]);
-      const row = warehouseSchema.parse(
-        (await admin.browser.get(`${WAREHOUSES}/${warehouseId}`)).json(),
-      );
-      const refused = await patch(admin, `${WAREHOUSES}/${warehouseId}`, {
-        code: row.code,
-        name: row.name,
+    it('can no longer be turned on once stock moved, also after it went back to 0', async () => {
+      const id = await kit.warehouse('Switch on');
+      const rod = await kit.item('Switch rod');
+      await kit.openingStock(id, [{ itemId: rod, qty: '1' }]);
+      await expectFixed(id, false);
+      const out = await kit.adjustment(id, [{ itemId: rod, qty: '1', direction: 'OUT' }]);
+      await expectFixed(id, false);
+      // The reason for the rule: cancelling the old document puts stock back where it was.
+      expectStatus(await admin.browser.post(`${ADJUSTMENT_URL}/${out.id}/cancel`), 200);
+      // The other fields can still be edited.
+      const renamed = await patch(admin, `${WAREHOUSES}/${id}`, {
+        code: 'SWITCH-ON',
+        name: 'Renamed',
         usesBins: false,
       });
-      expect(fieldsOf(refused)[0]).toMatchObject({ path: 'usesBins', code: 'bins_have_stock' });
+      expectStatus(renamed, 200);
+    });
+
+    it('can no longer be turned off once stock moved, also after it went back to 0', async () => {
+      const id = await binWarehouse('Switch off');
+      const bin = await createBin(id, 'F-01');
+      const rod = await kit.item('Switch off rod');
+      const opening = await postedOpening(id, [{ itemId: rod, qty: '2', binId: bin.id }]);
+      await expectFixed(id, true);
+      expectStatus(await admin.browser.post(`${OPENING_STOCK_URL}/${opening.id}/cancel`), 200);
+      await expectFixed(id, true);
     });
   });
 

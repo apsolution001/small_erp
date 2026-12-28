@@ -4,7 +4,8 @@
  *
  * - each row is checked with `openingStockInputSchema` (the create API's schema), with the
  *   warehouse and item referred to by CODE and resolved in the session's company only (active);
- * - the quantity may not use more decimals than the item's unit allows;
+ * - the quantity may not use more decimals than the item's unit allows, and the date may not be in
+ *   the future (the import posts what it creates);
  * - one row per item + warehouse in the file (opening stock is ONE start balance per item and
  *   warehouse), and none for an item that already has a posted opening stock, or any other stock
  *   movement, in that warehouse (the same rules as posting by hand);
@@ -27,6 +28,10 @@ import {
 } from '../../../core/import/company-lookups.js';
 import { ImportRowsError, type Importer, type RowIssue } from '../../../core/import/importer.js';
 import { lowerKey, rowIssuesFromZod } from '../../../core/import/row-checks.js';
+import {
+  FUTURE_POSTING_DATE_MESSAGE,
+  isFuturePostingDate,
+} from '../../../core/stock/posting-date.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import { items, uoms, warehouses } from '../../../db/schema/index.js';
 import { decimalsMessage, usedDecimals } from '../../masters/item/item.service.js';
@@ -198,6 +203,9 @@ function parseRow(
       column: 'qty',
       message: decimalsMessage(item.uomCode, item.uomDecimals),
     });
+  }
+  if (isFuturePostingDate(parsed.data.documentDate)) {
+    rowIssues.push({ row: rowNumber, column: 'date', message: FUTURE_POSTING_DATE_MESSAGE });
   }
   if (rowIssues.length > 0 || !warehouse || !item || !line) {
     issues.push(...rowIssues);

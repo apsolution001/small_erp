@@ -353,15 +353,15 @@ describe.skipIf(testDatabaseUrl() === null)('stock transfer (needs the test data
     it('numbers per month from 0000, by the document date', async () => {
       const item = await kit.item('Trf Numbered');
       await kit.openingStock(kit.main, [{ itemId: item, qty: '10' }], '2026-11-01');
-      const first = await transfer([{ itemId: item, qty: '1' }], { documentDate: '2027-03-05' });
-      const second = await transfer([{ itemId: item, qty: '1' }], { documentDate: '2027-03-06' });
+      const first = await transfer([{ itemId: item, qty: '1' }], { documentDate: '2026-03-05' });
+      const second = await transfer([{ itemId: item, qty: '1' }], { documentDate: '2026-03-06' });
       const backDated = await transfer([{ itemId: item, qty: '1' }], {
-        documentDate: '2027-01-31',
+        documentDate: '2026-01-31',
       });
       expect([first.number, second.number, backDated.number]).toEqual([
-        'STR-0327-0000',
-        'STR-0327-0001',
-        'STR-0127-0000',
+        'STR-0326-0000',
+        'STR-0326-0001',
+        'STR-0126-0000',
       ]);
     });
 
@@ -377,7 +377,7 @@ describe.skipIf(testDatabaseUrl() === null)('stock transfer (needs the test data
           { itemId: plenty, qty: '10' },
           { itemId: scarce, qty: '3.5' },
         ],
-        { documentDate: '2027-04-02' },
+        { documentDate: '2026-04-02' },
       );
       const refused = await post(tooMuch.id);
       expect(refused.statusCode).toBe(422);
@@ -404,8 +404,8 @@ describe.skipIf(testDatabaseUrl() === null)('stock transfer (needs the test data
       );
       expect(reread).toMatchObject({ status: 'DRAFT', number: null });
 
-      const fits = await transfer([{ itemId: scarce, qty: '3' }], { documentDate: '2027-04-03' });
-      expect(fits.number).toBe('STR-0427-0000');
+      const fits = await transfer([{ itemId: scarce, qty: '3' }], { documentDate: '2026-04-03' });
+      expect(fits.number).toBe('STR-0426-0000');
       expect(await balance(scarce, kit.main)).toBe('0.000');
       expect(await balance(scarce, kit.yard)).toBe('3.000');
     });
@@ -600,10 +600,10 @@ describe.skipIf(testDatabaseUrl() === null)('stock transfer (needs the test data
       const theirsStock = await otherKit.item('Trf Theirs Stock');
       await otherKit.openingStock(otherKit.main, [{ itemId: theirsStock, qty: '2' }]);
       const mineMay = await transfer([{ itemId: item, qty: '1' }], {
-        documentDate: '2027-05-10',
+        documentDate: '2026-05-10',
       });
       const created = await other.browser.post(BASE, {
-        ...body([{ itemId: theirsStock, qty: '1' }], { documentDate: '2027-05-10' }),
+        ...body([{ itemId: theirsStock, qty: '1' }], { documentDate: '2026-05-10' }),
         fromWarehouseId: otherKit.main,
         toWarehouseId: otherKit.yard,
       });

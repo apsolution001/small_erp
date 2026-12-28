@@ -8,6 +8,10 @@
  * - the second unit and its factor go together and it is not the main unit (`itemInputSchema`); the
  *   factor has no more decimals than the main unit allows. Changing them never touches saved
  *   document lines, which keep their own unit and factor (`documents/line-units.ts`);
+ * - the main unit is fixed once the item is on a document line, a production template or a stock
+ *   row: those quantities are in that unit and would silently change meaning;
+ * - an item with stock on hand can't be deactivated (the stock would be stuck). The item row is
+ *   locked `FOR UPDATE` and postings share-lock their items, so no stock can arrive in between;
  * - the reorder level, the maximum stock level and the minimum order quantity may not have more
  *   decimals than the chosen unit allows (`NOS` → none);
  * - the maximum stock level may not be lower than the reorder level when both are set (above 0);
@@ -40,6 +44,7 @@ import { isUniqueViolation } from '../../../db/pg-errors.js';
 import { findSupplierReference } from '../supplier/supplier.repo.js';
 import { findUom } from '../uom/uom.repo.js';
 import { findWarehouseReference } from '../warehouse/warehouse.repo.js';
+import { itemHasStock, itemIsUsed } from './item-usage.repo.js';
 import {
   allItems,
   findItem,
@@ -338,6 +343,18 @@ async function checkItem(t: TenantTx, values: ItemValues, before?: ItemRow): Pro
   if (issues.length > 0) throw fieldErrors(issues);
 }
 
+/** The main unit may change only while nothing uses the item. Called with the item row locked. */
+async function assertMainUnitChange(t: TenantTx, before: ItemRow, uomId: string): Promise<void> {
+  if (uomId === before.uom.id || !(await itemIsUsed(t, before.id))) return;
+  throw fieldErrors([
+    {
+      path: 'uomId',
+      code: 'unit_in_use',
+      message: `The unit can't be changed: ${before.code} is already used on a document, a production template or in stock, and those quantities are in ${before.uom.code}. Create a new item with the other unit.`,
+    },
+  ]);
+}
+
 export async function listItemPage(
   ctx: ServiceContext,
   query: ItemListQuery,
@@ -394,6 +411,7 @@ export function updateItemRecord(
       const before = await existing(t, id);
       const changes = changedFields(savedValues(before), values);
       if (!changes) return toItem(before);
+      await assertMainUnitChange(t, before, values.uomId);
       await checkItem(t, values, before);
       await updateItem(t, id, values, ctx.scope.userId);
       await writeAudit(t.tx, ctx.scope, {
@@ -407,11 +425,17 @@ export function updateItemRecord(
   );
 }
 
-/** Deactivate / activate. Already in that state: no change, no audit row. */
+/** Deactivate / activate. An item in stock can't be deactivated. Same state: no change. */
 export function setItemActive(ctx: ServiceContext, id: string, isActive: boolean): Promise<Item> {
   return withTenant(ctx.db, ctx.scope.companyId, async (t) => {
     const before = await existing(t, id);
     if (before.isActive === isActive) return toItem(before);
+    if (!isActive && (await itemHasStock(t, id))) {
+      throw new AppError(
+        'not_allowed',
+        `Item ${before.code} has stock on hand, so it can't be deactivated. Use up the stock, or remove it with a stock adjustment, first.`,
+      );
+    }
     await updateItem(t, id, { isActive }, ctx.scope.userId);
     await writeAudit(t.tx, ctx.scope, {
       action: isActive ? 'masters.item.activate' : 'masters.item.deactivate',

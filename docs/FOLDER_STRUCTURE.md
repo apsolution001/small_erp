@@ -49,7 +49,7 @@ small_erp/
 │  │  │  │  ├─ tenant/             with-tenant.ts (transaction + app.company_id + RLS role), request-scope.ts (scopeOf, ServiceContext)
 │  │  │  │  ├─ audit/              audit.ts: writeAudit (same transaction), changedFields, secret stripping
 │  │  │  │  ├─ list/               list-page.ts (search / status / sort / paging / all rows), options.ts (dropdowns)
-│  │  │  │  ├─ masters/            next-code.ts (CUST-0001 …), active-reference.ts (inactive / other-company refs)
+│  │  │  │  ├─ masters/            next-code.ts (CUST-0001 …), active-reference.ts (inactive / other-company refs), item-unit-lock.ts (document saves lock items + units)
 │  │  │  │  ├─ export/             xlsx.ts (Excel export: every list / report download, never CSV), test-support.ts (reads an .xlsx back in tests)
 │  │  │  │  ├─ pdf/                document printing (headless Chromium via Playwright)
 │  │  │  │  │  ├─ pdf-renderer.ts        HTML → PDF: one shared browser, a context per print, JS + network off, slots + timeout
@@ -75,7 +75,8 @@ small_erp/
 │  │  │  │  ├─ billing/
 │  │  │  │  │  ├─ company-subscription.ts  THE read seam of an organization's subscription (status via @erp/shared), trial row at sign-up
 │  │  │  │  │  └─ seat-limit.ts            paid-seat check: 409 seat_limit_reached when every paid user seat is in use
-│  │  │  │  ├─ stock/              THE stock ledger: stock.service.ts (movements in the caller's transaction, negative stock blocked), stock.repo.ts, quantity.ts, bin-rules.ts, stock-shortage.ts
+│  │  │  │  ├─ stock/              THE stock ledger: stock.service.ts (movements in the caller's transaction, negative stock blocked), stock.repo.ts, quantity.ts, bin-rules.ts, posting-date.ts (no future date), stock-shortage.ts
+│  │  │  │  ├─ dates/              india-date.ts: todayInIndia(), the one meaning of "today"
 │  │  │  │  ├─ numbering/          document numbers PPP-MMYY-NNNN
 │  │  │  │  │  ├─ document-number.ts            format / parse (pure)
 │  │  │  │  │  ├─ numbering.service.ts          company series: next number inside the tenant transaction

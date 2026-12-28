@@ -300,19 +300,19 @@ describe.skipIf(testDatabaseUrl() === null)('opening stock (needs the test datab
       const b = await kit.item('Seq B');
       const one = openingStockSchema.parse(
         (
-          await post((await draft([{ itemId: a, qty: '1' }], { documentDate: '2027-01-05' })).id)
+          await post((await draft([{ itemId: a, qty: '1' }], { documentDate: '2026-01-05' })).id)
         ).json(),
       );
-      expect(one.number).toBe('OPS-0127-0000');
+      expect(one.number).toBe('OPS-0126-0000');
       // Refused: `a` already has opening stock in Main Store.
-      const refused = await draft([{ itemId: a, qty: '1' }], { documentDate: '2027-01-06' });
+      const refused = await draft([{ itemId: a, qty: '1' }], { documentDate: '2026-01-06' });
       expect((await post(refused.id)).statusCode).toBe(400);
       const two = openingStockSchema.parse(
         (
-          await post((await draft([{ itemId: b, qty: '1' }], { documentDate: '2027-01-07' })).id)
+          await post((await draft([{ itemId: b, qty: '1' }], { documentDate: '2026-01-07' })).id)
         ).json(),
       );
-      expect(two.number).toBe('OPS-0127-0001');
+      expect(two.number).toBe('OPS-0126-0001');
     });
   });
 

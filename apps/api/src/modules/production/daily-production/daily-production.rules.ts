@@ -19,6 +19,7 @@ import {
   assertActiveReferences,
   type ReferenceCheck,
 } from '../../../core/masters/active-reference.js';
+import { lockItemsAndUnits } from '../../../core/masters/item-unit-lock.js';
 import { assertStockBins } from '../../../core/stock/bin-rules.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import { items, uoms } from '../../../db/schema/index.js';
@@ -74,9 +75,13 @@ interface LineItem {
   uomDecimals: number;
 }
 
-/** Items of the company by id (whatever their status), with type and unit. */
+/**
+ * Items of the company by id (whatever their status), with type and unit, locked with their units
+ * until the save (entry or template) or post ends (`item-unit-lock.ts`).
+ */
 async function loadLineItems(t: TenantTx, ids: readonly string[]): Promise<Map<string, LineItem>> {
   if (ids.length === 0) return new Map();
+  await lockItemsAndUnits(t, ids);
   const rows = await t.tx
     .select({
       id: items.id,

@@ -10,10 +10,10 @@
  */
 import { paiseToMoney, toPaise, type Outstanding, type ReportPartyType } from '@erp/shared';
 import { writeAudit } from '../../../core/audit/audit.js';
+import { todayInIndia } from '../../../core/dates/india-date.js';
 import { fieldErrors } from '../../../core/http/app-error.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
-import { todayInIndia } from '../accounts-dates.js';
 import { partySource, type PartySource } from '../party-sources.js';
 import {
   countOutstandingItems,
