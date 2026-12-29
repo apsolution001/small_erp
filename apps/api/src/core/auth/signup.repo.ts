@@ -83,16 +83,26 @@ export async function replaceOtp(
     .where(eq(signupRequests.id, id));
 }
 
-/** Gives back a send whose email failed, unless a newer OTP has replaced it meanwhile. */
+/**
+ * Gives back a send whose email failed, unless a newer OTP has replaced it meanwhile: the previous
+ * OTP works again. Tries made in between are added to its own, so a failed resend never hands out
+ * new guesses.
+ */
 export async function undoOtpSend(
   db: Db,
   id: string,
   failedOtpHash: string,
-  previousSentAt: Date,
+  previous: Pick<SignupRequestRow, 'otpHash' | 'otpExpiresAt' | 'otpSentAt' | 'otpAttempts'>,
 ): Promise<void> {
   await db
     .update(signupRequests)
-    .set({ otpSentAt: previousSentAt, otpSendCount: sql`${signupRequests.otpSendCount} - 1` })
+    .set({
+      otpHash: previous.otpHash,
+      otpExpiresAt: previous.otpExpiresAt,
+      otpSentAt: previous.otpSentAt,
+      otpAttempts: sql`${signupRequests.otpAttempts} + ${previous.otpAttempts}`,
+      otpSendCount: sql`${signupRequests.otpSendCount} - 1`,
+    })
     .where(and(eq(signupRequests.id, id), eq(signupRequests.otpHash, failedOtpHash)));
 }
 

@@ -215,9 +215,7 @@ export async function resendSignupOtp(
     await replaceOtp(tx, row.id, { otpHash, otpExpiresAt: expires, otpSentAt: now });
     return { before: row, otpExpiresAt: expires };
   });
-  await sendOtp(ctx, before.email, otp, () =>
-    undoOtpSend(ctx.db, before.id, otpHash, before.otpSentAt),
-  );
+  await sendOtp(ctx, before.email, otp, () => undoOtpSend(ctx.db, before.id, otpHash, before));
   return started(token, before.email, otpExpiresAt);
 }
 

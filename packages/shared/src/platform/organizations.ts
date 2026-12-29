@@ -49,6 +49,7 @@ import {
   organizationTrialKindSchema,
   subscriptionStatusSchema,
 } from '../billing/subscription-status.js';
+import { autoRenewalSchema } from '../billing/checkout.js';
 import { PLATFORM_BASE_PATH } from './platform-auth.js';
 
 export * from './platform-payments.js';
@@ -66,6 +67,8 @@ export const PLATFORM_ORGANIZATION_ROUTES = {
   suspend: `${PLATFORM_BASE_PATH}/organizations/:id/suspend`,
   unsuspend: `${PLATFORM_BASE_PATH}/organizations/:id/unsuspend`,
   seats: `${PLATFORM_BASE_PATH}/organizations/:id/seats`,
+  /** POST, no body → OrganizationDetail. Turns the organization's Razorpay auto-renewal off. */
+  cancelAutoRenewal: `${PLATFORM_BASE_PATH}/organizations/:id/auto-renewal/cancel`,
   audit: `${PLATFORM_BASE_PATH}/organizations/:id/audit`,
   payments: `${PLATFORM_BASE_PATH}/organizations/:id/payments`,
   paymentQuote: `${PLATFORM_BASE_PATH}/organizations/:id/payments/quote`,
@@ -146,6 +149,11 @@ export const organizationDetailSchema = z.object({
   }),
   /** Its `trialKind` says whether the unpaid period is the sign-up trial or a free period. */
   subscription: companySubscriptionSchema,
+  /**
+   * The live Razorpay auto-renewal, or the last failed one; null when none. While one is live the
+   * team can't change users or record a payment (owner 2026-12-29): turn it off first.
+   */
+  autoRenewal: autoRenewalSchema.nullable(),
   /** Every user of the organization, by name. */
   users: z.array(organizationUserSchema),
   recordCounts: z.array(organizationRecordCountSchema),

@@ -51,7 +51,9 @@ export function setupLinks(
   allowed: (permission: PermissionKey) => boolean,
 ): SetupLink[] {
   if (step === 'team' && seatsFull) {
-    return [{ to: '/settings/subscription/choose-plan', label: 'Choose a plan' }];
+    return allowed('masters.company.edit')
+      ? [{ to: '/settings/subscription/choose-plan', label: 'Choose a plan' }]
+      : [];
   }
   const links = [CREATE_LINKS[step], IMPORT_LINKS[step]];
   return links.filter(
