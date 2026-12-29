@@ -6,10 +6,12 @@
  *   1. lock the organization's `company_subscriptions` row: every write of one organization queues;
  *   2. a Razorpay charge that is already recorded stops here (Razorpay may deliver it twice, also
  *      at the same time: the second delivery waits for the lock, then finds the first one's row);
+ *      a payment typed by the team is refused while an auto-renewal is live (owner 2026-12-29);
  *   3. apply the pure rules (payment-plan.ts) and split the GST out of the money received;
  *   4. take the `SUB-MMYY-NNNN` number, insert, write the new facts and the platform audit row.
  *
- * A refused rule throws before anything is written.
+ * A refused rule throws before anything is written. The rules never refuse a Razorpay charge: that
+ * money is already taken.
  */
 import {
   SUBSCRIPTION_PAYMENT_PREFIX,
@@ -17,6 +19,7 @@ import {
   type SubscriptionPaymentMode,
 } from '@erp/shared';
 import { changedFields } from '../../../core/audit/audit.js';
+import { assertNoLiveAutoRenewal } from '../../../core/billing/auto-renewal.js';
 import { nextPlatformDocumentNumber } from '../../../core/numbering/platform-numbering.service.js';
 import {
   writePlatformAudit,
@@ -31,7 +34,7 @@ import {
 import { planPayment, type PaymentPlan } from '../platform-common/payment-plan.js';
 import type { PaymentRow } from '../platform-common/payment-rows.js';
 import { gstColumns, gstOnPrice, loadPaymentParties } from './payment-gst.js';
-import { findGatewayPayment, insertPayment } from './payments.repo.js';
+import { findGatewayPayment, hasGatewayCharge, insertPayment } from './payments.repo.js';
 
 /** Who filled the record (the matching columns of `subscription_payments`). */
 export type PaymentOrigin =
@@ -87,6 +90,8 @@ async function auditPosted(
       number: { to: row.number },
       kind: { to: row.kind },
       seats: { to: row.seats },
+      // A charge for a period that has not started, for another number of users than now.
+      ...(plan.after.seats === row.seats ? {} : { seatsInUse: { to: plan.after.seats } }),
       months: { to: plan.months },
       periodFrom: { to: row.periodFrom },
       periodTo: { to: row.periodTo },
@@ -102,6 +107,15 @@ async function auditPosted(
   });
 }
 
+/** What the rules must know about a Razorpay charge; a team payment is checked instead. */
+async function chargeOf(tx: Tx, input: PostPaymentInput): Promise<{ first: boolean } | undefined> {
+  if (input.origin.source === 'RAZORPAY') {
+    return { first: !(await hasGatewayCharge(tx, input.origin.gatewaySubscriptionId)) };
+  }
+  await assertNoLiveAutoRenewal(tx, input.companyId);
+  return undefined;
+}
+
 /** Records one payment and applies it to the subscription (see the file header). */
 export async function postPayment(tx: Tx, input: PostPaymentInput): Promise<PostedPaymentResult> {
   const { companyId, kind, seats, months, receivedOn, today } = input;
@@ -109,8 +123,9 @@ export async function postPayment(tx: Tx, input: PostPaymentInput): Promise<Post
   const recorded = await findRecordedCharge(tx, input);
   if (recorded) return { row: recorded, alreadyRecorded: true };
 
+  const charge = await chargeOf(tx, input);
   const { facts, posted } = before;
-  const plan = planPayment({ facts, posted, today, kind, seats, months, receivedOn });
+  const plan = planPayment({ facts, posted, today, kind, seats, months, receivedOn, charge });
   const invoice = await loadPaymentParties(tx, companyId);
   const number = await nextPlatformDocumentNumber(tx, SUBSCRIPTION_PAYMENT_PREFIX, receivedOn);
   const row = await insertPayment(tx, {

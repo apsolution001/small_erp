@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   gstInvoiceEmail,
   paymentFailedEmail,
+  paymentStoppedEmail,
   trialReminderEmail,
 } from './billing-email-templates.js';
 
@@ -30,6 +31,13 @@ describe('positive cases', () => {
     expect(email.text).toContain(`Choose a plan: ${LINK}`);
   });
 
+  it('the stopped payment email says it stopped and links to paying again', () => {
+    const email = paymentStoppedEmail({ companyName: 'Acme', appUrl: APP });
+    expect(email.subject).toBe('Your Small ERP automatic payment has stopped');
+    expect(email.text).toContain('Please pay again');
+    expect(email.html).toContain(LINK);
+  });
+
   it('the invoice email names the attached file', () => {
     const email = gstInvoiceEmail({ companyName: 'Acme', fileName: 'SUB-0327-0001.pdf' });
     expect(email.subject).toBe('Your Small ERP GST invoice');
@@ -39,6 +47,14 @@ describe('positive cases', () => {
 });
 
 describe('negative cases', () => {
+  it('the stopped payment email never says that Razorpay will try again', () => {
+    const stopped = paymentStoppedEmail({ companyName: 'Acme', appUrl: APP });
+    expect(stopped.text).not.toContain('Razorpay will try again');
+    expect(paymentFailedEmail({ companyName: 'Acme', appUrl: APP }).text).toContain(
+      'Razorpay will try again',
+    );
+  });
+
   it('the invoice email has no payment link', () => {
     const email = gstInvoiceEmail({ companyName: 'Acme', fileName: 'a.pdf' });
     expect(email.html).not.toContain('<a ');
@@ -56,6 +72,7 @@ describe('edge cases', () => {
     const emails = [
       reminder(3, name),
       paymentFailedEmail({ companyName: name, appUrl: APP }),
+      paymentStoppedEmail({ companyName: name, appUrl: APP }),
       gstInvoiceEmail({ companyName: name, fileName: 'a.pdf' }),
     ];
     for (const email of emails) {

@@ -6,12 +6,11 @@
  * the session only.
  */
 import {
-  LIVE_GATEWAY_STATUSES,
   type BillingDetailsValues,
   type BillingInterval,
   type GatewaySubscriptionStatus,
 } from '@erp/shared';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Db, Tx } from '../../../db/client.js';
 import {
   companyBillingDetails,
@@ -22,9 +21,6 @@ import {
 } from '../../../db/schema/index.js';
 
 type Queryable = Db | Tx;
-
-/** Every state that is not over: Razorpay may still charge, or the customer may still pay. */
-const OPEN_STATUSES: GatewaySubscriptionStatus[] = ['CREATED', ...LIVE_GATEWAY_STATUSES, 'HALTED'];
 
 export type BillingDetailsRow = typeof companyBillingDetails.$inferSelect;
 
@@ -55,23 +51,6 @@ export async function upsertBillingDetails(
       target: companyBillingDetails.companyId,
       set: { ...values, updatedAt: sql`now()` },
     });
-}
-
-/** The company's auto-renewals that are not over, newest first. */
-export function listOpenSubscriptions(
-  q: Queryable,
-  companyId: string,
-): Promise<GatewaySubscriptionRow[]> {
-  return q
-    .select()
-    .from(gatewaySubscriptions)
-    .where(
-      and(
-        eq(gatewaySubscriptions.companyId, companyId),
-        inArray(gatewaySubscriptions.status, OPEN_STATUSES),
-      ),
-    )
-    .orderBy(desc(gatewaySubscriptions.createdAt));
 }
 
 export async function findCompanySubscription(
@@ -131,42 +110,22 @@ export async function changeSubscriptionStatus(
     );
 }
 
-/** Marks a subscription cancelled, whatever open state it is in now. False when it was over. */
-export async function markSubscriptionCancelled(
-  tx: Tx,
-  row: GatewaySubscriptionRow,
-): Promise<boolean> {
-  const updated = await tx
-    .update(gatewaySubscriptions)
-    .set({ status: 'CANCELLED', cancelledAt: sql`now()`, updatedAt: sql`now()` })
-    .where(
-      and(
-        eq(gatewaySubscriptions.id, row.id),
-        eq(gatewaySubscriptions.companyId, row.companyId),
-        inArray(gatewaySubscriptions.status, OPEN_STATUSES),
-      ),
-    )
-    .returning({ id: gatewaySubscriptions.id });
-  return updated.length > 0;
-}
-
-/** True once the webhook has recorded Razorpay's payment for this company. */
-export async function isPaymentRecorded(
+/** Which of these Razorpay payments (`pay_…`) the webhook has recorded for this company. */
+export async function findRecordedPaymentIds(
   q: Queryable,
   companyId: string,
-  gatewayPaymentId: string,
-): Promise<boolean> {
+  gatewayPaymentIds: string[],
+): Promise<Set<string | null>> {
   const rows = await q
-    .select({ id: subscriptionPayments.id })
+    .select({ gatewayPaymentId: subscriptionPayments.gatewayPaymentId })
     .from(subscriptionPayments)
     .where(
       and(
         eq(subscriptionPayments.companyId, companyId),
-        eq(subscriptionPayments.gatewayPaymentId, gatewayPaymentId),
+        inArray(subscriptionPayments.gatewayPaymentId, gatewayPaymentIds),
       ),
-    )
-    .limit(1);
-  return rows.length > 0;
+    );
+  return new Set(rows.map((row) => row.gatewayPaymentId));
 }
 
 /** One price of one Razorpay account (`keyId` keeps test and live apart). Not company data. */

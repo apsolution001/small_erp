@@ -5,7 +5,8 @@
  * When it is charged:
  * - `active` with paid time left: on the day after `paidUntil`, so no paid day is lost;
  * - trial, free, grace, expired: at once.
- * The period shown follows the same rule the recorded payment will (`renewalPeriod`).
+ * The period shown follows the same rule the first charge will (`firstOnlinePeriod`): paid in grace it
+ * starts on the payment date.
  */
 import {
   addDaysIso,
@@ -15,7 +16,6 @@ import {
   monthlyPrice,
   periodPrice,
   planName,
-  renewalPeriod,
   SUBSCRIPTION_GST_RATE,
   type BillingInterval,
   type CheckoutQuote,
@@ -26,6 +26,7 @@ import {
   type SubscriptionState,
 } from '../../../core/billing/company-subscription.js';
 import { loadInvoiceCustomer, loadSellerSettings } from '../../../core/billing/invoice-parties.js';
+import { firstOnlinePeriod } from '../../../core/billing/online-period.js';
 import { AppError, fieldErrors } from '../../../core/http/app-error.js';
 import { requireRazorpay, type CheckoutContext } from './checkout-context.js';
 
@@ -49,7 +50,7 @@ export function buildQuote(
 ): CheckoutQuote {
   const months = BILLING_INTERVAL_MONTHS[choice.interval];
   const startsOn = chargeStartsOn(state);
-  const { period } = renewalPeriod({
+  const { period } = firstOnlinePeriod({
     receivedOn: startsOn ?? indiaToday(now),
     paidUntil: state.facts.paidUntil,
     billingAnchorDay: state.facts.billingAnchorDay,

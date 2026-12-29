@@ -8,7 +8,8 @@
  *   3. insert / cancel the payment, write the new facts, and the platform audit row.
  *
  * Recording itself is `postPayment` (post-payment.ts), shared with the Razorpay webhook. The quote
- * runs the same rules without the lock and without writing. Prices in the rules are WITHOUT GST;
+ * runs the same rules without the lock and without writing. Both are refused while the organization's
+ * Razorpay auto-renewal is live: it would go on charging the old price (owner 2026-12-29). Prices in the rules are WITHOUT GST;
  * every amount here is GST included (payment-gst.ts, owner 2026-12-29).
  */
 import {
@@ -20,6 +21,7 @@ import {
   type SubscriptionPaymentValues,
 } from '@erp/shared';
 import { changedFields } from '../../../core/audit/audit.js';
+import { assertNoLiveAutoRenewal } from '../../../core/billing/auto-renewal.js';
 import { AppError } from '../../../core/http/app-error.js';
 import { writePlatformAudit } from '../../../core/platform/platform-audit.js';
 import { loadBillingSnapshot, updateBillingFacts } from '../platform-common/billing-snapshot.js';
@@ -64,10 +66,11 @@ export async function quotePayment(
   request: QuoteRequest,
 ): Promise<PlatformPaymentQuote> {
   const { snapshot, invoice } = await ctx.db.transaction(
-    async (tx) => ({
-      snapshot: await loadBillingSnapshot(tx, ctx.now, companyId, false),
-      invoice: await loadPaymentParties(tx, companyId),
-    }),
+    async (tx) => {
+      const found = await loadBillingSnapshot(tx, ctx.now, companyId, false);
+      await assertNoLiveAutoRenewal(tx, companyId);
+      return { snapshot: found, invoice: await loadPaymentParties(tx, companyId) };
+    },
     { accessMode: 'read only' },
   );
   const plan = planPayment({

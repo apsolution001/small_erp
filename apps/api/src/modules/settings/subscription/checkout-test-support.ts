@@ -45,7 +45,12 @@ export const DETAILS_URL = '/api/settings/subscription/billing-details';
 export const CANCEL_URL = '/api/settings/subscription/auto-renewal/cancel';
 export const WEBHOOK_URL = '/api/webhooks/razorpay';
 
-type FakeCall = 'createPlan' | 'createSubscription' | 'fetchSubscription' | 'cancelSubscription';
+type FakeCall =
+  | 'createPlan'
+  | 'createSubscription'
+  | 'fetchSubscription'
+  | 'findTakenPaymentIds'
+  | 'cancelSubscription';
 
 /** Shared by every fake, so ids never repeat inside one test database. */
 let idCounter = 0;
@@ -62,6 +67,8 @@ export class FakeRazorpay implements RazorpayClient {
   readonly cancelled: string[] = [];
   /** What `fetchSubscription` answers; `created` when not set. */
   readonly statuses = new Map<string, string>();
+  /** What `findTakenPaymentIds` answers; none when not set. */
+  readonly taken = new Map<string, string[]>();
   /** Calls that fail as if Razorpay did not answer. */
   readonly down = new Set<FakeCall>();
   /** Awaited inside `createSubscription`: lets a test hold two checkouts at the same point. */
@@ -95,6 +102,13 @@ export class FakeRazorpay implements RazorpayClient {
       this.assertUp('fetchSubscription');
       this.fetched.push(id);
       return { id, status: this.statuses.get(id) ?? 'created' };
+    });
+  }
+
+  findTakenPaymentIds(id: string): Promise<string[]> {
+    return Promise.resolve().then(() => {
+      this.assertUp('findTakenPaymentIds');
+      return this.taken.get(id) ?? [];
     });
   }
 

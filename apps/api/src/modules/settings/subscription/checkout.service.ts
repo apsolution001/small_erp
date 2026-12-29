@@ -6,7 +6,8 @@
  * calls can take up to 15 seconds each, and a transaction held that long would keep one of the few
  * pooled connections (and a lock) busy, so a slow Razorpay would slow down the whole ERP. Instead:
  *   1. refuse / clear what is open, and create the subscription at Razorpay, with no lock;
- *   2. in ONE short transaction take the company's advisory lock, look again, and save the row.
+ *   2. in ONE short transaction take the company's lock (its `company_subscriptions` row, the
+ *      one every billing write takes), look again, and save the row.
  * Of two parallel checkouts the second finds the first one's row in step 2, cancels its own
  * subscription and answers 409. The browser gets the `sub_…` id only after step 2, so a
  * subscription that was not saved can never be paid.
@@ -20,23 +21,25 @@ import {
   type CheckoutQuote,
   type CheckoutSession,
 } from '@erp/shared';
-import { sql } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
 import { writeAudit } from '../../../core/audit/audit.js';
+import { listOpenSubscriptions } from '../../../core/billing/auto-renewal.js';
+import { loadSubscriptionState } from '../../../core/billing/company-subscription.js';
 import { AppError, fieldErrors } from '../../../core/http/app-error.js';
+import { callRazorpay } from '../../../core/razorpay/call-razorpay.js';
 import type { RazorpayClient } from '../../../core/razorpay/razorpay-client.js';
 import { enterTenant } from '../../../core/tenant/with-tenant.js';
+import type { Tx } from '../../../db/client.js';
 import { clearForNewCheckout } from './auto-renewal.service.js';
-import { callRazorpay, requireRazorpay, type CheckoutContext } from './checkout-context.js';
-import { quoteCheckout, type PlanChoice } from './checkout-quote.js';
+import { requireRazorpay, type CheckoutContext } from './checkout-context.js';
+import { chargeStartsOn, quoteCheckout, type PlanChoice } from './checkout-quote.js';
 import {
   findBillingDetails,
   findCompanySubscription,
   findGatewayPlanId,
+  findRecordedPaymentIds,
   insertGatewayPlan,
   insertSubscription,
-  isPaymentRecorded,
-  listOpenSubscriptions,
 } from './checkout.repo.js';
 
 /**
@@ -75,24 +78,40 @@ async function gatewayPlanFor(
   return (await findGatewayPlanId(ctx.db, key)) ?? created.id;
 }
 
-/** Step 2: saves the new subscription unless another checkout was faster. */
+/**
+ * Under the company's lock: what was true when the plan was priced must still be true. The team may
+ * have suspended the organization or recorded a payment while we were talking to Razorpay.
+ */
+async function assertStillValid(
+  tx: Tx,
+  companyId: string,
+  quote: CheckoutQuote,
+  now: Date,
+): Promise<void> {
+  const state = await loadSubscriptionState(tx, companyId, now, { forUpdate: true });
+  if (state.access === 'none') throw new AppError('organization_suspended');
+  if (chargeStartsOn(state) !== quote.startsOn) {
+    throw new AppError('conflict', 'Your subscription has changed. Reload the page and try again.');
+  }
+  if ((await listOpenSubscriptions(tx, companyId)).length > 0) {
+    throw new AppError(
+      'conflict',
+      'Another payment was started at the same moment. Reload the page and try again.',
+    );
+  }
+}
+
+/** Step 2: saves the new subscription unless something changed meanwhile. */
 async function saveNewSubscription(
   ctx: CheckoutContext,
   gatewaySubscriptionId: string,
   quote: CheckoutQuote,
+  now: Date,
 ): Promise<void> {
   const { companyId, userId } = ctx.scope;
   const { interval, seats, totalAmount, startsOn } = quote;
   await ctx.db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`company-checkout:${companyId}`}, 0))`,
-    );
-    if ((await listOpenSubscriptions(tx, companyId)).length > 0) {
-      throw new AppError(
-        'conflict',
-        'Another payment was started at the same moment. Reload the page and try again.',
-      );
-    }
+    await assertStillValid(tx, companyId, quote, now);
     const id = await insertSubscription(tx, {
       companyId,
       gatewaySubscriptionId,
@@ -124,6 +143,7 @@ async function createSavedSubscription(
   razorpay: RazorpayClient,
   quote: CheckoutQuote,
   log: FastifyBaseLogger,
+  now: Date,
 ): Promise<string> {
   const gatewayPlanId = await gatewayPlanFor(ctx, razorpay, quote);
   const { id } = await callRazorpay(() =>
@@ -136,7 +156,7 @@ async function createSavedSubscription(
     }),
   );
   try {
-    await saveNewSubscription(ctx, id, quote);
+    await saveNewSubscription(ctx, id, quote, now);
   } catch (error) {
     // Tidy up only: nobody ever received this id, so it cannot be paid even if this fails.
     await razorpay.cancelSubscription(id).catch((cancelError: unknown) => {
@@ -167,7 +187,7 @@ export async function startCheckout(
     throw new AppError('not_allowed', 'Save your billing details first, then pay.');
   }
   await clearForNewCheckout(ctx, razorpay);
-  const gatewaySubscriptionId = await createSavedSubscription(ctx, razorpay, quote, log);
+  const gatewaySubscriptionId = await createSavedSubscription(ctx, razorpay, quote, log, now);
   return {
     keyId: razorpay.keyId,
     gatewaySubscriptionId,
@@ -201,7 +221,7 @@ export async function confirmCheckout(
   }
   const approvedForLater =
     row.startsOn !== null && (row.status === 'AUTHENTICATED' || row.status === 'ACTIVE');
-  return {
-    activated: approvedForLater || (await isPaymentRecorded(ctx.db, companyId, input.paymentId)),
-  };
+  if (approvedForLater) return { activated: true };
+  const recorded = await findRecordedPaymentIds(ctx.db, companyId, [input.paymentId]);
+  return { activated: recorded.has(input.paymentId) };
 }

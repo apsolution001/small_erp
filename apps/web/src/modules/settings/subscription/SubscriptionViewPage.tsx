@@ -8,8 +8,11 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { Can } from '@/core/permissions/Can';
+import { renewsByItself } from './auto-renewal';
 import { AutoRenewalCard } from './AutoRenewalCard';
+import { useCheckoutOptions } from './checkout.api';
 import { PaymentHistoryCard } from './PaymentHistoryCard';
+import { RenewsByItselfNotice } from './RenewsByItselfNotice';
 import { subscriptionPaths, useSubscription } from './subscription.api';
 
 /**
@@ -39,6 +42,7 @@ function statusBadgeVariant(
  */
 export function SubscriptionViewPage() {
   const query = useSubscription();
+  const checkout = useCheckoutOptions();
 
   if (query.data === undefined) {
     return <PageQueryState query={query} backTo="/" backLabel="Dashboard" />;
@@ -106,7 +110,13 @@ export function SubscriptionViewPage() {
 
       <AutoRenewalCard subscription={subscription} />
 
-      {subscription.status !== 'suspended' && <RenewCard paid={subscription.paidUntil !== null} />}
+      {/* Waits for the options, so "Renew" never flashes for an auto-renewing organization. */}
+      {subscription.status !== 'suspended' && !checkout.isPending && (
+        <RenewCard
+          paid={subscription.paidUntil !== null}
+          automatic={renewsByItself(checkout.data?.autoRenewal)}
+        />
+      )}
 
       {payments.length > 0 && <PaymentHistoryCard payments={payments} />}
     </div>
@@ -114,21 +124,27 @@ export function SubscriptionViewPage() {
 }
 
 /** The way to pay online. Users added in the middle of a paid period are still arranged by hand. */
-function RenewCard({ paid }: { paid: boolean }) {
+function RenewCard({ paid, automatic }: { paid: boolean; automatic: boolean }) {
   return (
     <Card>
       <CardHeader>
         <CardTitle>{paid ? 'Renew subscription' : 'Choose a plan'}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col items-start gap-4">
-        <Can permission="masters.company.edit">
-          <Button asChild>
-            <Link to={subscriptionPaths.choosePlan}>{paid ? 'Renew' : 'Choose a plan'}</Link>
-          </Button>
-        </Can>
-        <p className="text-sm text-muted-foreground">
-          To add users in the middle of a paid period, contact Cipherverse.
-        </p>
+        {automatic ? (
+          <RenewsByItselfNotice />
+        ) : (
+          <>
+            <Can permission="masters.company.edit">
+              <Button asChild>
+                <Link to={subscriptionPaths.choosePlan}>{paid ? 'Renew' : 'Choose a plan'}</Link>
+              </Button>
+            </Can>
+            <p className="text-sm text-muted-foreground">
+              To add users in the middle of a paid period, contact Cipherverse.
+            </p>
+          </>
+        )}
       </CardContent>
     </Card>
   );

@@ -36,6 +36,8 @@ export const paymentPartSchema = z.object({
 });
 
 export const CHARGED_EVENT = 'subscription.charged';
+/** Razorpay has stopped trying to charge. */
+export const HALTED_EVENT = 'subscription.halted';
 
 /** The state each event means. Every other event is stored and ignored. */
 const EVENT_STATUS = new Map<string, GatewaySubscriptionStatus>([
@@ -43,7 +45,7 @@ const EVENT_STATUS = new Map<string, GatewaySubscriptionStatus>([
   ['subscription.activated', 'ACTIVE'],
   [CHARGED_EVENT, 'ACTIVE'],
   ['subscription.pending', 'PENDING'],
-  ['subscription.halted', 'HALTED'],
+  [HALTED_EVENT, 'HALTED'],
   ['subscription.cancelled', 'CANCELLED'],
   ['subscription.completed', 'COMPLETED'],
 ]);

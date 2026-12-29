@@ -3,42 +3,14 @@
  * to). Billing tables are written on the API's own connection; the transaction then enters the
  * tenant for the audit row, because `audit_log` forces Row-Level Security on everyone.
  */
-import {
-  billingIntervalSchema,
-  gatewaySubscriptionStatusSchema,
-  type AutoRenewal,
-  type BillingDetails,
-  type BillingDetailsValues,
-  type CheckoutOptions,
-} from '@erp/shared';
+import type { BillingDetails, BillingDetailsValues, CheckoutOptions } from '@erp/shared';
 import { changedFields, createdFields, writeAudit } from '../../../core/audit/audit.js';
+import { listOpenSubscriptions, shownAutoRenewal } from '../../../core/billing/auto-renewal.js';
 import { countActiveUsers } from '../../../core/billing/company-subscription.js';
 import { loadInvoiceCustomer, loadSellerSettings } from '../../../core/billing/invoice-parties.js';
 import { enterTenant } from '../../../core/tenant/with-tenant.js';
-import type { GatewaySubscriptionRow } from '../../../db/schema/index.js';
 import type { CheckoutContext } from './checkout-context.js';
-import {
-  findBillingDetails,
-  listOpenSubscriptions,
-  upsertBillingDetails,
-} from './checkout.repo.js';
-
-function toAutoRenewal(row: GatewaySubscriptionRow): AutoRenewal {
-  return {
-    status: gatewaySubscriptionStatusSchema.parse(row.status),
-    interval: billingIntervalSchema.parse(row.interval),
-    seats: row.seats,
-    totalAmount: row.totalAmount,
-    startsOn: row.startsOn,
-  };
-}
-
-/** The live auto-renewal, else the last failed one. A checkout nobody paid is not shown. */
-function shownAutoRenewal(open: readonly GatewaySubscriptionRow[]): AutoRenewal | null {
-  const started = open.filter((row) => row.status !== 'CREATED');
-  const row = started.find((candidate) => candidate.status !== 'HALTED') ?? started[0];
-  return row ? toAutoRenewal(row) : null;
-}
+import { findBillingDetails, upsertBillingDetails } from './checkout.repo.js';
 
 export async function getCheckoutOptions(ctx: CheckoutContext): Promise<CheckoutOptions> {
   const { companyId } = ctx.scope;

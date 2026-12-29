@@ -164,6 +164,33 @@ describe('edge cases', () => {
     expect(page.text()).toContain('First payment on 01 Feb 2027');
   });
 
+  it('shows only the notice, without steps, when opened while auto-renewal is on', async () => {
+    const autoRenewal = {
+      status: 'ACTIVE',
+      interval: 'MONTHLY',
+      seats: 1,
+      totalAmount: '236.00',
+      startsOn: null,
+    } as const;
+    const { page } = openChoosePlan({ [OPTIONS]: () => options({ autoRenewal }) });
+    await see(page, 'Your subscription renews by itself.');
+    expect(page.text()).not.toContain('1. Choose your plan');
+    expect(page.linkHref('View subscription')).toBe('/settings/subscription');
+  });
+
+  it('lets a customer whose payment stopped choose again', async () => {
+    const autoRenewal = {
+      status: 'HALTED',
+      interval: 'MONTHLY',
+      seats: 2,
+      totalAmount: '295.00',
+      startsOn: null,
+    } as const;
+    const { page } = openChoosePlan({ [OPTIONS]: () => options({ autoRenewal }) });
+    await see(page, '1. Choose your plan');
+    expect(inputValue('seats')).toBe('2');
+  });
+
   it('keeps the chosen number of users when going back', async () => {
     const { page } = openChoosePlan();
     await see(page, '1. Choose your plan');

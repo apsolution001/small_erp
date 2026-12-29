@@ -39,6 +39,22 @@ const subscriptionSchema = z.object({
   /** created / authenticated / active / pending / halted / cancelled / completed / expired … */
   status: z.string().min(1),
 });
+/** Only what tells whether money was taken. */
+const invoicesSchema = z.object({
+  items: z.array(
+    z.object({
+      status: z.string(),
+      payment_id: z.string().nullish(),
+      order_id: z.string().nullish(),
+    }),
+  ),
+});
+const paymentsSchema = z.object({
+  items: z.array(z.object({ id: z.string(), status: z.string() })),
+});
+/** The bank has said yes: captured, or about to be. */
+const TAKEN_STATUSES: ReadonlySet<string> = new Set(['authorized', 'captured']);
+
 const errorSchema = z.object({ error: z.object({ description: z.string() }) });
 
 export type RazorpaySubscription = z.infer<typeof subscriptionSchema>;
@@ -76,6 +92,12 @@ export interface RazorpayClient {
   createPlan(input: CreatePlanInput): Promise<{ id: string }>;
   createSubscription(input: CreateSubscriptionInput): Promise<RazorpaySubscription>;
   fetchSubscription(gatewaySubscriptionId: string): Promise<RazorpaySubscription>;
+  /**
+   * The payments (`pay_…`) of a subscription that are authorized or captured. Razorpay has no
+   * direct call for this: a subscription has invoices, an invoice has an order, an order has
+   * payments. A paid invoice names its payment itself.
+   */
+  findTakenPaymentIds(gatewaySubscriptionId: string): Promise<string[]>;
   /** Cancels at once. Succeeds too when the subscription is already finished at Razorpay. */
   cancelSubscription(gatewaySubscriptionId: string): Promise<void>;
   verifyCheckoutSignature(input: CheckoutSignatureInput): boolean;
@@ -144,6 +166,25 @@ async function call<T>(
   return parsed.data;
 }
 
+async function findTakenPaymentIds(authorization: string, id: string): Promise<string[]> {
+  const invoices = await call(authorization, invoicesSchema, {
+    method: 'GET',
+    path: `/invoices?subscription_id=${encodeURIComponent(id)}`,
+  });
+  const taken = await Promise.all(
+    invoices.items.map(async (invoice) => {
+      if (invoice.status === 'paid' && invoice.payment_id) return [invoice.payment_id];
+      if (!invoice.order_id) return [];
+      const payments = await call(authorization, paymentsSchema, {
+        method: 'GET',
+        path: `/orders/${encodeURIComponent(invoice.order_id)}/payments`,
+      });
+      return payments.items.filter((one) => TAKEN_STATUSES.has(one.status)).map((one) => one.id);
+    }),
+  );
+  return taken.flat();
+}
+
 export function createRazorpayClient(keys: RazorpayKeys): RazorpayClient {
   const authorization = `Basic ${Buffer.from(`${keys.keyId}:${keys.keySecret}`).toString('base64')}`;
   const pathOf = (id: string) => `/subscriptions/${encodeURIComponent(id)}`;
@@ -171,6 +212,7 @@ export function createRazorpayClient(keys: RazorpayKeys): RazorpayClient {
         notes,
       }),
     fetchSubscription,
+    findTakenPaymentIds: (id) => findTakenPaymentIds(authorization, id),
     cancelSubscription: async (id) => {
       try {
         await post(subscriptionSchema, `${pathOf(id)}/cancel`, { cancel_at_cycle_end: false });

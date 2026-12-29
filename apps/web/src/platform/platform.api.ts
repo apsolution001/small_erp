@@ -12,6 +12,7 @@
  *   GET  /platform/organizations/:id
  *   GET  /platform/organizations/:id/audit?page&pageSize
  *   POST /platform/organizations/:id/suspend {reason} | unsuspend | seats {seats}
+ *   POST /platform/organizations/:id/auto-renewal/cancel
  *   GET  /platform/organizations/:id/payments?…           (one organization's payments, paged)
  *   GET  /platform/organizations/:id/payments/quote?kind&seats&months&receivedOn
  *   POST /platform/organizations/:id/payments              (record)
@@ -126,6 +127,8 @@ export function createPlatformApi(client: ApiClient = api) {
     suspend: (id: string, body: OrganizationSuspendInput) =>
       client.post(fill(ORGS.suspend, { id }), companySubscriptionSchema, body),
     unsuspend: (id: string) => client.post(fill(ORGS.unsuspend, { id }), companySubscriptionSchema),
+    cancelAutoRenewal: (id: string) =>
+      client.post(fill(ORGS.cancelAutoRenewal, { id }), organizationDetailSchema),
     changeSeats: (id: string, body: OrganizationSeatsInput) =>
       client.post(fill(ORGS.seats, { id }), companySubscriptionSchema, body),
 

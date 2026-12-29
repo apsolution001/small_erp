@@ -1,5 +1,6 @@
 /**
- * One-line summaries of the free-organization audit rows (owner 2026-12-16): create and extend.
+ * One-line summaries of the free-organization audit rows (owner 2026-12-16), create and extend, and
+ * of an ended auto-renewal (owner 2026-12-29).
  * Pure (`summarize` reads only the stored `changes`).
  */
 import { describe, expect, it } from 'vitest';
@@ -47,5 +48,16 @@ describe('summarize: create and extend', () => {
     expect(summarize('platform.organization.extend', { trialEndsOn: 'oops' })).toBe(
       'Trial extended from ? to ?',
     );
+  });
+});
+
+describe('summarize: auto-renewal', () => {
+  it('says whether the team turned it off or a suspension did', () => {
+    const action = 'platform.auto_renewal.cancel';
+    expect(summarize(action, { reason: { to: 'turned_off' } })).toBe('Auto-renewal turned off');
+    expect(summarize(action, { reason: { to: 'suspended' } })).toBe(
+      'Auto-renewal turned off (organization suspended)',
+    );
+    expect(summarize(action, null)).toBe('Auto-renewal turned off');
   });
 });

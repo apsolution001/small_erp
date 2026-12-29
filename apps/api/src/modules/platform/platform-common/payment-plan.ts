@@ -14,6 +14,11 @@
  *   stored "next seats"). So: fewer users = the renewal recorded once its period has started (the
  *   renewal day or grace); more users now = EXTRA_SEATS first. Nothing is lost: grace days are part
  *   of the next period (`renewalPeriod`).
+ * - A Razorpay charge is money already taken, so no rule here refuses it (`charge`, owner
+ *   2026-12-29). One for another number of users than now, for a period that has not started, is
+ *   recorded for that period with the users it paid for, and the organization keeps the higher of
+ *   the two numbers. The first charge of a Razorpay subscription has its own period rule
+ *   (core/billing/online-period.ts).
  * - EXTRA_SEATS is refused when a later period is already paid: that payment was for the old count,
  *   and the new seats would carry into it unpaid.
  * - Only the latest payment of a chain can be cancelled (SUBSCRIPTION: the latest period, with no
@@ -33,6 +38,7 @@ import {
   TRIAL_SEATS,
   type SubscriptionPaymentKind,
 } from '@erp/shared';
+import { firstOnlinePeriod } from '../../../core/billing/online-period.js';
 import { AppError, fieldErrors } from '../../../core/http/app-error.js';
 
 /** A POSTED payment as the rules need it. */
@@ -79,6 +85,8 @@ export interface PlanInput {
   seats: number;
   months: number;
   receivedOn: string;
+  /** Set for a captured Razorpay charge; `first` = the first one of its Razorpay subscription. */
+  charge?: { first: boolean } | undefined;
 }
 
 const refuse = (message: string): AppError => new AppError('not_allowed', message);
@@ -120,11 +128,21 @@ export function periodPaymentOn(
   return covering.at(-1) ?? null;
 }
 
-/** Months the period `from`..`to` covers for `anchorDay` (1–12). */
-export function periodMonths(anchorDay: number, from: string, to: string): number {
+function wholeMonths(anchorDay: number, from: string, to: string): number | null {
   for (let months = 1; months <= MAX_PERIOD_MONTHS; months += 1) {
     if (nextPeriod({ anchorDay, from, months }).to === to) return months;
   }
+  return null;
+}
+
+function endsOnRenewalDay(anchorDay: number, from: string, to: string): boolean {
+  return wholeMonths(anchorDay, from, to) !== null;
+}
+
+/** Months the period `from`..`to` covers for `anchorDay` (1–12). */
+export function periodMonths(anchorDay: number, from: string, to: string): number {
+  const months = wholeMonths(anchorDay, from, to);
+  if (months !== null) return months;
   throw new Error(`Period ${from} – ${to} is not 1–12 months for renewal day ${String(anchorDay)}`);
 }
 
@@ -137,7 +155,13 @@ export function chainFacts(
   for (const payment of subscriptions(posted)) {
     // A period that starts the day after the previous one continues the chain (same renewal
     // day); any other start is a fresh start on its own day (renewalPeriod).
-    const continues = paidUntil !== null && payment.periodFrom === addDaysIso(paidUntil, 1);
+    // An online payment on the first day of grace starts afresh on that same day: its period then
+    // does not end on the old renewal day.
+    const continues =
+      paidUntil !== null &&
+      anchor !== null &&
+      payment.periodFrom === addDaysIso(paidUntil, 1) &&
+      endsOnRenewalDay(anchor, payment.periodFrom, payment.periodTo);
     if (!continues) anchor = isoDateParts(payment.periodFrom).day;
     paidUntil = payment.periodTo;
   }
@@ -162,8 +186,9 @@ export function seatsFromPayments(posted: readonly PostedPayment[], today: strin
 }
 
 function planSubscription(input: PlanInput): PaymentPlan {
-  const { facts, today, seats, months, receivedOn } = input;
-  const renewal = renewalPeriod({
+  const { facts, today, seats, months, receivedOn, charge } = input;
+  const periodRule = charge?.first === true ? firstOnlinePeriod : renewalPeriod;
+  const renewal = periodRule({
     receivedOn,
     paidUntil: facts.paidUntil,
     billingAnchorDay: facts.billingAnchorDay,
@@ -171,7 +196,7 @@ function planSubscription(input: PlanInput): PaymentPlan {
   });
   const { period } = renewal;
   const started = period.from <= today;
-  if (!started && seats !== facts.seats) {
+  if (!started && seats !== facts.seats && !charge) {
     throw refuse(
       `This payment is for the period from ${period.from}, which has not started yet, so it must keep today's ${usersText(facts.seats)}. ` +
         `To add users now, record an Extra users payment first. To reduce users, record this payment on or after ${period.from}.`,
@@ -188,7 +213,11 @@ function planSubscription(input: PlanInput): PaymentPlan {
     currentSeats: facts.seats,
     startsNewPeriod: !renewal.continues,
     proRata: null,
-    after: { paidUntil: period.to, billingAnchorDay: renewal.anchorDay, seats },
+    after: {
+      paidUntil: period.to,
+      billingAnchorDay: renewal.anchorDay,
+      seats: started ? seats : Math.max(seats, facts.seats),
+    },
   };
 }
 

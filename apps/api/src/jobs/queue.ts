@@ -10,6 +10,7 @@ import { Queue, Worker, type Job } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { JobContext } from './billing-email-message.js';
 import { deleteOldSignupRequests } from './cleanup.job.js';
+import { retryGatewayEvents } from './retry-gateway-events.job.js';
 import { sendDueBillingEmails } from './send-billing-emails.job.js';
 import { queueTrialReminders } from './trial-reminders.job.js';
 
@@ -18,16 +19,18 @@ const TIME_ZONE = 'Asia/Kolkata';
 /** Finished jobs kept for looking at; older ones are removed from Redis. */
 const KEEP = { removeOnComplete: { count: 100 }, removeOnFail: { count: 500 } };
 
-type JobName = 'billing-emails' | 'trial-reminders' | 'cleanup';
+type JobName = 'billing-emails' | 'gateway-events' | 'trial-reminders' | 'cleanup';
 
 const HANDLERS: Readonly<Record<JobName, (context: JobContext) => Promise<void>>> = {
   'billing-emails': sendDueBillingEmails,
+  'gateway-events': (context) => retryGatewayEvents(context.app, new Date()),
   'trial-reminders': (context) => queueTrialReminders(context.app.db, new Date()),
   cleanup: (context) => deleteOldSignupRequests(context.app.db, new Date()),
 };
 
 const SCHEDULES: Readonly<Record<JobName, { every: number } | { pattern: string; tz: string }>> = {
   'billing-emails': { every: 60_000 },
+  'gateway-events': { every: 15 * 60_000 },
   'trial-reminders': { pattern: '0 9 * * *', tz: TIME_ZONE },
   cleanup: { pattern: '30 2 * * *', tz: TIME_ZONE },
 };

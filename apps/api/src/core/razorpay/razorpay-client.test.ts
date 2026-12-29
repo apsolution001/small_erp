@@ -83,6 +83,39 @@ describe('positive cases', () => {
     });
   });
 
+  it('finds captured and authorized payments through the invoices and their orders', async () => {
+    const sent = stubFetch(
+      [
+        200,
+        {
+          items: [
+            { status: 'paid', payment_id: 'pay_paid', order_id: 'order_1' },
+            { status: 'issued', payment_id: null, order_id: 'order_2' },
+          ],
+        },
+      ],
+      [
+        200,
+        {
+          items: [
+            { id: 'pay_failed', status: 'failed' },
+            { id: 'pay_bank', status: 'authorized' },
+            { id: 'pay_done', status: 'captured' },
+          ],
+        },
+      ],
+    );
+    await expect(client.findTakenPaymentIds('sub_1')).resolves.toEqual([
+      'pay_paid',
+      'pay_bank',
+      'pay_done',
+    ]);
+    expect(sent.map((call) => `${call.method} ${call.url}`)).toEqual([
+      'GET https://api.razorpay.com/v1/invoices?subscription_id=sub_1',
+      'GET https://api.razorpay.com/v1/orders/order_2/payments',
+    ]);
+  });
+
   it('cancels at once, not at the end of the cycle', async () => {
     const sent = stubFetch([200, { id: 'sub_1', status: 'cancelled' }]);
     await client.cancelSubscription('sub_1');
@@ -126,6 +159,11 @@ describe('negative cases', () => {
     await expect(client.cancelSubscription('sub_1')).rejects.toMatchObject({ status: 400 });
   });
 
+  it('fails instead of saying "no payment" when an order cannot be read', async () => {
+    stubFetch([200, { items: [{ status: 'issued', order_id: 'order_1' }] }], [500, {}]);
+    await expect(client.findTakenPaymentIds('sub_1')).rejects.toBeInstanceOf(RazorpayError);
+  });
+
   it('does not ask again or hide a server error of a cancel', async () => {
     const sent = stubFetch([500, {}]);
     await expect(client.cancelSubscription('sub_1')).rejects.toMatchObject({ status: 500 });
@@ -141,6 +179,26 @@ describe('edge cases', () => {
     );
     await expect(client.cancelSubscription('sub_1')).resolves.toBeUndefined();
     expect(sent.map((call) => call.method)).toEqual(['POST', 'GET']);
+  });
+
+  it('finds no payment when there is no invoice, no order or only failed and open ones', async () => {
+    stubFetch(
+      [200, { items: [] }],
+      [200, { items: [{ status: 'issued' }] }],
+      [200, { items: [{ status: 'issued', order_id: 'order_1' }] }],
+      [
+        200,
+        {
+          items: [
+            { id: 'pay_1', status: 'failed' },
+            { id: 'pay_2', status: 'created' },
+          ],
+        },
+      ],
+    );
+    await expect(client.findTakenPaymentIds('sub_1')).resolves.toEqual([]);
+    await expect(client.findTakenPaymentIds('sub_1')).resolves.toEqual([]);
+    await expect(client.findTakenPaymentIds('sub_1')).resolves.toEqual([]);
   });
 
   it('leaves start_at out when the charge is at once', async () => {

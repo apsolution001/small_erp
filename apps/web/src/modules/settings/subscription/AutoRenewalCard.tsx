@@ -1,5 +1,4 @@
 import {
-  addDaysIso,
   BILLING_INTERVALS,
   GATEWAY_SUBSCRIPTION_STATUSES,
   indiaToday,
@@ -16,22 +15,9 @@ import { formatAmount, formatDate } from '@/components/document/document-format'
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { Can } from '@/core/permissions/Can';
 import { UserConfirmButton } from '../users/UserConfirmButton';
+import { nextChargeDate } from './auto-renewal';
 import { useCancelAutoRenewal, useCheckoutOptions } from './checkout.api';
 import { subscriptionPaths } from './subscription.api';
-
-/**
- * The next automatic charge: a later first charge, else the day after the paid period. `null`
- * when Razorpay will not charge on a known date.
- */
-function nextChargeDate(
-  renewal: AutoRenewal,
-  paidUntil: string | null,
-  today: string,
-): string | null {
-  if (renewal.status !== 'ACTIVE' && renewal.status !== 'AUTHENTICATED') return null;
-  if (renewal.startsOn !== null && renewal.startsOn >= today) return renewal.startsOn;
-  return paidUntil === null ? null : addDaysIso(paidUntil, 1);
-}
 
 const isLive = (status: AutoRenewal['status']) =>
   (LIVE_GATEWAY_STATUSES as readonly string[]).includes(status);

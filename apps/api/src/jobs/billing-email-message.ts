@@ -8,11 +8,18 @@ import type { FastifyInstance } from 'fastify';
 import {
   gstInvoiceEmail,
   paymentFailedEmail,
+  paymentStoppedEmail,
   trialReminderEmail,
 } from '../core/billing/billing-email-templates.js';
 import type { EmailMessage } from '../core/email/email.js';
-import { companies, subscriptionPayments, type BillingEmailRow } from '../db/schema/index.js';
+import {
+  companies,
+  gatewayEvents,
+  subscriptionPayments,
+  type BillingEmailRow,
+} from '../db/schema/index.js';
 import { renderSubscriptionReceiptPdf } from '../modules/platform/payments/receipt/subscription-receipt.js';
+import { HALTED_EVENT } from '../modules/webhooks/razorpay/gateway-event.schema.js';
 import { dueTrialReminder } from './trial-reminder-days.js';
 import { findTrialsToRemind } from './trial-reminders.job.js';
 
@@ -73,6 +80,19 @@ async function invoiceMessage(context: JobContext, row: BillingEmailRow) {
   };
 }
 
+/** Razorpay still trying, or stopped for good: told apart by the stored event the row is about. */
+async function failureMessage(context: JobContext, row: BillingEmailRow) {
+  const [event] = await context.app.db
+    .select({ type: gatewayEvents.type })
+    .from(gatewayEvents)
+    .where(eq(gatewayEvents.eventId, row.reference));
+  const template = event?.type === HALTED_EVENT ? paymentStoppedEmail : paymentFailedEmail;
+  return template({
+    companyName: await companyName(context, row.companyId),
+    appUrl: context.appUrl,
+  });
+}
+
 async function contentOf(context: JobContext, row: BillingEmailRow, now: Date) {
   switch (row.kind) {
     case 'TRIAL_DAY_7':
@@ -82,10 +102,7 @@ async function contentOf(context: JobContext, row: BillingEmailRow, now: Date) {
     case 'GST_INVOICE':
       return invoiceMessage(context, row);
     case 'PAYMENT_FAILED':
-      return paymentFailedEmail({
-        companyName: await companyName(context, row.companyId),
-        appUrl: context.appUrl,
-      });
+      return failureMessage(context, row);
   }
 }
 

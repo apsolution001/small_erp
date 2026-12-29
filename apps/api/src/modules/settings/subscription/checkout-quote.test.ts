@@ -139,12 +139,12 @@ describe.skipIf(testDatabaseUrl() === null)('checkout quote (needs the test data
       });
     });
 
-    it('charges a company in grace at once and continues from its last paid day', async () => {
+    it('charges a company in grace at once for a new period from today', async () => {
       const grace = { trialEndsOn: '2027-01-01', paidUntil: '2027-05-12', billingAnchorDay: 13 };
       await expect(quoteWith(grace)).resolves.toMatchObject({
         startsOn: null,
-        periodFrom: '2027-05-13',
-        periodTo: '2027-06-12',
+        periodFrom: '2027-05-15',
+        periodTo: '2027-06-14',
       });
     });
 

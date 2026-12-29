@@ -3,7 +3,8 @@
  * subscription activated.
  *
  * - The event is stored first, by Razorpay's event id. PROCESSED / IGNORED ones are never worked on
- *   again; FAILED or RECEIVED ones (a crash in between) are, on Razorpay's next delivery.
+ *   again; FAILED or RECEIVED ones (a crash in between) are, on Razorpay's next delivery or by the
+ *   worker (jobs/retry-gateway-events.job.ts).
  * - Everything an event changes is ONE transaction on the API's own connection (never the tenant
  *   role, which may not write billing tables). Locks are taken in the order event → gateway
  *   subscription → company subscription (`recordGatewayPayment`).
@@ -34,6 +35,7 @@ import {
   failEvent,
   finishEvent,
   hasNewerEvent,
+  isFailureMailed,
   lockEvent,
   lockSubscription,
   setSubscriptionStatus,
@@ -142,7 +144,8 @@ async function applyStatus(
   const current = gatewaySubscriptionStatusSchema.parse(row.status);
   const next = nextStatus(current, target);
   if (next !== current) await setSubscriptionStatus(tx, row.id, next);
-  if (next === target && (target === 'PENDING' || target === 'HALTED')) {
+  const failed = next === target && (target === 'PENDING' || target === 'HALTED');
+  if (failed && !(await isFailureMailed(tx, row, envelope.event))) {
     await enqueueToCustomer(ctx, tx, row.companyId, 'PAYMENT_FAILED', eventId);
   }
 }

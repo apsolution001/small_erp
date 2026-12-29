@@ -163,19 +163,36 @@ describe.skipIf(testDatabaseUrl() === null)(
       });
     });
 
-    describe('negative cases', () => {
-      it('an early renewal for another number of users throws and writes nothing', async () => {
-        const org = await organization(3);
-        await charge(org, '2027-03-10', { seats: 3, amount: '413.00' });
-        const before = await factsOf(org.id);
-        await expect(charge(org, '2027-04-08', { seats: 2 })).rejects.toMatchObject({
-          code: 'not_allowed',
-        });
-        expect(await paymentsOf(org.id)).toHaveLength(1);
-        expect(await factsOf(org.id)).toEqual(before);
-        expect(await auditsOf(org.id)).toHaveLength(1);
-      });
+    describe('a charge is never refused by a business rule', () => {
+      it.each([
+        ['fewer', 2, '295.00', 3],
+        ['more', 6, '531.00', 6],
+      ])(
+        'an early renewal for %s users is recorded and the higher number stays in use',
+        async (_name, seats, amount, inUse) => {
+          const org = await organization(3);
+          await charge(org, '2027-03-10', { seats: 3, amount: '413.00' });
+          await charge(org, '2027-04-08', { seats, amount });
+          const rows = await paymentsOf(org.id);
+          expect(rows[1]).toMatchObject({
+            seats,
+            amount,
+            periodFrom: '2027-04-10',
+            periodTo: '2027-05-09',
+          });
+          expect(await factsOf(org.id)).toEqual({
+            paidUntil: '2027-05-09',
+            anchor: 10,
+            seats: inUse,
+          });
+          const audit = (await auditsOf(org.id)).find((row) => row.entityId === rows[1]?.id);
+          expect(audit?.changes?.seats).toEqual({ to: seats });
+          expect(audit?.changes?.seatsInUse).toEqual(inUse === seats ? undefined : { to: inUse });
+        },
+      );
+    });
 
+    describe('negative cases', () => {
       it('a charge id already recorded for another organization throws and writes nothing', async () => {
         const a = await organization();
         const b = await organization();
@@ -190,7 +207,9 @@ describe.skipIf(testDatabaseUrl() === null)(
       it('without the seller GST details the charge is refused and nothing is written', async () => {
         const org = await organization();
         await tdb.db.delete(platformBillingSettings);
-        await expect(charge(org, '2027-03-10')).rejects.toMatchObject({ code: 'not_allowed' });
+        await expect(charge(org, '2027-03-10')).rejects.toMatchObject({
+          code: 'payments_not_configured',
+        });
         expect(await paymentsOf(org.id)).toEqual([]);
       });
     });
@@ -229,7 +248,55 @@ describe.skipIf(testDatabaseUrl() === null)(
         expect(await paymentsOf(org.id)).toHaveLength(1);
       });
 
-      it('a charge during grace continues the period with the same renewal day', async () => {
+      it('the first charge of a new subscription in grace starts a new period that day', async () => {
+        const org = await organization();
+        await charge(org, '2027-03-10');
+        const [row] = await tdb.db
+          .insert(gatewaySubscriptions)
+          .values({
+            companyId: org.id,
+            gatewaySubscriptionId: `sub_${randomUUID()}`,
+            interval: 'MONTHLY',
+            seats: 1,
+            totalAmount: '236.00',
+          })
+          .returning({ id: gatewaySubscriptions.id });
+        const next = { id: org.id, rowId: row?.id ?? '' };
+        // Paid until 9 April; 15 April is inside grace.
+        await charge(next, '2027-04-15');
+        expect((await paymentsOf(org.id))[1]).toMatchObject({
+          periodFrom: '2027-04-15',
+          periodTo: '2027-05-14',
+        });
+        expect(await factsOf(org.id)).toEqual({ paidUntil: '2027-05-14', anchor: 15, seats: 1 });
+        // Razorpay charges the next cycle on the same day of the month: no gap, no drift.
+        await charge(next, '2027-05-15');
+        expect(await factsOf(org.id)).toEqual({ paidUntil: '2027-06-14', anchor: 15, seats: 1 });
+      });
+
+      it('a charge dated a moment after today is recorded today', async () => {
+        const org = await organization();
+        await tdb.db.transaction((tx) =>
+          recordGatewayPayment(tx, {
+            companyId: org.id,
+            gatewaySubscriptionRowId: org.rowId,
+            gatewayPaymentId: `pay_${randomUUID()}`,
+            seats: 1,
+            months: 1,
+            amount: '236.00',
+            receivedOn: '2027-03-11',
+            mode: 'UPI',
+            // 23:59:59 in India on 10 March.
+            now: new Date('2027-03-10T18:29:59Z'),
+          }),
+        );
+        expect((await paymentsOf(org.id))[0]).toMatchObject({
+          receivedOn: '2027-03-10',
+          periodFrom: '2027-03-10',
+        });
+      });
+
+      it('a retried charge of the same subscription in grace continues the old period', async () => {
         const org = await organization();
         await charge(org, '2027-03-10');
         // Paid until 9 April; grace runs to 16 April.

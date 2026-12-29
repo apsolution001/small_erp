@@ -28,7 +28,7 @@ export async function loadPaymentParties(
   companyId: string,
 ): Promise<PaymentInvoiceParties> {
   const seller = await loadSellerSettings(q);
-  if (!seller) throw new AppError('not_allowed', SELLER_SETTINGS_REQUIRED);
+  if (!seller) throw new AppError('payments_not_configured', SELLER_SETTINGS_REQUIRED);
   const customer = await loadInvoiceCustomer(q, companyId);
   return {
     sellerStateCode: seller.stateCode,

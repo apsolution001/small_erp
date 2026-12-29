@@ -114,6 +114,16 @@ describe('positive cases', () => {
     expect(page.linkHref('Renew')).toBe(CHOOSE_PLAN);
   });
 
+  it('says it renews by itself, with no Renew button, while auto-renewal is on', async () => {
+    for (const status of ['ACTIVE', 'AUTHENTICATED'] as const) {
+      const { page } = open({ plan: PAID, renewal: { ...RENEWAL, status } });
+      await see(page, 'Your subscription renews by itself.');
+      expect(page.linkHref('Renew')).toBeNull();
+      expect(page.text()).not.toContain('contact Cipherverse');
+      unmountPages();
+    }
+  });
+
   it('shows the renewal amount and charges next on the day after the paid period', async () => {
     const { page } = open({ plan: { ...PAID, paidUntil: '2099-01-31' }, renewal: RENEWAL });
     await see(page, 'Auto-renewal');
@@ -212,6 +222,16 @@ describe('edge cases', () => {
     });
     await see(page, 'Razorpay is trying again.');
     expect(page.text()).not.toContain('01 Feb 2099');
+  });
+
+  it('keeps the Renew button while a payment is being retried or has stopped', async () => {
+    for (const status of ['PENDING', 'HALTED'] as const) {
+      const { page } = open({ plan: PAID, renewal: { ...RENEWAL, status } });
+      await see(page, 'Renew subscription');
+      expect(page.linkHref('Renew')).toBe(CHOOSE_PLAN);
+      expect(page.text()).not.toContain('renews by itself');
+      unmountPages();
+    }
   });
 
   it('offers no plan to a suspended organization', async () => {

@@ -182,6 +182,26 @@ describe.skipIf(testDatabaseUrl() === null)('checkout (needs the test database)'
       expect(razorpay.subscriptions).toHaveLength(before);
     });
 
+    it('never cancels a checkout whose payment is at the bank or captured but not recorded', async () => {
+      for (const status of ['CREATED', 'PENDING']) {
+        const org = await newPayingOrg(app);
+        const { gatewaySubscriptionId: id } = await startTestCheckout(org);
+        await setGatewayStatus(app, id, status);
+        razorpay.statuses.set(id, status.toLowerCase());
+        razorpay.taken.set(id, ['pay_OnTheWay']);
+        const before = razorpay.subscriptions.length;
+        const response = await org.browser.post(CHECKOUT_URL, MONTHLY);
+        expect(response.statusCode, response.body).toBe(409);
+        expect(errorOf(response)).toMatchObject({
+          code: 'not_allowed',
+          message: 'A payment is being confirmed. Wait a minute.',
+        });
+        expect(razorpay.cancelled).not.toContain(id);
+        expect((await gatewayRow(app, id)).status).toBe(status);
+        expect(razorpay.subscriptions).toHaveLength(before);
+      }
+    });
+
     it('answers 503 with a plain message when Razorpay is down and saves nothing', async () => {
       for (const call of ['createPlan', 'createSubscription'] as const) {
         const org = await newPayingOrg(app);
@@ -198,13 +218,16 @@ describe.skipIf(testDatabaseUrl() === null)('checkout (needs the test database)'
     });
 
     it('keeps the old checkout when Razorpay cannot be asked about it', async () => {
-      const org = await newPayingOrg(app);
-      const { gatewaySubscriptionId: id } = await startTestCheckout(org);
-      razorpay.down.add('fetchSubscription');
-      const response = await org.browser.post(CHECKOUT_URL, MONTHLY);
-      expect(response.statusCode, response.body).toBe(503);
-      expect((await gatewayRow(app, id)).status).toBe('CREATED');
-      expect(await gatewayRowsOf(app, org.companyId)).toHaveLength(1);
+      for (const call of ['fetchSubscription', 'findTakenPaymentIds'] as const) {
+        const org = await newPayingOrg(app);
+        const { gatewaySubscriptionId: id } = await startTestCheckout(org);
+        razorpay.down.add(call);
+        const response = await org.browser.post(CHECKOUT_URL, MONTHLY);
+        razorpay.down.clear();
+        expect(response.statusCode, response.body).toBe(503);
+        expect((await gatewayRow(app, id)).status).toBe('CREATED');
+        expect(await gatewayRowsOf(app, org.companyId)).toHaveLength(1);
+      }
     });
 
     it('rejects a wrong signature and changes nothing', async () => {
@@ -266,6 +289,19 @@ describe.skipIf(testDatabaseUrl() === null)('checkout (needs the test database)'
         expect((await gatewayRow(app, old)).status).toBe('CANCELLED');
         expect((await gatewayRow(app, next.gatewaySubscriptionId)).status).toBe('CREATED');
       }
+    });
+
+    it('replaces a failed auto-renewal whose earlier payments are all recorded', async () => {
+      const org = await newPayingOrg(app);
+      const { gatewaySubscriptionId: old } = await startTestCheckout(org);
+      const event = chargedEvent({ subscriptionId: old, paymentId: 'pay_EarlierCycle' });
+      expect((await deliver(app, 'evt_earlier_cycle', event)).statusCode).toBe(200);
+      await setGatewayStatus(app, old, 'PENDING');
+      razorpay.statuses.set(old, 'pending');
+      razorpay.taken.set(old, ['pay_EarlierCycle']);
+      const next = await startTestCheckout(org);
+      expect(razorpay.cancelled).toContain(old);
+      expect((await gatewayRow(app, next.gatewaySubscriptionId)).status).toBe('CREATED');
     });
 
     it('does not cancel again what Razorpay already finished, but closes our row', async () => {

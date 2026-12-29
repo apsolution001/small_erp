@@ -12,7 +12,7 @@ import { Browser, signUpCompany } from '../core/auth/test-support.js';
 import type { PdfRenderer } from '../core/pdf/pdf-renderer.js';
 import { signInPlatformUser } from '../core/platform/test-support.js';
 import { buildTestApp } from '../core/testing.js';
-import { companySubscriptions, type BillingEmailRow } from '../db/schema/index.js';
+import { companySubscriptions, gatewayEvents, type BillingEmailRow } from '../db/schema/index.js';
 import {
   acquireTestDatabase,
   DB_HOOK_TIMEOUT_MS,
@@ -133,9 +133,17 @@ describe.skipIf(testDatabaseUrl() === null)(
         ]);
       });
 
-      it('a failed payment email is built for the company', async () => {
-        const result = await message(row('PAYMENT_FAILED', 'evt_1'));
-        expect(result?.text).toContain('Invoice Co');
+      it('a failed payment says Razorpay tries again; a halted one says it has stopped', async () => {
+        await tdb.db.insert(gatewayEvents).values([
+          { eventId: 'evt_pending', type: 'subscription.pending', payload: {} },
+          { eventId: 'evt_halted', type: 'subscription.halted', payload: {} },
+        ]);
+        const pending = await message(row('PAYMENT_FAILED', 'evt_pending'));
+        expect(pending?.text).toContain('Invoice Co');
+        expect(pending?.text).toContain('Razorpay will try again');
+        const halted = await message(row('PAYMENT_FAILED', 'evt_halted'));
+        expect(halted?.text).toContain('Invoice Co');
+        expect(halted?.subject).toBe('Your Small ERP automatic payment has stopped');
       });
     });
 
@@ -158,6 +166,11 @@ describe.skipIf(testDatabaseUrl() === null)(
     });
 
     describe('edge cases', () => {
+      it('a failed payment whose event is not stored gets the general text', async () => {
+        const result = await message(row('PAYMENT_FAILED', 'evt_unknown'));
+        expect(result?.subject).toBe('Your Small ERP subscription payment did not go through');
+      });
+
       it('no reminder when a later one is due by now', async () => {
         const ends = addDaysIso(today, 1);
         await tdb.db

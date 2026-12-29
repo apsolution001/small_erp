@@ -48,6 +48,7 @@ These ports don't clash with NestingWebApp (5173, 3000, 5432, 6379), so both can
 | Job                                    | When                                         |
 | -------------------------------------- | -------------------------------------------- |
 | Send billing emails                    | every minute                                 |
+| Try failed Razorpay events again       | every 15 minutes                             |
 | Trial reminders (trial days 7, 11, 13) | daily at 09:00 India time, and once at start |
 | Delete old sign-ups                    | daily                                        |
 

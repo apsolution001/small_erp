@@ -24,6 +24,7 @@ import {
   CONFIRM,
   FakeRazorpay,
   openChoosePlan,
+  options,
   quote,
   SIGNATURE,
   subscription,
@@ -53,6 +54,9 @@ vi.mock('@/core/forms/FormElement', async (original) =>
 );
 
 const NOT_COMPLETED = 'Payment was not completed. Try again.';
+const CLOSED =
+  'The payment window was closed. If you already approved the payment, wait a minute before trying again.';
+const OPTIONS = 'GET /settings/subscription/checkout';
 const OVERVIEW = 'GET /settings/subscription';
 
 // Query decides at import time that there is no browser and would never poll.
@@ -169,12 +173,13 @@ describe('positive cases', () => {
 });
 
 describe('negative cases', () => {
-  it('says the payment was not completed when the window is closed', async () => {
+  it('says the window was closed, not that the payment failed', async () => {
     const { page, calls } = await ready();
     await pressPay();
     checkout().options.modal.ondismiss();
     await advance(500);
-    expect(page.text()).toContain(NOT_COMPLETED);
+    expect(page.text()).toContain(CLOSED);
+    expect(page.text()).not.toContain(NOT_COMPLETED);
     expect(seen.buttons.get('Pay now')?.disabled).toBe(false);
     expect(callsTo(calls, CONFIRM)).toHaveLength(0);
   });
@@ -197,12 +202,13 @@ describe('negative cases', () => {
     expect(seen.buttons.get('Pay now')?.disabled).toBe(false);
   });
 
-  it('shows why the checkout could not start and opens nothing', async () => {
+  it('shows why the checkout was refused and opens nothing', async () => {
+    const message = 'A payment is being confirmed. Wait a minute.';
     const { page } = await ready({
-      [CHECKOUT]: () => refusal(409, 'not_allowed', 'Auto-renewal is already on.'),
+      [CHECKOUT]: () => refusal(409, 'not_allowed', message),
     });
     await pressPay();
-    expect(page.text()).toContain('Auto-renewal is already on.');
+    expect(page.text()).toContain(message);
     expect(FakeRazorpay.opened).toHaveLength(0);
   });
 });
@@ -217,13 +223,72 @@ describe('edge cases', () => {
     expect(FakeRazorpay.opened).toHaveLength(1);
   });
 
+  it('checks the subscription for one minute after the window is closed', async () => {
+    const { calls } = await ready();
+    await pressPay();
+    const before = callsTo(calls, OPTIONS).length;
+    checkout().options.modal.ondismiss();
+    await advance(12_000);
+    expect(callsTo(calls, OPTIONS).length - before).toBe(2);
+    await advance(60_000);
+    const after = callsTo(calls, OPTIONS).length;
+    expect(after - before).toBe(12);
+    await advance(30_000);
+    expect(callsTo(calls, OPTIONS)).toHaveLength(after);
+  });
+
+  it('shows the renews-by-itself notice when the payment arrives after closing', async () => {
+    let approved = false;
+    const { page } = await ready({
+      [OPTIONS]: () =>
+        options({
+          autoRenewal: approved
+            ? {
+                status: 'ACTIVE',
+                interval: 'MONTHLY',
+                seats: 1,
+                totalAmount: '236.00',
+                startsOn: null,
+              }
+            : null,
+        }),
+    });
+    await pressPay();
+    checkout().options.modal.ondismiss();
+    approved = true;
+    await advance(6000);
+    expect(page.text()).toContain('Your subscription renews by itself.');
+    expect(page.text()).not.toContain('Pay now');
+  });
+
+  it('does not open the window after the page was left', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const { calls } = await ready({
+      [CHECKOUT]: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    await pressPay();
+    expect(callsTo(calls, CHECKOUT)).toHaveLength(1);
+    unmountPages();
+    answer({
+      keyId: 'rzp_test_1',
+      gatewaySubscriptionId: 'sub_1',
+      quote: quote(),
+      prefill: { name: 'Ravi', email: 'ravi@shop.com', contact: null },
+    });
+    await advance(1000);
+    expect(FakeRazorpay.opened).toHaveLength(0);
+  });
+
   it('ignores the close that follows a success', async () => {
     const { page } = await ready();
     await pressPay();
     await paid();
     checkout().options.modal.ondismiss();
     await advance(500);
-    expect(page.text()).not.toContain(NOT_COMPLETED);
+    expect(page.text()).not.toContain(CLOSED);
     expect(page.text()).toContain('Confirming your payment…');
   });
 

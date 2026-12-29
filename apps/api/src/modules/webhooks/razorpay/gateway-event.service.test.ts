@@ -204,18 +204,19 @@ describe.skipIf(testDatabaseUrl() === null)('gateway events (needs the test data
       expect(await statusOf(org)).toBe('CREATED');
     });
 
-    it('keeps an early renewal with another seat count as failed until the period starts', async () => {
+    it('records an early renewal for another number of users instead of refusing the money', async () => {
       const org = await checkedOut();
       const first = charge(org, { at: seconds('2027-03-10T06:00:00Z') });
       await handleAt(nextKey('evt'), first, '2027-03-10T06:01:00Z');
       await setFacts(app, org.companyId, { seats: 4 });
       const eventId = nextKey('evt');
       const renewal = charge(org, { at: seconds('2027-04-09T06:00:00Z') });
-      expect(await handleAt(eventId, renewal, '2027-04-09T06:01:00Z')).toBe(false);
-      expect(await paymentsOf(app, org.companyId)).toHaveLength(1);
-      expect((await factsOf(app, org.companyId)).seats).toBe(4);
-      expect(await handleAt(eventId, renewal, '2027-04-10T06:00:00Z')).toBe(true);
+      expect(await handleAt(eventId, renewal, '2027-04-09T06:01:00Z')).toBe(true);
       expect(await paymentsOf(app, org.companyId)).toHaveLength(2);
+      expect(await factsOf(app, org.companyId)).toMatchObject({
+        paidUntil: '2027-05-09',
+        seats: 4,
+      });
     });
   });
 
@@ -256,6 +257,31 @@ describe.skipIf(testDatabaseUrl() === null)('gateway events (needs the test data
       expect(codes).toEqual([200, 200]);
       expect(await paymentsOf(app, org.companyId)).toHaveLength(1);
       expect(await emailKinds(org)).toEqual(['GST_INVOICE']);
+    });
+
+    it.each(['pending', 'halted'])(
+      'mails a repeated %s once per billing cycle and again in the next one',
+      async (name) => {
+        const org = await checkedOut();
+        const at = nowSeconds();
+        const failures = async () =>
+          (await emailKinds(org)).filter((kind) => kind === 'PAYMENT_FAILED').length;
+        await send(nextKey('evt'), event(org, name, at - 50));
+        await send(nextKey('evt'), event(org, name, at - 40));
+        expect(await failures()).toBe(1);
+        await send(nextKey('evt'), charge(org, { at: at - 30 }));
+        await send(nextKey('evt'), event(org, name, at - 20));
+        await send(nextKey('evt'), event(org, name, at - 10));
+        expect(await failures()).toBe(2);
+      },
+    );
+
+    it("does not count another organization's failure email as sent", async () => {
+      const [a, b] = [await checkedOut(), await checkedOut()];
+      await send(nextKey('evt'), event(a, 'pending'));
+      await send(nextKey('evt'), event(b, 'pending'));
+      expect(await emailKinds(a)).toEqual(['PAYMENT_FAILED']);
+      expect(await emailKinds(b)).toEqual(['PAYMENT_FAILED']);
     });
 
     it('does not let a delayed pending undo the charge that came after it', async () => {

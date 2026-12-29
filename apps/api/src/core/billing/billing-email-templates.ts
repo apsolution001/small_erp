@@ -78,6 +78,23 @@ export function paymentFailedEmail(facts: {
   );
 }
 
+/** Razorpay has given up (its `halted` state): nothing is charged any more until they pay again. */
+export function paymentStoppedEmail(facts: {
+  companyName: string;
+  appUrl: string;
+}): BillingEmailContent {
+  return compose(
+    'Your Small ERP automatic payment has stopped',
+    [
+      `Hello ${facts.companyName},`,
+      'We tried several times but could not take your subscription payment, so the automatic payment has stopped. It will not be tried again.',
+      `After a paid period ends you have ${String(GRACE_DAYS)} days of grace. After that the app is read-only until you pay. Your data is safe.`,
+      'Please pay again from the link below. This also turns auto-renewal on again.',
+    ],
+    choosePlanLink(facts.appUrl),
+  );
+}
+
 export function gstInvoiceEmail(facts: {
   companyName: string;
   fileName: string;

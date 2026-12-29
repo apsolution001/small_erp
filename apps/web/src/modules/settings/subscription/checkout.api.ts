@@ -62,7 +62,7 @@ export function useStartCheckout() {
 }
 
 /** The banner and the read-only state come from the session, so it is read again too. */
-async function refreshAfterPayment(queryClient: QueryClient): Promise<void> {
+export async function refreshAfterPayment(queryClient: QueryClient): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: subscriptionKeys.detail }),
     queryClient.refetchQueries({ queryKey: sessionQueryKey, exact: true }),

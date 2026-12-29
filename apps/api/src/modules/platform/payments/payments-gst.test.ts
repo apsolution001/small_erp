@@ -201,9 +201,9 @@ describe.skipIf(testDatabaseUrl() === null)(
         );
         const paid = await pay(org, '236.00');
         for (const response of [quoted, paid]) {
-          expect(response.statusCode, response.body).toBe(409);
+          expect(response.statusCode, response.body).toBe(503);
           expect(apiErrorBodySchema.parse(response.json()).error).toMatchObject({
-            code: 'not_allowed',
+            code: 'payments_not_configured',
             message: REFUSAL,
           });
         }

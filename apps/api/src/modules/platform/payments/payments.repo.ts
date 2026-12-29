@@ -44,6 +44,16 @@ export async function findGatewayPayment(
   return row;
 }
 
+/** True when a charge of this Razorpay subscription (our row id) was recorded before, in any status. */
+export async function hasGatewayCharge(q: Queryable, gatewayRowId: string): Promise<boolean> {
+  const rows = await q
+    .select({ id: subscriptionPayments.id })
+    .from(subscriptionPayments)
+    .where(eq(subscriptionPayments.gatewaySubscriptionId, gatewayRowId))
+    .limit(1);
+  return rows.length > 0;
+}
+
 /** The organization a payment belongs to; undefined for an unknown payment. */
 export async function findPaymentCompanyId(
   q: Queryable,

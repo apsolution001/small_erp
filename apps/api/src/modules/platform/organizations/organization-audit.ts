@@ -4,7 +4,7 @@
  * read on the API's own connection (the tenant role has no rights on it).
  *
  * `summarize` reads the `changes` this module's own writers store (payments.service.ts,
- * organizations.service.ts); an unknown action or shape gives a null summary, never an error.
+ * organizations.service.ts, organization-auto-renewal.ts); an unknown action or shape gives a null summary, never an error.
  */
 import {
   SUBSCRIPTION_PAYMENT_KINDS,
@@ -54,6 +54,10 @@ export function summarize(action: string, changes: Record<string, unknown> | nul
       const range = `${period} extended from ${changed(changes, 'trialEndsOn', 'from') ?? '?'} to ${changed(changes, 'trialEndsOn') ?? '?'}`;
       return reason === null ? range : `${range}: ${reason}`;
     }
+    case 'platform.auto_renewal.cancel':
+      return reason === 'suspended'
+        ? 'Auto-renewal turned off (organization suspended)'
+        : 'Auto-renewal turned off';
     case 'platform.organization.seats':
       return `Users changed from ${changed(changes, 'seats', 'from') ?? '?'} to ${changed(changes, 'seats') ?? '?'}`;
     case 'platform.payment.create': {

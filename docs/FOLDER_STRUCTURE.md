@@ -77,6 +77,8 @@ small_erp/
 │  │  │  │  │  └─ seat-limit.ts            paid-seat check: 409 seat_limit_reached when every paid user seat is in use
 │  │  │  │  │  ├─ invoice-parties.ts       seller and customer printed on a subscription GST invoice
 │  │  │  │  │  ├─ billing-emails.ts        email outbox: queue (once), claim, retry
+│  │  │  │  │  ├─ auto-renewal.ts          the live-renewal check and the one cancel path (customer, team, suspend)
+│  │  │  │  │  ├─ online-period.ts         the period an online charge pays for (quote and posting share it)
 │  │  │  │  │  └─ billing-email-templates.ts  words of the trial, invoice and failed-payment emails
 │  │  │  │  ├─ razorpay/           Razorpay calls with plain fetch + signature checks (node:crypto)
 │  │  │  │  ├─ stock/              THE stock ledger: stock.service.ts (movements in the caller's transaction, negative stock blocked), stock.repo.ts, quantity.ts, bin-rules.ts, posting-date.ts (no future date), stock-shortage.ts

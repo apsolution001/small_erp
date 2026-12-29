@@ -1,14 +1,19 @@
 /**
- * Ending Razorpay subscriptions: the "Turn off auto-renewal" button, and clearing unfinished ones
- * before a new checkout. Always Razorpay first, then our row: if we stop in between, the next try
- * (or Razorpay's `subscription.cancelled` webhook) finishes the job, while the other order could
- * show "off" for a subscription that still charges.
- *
- * Turning it off never shortens access: the organization keeps what it paid for until `paidUntil`.
+ * The organization's own "Turn off auto-renewal" button, and clearing an unfinished subscription
+ * before a new checkout. Ending one at Razorpay and here is core/billing/auto-renewal.ts, shared
+ * with the Cipherverse panel.
  */
 import type { CheckoutOptions, GatewaySubscriptionStatus } from '@erp/shared';
 import { writeAudit } from '../../../core/audit/audit.js';
+import {
+  AUTO_RENEWAL_ALREADY_OFF,
+  endAutoRenewals,
+  listOpenSubscriptions,
+  saveSubscriptionEnded,
+  type EndAudit,
+} from '../../../core/billing/auto-renewal.js';
 import { AppError } from '../../../core/http/app-error.js';
+import { callRazorpay } from '../../../core/razorpay/call-razorpay.js';
 import {
   isFinishedAtRazorpay,
   type RazorpayClient,
@@ -16,17 +21,12 @@ import {
 import { enterTenant } from '../../../core/tenant/with-tenant.js';
 import type { GatewaySubscriptionRow } from '../../../db/schema/index.js';
 import { getCheckoutOptions } from './billing-details.service.js';
-import { callRazorpay, requireRazorpay, type CheckoutContext } from './checkout-context.js';
-import {
-  changeSubscriptionStatus,
-  listOpenSubscriptions,
-  markSubscriptionCancelled,
-} from './checkout.repo.js';
+import { requireRazorpay, type CheckoutContext } from './checkout-context.js';
+import { changeSubscriptionStatus, findRecordedPaymentIds } from './checkout.repo.js';
 
 const TURN_OFF_FIRST =
   'Turn off auto-renewal first, then choose the new plan. You keep your paid time.';
-const BEING_CONFIRMED =
-  'Your last payment is being confirmed. Wait a minute and reload the page before you pay again.';
+const BEING_CONFIRMED = 'A payment is being confirmed. Wait a minute.';
 
 /** Razorpay states in which the customer has approved the charges: never replaced silently. */
 const APPROVED = new Map<string, GatewaySubscriptionStatus>([
@@ -34,13 +34,9 @@ const APPROVED = new Map<string, GatewaySubscriptionStatus>([
   ['active', 'ACTIVE'],
 ]);
 
-async function saveCancelled(
-  ctx: CheckoutContext,
-  row: GatewaySubscriptionRow,
-  reason: 'turned_off' | 'replaced',
-): Promise<void> {
-  await ctx.db.transaction(async (tx) => {
-    if (!(await markSubscriptionCancelled(tx, row))) return;
+/** The tenant audit row of an ended subscription (`audit_log` needs the tenant role). */
+function auditEnd(ctx: CheckoutContext, reason: 'turned_off' | 'replaced'): EndAudit {
+  return async (tx, row) => {
     await enterTenant(tx, ctx.scope.companyId);
     await writeAudit(tx, ctx.scope, {
       action: 'settings.subscription.auto_renewal.cancel',
@@ -48,25 +44,37 @@ async function saveCancelled(
       entityId: row.id,
       changes: { status: { from: row.status, to: 'CANCELLED' }, reason: { to: reason } },
     });
-  });
+  };
 }
 
 /** Turns auto-renewal off at once. */
 export async function cancelAutoRenewal(ctx: CheckoutContext): Promise<CheckoutOptions> {
   const razorpay = requireRazorpay(ctx);
-  const open = await listOpenSubscriptions(ctx.db, ctx.scope.companyId);
-  if (open.length === 0) throw new AppError('not_allowed', 'Auto-renewal is already off.');
-  for (const row of open) {
-    await callRazorpay(() => razorpay.cancelSubscription(row.gatewaySubscriptionId));
-    await saveCancelled(ctx, row, 'turned_off');
-  }
+  const ended = await endAutoRenewals(
+    { db: ctx.db, razorpay },
+    ctx.scope.companyId,
+    auditEnd(ctx, 'turned_off'),
+  );
+  if (ended === 0) throw new AppError('not_allowed', AUTO_RENEWAL_ALREADY_OFF);
   return getCheckoutOptions(ctx);
 }
 
+/** Refuses while Razorpay holds money of this subscription that we have not recorded yet. */
+async function assertNoPaymentOnTheWay(
+  ctx: CheckoutContext,
+  razorpay: RazorpayClient,
+  gatewaySubscriptionId: string,
+): Promise<void> {
+  const taken = await callRazorpay(() => razorpay.findTakenPaymentIds(gatewaySubscriptionId));
+  if (taken.length === 0) return;
+  const recorded = await findRecordedPaymentIds(ctx.db, ctx.scope.companyId, taken);
+  if (taken.some((id) => !recorded.has(id))) throw new AppError('not_allowed', BEING_CONFIRMED);
+}
+
 /**
- * Clears one CREATED / PENDING / HALTED subscription. Its real state is asked first: the customer
- * may have paid a moment ago with the webhook still on its way, and cancelling and paying again
- * would charge them twice.
+ * Clears one CREATED / PENDING / HALTED subscription. Razorpay is asked first for its real state
+ * and its payments: the customer may have paid a moment ago with the webhook still on its way, and
+ * cancelling and paying again would charge them twice.
  */
 async function closeUnfinished(
   ctx: CheckoutContext,
@@ -80,10 +88,11 @@ async function closeUnfinished(
     await changeSubscriptionStatus(ctx.db, row, approved);
     throw new AppError('not_allowed', row.status === 'CREATED' ? BEING_CONFIRMED : TURN_OFF_FIRST);
   }
+  await assertNoPaymentOnTheWay(ctx, razorpay, id);
   if (!isFinishedAtRazorpay(status)) {
     await callRazorpay(() => razorpay.cancelSubscription(id));
   }
-  await saveCancelled(ctx, row, 'replaced');
+  await saveSubscriptionEnded(ctx.db, row, auditEnd(ctx, 'replaced'));
 }
 
 /**

@@ -7,6 +7,7 @@ import { useRecordId } from '@/core/page/record-id';
 import { SubscriptionStatusBadge } from '../components/SubscriptionStatusBadge';
 import { PLATFORM_PATHS } from '../platform-paths';
 import { OrganizationActions } from './components/OrganizationActions';
+import { OrganizationAutoRenewalCard } from './components/OrganizationAutoRenewalCard';
 import { OrganizationAuditCard } from './components/OrganizationAuditCard';
 import { OrganizationPaymentsCard } from './components/OrganizationPaymentsCard';
 import { OrganizationUsersCard } from './components/OrganizationUsersCard';
@@ -63,6 +64,12 @@ export function OrganizationViewPage() {
         </Card>
         <SubscriptionSummaryCard subscription={detail.subscription} />
       </div>
+      {detail.autoRenewal !== null && (
+        <OrganizationAutoRenewalCard
+          organizationId={organization.id}
+          renewal={detail.autoRenewal}
+        />
+      )}
       <OrganizationUsersCard users={detail.users} />
       <RecordCountsCard counts={detail.recordCounts} />
       <OrganizationPaymentsCard organizationId={organization.id} />

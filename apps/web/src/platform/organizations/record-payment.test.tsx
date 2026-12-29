@@ -79,6 +79,7 @@ const DETAIL = {
   },
   users: [],
   recordCounts: [],
+  autoRenewal: null,
   payments: [],
 };
 
@@ -108,6 +109,17 @@ beforeEach(() => {
 afterEach(() => {
   unmountPages();
   vi.unstubAllGlobals();
+});
+
+const renewing = (status: 'ACTIVE' | 'PENDING' | 'HALTED') => ({
+  ...DETAIL,
+  autoRenewal: {
+    status,
+    interval: 'MONTHLY',
+    seats: 1,
+    totalAmount: '236.00',
+    startsOn: null,
+  },
 });
 
 function open(handlers: Record<string, ApiHandler> = {}) {
@@ -186,6 +198,13 @@ describe('negative cases', () => {
     await see(page, 'No paid period. Type the amount received.');
   });
 
+  it('shows why instead of the form while auto-renewal is on', async () => {
+    const { page, calls } = open({ [ORGANIZATION]: () => renewing('ACTIVE') });
+    await see(page, 'Auto-renewal is on. Turn it off first.');
+    expect(page.text()).not.toContain('Amount received');
+    expect(callsTo(calls, QUOTE)).toHaveLength(0);
+  });
+
   it('does not offer CARD, which only Razorpay records', () => {
     expect(PAYMENT_MODE_OPTIONS.map((option) => option.value)).toEqual([
       'UPI',
@@ -197,6 +216,16 @@ describe('negative cases', () => {
 });
 
 describe('edge cases', () => {
+  it('also blocks the form while a charge is being retried', async () => {
+    const { page } = open({ [ORGANIZATION]: () => renewing('PENDING') });
+    await see(page, 'Auto-renewal is on. Turn it off first.');
+  });
+
+  it('allows recording once the automatic payment has stopped', async () => {
+    const { page } = open({ [ORGANIZATION]: () => renewing('HALTED') });
+    await see(page, 'Amount received (GST included)');
+  });
+
   it('keeps an amount the team typed when a new quote arrives', async () => {
     const { page } = open();
     await see(page, 'GST = 236.00');

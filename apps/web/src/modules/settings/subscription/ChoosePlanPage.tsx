@@ -1,15 +1,19 @@
 import type { CheckoutOptions } from '@erp/shared';
 import { CircleAlert } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { useAuthenticatedSession } from '@/core/auth/session-context';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
+import { renewsByItself } from './auto-renewal';
 import { BillingStep } from './BillingStep';
 import { useCheckoutOptions } from './checkout.api';
 import { minimumSeats, type Plan } from './choose-plan-form';
 import { PaymentProgress } from './PaymentProgress';
 import { PlanStep } from './PlanStep';
+import { RenewsByItselfNotice } from './RenewsByItselfNotice';
 import { subscriptionPaths } from './subscription.api';
 import { SummaryStep } from './SummaryStep';
 import { useCheckoutPayment } from './use-checkout-payment';
@@ -44,6 +48,13 @@ function ChoosePlanSteps({ options }: { options: CheckoutOptions }) {
       <PageHeader title="Choose a plan" />
       {phase === 'confirming' || phase === 'slow' || phase === 'done' ? (
         <PaymentProgress phase={phase} startsOn={startsOn} />
+      ) : renewsByItself(options.autoRenewal) ? (
+        <>
+          <RenewsByItselfNotice />
+          <Button asChild variant="outline" className="self-start">
+            <Link to={subscriptionPaths.view}>View subscription</Link>
+          </Button>
+        </>
       ) : (
         <>
           {!options.paymentsEnabled && (
