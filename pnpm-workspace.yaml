@@ -3,3 +3,5 @@ packages:
   - packages/*
 allowBuilds:
   esbuild: true
+  # Optional native speed-up of a BullMQ dependency; its JavaScript fallback is enough.
+  msgpackr-extract: false

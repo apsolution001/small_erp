@@ -97,34 +97,60 @@ const settingsEncryptionKeySchema = z
     error: 'must be 32 random bytes in base64 (generate one with: openssl rand -base64 32)',
   });
 
+/** An optional secret: empty counts as not set. */
+const optionalSecretSchema = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => (value === '' ? undefined : value));
+
 /**
  * Environment variables the API needs. Parsed once at startup; the process exits
  * with a readable message when anything is missing or invalid (fail fast).
  */
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  HOST: z.string().min(1).default('127.0.0.1'),
-  PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
-  BETTER_AUTH_SECRET: z.string().min(32, 'must be at least 32 characters'),
-  APP_URL: originSchema,
-  FILE_STORAGE_DIR: z.string().min(1),
-  /** Document PDFs rendered at the same time by this process (headless Chromium pages). */
-  PDF_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
-  WEB_ORIGIN: originListSchema,
-  TRUST_PROXY: trustProxySchema,
-  /** Requests one client (IP) may make per window, across all routes without their own limit. */
-  RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1_000_000).default(300),
-  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1_000).max(86_400_000).default(60_000),
-  /**
-   * Encrypts the secrets saved in settings tables (the SMTP password of the email settings,
-   * saved in the Cipherverse panel). Changing it makes the saved SMTP password unreadable: email
-   * then fails until the password is saved again.
-   */
-  SETTINGS_ENCRYPTION_KEY: settingsEncryptionKeySchema,
-});
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    HOST: z.string().min(1).default('127.0.0.1'),
+    PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+    BETTER_AUTH_SECRET: z.string().min(32, 'must be at least 32 characters'),
+    APP_URL: originSchema,
+    FILE_STORAGE_DIR: z.string().min(1),
+    /** Document PDFs rendered at the same time by this process (headless Chromium pages). */
+    PDF_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
+    WEB_ORIGIN: originListSchema,
+    TRUST_PROXY: trustProxySchema,
+    /** Requests one client (IP) may make per window, across all routes without their own limit. */
+    RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1_000_000).default(300),
+    RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1_000).max(86_400_000).default(60_000),
+    /**
+     * Encrypts the secrets saved in settings tables (the SMTP password of the email settings,
+     * saved in the Cipherverse panel). Changing it makes the saved SMTP password unreadable: email
+     * then fails until the password is saved again.
+     */
+    SETTINGS_ENCRYPTION_KEY: settingsEncryptionKeySchema,
+    /** Razorpay (subscription payments). All three or none; none = online payment is switched off. */
+    RAZORPAY_KEY_ID: optionalSecretSchema,
+    RAZORPAY_KEY_SECRET: optionalSecretSchema,
+    RAZORPAY_WEBHOOK_SECRET: optionalSecretSchema,
+  })
+  .superRefine((env, ctx) => {
+    const keys = ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'] as const;
+    const missing = keys.filter((key) => env[key] === undefined);
+    if (missing.length === 0 || missing.length === keys.length) return;
+    for (const key of missing) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [key],
+        message: 'set all three RAZORPAY_* values, or none',
+      });
+    }
+  });
 
 export type AppConfig = z.infer<typeof envSchema>;
 

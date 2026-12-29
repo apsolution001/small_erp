@@ -37,7 +37,7 @@
  * to record instead.
  */
 import { z } from 'zod';
-import { signupRequestSchema } from '../auth/auth.js';
+import { companyNameSchema, emailSchema, mobileSchema } from '../auth/auth.js';
 import { requiredDateSchema } from '../core/documents.js';
 import { listResponseSchema, pageQuerySchema } from '../core/list.js';
 import {
@@ -170,18 +170,19 @@ export type OrganizationSeatsInput = z.input<typeof organizationSeatsInputSchema
 
 /**
  * Create an organization from the panel (owner 2026-12-16). The same organization and first-user
- * fields as the public sign-up (`signupRequestSchema`, so the same trimming, lower-cased email and
+ * fields as the public sign-up (so the same trimming, lower-cased email and
  * mobile rules), without the password: the API generates a temporary one. `freeUntil` must be after
  * today (India); the API checks that, because only it knows "today".
  */
-export const organizationCreateInputSchema = signupRequestSchema
-  .pick({ companyName: true, email: true, mobile: true })
-  .extend({
-    /** The first user (the organization's Admin). */
-    name: z.string().trim().min(1, "Enter the admin user's name.").max(100, 'Name is too long.'),
-    freeUntil: requiredDateSchema,
-    seats: seatsSchema,
-  });
+export const organizationCreateInputSchema = z.object({
+  companyName: companyNameSchema,
+  email: emailSchema,
+  mobile: mobileSchema.prefault(''),
+  /** The first user (the organization's Admin). */
+  name: z.string().trim().min(1, "Enter the admin user's name.").max(100, 'Name is too long.'),
+  freeUntil: requiredDateSchema,
+  seats: seatsSchema,
+});
 export type OrganizationCreateInput = z.input<typeof organizationCreateInputSchema>;
 export type OrganizationCreateValues = z.output<typeof organizationCreateInputSchema>;
 

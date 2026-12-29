@@ -38,9 +38,14 @@ export const SUBSCRIPTION_PAYMENT_MODES = {
   BANK: 'Bank transfer',
   CASH: 'Cash',
   CHEQUE: 'Cheque',
+  CARD: 'Card',
 } as const;
 export type SubscriptionPaymentMode = keyof typeof SUBSCRIPTION_PAYMENT_MODES;
-export const subscriptionPaymentModeSchema = z.enum(['UPI', 'BANK', 'CASH', 'CHEQUE'], {
+export const subscriptionPaymentModeSchema = z.enum(['UPI', 'BANK', 'CASH', 'CHEQUE', 'CARD'], {
+  error: 'Choose how it was paid.',
+});
+/** The modes the team can type; CARD only comes from Razorpay. */
+export const manualPaymentModeSchema = subscriptionPaymentModeSchema.exclude(['CARD'], {
   error: 'Choose how it was paid.',
 });
 
@@ -48,8 +53,8 @@ export const SUBSCRIPTION_PAYMENT_STATUSES = { POSTED: 'Posted', CANCELLED: 'Can
 export type SubscriptionPaymentStatus = keyof typeof SUBSCRIPTION_PAYMENT_STATUSES;
 export const subscriptionPaymentStatusSchema = z.enum(['POSTED', 'CANCELLED']);
 
-/** Who filled the record. Only MANUAL today; a gateway adds its own value later. */
-export const subscriptionPaymentSourceSchema = z.enum(['MANUAL']);
+/** Who filled the record: the team (MANUAL) or the Razorpay webhook (RAZORPAY). */
+export const subscriptionPaymentSourceSchema = z.enum(['MANUAL', 'RAZORPAY']);
 
 export const seatsSchema = z.coerce
   .number({ error: 'Enter the number of users.' })
@@ -72,9 +77,10 @@ export const subscriptionPaymentInputSchema = z.object({
     .min(1, 'At least 1 month.')
     .max(MAX_PERIOD_MONTHS, `At most ${String(MAX_PERIOD_MONTHS)} months.`)
     .prefault(1),
+  /** The money received, GST included. */
   amount: positiveMoneySchema,
   receivedOn: requiredDateSchema,
-  mode: subscriptionPaymentModeSchema,
+  mode: manualPaymentModeSchema,
   /** UPI transaction id, UTR, cheque number … */
   reference: optionalText(100),
   note: optionalText(500),
@@ -99,7 +105,11 @@ export const subscriptionPaymentSchema = z.object({
   seats: z.int(),
   periodFrom: z.iso.date(),
   periodTo: z.iso.date(),
+  /** GST included. */
   amount: z.string(),
+  /** Null on payments from before GST (2026-12-29): those keep their plain receipt. */
+  taxableAmount: z.string().nullable(),
+  gstAmount: z.string().nullable(),
   receivedOn: z.iso.date(),
   mode: subscriptionPaymentModeSchema,
   reference: z.string().nullable(),
@@ -149,6 +159,8 @@ export const organizationSubscriptionPaymentSchema = subscriptionPaymentSchema.p
   periodTo: true,
   seats: true,
   amount: true,
+  taxableAmount: true,
+  gstAmount: true,
   mode: true,
   status: true,
 });
