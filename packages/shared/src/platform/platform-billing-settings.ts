@@ -28,7 +28,8 @@ const requiredText = (max: number, message: string) =>
 export const platformBillingSettingsInputSchema = z
   .object({
     legalName: requiredText(150, 'Enter the registered name.'),
-    gstin: gstinSchema.refine((value) => value !== null, 'Enter the GSTIN.'),
+    // pipe, not refine: a missing GSTIN must stop here, before the state check below reads it.
+    gstin: gstinSchema.pipe(z.string('Enter the GSTIN.')),
     address: requiredText(250, 'Enter the address.'),
     city: requiredText(80, 'Enter the city.'),
     stateCode: stateCodeSchema,

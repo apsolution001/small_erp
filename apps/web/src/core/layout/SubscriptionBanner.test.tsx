@@ -136,6 +136,7 @@ describe('positive cases', () => {
       subscription({ trialEndsOn: today }),
       subscription({
         status: 'grace',
+        trialEndsOn: addDaysIso(today, -30),
         paidUntil: addDaysIso(today, -1),
         graceEndsOn: addDaysIso(today, 6),
       }),
