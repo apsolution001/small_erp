@@ -10,6 +10,7 @@ import {
   LogIn,
   Mail,
   Megaphone,
+  ReceiptText,
   type LucideIcon,
 } from 'lucide-react';
 import { PLATFORM_HOME, PLATFORM_PATHS } from '../platform-paths';
@@ -39,6 +40,12 @@ export const PLATFORM_MENU: readonly PlatformMenuItem[] = [
     icon: Megaphone,
   },
   { id: 'email-settings', label: 'Email settings', path: PLATFORM_PATHS.emailSettings, icon: Mail },
+  {
+    id: 'billing-settings',
+    label: 'Billing settings',
+    path: PLATFORM_PATHS.billingSettings,
+    icon: ReceiptText,
+  },
 ];
 
 /**

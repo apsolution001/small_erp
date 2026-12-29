@@ -39,10 +39,14 @@ interface SubscriptionBannerProps {
  *
  * The status is worked out again from the session's facts with the real clock, so a tab left open
  * across India midnight shows the right banner. The banner links to `/settings/subscription` only
- * if the user can view company settings.
+ * if the user can view company settings. In the trial, grace and expired states a user who can also
+ * edit them gets "Choose a plan".
  */
 export function SubscriptionBanner({ subscription }: SubscriptionBannerProps): React.ReactNode {
   const canViewSettings = usePermission('masters.company.view');
+  // The choose-plan page is under Settings → Subscription, so it needs both.
+  const canEditSettings = usePermission('masters.company.edit');
+  const canChoosePlan = canViewSettings && canEditSettings;
 
   if (!subscription) return null;
 
@@ -64,6 +68,7 @@ export function SubscriptionBanner({ subscription }: SubscriptionBannerProps): R
         tone="info"
         message={`${period} ends on ${formatDate(subscription.trialEndsOn)}`}
         canViewSettings={canViewSettings}
+        canChoosePlan={canChoosePlan && currentStatus === 'trial'}
       />
     );
   }
@@ -75,6 +80,7 @@ export function SubscriptionBanner({ subscription }: SubscriptionBannerProps): R
         tone="warning"
         message={`Payment due. The app becomes read-only on ${formatDate(subscription.graceEndsOn)}`}
         canViewSettings={canViewSettings}
+        canChoosePlan={canChoosePlan}
       />
     );
   }
@@ -84,8 +90,9 @@ export function SubscriptionBanner({ subscription }: SubscriptionBannerProps): R
     return (
       <BannerAlert
         tone="warning"
-        message="Subscription expired. The app is read-only: you can view and export, but not create or post. Contact Cipherverse to renew."
+        message="Subscription expired. The app is read-only: you can view and export, but not create or post."
         canViewSettings={canViewSettings}
+        canChoosePlan={canChoosePlan}
       />
     );
   }
@@ -93,15 +100,17 @@ export function SubscriptionBanner({ subscription }: SubscriptionBannerProps): R
   return null;
 }
 
-/** One banner: the message and, for users who may see company settings, the subscription link. */
+/** One banner: the message and the links the user is allowed to follow. */
 function BannerAlert({
   tone,
   message,
   canViewSettings,
+  canChoosePlan,
 }: {
   tone: 'info' | 'warning';
   message: string;
   canViewSettings: boolean;
+  canChoosePlan: boolean;
 }) {
   const Icon = tone === 'info' ? AlertCircle : AlertTriangle;
   return (
@@ -109,6 +118,14 @@ function BannerAlert({
       <Icon className="h-4 w-4" />
       <AlertDescription className="flex items-center gap-2">
         {message}
+        {canChoosePlan && (
+          <>
+            <span>·</span>
+            <Link to="/settings/subscription/choose-plan" className="underline hover:no-underline">
+              Choose a plan
+            </Link>
+          </>
+        )}
         {canViewSettings && (
           <>
             <span>·</span>

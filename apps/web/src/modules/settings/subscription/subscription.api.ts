@@ -21,6 +21,7 @@ export const subscriptionKeys = {
 
 export const subscriptionPaths = {
   view: SUBSCRIPTION_SETTINGS_ROUTES.overview,
+  choosePlan: `${SUBSCRIPTION_SETTINGS_ROUTES.overview}/choose-plan`,
 };
 
 /** API path (below `/api`) of one payment's PDF receipt. */

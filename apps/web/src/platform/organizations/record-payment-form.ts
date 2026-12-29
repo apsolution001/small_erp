@@ -7,17 +7,20 @@
  * must show the money actually received.
  */
 import {
+  manualPaymentModeSchema,
   MAX_PERIOD_MONTHS,
   SUBSCRIPTION_PAYMENT_KINDS,
   SUBSCRIPTION_PAYMENT_MODES,
   type PlatformPaymentQuote,
   type SubscriptionPaymentInput,
   type SubscriptionPaymentKind,
-  type SubscriptionPaymentMode,
 } from '@erp/shared';
 import { formatAmount, formatDate } from '@/components/document/document-format';
 import { recordOptions, type SelectOption } from '@/core/forms/select-options';
 import { formatRupees } from '../platform-format';
+
+/** How the team can say it was paid (`CARD` only comes from Razorpay). */
+type ManualPaymentMode = SubscriptionPaymentInput['mode'];
 
 export interface RecordPaymentValues {
   kind: SubscriptionPaymentKind;
@@ -28,7 +31,7 @@ export interface RecordPaymentValues {
   amount: string;
   receivedOn: string;
   /** `''` until chosen. */
-  mode: SubscriptionPaymentMode | '';
+  mode: ManualPaymentMode | '';
   reference: string;
   note: string;
 }
@@ -45,7 +48,9 @@ export const RECORD_PAYMENT_FIELDS = [
 ] as const;
 
 export const PAYMENT_KIND_OPTIONS = recordOptions(SUBSCRIPTION_PAYMENT_KINDS);
-export const PAYMENT_MODE_OPTIONS = recordOptions(SUBSCRIPTION_PAYMENT_MODES);
+export const PAYMENT_MODE_OPTIONS: readonly SelectOption[] = manualPaymentModeSchema.options.map(
+  (mode) => ({ value: mode, label: SUBSCRIPTION_PAYMENT_MODES[mode] }),
+);
 
 /** 1 … 12 months; 1 reads "1 month (monthly)", 12 "12 months (yearly)". */
 export const MONTH_OPTIONS: readonly SelectOption[] = Array.from(
@@ -83,7 +88,7 @@ export function toRecordPaymentInput(values: RecordPaymentValues): SubscriptionP
     amount: values.amount,
     receivedOn: values.receivedOn,
     // An unchosen mode is sent as '' and refused by the API with its own message.
-    mode: values.mode as SubscriptionPaymentMode,
+    mode: values.mode as ManualPaymentMode,
     reference: values.reference,
     note: values.note,
   };
@@ -91,12 +96,13 @@ export function toRecordPaymentInput(values: RecordPaymentValues): SubscriptionP
 
 /**
  * One line about a quote, shown under the amount:
+ * - both: price + GST = total;
  * - subscription: price and period, and that it starts a new period when it does;
  * - extra users: how the pro-rata amount was worked out (difference per month × days charged).
  */
 export function describeQuote(quote: PlatformPaymentQuote): string {
   const period = `${formatDate(quote.periodFrom)} – ${formatDate(quote.periodTo)}`;
-  const price = formatAmount(quote.amount);
+  const price = `${formatAmount(quote.taxableAmount)} + ${formatAmount(quote.gstAmount)} GST = ${formatAmount(quote.amount)}`;
   if (quote.kind === 'EXTRA_SEATS' && quote.proRata !== null) {
     const { monthlyDifference, days, periodDays } = quote.proRata;
     return `${price}: ${formatRupees(monthlyDifference)} more per month for ${String(quote.currentSeats)} → ${String(quote.seats)} users, ${String(days)} of ${String(periodDays)} days (${period}).`;

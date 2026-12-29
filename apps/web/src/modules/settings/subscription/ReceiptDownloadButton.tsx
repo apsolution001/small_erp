@@ -5,7 +5,7 @@ import { serverFormErrors } from '@/core/forms/server-errors';
 import { useReceiptDownload } from './subscription.api';
 
 /**
- * "Receipt" in a row of the payment history: downloads the payment's PDF receipt
+ * "Invoice" (a payment with GST) or "Receipt" in a row of the payment history: downloads the PDF
  * (`SUB-MMYY-NNNN.pdf`; a cancelled payment's receipt is watermarked). A failure (503 while
  * printing is busy) is shown under the button instead of being lost. Small (`size="sm"`) because
  * it sits in table rows. The page itself needs `masters.company.view`, as does the API route.
@@ -13,9 +13,11 @@ import { useReceiptDownload } from './subscription.api';
 export function ReceiptDownloadButton({
   paymentId,
   number,
+  label = 'Receipt',
 }: {
   paymentId: string;
   number: string;
+  label?: 'Invoice' | 'Receipt';
 }) {
   const download = useReceiptDownload(paymentId, number);
 
@@ -25,13 +27,13 @@ export function ReceiptDownloadButton({
         variant="outline"
         size="sm"
         disabled={download.isPending}
-        aria-label={`Download receipt ${number}`}
+        aria-label={`Download ${label.toLowerCase()} ${number}`}
         onClick={() => {
           download.mutate();
         }}
       >
         <FileDown />
-        {download.isPending ? 'Preparing…' : 'Receipt'}
+        {download.isPending ? 'Preparing…' : label}
       </Button>
       <FormAlert
         message={download.isError ? serverFormErrors(download.error, { fields: [] }).form : null}

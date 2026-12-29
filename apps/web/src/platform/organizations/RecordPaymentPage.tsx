@@ -1,7 +1,7 @@
 import { indiaToday, type OrganizationDetail } from '@erp/shared';
 import { useSelector } from '@tanstack/react-form';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { Card, CardContent } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { isApiError } from '@/core/api/api-error';
@@ -138,7 +138,7 @@ function RecordPaymentForm({ detail }: { detail: OrganizationDetail }) {
                 <form.AppField name="amount">
                   {(field) => (
                     <field.NumberField
-                      label="Amount received"
+                      label="Amount received (GST included)"
                       decimals={2}
                       required
                       description={<QuoteNote quote={quote} />}
@@ -182,6 +182,13 @@ function RecordPaymentForm({ detail }: { detail: OrganizationDetail }) {
 function QuoteNote({ quote }: { quote: ReturnType<typeof usePaymentQuote> }): ReactNode {
   if (quote.data !== undefined) {
     return `${describeQuote(quote.data)} Change the amount if a different amount was received.`;
+  }
+  if (isApiError(quote.error) && quote.error.code === 'payments_not_configured') {
+    return (
+      <>
+        {quote.error.message} <Link to={PLATFORM_PATHS.billingSettings}>Open Billing settings</Link>
+      </>
+    );
   }
   if (quote.isError) {
     const reason = isApiError(quote.error) ? quote.error.message : 'The price is not available.';
