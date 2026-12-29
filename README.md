@@ -10,11 +10,11 @@ The goal is to be **basic and easy**. Small businesses get masters, CRM, sales, 
 
 ## Who uses it
 
-| Who | What they do |
-|---|---|
-| **Organization (company)** | One company per organization. **No branches.** |
-| **Users** | The organization's employees. Each extra user is paid for. There is no separate Employee master: a user *is* an employee |
-| **Roles & permissions** | Built in by default. The organization decides who can see, create, edit, approve or delete |
+| Who                        | What they do                                                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **Organization (company)** | One company per organization. **No branches.**                                                                           |
+| **Users**                  | The organization's employees. Each extra user is paid for. There is no separate Employee master: a user _is_ an employee |
+| **Roles & permissions**    | Built in by default. The organization decides who can see, create, edit, approve or delete                               |
 
 **Built in by default (not listed as features):** users, roles and permissions, reports and dashboard.
 
@@ -25,15 +25,16 @@ The goal is to be **basic and easy**. Small businesses get masters, CRM, sales, 
 ### Phase 1: core
 
 **Masters**
-| Feature | What it does |
-|---|---|
-| Company | The organization's details and logo. One per organization, no branches |
-| Customer | Basic customer details |
-| Supplier | Basic supplier details |
+
+| Feature        | What it does                                                                                                                                                                |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Company        | The organization's details and logo. One per organization, no branches                                                                                                      |
+| Customer       | Basic customer details                                                                                                                                                      |
+| Supplier       | Basic supplier details                                                                                                                                                      |
 | Item / Product | Name, **HSN code, tax rate, UOM, price** and **item type**. Item type is a fixed list: **RM** (raw material), **FG** (finished good), **Scrap**. Users cannot add new types |
-| Unit (UOM) | Detailed unit master, picked inside the Item master |
-| Warehouse | Where stock is kept |
-| Payment Terms | Basic payment terms used on sales and purchase |
+| Unit (UOM)     | Detailed unit master, picked inside the Item master                                                                                                                         |
+| Warehouse      | Where stock is kept                                                                                                                                                         |
+| Payment Terms  | Basic payment terms used on sales and purchase                                                                                                                              |
 
 There is **no** separate Tax/HSN master, Price List, Category or Employee master. Tax, HSN and price live on the item.
 
@@ -50,6 +51,7 @@ There is **no** separate Tax/HSN master, Price List, Category or Employee master
 ### Phase 2
 
 **Daily Production Entry.** This is how production works in Small ERP: **no BOM, no work order, no job card.**
+
 - Every day (or every shift), the user enters:
   - the **finished goods** made (one or many) and their quantities
   - the **raw materials** used and their quantities
@@ -64,21 +66,32 @@ There is **no** separate Tax/HSN master, Price List, Category or Employee master
 **Projects**: basic project tracking.
 
 ### Phase 3
+
 - **Notifications**: WhatsApp / Email / SMS (invoice sent, payment reminder)
 - **Document printing**: PDF invoice, PO and challan with the company logo
 - **Excel upload**: masters and opening stock
 
 ### Later
+
 - **Mobile app**, once the ERP is finished and the market accepts it.
 
 ### Marketing website
+
 A public website that shows the product to everyone: what it does, features, pricing and contact. **Display only.** Sign-up and login go to the ERP app itself.
+
+---
+
+## Signing up and paying for Small ERP
+
+Organizations sign up by themselves (email OTP) and get a 14-day trial for 1 user. When it ends unpaid the app is read-only. They choose a plan and pay monthly or yearly through **Razorpay**, with auto-renewal and 18% GST. There is no setup fee and no refund.
+
+Razorpay is used **only for the Small ERP subscription**. A payment gateway for an organization's own customers is not part of Small ERP.
 
 ---
 
 ## Not in Small ERP
 
-**Big / Custom ERP (separate project):** Category, Purchase Request, BOM, Work Order, Job Card, Incoming / Outgoing QC, Batch / Serial number, Expiry tracking, Service / AMC (tickets, warranty, contracts, visits), Job Costing, Approval workflows, Tally export, Payment gateway, SSO.
+**Big / Custom ERP (separate project):** Category, Purchase Request, BOM, Work Order, Job Card, Incoming / Outgoing QC, Batch / Serial number, Expiry tracking, Service / AMC (tickets, warranty, contracts, visits), Job Costing, Approval workflows, Tally export, Payment gateway (for an organization's own customers), SSO.
 
 **Removed:** GST compliance filing (e-invoice, e-way bill, GSTR returns), HR & Payroll, Price List, Employee / Salesperson master, branches.
 
@@ -106,10 +119,10 @@ Every stock change is recorded in the **stock ledger**, so stock on hand can alw
 
 ## Docs
 
-| File | What's in it |
-|---|---|
-| [`docs/TECH-STACK.md`](docs/TECH-STACK.md) | The fixed tech stack. Nothing outside it |
-| [`docs/FOLDER_STRUCTURE.md`](docs/FOLDER_STRUCTURE.md) | Where every file goes |
-| [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | How to run and check the project |
-| [`CLAUDE.md`](CLAUDE.md) | Rules for AI agents working in this repo |
-| `ERP how much cover.xlsx` (owner's sheet) | Full scope list: Basic vs Big / Custom ERP |
+| File                                                   | What's in it                               |
+| ------------------------------------------------------ | ------------------------------------------ |
+| [`docs/TECH-STACK.md`](docs/TECH-STACK.md)             | The fixed tech stack. Nothing outside it   |
+| [`docs/FOLDER_STRUCTURE.md`](docs/FOLDER_STRUCTURE.md) | Where every file goes                      |
+| [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)           | How to run and check the project           |
+| [`CLAUDE.md`](CLAUDE.md)                               | Rules for AI agents working in this repo   |
+| `ERP how much cover.xlsx` (owner's sheet)              | Full scope list: Basic vs Big / Custom ERP |

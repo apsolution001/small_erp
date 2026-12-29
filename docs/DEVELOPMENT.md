@@ -16,29 +16,57 @@ corepack pnpm dev            # creates apps/api/.env, starts Postgres + Redis, r
 corepack pnpm --filter @erp/api db:migrate   # in a second terminal: apply database migrations
 ```
 
-| What | Where |
-|---|---|
-| Web app | http://localhost:5174 |
-| API | http://localhost:3001/api/health (also http://localhost:5174/api/health through the web dev server) |
-| Postgres | `127.0.0.1:5433`, database / user `small_erp` (password in `apps/api/.env`) |
-| Redis | `127.0.0.1:6380` |
+| What     | Where                                                                                               |
+| -------- | --------------------------------------------------------------------------------------------------- |
+| Web app  | http://localhost:5174                                                                               |
+| API      | http://localhost:3001/api/health (also http://localhost:5174/api/health through the web dev server) |
+| Postgres | `127.0.0.1:5433`, database / user `small_erp` (password in `apps/api/.env`)                         |
+| Redis    | `127.0.0.1:6380`                                                                                    |
 
 These ports don't clash with NestingWebApp (5173, 3000, 5432, 6379), so both can run at the same time.
 
 ## Everyday commands
 
-| Command | Does |
-|---|---|
-| `corepack pnpm dev` | Docker services + API + web |
-| `corepack pnpm dev:no-docker` | API + web (Postgres and Redis already running) |
-| `corepack pnpm dev:web` | web only |
-| `corepack pnpm check` | **lint, format check, type-check, tests, build**: the same gate the pre-push hook runs |
-| `corepack pnpm test` | all tests |
-| `corepack pnpm format` | format every file with Prettier |
-| `corepack pnpm --filter @erp/api db:generate` | write a migration from `src/db/schema` changes |
-| `corepack pnpm --filter @erp/api db:migrate` | apply migrations |
-| `corepack pnpm --filter @erp/api admin:reset-password <email>` | give a user a temporary password (see below) |
-| `corepack pnpm --filter @erp/api platform:create-user <email> "<name>"` | create a Cipherverse team (master admin) login (see below) |
+| Command                                                                 | Does                                                                                   |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `corepack pnpm dev`                                                     | Docker services + API + web + worker                                                   |
+| `corepack pnpm dev:no-docker`                                           | API + web + worker (Postgres and Redis already running)                                |
+| `corepack pnpm dev:web`                                                 | web only                                                                               |
+| `corepack pnpm --filter @erp/api worker`                                | background worker only                                                                 |
+| `corepack pnpm check`                                                   | **lint, format check, type-check, tests, build**: the same gate the pre-push hook runs |
+| `corepack pnpm test`                                                    | all tests                                                                              |
+| `corepack pnpm format`                                                  | format every file with Prettier                                                        |
+| `corepack pnpm --filter @erp/api db:generate`                           | write a migration from `src/db/schema` changes                                         |
+| `corepack pnpm --filter @erp/api db:migrate`                            | apply migrations                                                                       |
+| `corepack pnpm --filter @erp/api admin:reset-password <email>`          | give a user a temporary password (see below)                                           |
+| `corepack pnpm --filter @erp/api platform:create-user <email> "<name>"` | create a Cipherverse team (master admin) login (see below)                             |
+
+## Background worker
+
+`apps/api/src/jobs/worker.ts` is its own process. It needs Postgres (migrated) and Redis. It listens on no port.
+
+| Job                                    | When                                         |
+| -------------------------------------- | -------------------------------------------- |
+| Send billing emails                    | every minute                                 |
+| Trial reminders (trial days 7, 11, 13) | daily at 09:00 India time, and once at start |
+| Delete old sign-ups                    | daily                                        |
+
+Emails wait in the `billing_emails` table until they are sent. While email settings are not saved they stay `PENDING`.
+
+## Sign-up OTP without email
+
+In development, when no email settings are saved, the sign-up OTP is written to the API log. This never happens in production.
+
+## Razorpay (test mode)
+
+Online payment is off until all three `RAZORPAY_*` values are in `apps/api/.env`.
+
+1. In the Razorpay dashboard, switch to **Test mode** and create API keys. Put them in `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
+2. Razorpay cannot reach your machine directly. Start a tunnel (any tunnel tool) to the API port 3001.
+3. Add a webhook in the dashboard: `https://<tunnel-host>/api/webhooks/razorpay`, with the events listed in `apps/api/.env.example`. Put its secret in `RAZORPAY_WEBHOOK_SECRET`.
+4. In the Cipherverse panel, save the billing settings (the seller's GST details). Without them no payment is taken.
+
+Only the webhook activates a subscription, so without the tunnel a test payment stays "confirming".
 
 ## Tests and the test database
 
