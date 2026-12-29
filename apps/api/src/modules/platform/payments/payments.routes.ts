@@ -3,7 +3,7 @@
  * `config.access: 'platform'`; the organization is always the one in the path.
  *
  *   GET  /api/platform/payments                                 list, all organizations
- *   GET  /api/platform/payments/:paymentId/receipt.pdf          receipt PDF
+ *   GET  /api/platform/payments/:paymentId/receipt.pdf          tax invoice PDF
  *   GET  /api/platform/organizations/:id/payments               list, one organization
  *   GET  /api/platform/organizations/:id/payments/quote         quote (writes nothing)
  *   POST /api/platform/organizations/:id/payments               record a payment

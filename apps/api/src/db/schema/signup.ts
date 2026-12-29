@@ -2,8 +2,8 @@
  * Sign-ups in progress (owner 2026-12-29: OTP before the organization is created). A row belongs to
  * no company yet, so there is no `company_id`, and the tenant role has NO privileges on it.
  *
- * Secrets are stored hashed only: the browser's token and the OTP as SHA-256 (the OTP hash is bound
- * to the row's token), the password as Better Auth's scrypt hash. A row is single-use
+ * Secrets are stored hashed only: the browser's token as SHA-256, the OTP as an HMAC (keyed with that
+ * token, which is never stored), the password as Better Auth's scrypt hash. A row is single-use
  * (`completed_at`) and worthless after `expires_at`; the worker deletes old rows.
  */
 import { sql } from 'drizzle-orm';

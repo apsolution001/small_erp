@@ -4,10 +4,11 @@
  *   1. creates apps/api/.env from .env.example (with a random BETTER_AUTH_SECRET and
  *      SETTINGS_ENCRYPTION_KEY) if missing
  *   2. starts PostgreSQL + Redis with Docker Compose when Docker is available
- *   3. runs the web app (Vite) and the API (Fastify) together with prefixed, coloured logs
+ *   3. runs the web app (Vite), the API (Fastify) and the background worker together with
+ *      prefixed, coloured logs
  *
  * Flags:
- *   --no-docker   skip Docker (database and Redis)
+ *   --no-docker   skip Docker (database and Redis already running; the worker still starts)
  *   --web         frontend only (no Docker, no API)
  *
  * Used by `corepack pnpm dev`, `corepack pnpm dev:all`, dev.ps1 and dev.sh. Ctrl+C stops everything.
@@ -106,14 +107,17 @@ function main() {
     apiPort = readApiPort();
   }
 
+  // The worker needs the database and Redis: not started when Docker should run them but cannot.
+  let startWorker = !webOnly;
   if (useDocker) {
     if (dockerIsRunning()) {
       startDockerServices();
     } else {
+      startWorker = false;
       console.log(
         styleText(
           'yellow',
-          'Docker not found — database/Redis skipped. The API health check will report them as down.',
+          'Docker not found — database/Redis and the worker skipped. The API health check will report them as down.',
         ),
       );
     }
@@ -133,6 +137,13 @@ function main() {
       name: 'api',
       prefixColor: 'magenta',
       command: `${corepackPnpm} --filter @erp/api run dev`,
+    });
+  }
+  if (startWorker) {
+    commands.push({
+      name: 'worker',
+      prefixColor: 'green',
+      command: `${corepackPnpm} --filter @erp/api run worker`,
     });
   }
 

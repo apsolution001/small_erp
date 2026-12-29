@@ -39,6 +39,8 @@ import { supplierRoutes } from './masters/supplier/supplier.routes.js';
 import { uomRoutes } from './masters/uom/uom.routes.js';
 import { warehouseRoutes } from './masters/warehouse/warehouse.routes.js';
 import { companySettingsRoutes } from './settings/company/company.routes.js';
+import { setupProgressRoutes } from './settings/setup-progress/setup-progress.routes.js';
+import { checkoutRoutes } from './settings/subscription/checkout.routes.js';
 import { subscriptionSettingsRoutes } from './settings/subscription/subscription.routes.js';
 import { roleRoutes } from './settings/roles/roles.routes.js';
 import { userRoutes } from './settings/users/users.routes.js';
@@ -47,6 +49,7 @@ import { myAnnouncementRoutes } from './me/announcements/my-announcements.routes
 import { myProfileRoutes } from './me/profile/profile.routes.js';
 import { dashboardLayoutRoutes } from './dashboard/layout/dashboard-layout.routes.js';
 import { dashboardWidgetRoutes } from './dashboard/widgets/dashboard-widgets.routes.js';
+import { razorpayWebhookRoutes } from './webhooks/razorpay/razorpay-webhook.routes.js';
 
 export const moduleRoutes: FastifyPluginAsync = async (app) => {
   // The signed-in user's own profile
@@ -60,6 +63,8 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   await app.register(userRoutes);
   await app.register(companySettingsRoutes);
   await app.register(subscriptionSettingsRoutes);
+  await app.register(checkoutRoutes);
+  await app.register(setupProgressRoutes);
   // Masters
   await app.register(uomRoutes);
   await app.register(paymentTermRoutes);
@@ -105,4 +110,6 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   await app.register(gstTdsRoutes);
   // Excel import (masters + opening stock)
   await app.register(excelImportRoutes);
+  // Signed calls from outside services
+  await app.register(razorpayWebhookRoutes);
 };

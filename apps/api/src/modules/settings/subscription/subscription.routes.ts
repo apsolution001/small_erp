@@ -1,6 +1,6 @@
 /**
  * Settings → Subscription (contract `billing/subscription.ts`, `SUBSCRIPTION_SETTINGS_ROUTES`).
- * Read-only; the company is always the signed-in user's own.
+ * Read-only; the company is always the signed-in user's own. Paying online: checkout.routes.ts.
  *
  *   GET /api/settings/subscription                           summary + this organization's payments
  *   GET /api/settings/subscription/payments/:id/receipt.pdf  PDF receipt of one of its payments

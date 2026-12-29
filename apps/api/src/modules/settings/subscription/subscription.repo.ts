@@ -18,6 +18,7 @@ import {
   type SubscriptionPaymentStatus,
 } from '@erp/shared';
 import { desc, eq } from 'drizzle-orm';
+import { storedGstAmount } from '../../../core/billing/invoice-parties.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
 import { subscriptionPayments } from '../../../db/schema/index.js';
 
@@ -46,6 +47,7 @@ export async function listCompanyPayments(t: TenantTx): Promise<OrganizationSubs
       periodTo: subscriptionPayments.periodTo,
       seats: subscriptionPayments.seats,
       amount: subscriptionPayments.amount,
+      taxableAmount: subscriptionPayments.taxableAmount,
       mode: subscriptionPayments.mode,
       status: subscriptionPayments.status,
     })
@@ -55,6 +57,7 @@ export async function listCompanyPayments(t: TenantTx): Promise<OrganizationSubs
     .orderBy(desc(subscriptionPayments.receivedOn), desc(subscriptionPayments.createdAt));
   return rows.map((row) => ({
     ...row,
+    gstAmount: storedGstAmount(row),
     kind: codeOf<SubscriptionPaymentKind>(SUBSCRIPTION_PAYMENT_KINDS, row.kind, 'kind'),
     mode: codeOf<SubscriptionPaymentMode>(SUBSCRIPTION_PAYMENT_MODES, row.mode, 'mode'),
     status: codeOf<SubscriptionPaymentStatus>(SUBSCRIPTION_PAYMENT_STATUSES, row.status, 'status'),

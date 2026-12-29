@@ -5,29 +5,30 @@
  *   1. lock the organization's `company_subscriptions` row (`forUpdate`): two team members saving
  *      for one organization queue instead of racing on `paid_until` / `seats`;
  *   2. read its POSTED payments and apply the pure rules (payment-plan.ts);
- *   3. take the `SUB-MMYY-NNNN` number (month of the received date) in the same transaction, so a
- *      rolled-back save uses no number;
- *   4. insert / cancel the payment, write the new facts, and the platform audit row.
+ *   3. insert / cancel the payment, write the new facts, and the platform audit row.
  *
- * The quote runs the same rules without the lock and without writing.
+ * Recording itself is `postPayment` (post-payment.ts), shared with the Razorpay webhook. The quote
+ * runs the same rules without the lock and without writing. Prices in the rules are WITHOUT GST;
+ * every amount here is GST included (payment-gst.ts, owner 2026-12-29).
  */
 import {
   monthlyPrice,
-  SUBSCRIPTION_PAYMENT_PREFIX,
   type PlatformPaymentQuote,
+  type SubscriptionGstAmounts,
   type SubscriptionPayment,
   type SubscriptionPaymentKind,
   type SubscriptionPaymentValues,
 } from '@erp/shared';
 import { changedFields } from '../../../core/audit/audit.js';
 import { AppError } from '../../../core/http/app-error.js';
-import { nextPlatformDocumentNumber } from '../../../core/numbering/platform-numbering.service.js';
 import { writePlatformAudit } from '../../../core/platform/platform-audit.js';
 import { loadBillingSnapshot, updateBillingFacts } from '../platform-common/billing-snapshot.js';
 import { planCancel, planPayment, type PaymentPlan } from '../platform-common/payment-plan.js';
 import { toSubscriptionPayment } from '../platform-common/payment-rows.js';
 import type { PlatformServiceContext } from '../platform-common/platform-context.js';
-import { cancelPaymentRow, findPayment, insertPayment } from './payments.repo.js';
+import { gstOnPrice, loadPaymentParties } from './payment-gst.js';
+import { cancelPaymentRow, findPayment } from './payments.repo.js';
+import { postPayment } from './post-payment.js';
 
 export const PAYMENT_NOT_FOUND = 'This payment was not found.';
 
@@ -38,12 +39,14 @@ export interface QuoteRequest {
   receivedOn?: string | undefined;
 }
 
-function toQuote(plan: PaymentPlan): PlatformPaymentQuote {
+function toQuote(plan: PaymentPlan, gst: SubscriptionGstAmounts): PlatformPaymentQuote {
   return {
     kind: plan.kind,
     seats: plan.seats,
     months: plan.months,
-    amount: plan.suggestedAmount,
+    amount: gst.totalAmount,
+    taxableAmount: gst.taxableAmount,
+    gstAmount: gst.gstAmount,
     receivedOn: plan.receivedOn,
     periodFrom: plan.periodFrom,
     periodTo: plan.periodTo,
@@ -60,8 +63,11 @@ export async function quotePayment(
   companyId: string,
   request: QuoteRequest,
 ): Promise<PlatformPaymentQuote> {
-  const snapshot = await ctx.db.transaction(
-    (tx) => loadBillingSnapshot(tx, ctx.now, companyId, false),
+  const { snapshot, invoice } = await ctx.db.transaction(
+    async (tx) => ({
+      snapshot: await loadBillingSnapshot(tx, ctx.now, companyId, false),
+      invoice: await loadPaymentParties(tx, companyId),
+    }),
     { accessMode: 'read only' },
   );
   const plan = planPayment({
@@ -73,7 +79,7 @@ export async function quotePayment(
     months: request.months,
     receivedOn: request.receivedOn ?? ctx.today,
   });
-  return toQuote(plan);
+  return toQuote(plan, gstOnPrice(plan.suggestedAmount, invoice));
 }
 
 /** Records a payment typed by the team and applies it to the subscription. */
@@ -82,59 +88,24 @@ export async function recordPayment(
   companyId: string,
   input: SubscriptionPaymentValues,
 ): Promise<SubscriptionPayment> {
-  return ctx.db.transaction(async (tx) => {
-    const snapshot = await loadBillingSnapshot(tx, ctx.now, companyId, true);
-    const plan = planPayment({
-      facts: snapshot.facts,
-      posted: snapshot.posted,
-      today: ctx.today,
+  const { row } = await ctx.db.transaction((tx) =>
+    postPayment(tx, {
+      companyId,
       kind: input.kind,
       seats: input.seats,
       months: input.months,
-      receivedOn: input.receivedOn,
-    });
-    const number = await nextPlatformDocumentNumber(
-      tx,
-      SUBSCRIPTION_PAYMENT_PREFIX,
-      input.receivedOn,
-    );
-    const row = await insertPayment(tx, {
-      companyId,
-      number,
-      kind: plan.kind,
-      seats: plan.seats,
-      periodFrom: plan.periodFrom,
-      periodTo: plan.periodTo,
       amount: input.amount,
       receivedOn: input.receivedOn,
       mode: input.mode,
       reference: input.reference,
       note: input.note,
-      createdBy: ctx.platformUserId,
-    });
-    await updateBillingFacts(tx, companyId, plan.after);
-    await writePlatformAudit(tx, ctx.actor, {
-      action: 'platform.payment.create',
-      companyId,
-      entityType: 'subscription_payment',
-      entityId: row.id,
-      changes: {
-        number: { to: row.number },
-        kind: { to: row.kind },
-        seats: { to: row.seats },
-        months: { to: plan.months },
-        periodFrom: { to: row.periodFrom },
-        periodTo: { to: row.periodTo },
-        amount: { to: row.amount },
-        suggestedAmount: { to: plan.suggestedAmount },
-        receivedOn: { to: row.receivedOn },
-        mode: { to: row.mode },
-        reference: { to: row.reference },
-        subscription: changedFields(snapshot.facts, plan.after),
-      },
-    });
-    return toSubscriptionPayment(row);
-  });
+      origin: { source: 'MANUAL', createdBy: ctx.platformUserId },
+      actor: ctx.actor,
+      now: ctx.now,
+      today: ctx.today,
+    }),
+  );
+  return toSubscriptionPayment(row);
 }
 
 /** Cancels a POSTED payment (reason required) and works the subscription out again. */

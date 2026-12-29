@@ -32,6 +32,18 @@ export async function findPayment(
   return row;
 }
 
+/** The payment recorded for a Razorpay charge (`pay_…`), in any status; undefined when none. */
+export async function findGatewayPayment(
+  q: Queryable,
+  gatewayPaymentId: string,
+): Promise<PaymentRow | undefined> {
+  const [row] = await q
+    .select()
+    .from(subscriptionPayments)
+    .where(eq(subscriptionPayments.gatewayPaymentId, gatewayPaymentId));
+  return row;
+}
+
 /** The organization a payment belongs to; undefined for an unknown payment. */
 export async function findPaymentCompanyId(
   q: Queryable,
@@ -46,13 +58,13 @@ export async function findPaymentCompanyId(
 
 export type NewPayment = Omit<
   typeof subscriptionPayments.$inferInsert,
-  'id' | 'status' | 'source' | 'cancelledAt' | 'cancelledBy' | 'cancelReason'
+  'id' | 'status' | 'cancelledAt' | 'cancelledBy' | 'cancelReason'
 >;
 
 export async function insertPayment(tx: Tx, values: NewPayment): Promise<PaymentRow> {
   const [row] = await tx
     .insert(subscriptionPayments)
-    .values({ ...values, source: 'MANUAL', status: 'POSTED' })
+    .values({ ...values, status: 'POSTED' })
     .returning();
   if (!row) throw new Error('Inserting a subscription payment returned no row');
   return row;

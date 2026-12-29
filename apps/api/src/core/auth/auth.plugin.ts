@@ -24,6 +24,11 @@ declare module 'fastify' {
     readonly betterAuth: SmallErpAuth;
     /** Per-email login lockout (Redis, or memory without Redis). */
     readonly loginThrottle: LoginThrottle;
+    /**
+     * True only when NODE_ENV is `development`: a sign-up code that can't be emailed because email is
+     * not set up is logged instead, so a developer can sign up (signup.service.ts).
+     */
+    readonly logsUnsentOtp: boolean;
     /** Session cookie → AuthContext (no database work without a cookie). */
     resolveSession(request: FastifyRequest): Promise<ResolvedSession>;
   }
@@ -62,6 +67,7 @@ const authPlugin: FastifyPluginCallback<AuthPluginOptions> = (app, options, done
       return loginThrottle;
     },
   });
+  app.decorate('logsUnsentOtp', config.NODE_ENV === 'development');
   const sources = { auth: () => app.betterAuth, db: () => app.db };
   app.decorate('resolveSession', (request: FastifyRequest) => resolveSession(sources, request));
   app.decorateRequest('auth', null);

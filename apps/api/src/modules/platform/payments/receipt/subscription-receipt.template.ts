@@ -1,8 +1,9 @@
 /**
  * The A4 layout of a subscription receipt (`SUB-MMYY-NNNN`). It reuses the print engine's safe
  * HTML builder, formats and the shared document stylesheet, so it looks like every other printed
- * document; it has its own body because a receipt has no item lines or GST (subscription prices
- * are shown without GST, and there is NO setup fee: owner 2026-12-15).
+ * document; it has its own body because a receipt has no item lines or GST. Only payments from
+ * before GST (2026-12-29) still print this way; later ones are tax invoices
+ * (subscription-invoice.template.ts).
  *
  * Only what the paying organization may see is printed: no internal note, no cancel reason, no
  * name of who entered it (the same rule as its own Settings → Subscription screen), so the

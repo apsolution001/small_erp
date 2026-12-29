@@ -60,7 +60,7 @@ export interface PaymentPlan {
   receivedOn: string;
   periodFrom: string;
   periodTo: string;
-  /** The amount the rules give (2 decimals). */
+  /** The price the rules give, WITHOUT GST (2 decimals); payments/payment-gst.ts adds the GST. */
   suggestedAmount: string;
   currentSeats: number;
   startsNewPeriod: boolean;

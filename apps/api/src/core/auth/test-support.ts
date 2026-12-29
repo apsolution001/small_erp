@@ -5,8 +5,17 @@
  *   const browser = new Browser(app);
  *   const { session } = await signUpCompany(browser, { companyName: 'Acme' });
  */
-import { AUTH_ROUTES, sessionResponseSchema, type SessionResponse } from '@erp/shared';
+import {
+  AUTH_ROUTES,
+  sessionResponseSchema,
+  SIGNUP_ROUTES,
+  type SessionResponse,
+} from '@erp/shared';
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify';
+import { companies, signupRequests, user, warehouses } from '../../db/schema/index.js';
+import { hashPassword } from './password.js';
+import { generateOtp, generateSignupToken, hashOtp, hashSignupToken } from './signup-otp.js';
 
 let ipCounter = 0;
 let emailCounter = 0;
@@ -30,7 +39,7 @@ export class Browser {
   readonly cookies = new Map<string, string>();
 
   constructor(
-    private readonly app: FastifyInstance,
+    readonly app: FastifyInstance,
     readonly ip: string = nextIp(),
   ) {}
 
@@ -83,21 +92,88 @@ export class Browser {
 
 export const authUrl = (route: keyof typeof AUTH_ROUTES): string => `/api${AUTH_ROUTES[route]}`;
 
-/** Signs a new company up in `browser` (which then holds its session). Throws unless 201. */
+export const signupUrl = (step: keyof typeof SIGNUP_ROUTES): string => `/api${SIGNUP_ROUTES[step]}`;
+
+const HOUR_MS = 3_600_000;
+
+/**
+ * Puts a sign-up straight into the database (no email) and returns its token. Verified unless
+ * `verified: false`; then use the returned `otp`. The public routes have no such shortcut.
+ */
+export async function insertTestSignup(
+  app: FastifyInstance,
+  overrides: { name?: string; email?: string; password?: string; verified?: boolean } = {},
+): Promise<{ token: string; otp: string }> {
+  const token = generateSignupToken();
+  const otp = generateOtp();
+  const now = new Date();
+  await app.db.insert(signupRequests).values({
+    tokenHash: hashSignupToken(token),
+    name: overrides.name ?? 'Test Admin',
+    email: (overrides.email ?? nextEmail()).trim().toLowerCase(),
+    mobile: '9876543210',
+    passwordHash: await hashPassword(overrides.password ?? TEST_PASSWORD),
+    otpHash: hashOtp(token, otp),
+    otpExpiresAt: new Date(now.getTime() + HOUR_MS),
+    otpSentAt: now,
+    verifiedAt: overrides.verified === false ? null : now,
+    expiresAt: new Date(now.getTime() + HOUR_MS),
+  });
+  return { token, otp };
+}
+
+/** Replaces the code of a sign-up made through the real `start` route with a known one. */
+export async function setSignupOtp(
+  app: FastifyInstance,
+  token: string,
+  otp: string,
+): Promise<void> {
+  await app.db
+    .update(signupRequests)
+    .set({ otpHash: hashOtp(token, otp) })
+    .where(eq(signupRequests.tokenHash, hashSignupToken(token)));
+}
+
+/**
+ * Module tests start from a BLANK company: no warehouses, no business type, state or GSTIN, and an
+ * Admin without a mobile number. The real sign-up fills all of these, so they are cleared again.
+ */
+async function clearSignupDetails(app: FastifyInstance, session: SessionResponse): Promise<void> {
+  await app.db.transaction(async (tx) => {
+    await tx.delete(warehouses).where(eq(warehouses.companyId, session.company.id));
+    await tx
+      .update(companies)
+      .set({ businessType: null, stateCode: null, gstin: null })
+      .where(eq(companies.id, session.company.id));
+    await tx.update(user).set({ mobile: null }).where(eq(user.id, session.user.id));
+  });
+}
+
+/**
+ * Signs a new company up in `browser` (which then holds its session). Throws unless 201.
+ *
+ * Skips only the email steps: a verified sign-up row is inserted, then the REAL `complete` route
+ * creates the company and the session. The company is then made blank (`clearSignupDetails`); tests
+ * of the sign-up itself call the routes (`signupUrl`) instead.
+ */
 export async function signUpCompany(
   browser: Browser,
   overrides: { companyName?: string; name?: string; email?: string; password?: string } = {},
 ): Promise<{ email: string; password: string; session: SessionResponse }> {
   const email = overrides.email ?? nextEmail();
   const password = overrides.password ?? TEST_PASSWORD;
-  const response = await browser.post(authUrl('signup'), {
+  const { token } = await insertTestSignup(browser.app, { ...overrides, email, password });
+  const response = await browser.post(signupUrl('complete'), {
+    token,
     companyName: overrides.companyName ?? 'Test Company',
-    name: overrides.name ?? 'Test Admin',
-    email,
-    password,
+    businessType: 'TRADER',
+    stateCode: '24',
+    warehouses: ['Main'],
   });
   if (response.statusCode !== 201) {
     throw new Error(`Sign-up failed: ${String(response.statusCode)} ${response.body}`);
   }
-  return { email, password, session: sessionResponseSchema.parse(response.json()) };
+  const session = sessionResponseSchema.parse(response.json());
+  await clearSignupDetails(browser.app, session);
+  return { email, password, session: { ...session, user: { ...session.user, mobile: null } } };
 }
