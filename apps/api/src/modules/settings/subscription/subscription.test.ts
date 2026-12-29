@@ -32,6 +32,7 @@ import {
   signUpAdmin,
   type SignedInUser,
 } from '../users/test-support.js';
+import { saveTestBillingSettings } from '../../platform/billing-settings/test-support.js';
 
 const URL = '/api/settings/subscription';
 const FAKE_PDF = Buffer.from('%PDF-1.7 fake');
@@ -50,6 +51,7 @@ function recordingRenderer(): PdfRenderer & { pages: string[] } {
 }
 const ORG_PAYMENT_KEYS = [
   'amount',
+  'gstAmount',
   'id',
   'kind',
   'mode',
@@ -59,6 +61,7 @@ const ORG_PAYMENT_KEYS = [
   'receivedOn',
   'seats',
   'status',
+  'taxableAmount',
 ];
 
 describe.skipIf(testDatabaseUrl() === null)(
@@ -81,6 +84,7 @@ describe.skipIf(testDatabaseUrl() === null)(
       });
       await app.ready();
       team = await signInPlatformUser(app);
+      await saveTestBillingSettings(tdb.db, team.id);
       a = await signUpAdmin(app, 'Subscriber A');
       b = await signUpAdmin(app, 'Subscriber B');
       const today = indiaToday(new Date());
@@ -140,6 +144,19 @@ describe.skipIf(testDatabaseUrl() === null)(
       expect(response.body).not.toContain('Internal team note');
       expect(response.body).not.toContain('Secret cancel reason');
       expect(response.body).not.toContain(team.id);
+    });
+
+    it('every payment carries its GST split of the amount received', async () => {
+      const overview = subscriptionOverviewSchema.parse((await a.browser.get(URL)).json());
+      // 350.00 received, GST included: 350 / 1.18 = 296.61 taxable, 53.39 GST.
+      expect(overview.payments).toHaveLength(2);
+      for (const payment of overview.payments) {
+        expect(payment).toMatchObject({
+          amount: '350.00',
+          taxableAmount: '296.61',
+          gstAmount: '53.39',
+        });
+      }
     });
 
     it('another organization sees only its own (a company id in the query is ignored)', async () => {

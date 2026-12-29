@@ -1,4 +1,3 @@
-import type { SignupRequest } from '@erp/shared';
 import { FieldApi, FormApi } from '@tanstack/react-form';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api/api-error';
@@ -11,29 +10,20 @@ import {
 import { serverFormErrors } from './server-errors';
 import { submitForm } from './submit-form';
 
-describe('errorMessages', () => {
-  it('reads server strings and message objects, without blanks or duplicates', () => {
-    expect(
-      errorMessages([
-        'An account with this email already exists.',
-        { message: 'Enter a valid email address.' },
-        'An account with this email already exists.',
-        '',
-        { message: '' },
-        { code: 'no_message' },
-        null,
-        undefined,
-        42,
-      ]),
-    ).toEqual(['An account with this email already exists.', 'Enter a valid email address.']);
-  });
-});
+/** Any form with a few text fields will do here. */
+interface SampleValues {
+  companyName: string;
+  name: string;
+  email: string;
+  mobile: string;
+  password: string;
+}
 
-const EMPTY: SignupRequest = { companyName: '', name: '', email: '', mobile: '', password: '' };
+const EMPTY: SampleValues = { companyName: '', name: '', email: '', mobile: '', password: '' };
 
 /** A real (headless) form without client validators: TanStack Form runs without React or a DOM. */
 function signupForm() {
-  const submitted: SignupRequest[] = [];
+  const submitted: SampleValues[] = [];
   const form = new FormApi({
     defaultValues: EMPTY,
     onSubmit: ({ value }) => {
@@ -50,14 +40,21 @@ function signupForm() {
   return { form, email, password, submitted, messages };
 }
 
-describe('form submit with backend-only validation', () => {
-  it('never validates in the browser: values go to the server as typed', async () => {
-    const { form, email, submitted, messages } = signupForm();
-    email.handleChange(' Not-An-Email');
-    email.handleBlur();
-    await submitForm(form);
-    expect(messages(email)).toEqual([]);
-    expect(submitted).toEqual([{ ...EMPTY, email: ' Not-An-Email' }]);
+describe('positive cases', () => {
+  it('reads server strings and message objects, without blanks or duplicates', () => {
+    expect(
+      errorMessages([
+        'An account with this email already exists.',
+        { message: 'Enter a valid email address.' },
+        'An account with this email already exists.',
+        '',
+        { message: '' },
+        { code: 'no_message' },
+        null,
+        undefined,
+        42,
+      ]),
+    ).toEqual(['An account with this email already exists.', 'Enter a valid email address.']);
   });
 
   it('shows validation_failed messages under their fields', () => {
@@ -72,13 +69,16 @@ describe('form submit with backend-only validation', () => {
     expect(messages(email)).toEqual(['Enter a valid email address.']);
     expect(messages(password)).toEqual(['Use at least 10 characters.']);
   });
+});
 
-  it('clears a field server error when that field changes, and only that one', () => {
-    const { form, email, password, messages } = signupForm();
-    applyServerFieldErrors(form, { email: 'Taken.', password: 'Too short.' });
-    clearServerFieldError(email);
+describe('negative cases', () => {
+  it('never validates in the browser: values go to the server as typed', async () => {
+    const { form, email, submitted, messages } = signupForm();
+    email.handleChange(' Not-An-Email');
+    email.handleBlur();
+    await submitForm(form);
     expect(messages(email)).toEqual([]);
-    expect(messages(password)).toEqual(['Too short.']);
+    expect(submitted).toEqual([{ ...EMPTY, email: ' Not-An-Email' }]);
   });
 
   it('needs the clear: TanStack alone refuses to submit while a server error is stored', async () => {
@@ -86,6 +86,16 @@ describe('form submit with backend-only validation', () => {
     applyServerFieldErrors(form, { email: 'An account with this email already exists.' });
     await form.handleSubmit();
     expect(submitted).toEqual([]);
+  });
+});
+
+describe('edge cases', () => {
+  it('clears a field server error when that field changes, and only that one', () => {
+    const { form, email, password, messages } = signupForm();
+    applyServerFieldErrors(form, { email: 'Taken.', password: 'Too short.' });
+    clearServerFieldError(email);
+    expect(messages(email)).toEqual([]);
+    expect(messages(password)).toEqual(['Too short.']);
   });
 
   it('clears every server error before the next submit, so it is sent again', async () => {
