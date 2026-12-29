@@ -1,6 +1,7 @@
 /**
  * Subscription price by number of user seats (owner, 2026-12-09 pricing; 2026-12-15 billing
- * decisions). Prices are per organization per month, whole rupees, no GST shown:
+ * decisions). Prices are per organization per month, whole rupees, WITHOUT GST (18% is
+ * added on top, `subscription-gst.ts`, owner 2026-12-29):
  *
  *   1 seat  ₹200 (Solo)        4–5 seats ₹400 (Business; 4 costs the same as 5, owner's choice)
  *   2 seats ₹250               6+ seats  ₹400 + ₹50 for each seat above 5

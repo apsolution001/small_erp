@@ -477,6 +477,20 @@
       "when": 1798031831972,
       "tag": "0067_purchase_posting_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798559482882,
+      "tag": "0068_subscription_flow",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798559485162,
+      "tag": "0069_subscription_flow_security",
+      "breakpoints": true
     }
   ]
 }

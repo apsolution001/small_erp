@@ -1,9 +1,9 @@
 /**
  * Settings → Subscription (read-only, owner decisions 2026-12-15): the organization's plan, status,
  * seats used / paid, paid until, and its payment history. The company is ALWAYS the session's
- * company; there is no id in the request. Nothing here writes: the organization can never change
- * its own billing (the tenant role has SELECT only on the billing tables, migration 0035). There is
- * no setup fee anywhere (owner 2026-12-15).
+ * company; there is no id in the request. Nothing here writes (the tenant role has SELECT only on
+ * the billing tables, migration 0035); choosing a plan and paying online is checkout.service.ts.
+ * There is no setup fee anywhere (owner 2026-12-15).
  */
 import type { SubscriptionOverview } from '@erp/shared';
 import {

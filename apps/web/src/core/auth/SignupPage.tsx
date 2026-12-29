@@ -1,96 +1,65 @@
-import type { SignupRequest } from '@erp/shared';
-import { Link, useSearchParams } from 'react-router';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Field, FieldDescription, FieldGroup } from '@/components/ui/field';
-import { useAppForm } from '../forms/app-form';
-import { applyServerFieldErrors } from '../forms/field-errors';
-import { FormAlert } from '../forms/FormAlert';
-import { serverFormErrors, type ServerFormErrorOptions } from '../forms/server-errors';
-import { loginPath, NEXT_PARAM } from './auth-redirects';
-import { useSignup } from './auth.api';
-
-const EMPTY: SignupRequest = { companyName: '', name: '', email: '', mobile: '', password: '' };
-const ERRORS: ServerFormErrorOptions = {
-  fields: ['companyName', 'name', 'email', 'mobile', 'password'],
-  codeToField: { email_taken: 'email' },
-};
+import { API_ERROR_MESSAGES } from '@erp/shared';
+import { useState } from 'react';
+import {
+  clearSignupProgress,
+  EMPTY_DETAILS,
+  loadSignupProgress,
+  saveSignupProgress,
+  type SignupProgress,
+} from './signup-progress';
+import { SignupCodeStep } from './SignupCodeStep';
+import { SignupDetailsStep } from './SignupDetailsStep';
+import { SignupOrganizationStep } from './SignupOrganizationStep';
 
 /**
- * `/signup`: creates the company and its first admin user, then logs in (no email verification).
- * On success the session lands in the cache and `GuestOnly` opens the app.
+ * `/signup` in three steps: your details, the code sent by email, your organization. Nothing of
+ * the organization exists until the last step; then the session lands in the cache and
+ * `GuestOnly` opens the app.
  */
 export function SignupPage() {
-  const signup = useSignup();
-  const [params] = useSearchParams();
-  const form = useAppForm({
-    defaultValues: EMPTY,
-    onSubmit: async ({ value, formApi }) => {
-      try {
-        await signup.mutateAsync(value);
-      } catch (error) {
-        applyServerFieldErrors(formApi, serverFormErrors(error, ERRORS).fields);
-      }
-    },
-  });
-  const formError = signup.isError ? serverFormErrors(signup.error, ERRORS).form : null;
+  const [initial] = useState(() => loadSignupProgress(Date.now()));
+  const [progress, setProgress] = useState<SignupProgress | null>(initial.progress);
+  const [details, setDetails] = useState(initial.progress?.details ?? EMPTY_DETAILS);
+  const [notice, setNotice] = useState<string | null>(
+    initial.expired ? API_ERROR_MESSAGES.signup_expired : null,
+  );
 
+  const keep = (next: SignupProgress) => {
+    saveSignupProgress(next);
+    setDetails(next.details);
+    setProgress(next);
+    setNotice(null);
+  };
+
+  /** Back to step 1 with the typed details; `message` says why when the user did not ask for it. */
+  const restart = (message: string | null) => {
+    clearSignupProgress();
+    setProgress(null);
+    setNotice(message);
+  };
+
+  const changeEmail = () => {
+    restart(null);
+  };
+
+  if (progress === null) {
+    return <SignupDetailsStep details={details} notice={notice} onStarted={keep} />;
+  }
+  if (!progress.verified) {
+    return (
+      <SignupCodeStep
+        progress={progress}
+        onChange={keep}
+        onExpired={restart}
+        onChangeEmail={changeEmail}
+      />
+    );
+  }
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Create your account</CardTitle>
-        <CardDescription>Set up your company on Small ERP. You will be its admin.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form.AppForm>
-          <form.Form>
-            <FieldGroup>
-              <FormAlert message={formError} />
-              <form.AppField name="companyName">
-                {(field) => (
-                  <field.TextField
-                    label="Company name"
-                    type="text"
-                    autoComplete="organization"
-                    required
-                  />
-                )}
-              </form.AppField>
-              <form.AppField name="name">
-                {(field) => (
-                  <field.TextField label="Your name" type="text" autoComplete="name" required />
-                )}
-              </form.AppField>
-              <form.AppField name="email">
-                {(field) => (
-                  <field.TextField label="Email" type="email" autoComplete="email" required />
-                )}
-              </form.AppField>
-              <form.AppField name="mobile">
-                {(field) => (
-                  <field.TextField label="Mobile (optional)" type="tel" autoComplete="tel" />
-                )}
-              </form.AppField>
-              <form.AppField name="password">
-                {(field) => (
-                  <field.TextField
-                    label="Password"
-                    type="password"
-                    autoComplete="new-password"
-                    required
-                  />
-                )}
-              </form.AppField>
-              <Field>
-                <form.SubmitButton label="Create account" pendingLabel="Creating account…" />
-                <FieldDescription className="text-center">
-                  Already have an account?{' '}
-                  <Link to={loginPath(params.get(NEXT_PARAM) ?? '')}>Log in</Link>
-                </FieldDescription>
-              </Field>
-            </FieldGroup>
-          </form.Form>
-        </form.AppForm>
-      </CardContent>
-    </Card>
+    <SignupOrganizationStep
+      token={progress.token}
+      onExpired={restart}
+      onChangeEmail={changeEmail}
+    />
   );
 }

@@ -6,8 +6,13 @@ import {
   AUTH_ROUTES,
   sessionResponseSchema,
   type ChangePasswordRequest,
+  SIGNUP_ROUTES,
+  signupStartedSchema,
+  signupVerifiedSchema,
   type LoginRequest,
-  type SignupRequest,
+  type SignupCompleteInput,
+  type SignupStartInput,
+  type SignupVerifyInput,
 } from '@erp/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
@@ -16,6 +21,7 @@ import { isApiError } from '../api/api-error';
 import { api } from '../api/client';
 import { AUTH_PATHS } from './auth-redirects';
 import { replaceSession, updateSession } from './session.api';
+import { clearSignupProgress } from './signup-progress';
 
 export function useLogin() {
   const queryClient = useQueryClient();
@@ -27,11 +33,36 @@ export function useLogin() {
   });
 }
 
-export function useSignup() {
+/** Step 1. `gcTime: 0`: the request holds the password, so it leaves the cache with the step. */
+export function useSignupStart() {
+  return useMutation({
+    mutationFn: (body: SignupStartInput) =>
+      api.post(SIGNUP_ROUTES.start, signupStartedSchema, body),
+    gcTime: 0,
+  });
+}
+
+export function useSignupResend() {
+  return useMutation({
+    mutationFn: (token: string) => api.post(SIGNUP_ROUTES.resend, signupStartedSchema, { token }),
+  });
+}
+
+export function useSignupVerify() {
+  return useMutation({
+    mutationFn: (body: SignupVerifyInput) =>
+      api.post(SIGNUP_ROUTES.verify, signupVerifiedSchema, body),
+  });
+}
+
+/** The last step: the organization is created and the answer is the new session. */
+export function useSignupComplete() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: SignupRequest) => api.post(AUTH_ROUTES.signup, sessionResponseSchema, body),
+    mutationFn: (body: SignupCompleteInput) =>
+      api.post(SIGNUP_ROUTES.complete, sessionResponseSchema, body),
     onSuccess: (session) => {
+      clearSignupProgress();
       replaceSession(queryClient, session);
     },
   });

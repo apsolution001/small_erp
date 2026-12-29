@@ -9,6 +9,7 @@ import {
   ALL_PERMISSIONS,
   DEFAULT_LEAD_STAGES,
   DOCUMENT_TYPES,
+  type BusinessType,
   type DocumentType,
   type PermissionKey,
 } from '@erp/shared';
@@ -23,12 +24,14 @@ import {
   rolePermissions,
   roles,
   user,
+  warehouses,
 } from '../../db/schema/index.js';
 import {
   subscriptionStateOf,
   SubscriptionIntegrityError,
   toCompanySubscription,
 } from '../billing/company-subscription.js';
+import { CODE_PREFIXES, formatCode } from '../masters/next-code.js';
 import { enterTenantOfUser, type TenantTx } from '../tenant/with-tenant.js';
 import type { AccessSubject } from './auth-context.js';
 
@@ -42,8 +45,22 @@ type Queryable = Db | Tx;
 
 const KNOWN_PERMISSIONS: ReadonlySet<string> = new Set(ALL_PERMISSIONS);
 
-export async function insertCompany(tx: Tx, name: string): Promise<string> {
-  const [company] = await tx.insert(companies).values({ name }).returning({ id: companies.id });
+/** What the public sign-up asks about the company; the team's "Create organization" does not. */
+export interface CompanyProfile {
+  businessType: BusinessType;
+  stateCode: string;
+  gstin: string | null;
+}
+
+export async function insertCompany(
+  tx: Tx,
+  name: string,
+  profile?: CompanyProfile,
+): Promise<string> {
+  const [company] = await tx
+    .insert(companies)
+    .values({ name, ...profile })
+    .returning({ id: companies.id });
   if (!company) throw new Error('Company insert returned no row');
   return company.id;
 }
@@ -77,6 +94,28 @@ export async function insertDefaultLeadStages(t: TenantTx, userId: string): Prom
       kind: stage.kind,
       sortOrder: index + 1,
       isQuotationStage: stage.isQuotationStage ?? false,
+      createdBy: userId,
+      updatedBy: userId,
+    })),
+  );
+}
+
+/**
+ * The first warehouses of a new company, coded `WH-0001`, `WH-0002` in the given order: the series
+ * `nextCode` (core/masters/next-code.ts) continues, so the next one made in the app is `WH-0003`.
+ * `t` is the sign-up transaction, already bound to that company (`warehouses` is behind RLS).
+ */
+export async function insertFirstWarehouses(
+  t: TenantTx,
+  names: readonly string[],
+  userId: string,
+): Promise<void> {
+  if (names.length === 0) return;
+  await t.tx.insert(warehouses).values(
+    names.map((name, index) => ({
+      companyId: t.companyId,
+      code: formatCode(CODE_PREFIXES.warehouse, index),
+      name,
       createdBy: userId,
       updatedBy: userId,
     })),

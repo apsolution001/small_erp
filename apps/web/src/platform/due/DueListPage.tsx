@@ -30,7 +30,7 @@ const COLUMNS = column.columns([
   }),
   column.accessor('seats', { header: 'Seats', meta: { align: 'end' } }),
   column.accessor('monthlyPrice', {
-    header: 'Per month',
+    header: 'Per month (excl. GST)',
     cell: (info) => formatRupees(info.getValue()),
     meta: { align: 'end' },
   }),

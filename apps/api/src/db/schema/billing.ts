@@ -11,9 +11,9 @@
  *   go stale. `suspended` is the one stored status (set by hand).
  * - `subscription_payments`: every payment received, numbered `SUB-MMYY-NNNN` from a platform
  *   series. Cancel-only: a trigger refuses DELETE and any UPDATE other than POSTED → CANCELLED
- *   (migration 0035). `source` says who filled the row; today only `MANUAL` (a platform user typed
- *   it). A later payment gateway adds its own source value and columns in a migration and fills the
- *   same row; nothing about the period, seats or amount changes.
+ *   (migration 0035). `source` says who filled the row; `MANUAL` (a platform user typed
+ *   it) or `RAZORPAY` (the webhook, billing-gateway.ts). Every payment since 2026-12-29 carries its
+ *   GST split and the invoice parties.
  *
  * Invariants the payment service (wave 2) must keep, in the transaction that posts / cancels:
  * - `paid_until` = the latest `period_to` of the company's POSTED `SUBSCRIPTION` payments (null when
@@ -33,6 +33,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   smallint,
@@ -42,6 +43,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { auditTimestamps, idColumn, timestamptz } from './columns.js';
 import { companies } from './companies.js';
+import { gatewaySubscriptions } from './billing-gateway.js';
 import { platformUsers } from './platform.js';
 
 export const companySubscriptions = pgTable(
@@ -96,6 +98,23 @@ export const companySubscriptions = pgTable(
   ],
 );
 
+/** One side of a subscription GST invoice, as printed. */
+export interface InvoiceParty {
+  name: string;
+  gstin: string | null;
+  address: string | null;
+  city: string | null;
+  stateCode: string | null;
+  pincode: string | null;
+  email: string | null;
+}
+/** Both sides, copied onto the payment so a later change of details never changes an old invoice. */
+export interface InvoiceParties {
+  seller: InvoiceParty;
+  customer: InvoiceParty;
+  sacCode: string;
+}
+
 export const subscriptionPayments = pgTable(
   'subscription_payments',
   {
@@ -111,15 +130,28 @@ export const subscriptionPayments = pgTable(
     seats: integer('seats').notNull(),
     periodFrom: date('period_from').notNull(),
     periodTo: date('period_to').notNull(),
+    /** Money received, GST included. */
     amount: numeric('amount', { precision: 15, scale: 2 }).notNull(),
+    /** GST split of `amount`; all null on payments from before GST (2026-12-29). */
+    gstRate: numeric('gst_rate', { precision: 5, scale: 2 }),
+    taxableAmount: numeric('taxable_amount', { precision: 15, scale: 2 }),
+    cgstAmount: numeric('cgst_amount', { precision: 15, scale: 2 }),
+    sgstAmount: numeric('sgst_amount', { precision: 15, scale: 2 }),
+    igstAmount: numeric('igst_amount', { precision: 15, scale: 2 }),
+    invoiceParties: jsonb('invoice_parties').$type<InvoiceParties>(),
     receivedOn: date('received_on').notNull(),
-    /** UPI / BANK / CASH / CHEQUE. */
+    /** UPI / BANK / CASH / CHEQUE / CARD. */
     mode: text('mode').notNull(),
     /** UPI transaction id, UTR, cheque number … */
     reference: text('reference'),
     note: text('note'),
-    /** Who filled the row: MANUAL (a platform user). A gateway adds its own value later. */
+    /** Who filled the row: MANUAL (a platform user) or RAZORPAY (the signed webhook). */
     source: text('source').notNull().default('MANUAL'),
+    /** Razorpay's `pay_…`; unique, so one charge is never recorded twice. */
+    gatewayPaymentId: text('gateway_payment_id'),
+    gatewaySubscriptionId: uuid('gateway_subscription_id').references(
+      () => gatewaySubscriptions.id,
+    ),
     status: text('status').notNull().default('POSTED'),
     cancelledAt: timestamptz('cancelled_at'),
     cancelledBy: uuid('cancelled_by').references(() => platformUsers.id),
@@ -129,13 +161,29 @@ export const subscriptionPayments = pgTable(
   },
   (t) => [
     uniqueIndex('subscription_payments_number_uq').on(t.number),
+    uniqueIndex('subscription_payments_gateway_payment_uq').on(t.gatewayPaymentId),
+    check(
+      'subscription_payments_gateway_ck',
+      sql`(${t.source} = 'RAZORPAY') = (${t.gatewayPaymentId} is not null)`,
+    ),
+    check(
+      'subscription_payments_gst_ck',
+      sql`num_nulls(${t.gstRate}, ${t.taxableAmount}, ${t.cgstAmount}, ${t.sgstAmount}, ${t.igstAmount}, ${t.invoiceParties}) in (0, 6)`,
+    ),
+    check(
+      'subscription_payments_gst_total_ck',
+      sql`${t.taxableAmount} is null or ${t.taxableAmount} + ${t.cgstAmount} + ${t.sgstAmount} + ${t.igstAmount} = ${t.amount}`,
+    ),
     index('subscription_payments_company_idx').on(t.companyId, t.receivedOn.desc()),
     index('subscription_payments_received_idx').on(t.receivedOn),
     index('subscription_payments_number_trgm_idx').using('gin', t.number.op('gin_trgm_ops')),
     index('subscription_payments_reference_trgm_idx').using('gin', t.reference.op('gin_trgm_ops')),
     check('subscription_payments_kind_ck', sql`${t.kind} in ('SUBSCRIPTION', 'EXTRA_SEATS')`),
-    check('subscription_payments_mode_ck', sql`${t.mode} in ('UPI', 'BANK', 'CASH', 'CHEQUE')`),
-    check('subscription_payments_source_ck', sql`${t.source} in ('MANUAL')`),
+    check(
+      'subscription_payments_mode_ck',
+      sql`${t.mode} in ('UPI', 'BANK', 'CASH', 'CHEQUE', 'CARD')`,
+    ),
+    check('subscription_payments_source_ck', sql`${t.source} in ('MANUAL', 'RAZORPAY')`),
     check('subscription_payments_status_ck', sql`${t.status} in ('POSTED', 'CANCELLED')`),
     check('subscription_payments_seats_ck', sql`${t.seats} >= 1`),
     check('subscription_payments_amount_ck', sql`${t.amount} > 0`),

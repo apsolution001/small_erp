@@ -1,10 +1,10 @@
 /**
- * Login system contract: sign-up, login, logout, session, change password.
+ * Login system contract: login, logout, session, change password (sign-up: `signup.ts`).
  * All routes live under `/api/auth`. The session itself is an HTTP-only cookie set by the API;
  * the browser never sees a token.
  *
  * Owner decisions (2026-12-09): email + password login; public self sign-up creates a company and
- * its first admin user; no email verification yet; sessions last 7 days and slide while used;
+ * its first admin user, after an email OTP (2026-12-29); sessions last 7 days and slide while used;
  * forgotten passwords are reset by an admin with a temporary password the user must change.
  */
 import { z } from 'zod';
@@ -14,7 +14,6 @@ import { purchasePostingSchema } from '../settings/purchase-posting.js';
 import { salesPostingSchema } from '../settings/sales-posting.js';
 
 export const AUTH_ROUTES = {
-  signup: '/auth/signup',
   login: '/auth/login',
   logout: '/auth/logout',
   session: '/auth/session',
@@ -52,23 +51,17 @@ export const mobileSchema = z
     ]),
   );
 
-const personNameSchema = z.string().trim().min(1, 'Enter your name.').max(100, 'Name is too long.');
+export const personNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Enter your name.')
+  .max(100, 'Name is too long.');
 
-const companyNameSchema = z
+export const companyNameSchema = z
   .string()
   .trim()
   .min(1, 'Enter the company name.')
   .max(150, 'Company name is too long.');
-
-export const signupRequestSchema = z.object({
-  companyName: companyNameSchema,
-  name: personNameSchema,
-  email: emailSchema,
-  // prefault (not default): the empty string still runs through mobileSchema and becomes null.
-  mobile: mobileSchema.prefault(''),
-  password: newPasswordSchema,
-});
-export type SignupRequest = z.input<typeof signupRequestSchema>;
 
 export const loginRequestSchema = z.object({
   email: emailSchema,

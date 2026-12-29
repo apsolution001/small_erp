@@ -1,0 +1,21 @@
+/**
+ * What every online-payment service function receives, and the check they share.
+ * `razorpay` is null while the server has no Razorpay keys.
+ */
+import type { FastifyRequest } from 'fastify';
+import { AppError } from '../../../core/http/app-error.js';
+import type { RazorpayClient } from '../../../core/razorpay/razorpay-client.js';
+import { serviceContext, type ServiceContext } from '../../../core/tenant/request-scope.js';
+
+export interface CheckoutContext extends ServiceContext {
+  razorpay: RazorpayClient | null;
+}
+
+export function checkoutContext(request: FastifyRequest): CheckoutContext {
+  return { ...serviceContext(request), razorpay: request.server.razorpay };
+}
+
+export function requireRazorpay(ctx: CheckoutContext): RazorpayClient {
+  if (!ctx.razorpay) throw new AppError('payments_not_configured');
+  return ctx.razorpay;
+}

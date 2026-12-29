@@ -17,11 +17,12 @@
  *   (platform-common/tenant-reads.ts).
  *
  * Features: organizations/ (list, detail, suspend, seats, audit), payments/ (list, quote, record,
- * cancel, receipt PDF), due/ (whom to follow up), dashboard/, login-audit/ (every organization's
+ * cancel, receipt / GST invoice PDF), billing-settings/ (the seller on those invoices), due/ (whom to follow up), dashboard/, login-audit/ (every organization's
  * and the team's logins: auth events only, read through the 0039 policy, never a tenant).
  * Shared rules: platform-common/.
  */
 import type { FastifyPluginAsync } from 'fastify';
+import { platformBillingSettingsRoutes } from './billing-settings/billing-settings.routes.js';
 import { platformDashboardRoutes } from './dashboard/dashboard.routes.js';
 import { platformDueRoutes } from './due/due.routes.js';
 import { platformAnnouncementRoutes } from './announcements/announcements.routes.js';
@@ -47,4 +48,5 @@ export const platformAdminRoutes: FastifyPluginAsync<PlatformAdminRoutesOptions>
   await app.register(platformLoginAuditRoutes, shared);
   await app.register(platformAnnouncementRoutes, shared);
   await app.register(platformEmailSettingsRoutes, shared);
+  await app.register(platformBillingSettingsRoutes, shared);
 };

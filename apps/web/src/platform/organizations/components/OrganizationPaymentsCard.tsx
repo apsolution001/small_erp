@@ -14,6 +14,7 @@ import { toDocumentListQuery } from '@/components/document/document-list';
 import { SubscriptionPaymentStatusBadge } from '../../components/PaymentStatusBadge';
 import { ReasonDialog } from '../../components/ReasonDialog';
 import { ReceiptPdfButton } from '../../components/ReceiptPdfButton';
+import { formatGst, PAYMENT_SOURCE_LABELS } from '../../platform-format';
 import { useCancelPayment, useOrganizationPayments } from '../organizations.api';
 
 type PaymentSort = NonNullable<ReturnType<typeof platformPaymentListQuerySchema.parse>['sort']>;
@@ -46,12 +47,21 @@ const COLUMNS = column.columns([
     header: 'Mode',
     cell: (info) => SUBSCRIPTION_PAYMENT_MODES[info.getValue()],
   }),
+  column.accessor('source', {
+    header: 'Source',
+    cell: (info) => PAYMENT_SOURCE_LABELS[info.getValue()],
+  }),
   column.accessor('reference', { header: 'Reference' }),
   column.accessor('status', {
     header: 'Status',
     cell: (info) => <SubscriptionPaymentStatusBadge status={info.getValue()} />,
   }),
   column.accessor('cancelReason', { header: 'Cancel reason' }),
+  column.accessor('gstAmount', {
+    header: 'GST',
+    cell: (info) => formatGst(info.getValue()),
+    meta: { align: 'end' },
+  }),
   column.accessor('amount', {
     header: 'Amount',
     cell: (info) => formatAmount(info.getValue()),

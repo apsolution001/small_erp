@@ -26,7 +26,9 @@ export function SubscriptionSummaryCard({ subscription }: { subscription: Compan
           <DetailItem label="Seats used">
             {`${String(subscription.seatsUsed)} of ${String(subscription.seats)}`}
           </DetailItem>
-          <DetailItem label="Price per month">{formatRupees(subscription.monthlyPrice)}</DetailItem>
+          <DetailItem label="Price per month (excl. GST)">
+            {formatRupees(subscription.monthlyPrice)}
+          </DetailItem>
           <DetailItem label={subscription.trialKind === 'FREE' ? 'Free until' : 'Trial ends'}>
             {formatDate(subscription.trialEndsOn)}
           </DetailItem>

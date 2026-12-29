@@ -93,8 +93,10 @@ export const platformPaymentQuoteSchema = z.object({
   seats: z.int().min(1),
   /** SUBSCRIPTION: months paid. EXTRA_SEATS: months of the running period. */
   months: z.int().min(1),
-  /** The suggested amount (2 decimals); the team types what was actually received. */
+  /** The suggested amount, GST included (2 decimals); the team types what was actually received. */
   amount: z.string(),
+  taxableAmount: z.string(),
+  gstAmount: z.string(),
   receivedOn: z.iso.date(),
   /** The period the payment would cover (both ends inclusive). */
   periodFrom: z.iso.date(),

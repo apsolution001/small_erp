@@ -31,7 +31,9 @@ export function ChangeSeatsDialog({
   organizationId,
   seats,
   inFreePeriod,
+  disabled = false,
 }: {
+  disabled?: boolean;
   organizationId: string;
   seats: number;
   /** True while a free period runs: any number of users, nothing to pay. */
@@ -50,7 +52,9 @@ export function ChangeSeatsDialog({
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline">Change seats</Button>
+        <Button variant="outline" disabled={disabled}>
+          Change seats
+        </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

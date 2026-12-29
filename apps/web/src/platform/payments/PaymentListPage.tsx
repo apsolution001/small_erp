@@ -15,6 +15,7 @@ import { ListFilterSelect } from '@/modules/crm/lead/ListFilterSelect';
 import { SubscriptionPaymentStatusBadge } from '../components/PaymentStatusBadge';
 import { ReceiptPdfButton } from '../components/ReceiptPdfButton';
 import { PLATFORM_PATHS } from '../platform-paths';
+import { formatGst, PAYMENT_SOURCE_LABELS } from '../platform-format';
 import { PAYMENT_LIST, PAYMENT_URL_FILTERS, usePlatformPayments } from './payments.api';
 
 const MODE_OPTIONS = recordOptions(SUBSCRIPTION_PAYMENT_MODES);
@@ -47,10 +48,19 @@ const COLUMNS = column.columns([
     header: 'Mode',
     cell: (info) => SUBSCRIPTION_PAYMENT_MODES[info.getValue()],
   }),
+  column.accessor('source', {
+    header: 'Source',
+    cell: (info) => PAYMENT_SOURCE_LABELS[info.getValue()],
+  }),
   column.accessor('reference', { header: 'Reference' }),
   column.accessor('status', {
     header: 'Status',
     cell: (info) => <SubscriptionPaymentStatusBadge status={info.getValue()} />,
+  }),
+  column.accessor('gstAmount', {
+    header: 'GST',
+    cell: (info) => formatGst(info.getValue()),
+    meta: { align: 'end' },
   }),
   column.accessor('amount', {
     header: 'Amount',

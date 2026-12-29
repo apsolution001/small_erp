@@ -49,7 +49,7 @@ export function PlatformDashboardPage() {
           description="Users paid for by active organizations and those in grace."
         />
         <StatCard
-          title="Money this month"
+          title="Money this month (incl. GST)"
           value={formatAmount(data.moneyThisMonth.amount)}
           description={`${String(data.moneyThisMonth.payments)} payment(s) received in ${data.moneyThisMonth.month}.`}
           to={PLATFORM_PATHS.payments}

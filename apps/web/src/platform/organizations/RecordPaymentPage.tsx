@@ -1,7 +1,8 @@
 import { indiaToday, type OrganizationDetail } from '@erp/shared';
 import { useSelector } from '@tanstack/react-form';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { isApiError } from '@/core/api/api-error';
@@ -14,6 +15,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
 import { PLATFORM_PATHS } from '../platform-paths';
+import { AUTO_RENEWAL_ON_MESSAGE, isAutoRenewalLive } from './organization-auto-renewal';
 import { useOrganization, usePaymentQuote, useRecordPayment } from './organizations.api';
 import {
   emptyRecordPaymentValues,
@@ -44,7 +46,23 @@ export function RecordPaymentPage() {
       />
     );
   }
+  // Also for a page opened by its URL: the buttons that lead here are disabled.
+  if (isAutoRenewalLive(query.data.autoRenewal)) {
+    return <AutoRenewalOn organizationId={id} />;
+  }
   return <RecordPaymentForm detail={query.data} />;
+}
+
+function AutoRenewalOn({ organizationId }: { organizationId: string }) {
+  return (
+    <div className="flex flex-col items-start gap-4">
+      <PageHeader title="Record payment" />
+      <FormAlert message={AUTO_RENEWAL_ON_MESSAGE} />
+      <Button asChild variant="outline">
+        <Link to={PLATFORM_PATHS.organization(organizationId)}>Open the organization</Link>
+      </Button>
+    </div>
+  );
 }
 
 function RecordPaymentForm({ detail }: { detail: OrganizationDetail }) {
@@ -138,7 +156,7 @@ function RecordPaymentForm({ detail }: { detail: OrganizationDetail }) {
                 <form.AppField name="amount">
                   {(field) => (
                     <field.NumberField
-                      label="Amount received"
+                      label="Amount received (GST included)"
                       decimals={2}
                       required
                       description={<QuoteNote quote={quote} />}
@@ -182,6 +200,13 @@ function RecordPaymentForm({ detail }: { detail: OrganizationDetail }) {
 function QuoteNote({ quote }: { quote: ReturnType<typeof usePaymentQuote> }): ReactNode {
   if (quote.data !== undefined) {
     return `${describeQuote(quote.data)} Change the amount if a different amount was received.`;
+  }
+  if (isApiError(quote.error) && quote.error.code === 'payments_not_configured') {
+    return (
+      <>
+        {quote.error.message} <Link to={PLATFORM_PATHS.billingSettings}>Open Billing settings</Link>
+      </>
+    );
   }
   if (quote.isError) {
     const reason = isApiError(quote.error) ? quote.error.message : 'The price is not available.';

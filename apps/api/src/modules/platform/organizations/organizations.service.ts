@@ -9,7 +9,8 @@
  * subscription row, change it, write the platform audit row.
  *
  * Suspension only flips the stored flag: the organization app enforces it on login and on every
- * request (core/auth, core/permissions), so existing sessions stop working at once.
+ * request (core/auth, core/permissions), so existing sessions stop working at once. The Razorpay
+ * auto-renewal is ended first (organization-auto-renewal.ts), outside the transaction.
  */
 import {
   ORGANIZATION_DETAIL_PAYMENTS,
@@ -21,13 +22,20 @@ import {
 import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import {
+  assertNoLiveAutoRenewal,
+  listOpenSubscriptions,
+  shownAutoRenewal,
+} from '../../../core/billing/auto-renewal.js';
+import {
   countActiveUsers,
   loadSubscriptionState,
   subscriptionStateOf,
   toCompanySubscription,
+  type SubscriptionState,
 } from '../../../core/billing/company-subscription.js';
 import { AppError } from '../../../core/http/app-error.js';
 import { writePlatformAudit } from '../../../core/platform/platform-audit.js';
+import type { RazorpayClient } from '../../../core/razorpay/razorpay-client.js';
 import type { Tx } from '../../../db/client.js';
 import { companySubscriptions } from '../../../db/schema/index.js';
 import { isoOrNull, lastLoginByUser, latestLogins } from '../platform-common/last-login.js';
@@ -41,6 +49,10 @@ import {
 } from '../platform-common/billing-snapshot.js';
 import { planSeatChange } from '../platform-common/payment-plan.js';
 import { findRecentPayments } from '../platform-common/payment-rows.js';
+import {
+  assertNothingStartedMeanwhile,
+  endAutoRenewalsForSuspension,
+} from './organization-auto-renewal.js';
 import { planExtension } from './organization-extend.js';
 import { countRecords, findOrganizationUsers } from './organization-tenant.repo.js';
 import { findOrganization, listOrganizations } from './organizations.repo.js';
@@ -87,6 +99,7 @@ export async function getOrganizationDetail(
   if (!organization) throw new AppError('not_found', ORGANIZATION_NOT_FOUND);
   const state = await loadSubscriptionState(ctx.db, id, ctx.now);
   const payments = await findRecentPayments(ctx.db, id, ORGANIZATION_DETAIL_PAYMENTS);
+  const openRenewals = await listOpenSubscriptions(ctx.db, id);
   const inside = await readTenant(ctx.db, id, async (t) => {
     const users = await findOrganizationUsers(t);
     const logins = await lastLoginByUser(
@@ -99,6 +112,7 @@ export async function getOrganizationDetail(
   return {
     organization: { ...organization, createdAt: organization.createdAt.toISOString() },
     subscription: toCompanySubscription(state, seatsUsed),
+    autoRenewal: shownAutoRenewal(openRenewals),
     users: inside.users.map((u) => ({ ...u, lastLoginAt: isoOrNull(inside.logins.get(u.id)) })),
     recordCounts: inside.recordCounts,
     payments,
@@ -115,16 +129,28 @@ async function subscriptionAfter(
   return toCompanySubscription(state, await countActiveUsers(tx, id));
 }
 
-export function suspendOrganization(
+function assertNotSuspended(state: SubscriptionState): void {
+  if (state.facts.suspendedAt !== null) {
+    throw new AppError('not_allowed', 'This organization is already suspended.');
+  }
+}
+
+/**
+ * Ends the auto-renewal at Razorpay, then suspends. When Razorpay can't be reached nothing is
+ * suspended. The call is outside the transaction, so the lock is not held while Razorpay answers.
+ */
+export async function suspendOrganization(
   ctx: PlatformServiceContext,
+  razorpay: RazorpayClient | null,
   id: string,
   reason: string,
 ): Promise<CompanySubscription> {
+  assertNotSuspended((await loadBillingSnapshot(ctx.db, ctx.now, id, false)).state);
+  await endAutoRenewalsForSuspension(ctx, razorpay, id);
   return ctx.db.transaction(async (tx) => {
     const { state } = await loadBillingSnapshot(tx, ctx.now, id, true);
-    if (state.facts.suspendedAt !== null) {
-      throw new AppError('not_allowed', 'This organization is already suspended.');
-    }
+    assertNotSuspended(state);
+    await assertNothingStartedMeanwhile(tx, razorpay, id);
     await tx
       .update(companySubscriptions)
       .set({ suspendedAt: ctx.now, suspendedReason: reason, suspendedBy: ctx.platformUserId })
@@ -170,7 +196,8 @@ export function unsuspendOrganization(
 
 /**
  * Seats without a payment (payment-plan.ts `planSeatChange`): any number during a FREE period,
- * otherwise only more users at the same monthly price (4 → 5) during a paid period.
+ * otherwise only more users at the same monthly price (4 → 5) during a paid period. Refused while
+ * a Razorpay auto-renewal is live, the free change too: it charges for the old number of users.
  */
 export function changeSeats(
   ctx: PlatformServiceContext,
@@ -179,6 +206,7 @@ export function changeSeats(
 ): Promise<CompanySubscription> {
   return ctx.db.transaction(async (tx) => {
     const snapshot = await loadBillingSnapshot(tx, ctx.now, id, true);
+    await assertNoLiveAutoRenewal(tx, id);
     const after = planSeatChange({
       facts: snapshot.facts,
       posted: snapshot.posted,

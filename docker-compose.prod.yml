@@ -79,20 +79,24 @@ services:
       start_period: 20s
       retries: 3
 
-  # Background worker (PDF, Excel import, notification jobs on BullMQ). Not built yet: the API has
-  # no worker entrypoint. Uncomment and set the command once apps/api/src/jobs/ exists.
-  # worker:
-  #   image: ghcr.io/apsolution001/small_erp-api:${IMAGE_TAG:-latest}
-  #   <<: *api-env
-  #   command: ['node', 'dist/jobs/worker.js']
-  #   restart: unless-stopped
-  #   volumes:
-  #     - files:/data/files
-  #   depends_on:
-  #     migrate:
-  #       condition: service_completed_successfully
-  #     redis:
-  #       condition: service_healthy
+  # Background worker (BullMQ): billing emails, trial reminders, clean-up of old sign-ups. It listens
+  # on no port, so the image's HTTP health check is switched off.
+  worker:
+    image: ghcr.io/apsolution001/small_erp-api:${IMAGE_TAG:-latest}
+    <<: *api-env
+    command: ['node', 'dist/jobs/worker.js']
+    restart: unless-stopped
+    volumes:
+      - files:/data/files
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      disable: true
 
   web:
     image: ghcr.io/apsolution001/small_erp-web:${IMAGE_TAG:-latest}

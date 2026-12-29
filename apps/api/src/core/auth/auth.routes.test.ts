@@ -1,7 +1,7 @@
 /**
- * Login system end to end on the test database (`small_erp_test`): Better Auth sessions, sign-up,
+ * Login system end to end on the test database (`small_erp_test`): Better Auth sessions,
  * login with lockout, logout, session, change password, the `must_change_password` gate and
- * company isolation. Each simulated browser keeps its own cookies and client IP.
+ * company isolation. The public sign-up has its own files (`signup*.test.ts`). Each simulated browser keeps its own cookies and client IP.
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -9,13 +9,12 @@ import {
   apiErrorBodySchema,
   DEFAULT_PURCHASE_POSTING,
   DEFAULT_SALES_POSTING,
-  DOCUMENT_TYPES,
   sessionResponseSchema,
 } from '@erp/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { account, companies, documentPrefixes, session, user } from '../../db/schema/index.js';
+import { session, user } from '../../db/schema/index.js';
 import {
   acquireTestDatabase,
   DB_HOOK_TIMEOUT_MS,
@@ -65,121 +64,6 @@ describe.skipIf(testDatabaseUrl() === null)('auth API (needs the test database)'
     if (!row) throw new Error(`no user ${email}`);
     return row;
   }
-
-  describe('sign-up', () => {
-    it('creates the company, its first user and the credential, and signs in', async () => {
-      const browser = new Browser(app);
-      const email = nextEmail('owner');
-      const response = await browser.post(authUrl('signup'), {
-        companyName: '  Shree Steel ',
-        name: 'Ravi Patel',
-        email: email.toUpperCase(),
-        mobile: '+91 98765-43210',
-        password: TEST_PASSWORD,
-      });
-      expect(response.statusCode).toBe(201);
-      const body = sessionResponseSchema.parse(response.json());
-      expect(body.user).toMatchObject({
-        name: 'Ravi Patel',
-        email,
-        mobile: '9876543210',
-        mustChangePassword: false,
-      });
-      expect(body.company.name).toBe('Shree Steel');
-
-      const row = await userRow(email);
-      expect(row.companyId).toBe(body.company.id);
-      expect(row.isActive).toBe(true);
-      const [credential] = await tdb.db.select().from(account).where(eq(account.userId, row.id));
-      expect(credential?.providerId).toBe('credential');
-      expect(credential?.password).toMatch(/^[0-9a-f]+:[0-9a-f]+$/);
-      expect(credential?.password).not.toContain(TEST_PASSWORD);
-
-      const cookie = setCookieLines(response).find((line) => line.startsWith(`${COOKIE}=`));
-      expect(cookie).toBeDefined();
-      expect(cookie).toMatch(/HttpOnly/i);
-      expect(cookie).toMatch(/SameSite=Lax/i);
-      expect(cookie).toMatch(/Path=\//);
-      expect(cookie).toMatch(/Max-Age=604800/);
-      expect(cookie).not.toMatch(/Secure/);
-
-      const me = await browser.get(authUrl('session'));
-      expect(me.statusCode).toBe(200);
-      expect(sessionResponseSchema.parse(me.json())).toEqual(body);
-    });
-
-    it('gives the new company exactly one default prefix per document type', async () => {
-      const { session: signedUp } = await signUpCompany(new Browser(app));
-      const rows = await tdb.db
-        .select({ documentType: documentPrefixes.documentType, prefix: documentPrefixes.prefix })
-        .from(documentPrefixes)
-        .where(eq(documentPrefixes.companyId, signedUp.company.id));
-      const expected = Object.entries(DOCUMENT_TYPES).map(([documentType, { defaultPrefix }]) => ({
-        documentType,
-        prefix: defaultPrefix,
-      }));
-      expect(rows).toHaveLength(15);
-      expect(rows).toEqual(expect.arrayContaining(expected));
-    });
-
-    it('409 email_taken for an existing email in any case, and leaves no company behind', async () => {
-      const first = await signUpCompany(new Browser(app));
-      const browser = new Browser(app);
-      const companyName = `Rollback Co ${nextEmail()}`;
-      const response = await browser.post(authUrl('signup'), {
-        companyName,
-        name: 'Someone Else',
-        email: `  ${first.email.toUpperCase()} `,
-        password: TEST_PASSWORD,
-      });
-      expect(response.statusCode).toBe(409);
-      expect(errorOf(response).code).toBe('email_taken');
-      expect(browser.cookies.size).toBe(0);
-      // The company insert ran before the user insert failed: the transaction rolled it back.
-      const left = await tdb.db.select().from(companies).where(eq(companies.name, companyName));
-      expect(left).toEqual([]);
-    });
-
-    it('400 validation_failed with the invalid fields', async () => {
-      const response = await new Browser(app).post(authUrl('signup'), {
-        companyName: ' ',
-        name: 'A',
-        email: 'not-an-email',
-        password: 'short',
-      });
-      expect(response.statusCode).toBe(400);
-      const error = errorOf(response);
-      expect(error.code).toBe('validation_failed');
-      const paths = (error.details?.fields as { path: string }[]).map((f) => f.path).sort();
-      expect(paths).toEqual(['companyName', 'email', 'password']);
-    });
-
-    it('ignores a company_id sent in the body', async () => {
-      const victim = await signUpCompany(new Browser(app));
-      const browser = new Browser(app);
-      const response = await browser.post(authUrl('signup'), {
-        companyName: 'Attacker Co',
-        name: 'Mallory',
-        email: nextEmail('mallory'),
-        password: TEST_PASSWORD,
-        companyId: victim.session.company.id,
-        company_id: victim.session.company.id,
-      });
-      expect(response.statusCode).toBe(201);
-      expect(sessionResponseSchema.parse(response.json()).company.id).not.toBe(
-        victim.session.company.id,
-      );
-    });
-
-    it('signing up in a browser that holds another session ends that session', async () => {
-      const browser = new Browser(app);
-      const first = await signUpCompany(browser);
-      const firstUser = await userRow(first.email);
-      await signUpCompany(browser);
-      const left = await tdb.db.select().from(session).where(eq(session.userId, firstUser.id));
-      expect(left).toEqual([]);
-    });
-  });
 
   describe('login', () => {
     it('signs in with the right password (email in any case) and sets the cookie', async () => {

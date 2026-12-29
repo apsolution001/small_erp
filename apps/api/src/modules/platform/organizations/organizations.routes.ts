@@ -9,6 +9,7 @@
  *   POST /api/platform/organizations/:id/unsuspend unsuspend
  *   POST /api/platform/organizations/:id/seats     seats without a payment (free period; 4 → 5 paid)
  *   POST /api/platform/organizations/:id/extend    extend a trial / free period (reason required)
+ *   POST /api/platform/organizations/:id/auto-renewal/cancel  turn the Razorpay auto-renewal off
  *   GET  /api/platform/organizations/:id/audit     platform audit trail of the organization
  */
 import {
@@ -33,6 +34,7 @@ import { platformContext } from '../platform-common/platform-context.js';
 import type { PlatformAdminRoutesOptions } from '../platform.routes.js';
 import { assertOrganizationExists } from '../platform-common/billing-snapshot.js';
 import { listOrganizationAudit } from './organization-audit.js';
+import { turnOffAutoRenewal } from './organization-auto-renewal.js';
 import { createFreeOrganization } from './organization-create.service.js';
 import {
   changeSeats,
@@ -115,7 +117,12 @@ export const platformOrganizationRoutes: FastifyPluginCallback<PlatformAdminRout
       },
     },
     (request) =>
-      suspendOrganization(platformContext(request, clock), request.params.id, request.body.reason),
+      suspendOrganization(
+        platformContext(request, clock),
+        app.razorpay,
+        request.params.id,
+        request.body.reason,
+      ),
   );
 
   routes.post(
@@ -139,6 +146,19 @@ export const platformOrganizationRoutes: FastifyPluginCallback<PlatformAdminRout
     },
     (request) =>
       changeSeats(platformContext(request, clock), request.params.id, request.body.seats),
+  );
+
+  routes.post(
+    url(PLATFORM_ORGANIZATION_ROUTES.cancelAutoRenewal),
+    {
+      config: ACCESS,
+      schema: { params: organizationParamsSchema, response: { 200: organizationDetailSchema } },
+    },
+    async (request) => {
+      const ctx = platformContext(request, clock);
+      await turnOffAutoRenewal(ctx, app.razorpay, request.params.id);
+      return getOrganizationDetail(ctx, request.params.id);
+    },
   );
 
   routes.get(

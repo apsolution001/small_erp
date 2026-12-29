@@ -1,16 +1,17 @@
 /**
  * The login system routes (contract `AUTH_ROUTES` under `/api`):
  *
- *   POST /api/auth/signup           201 + session cookie   409 email_taken
  *   POST /api/auth/login            200 + session cookie   401 invalid_credentials, 429 account_locked,
  *                                                         403 account_disabled
  *   POST /api/auth/logout           204, cookie cleared (also without a session)
  *   GET  /api/auth/session          200 SessionResponse    401 unauthorized
  *   POST /api/auth/change-password  200 SessionResponse    401 unauthorized / invalid_credentials
  *
- * Sign-up and login get strict per-IP limits on top of the global one; the per-email lockout is
- * enforced inside the login flow (`login-throttle.ts`). Access (core/permissions/access.plugin.ts):
- * sign-up, login and logout are `'public'`; session and change password are `'session'`, so they
+ * The public sign-up steps are in `signup.routes.ts`, registered from here.
+ *
+ * Login gets a strict per-IP limit on top of the global one; the per-email lockout is enforced
+ * inside the login flow (`login-throttle.ts`). Access (core/permissions/access.plugin.ts): login
+ * and logout are `'public'`; session and change password are `'session'`, so they
  * stay open to a user who must change a temporary password (every other protected route answers
  * 403 `password_change_required` for them).
  */
@@ -20,20 +21,19 @@ import {
   changePasswordRequestSchema,
   loginRequestSchema,
   sessionResponseSchema,
-  signupRequestSchema,
 } from '@erp/shared';
 import type { RateLimitOptions } from '@fastify/rate-limit';
 import type { FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from '../http/validation.js';
 import { toSessionResponse } from './auth-context.js';
-import { changePassword, logIn, logOut, signUp, type FlowContext } from './auth.service.js';
+import { changePassword, logIn, logOut, type FlowContext } from './auth.service.js';
 import { requireAuth } from './guard.js';
+import { signupRoutes } from './signup.routes.js';
 
 const MINUTE_MS = 60_000;
 
-/** Per client IP. Login allows a few typos a minute; sign-up (creates a company) fewer. */
+/** Per client IP. Login allows a few typos a minute. */
 export const AUTH_RATE_LIMITS = {
-  signUp: { max: 5, timeWindow: MINUTE_MS },
   logIn: { max: 10, timeWindow: MINUTE_MS },
   changePassword: { max: 10, timeWindow: MINUTE_MS },
 } as const satisfies Record<string, RateLimitOptions>;
@@ -49,17 +49,7 @@ export const authRoutes: FastifyPluginCallback = (app, _options, done) => {
     reply,
   });
 
-  routes.post(
-    url(AUTH_ROUTES.signup),
-    {
-      schema: { body: signupRequestSchema, response: { 201: sessionResponseSchema } },
-      config: { access: 'public', rateLimit: AUTH_RATE_LIMITS.signUp },
-    },
-    async (request, reply) => {
-      const session = await signUp(flow(request, reply), request.body);
-      return reply.code(201).send(session);
-    },
-  );
+  app.register(signupRoutes);
 
   routes.post(
     url(AUTH_ROUTES.login),

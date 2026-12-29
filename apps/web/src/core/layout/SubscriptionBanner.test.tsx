@@ -59,6 +59,7 @@ function session(permissions: PermissionKey[], isAdmin: boolean): SessionRespons
   };
 }
 
+const CHOOSE_PLAN = '/settings/subscription/choose-plan';
 const ADMIN = session([], true);
 const NO_SETTINGS = session(['masters.uom.view'], false);
 
@@ -74,24 +75,7 @@ function render(value: CompanySubscription | undefined, user: SessionResponse = 
   ).replaceAll('<!-- -->', '');
 }
 
-describe('SubscriptionBanner', () => {
-  it('shows nothing without a subscription, when active, or early in the trial', () => {
-    expect(render(undefined)).not.toContain('role="alert"');
-    expect(
-      render(
-        subscription({
-          status: 'active',
-          trialEndsOn: addDaysIso(today, -30),
-          paidUntil: addDaysIso(today, 5),
-          graceEndsOn: addDaysIso(today, 12),
-        }),
-      ),
-    ).not.toContain('role="alert"');
-    expect(render(subscription({ trialEndsOn: addDaysIso(today, 3) }))).not.toContain(
-      'Free trial ends',
-    );
-  });
-
+describe('positive cases', () => {
   it('warns in the last 3 trial days (the last day included)', () => {
     for (const offset of [0, 1, 2]) {
       const ends = addDaysIso(today, offset);
@@ -113,32 +97,6 @@ describe('SubscriptionBanner', () => {
       expect(html).not.toContain('Free trial');
       expect(html).toContain('href="/settings/subscription"');
     }
-  });
-
-  it('shows read-only the day after a free period ended unpaid', () => {
-    const html = render(
-      subscription({
-        status: 'expired',
-        access: 'read_only',
-        trialKind: 'FREE',
-        trialEndsOn: addDaysIso(today, -1),
-      }),
-    );
-    expect(html).toContain('Subscription expired. The app is read-only');
-    expect(html).not.toContain('Free plan ends');
-  });
-
-  it('shows nothing for a free organization that paid (a paid period beats the free period)', () => {
-    const html = render(
-      subscription({
-        status: 'active',
-        trialKind: 'FREE',
-        trialEndsOn: addDaysIso(today, 1),
-        paidUntil: addDaysIso(today, 20),
-        graceEndsOn: addDaysIso(today, 27),
-      }),
-    );
-    expect(html).not.toContain('role="alert"');
   });
 
   it('shows payment due with the read-only date during grace', () => {
@@ -173,6 +131,54 @@ describe('SubscriptionBanner', () => {
     expect(afterTrial).not.toContain('Payment due');
   });
 
+  it('offers "Choose a plan" in the trial, grace and expired states', () => {
+    const states = [
+      subscription({ trialEndsOn: today }),
+      subscription({
+        status: 'grace',
+        trialEndsOn: addDaysIso(today, -30),
+        paidUntil: addDaysIso(today, -1),
+        graceEndsOn: addDaysIso(today, 6),
+      }),
+      subscription({ status: 'expired', access: 'read_only', trialEndsOn: addDaysIso(today, -1) }),
+    ];
+    for (const state of states) {
+      expect(render(state), state.status).toContain(`href="${CHOOSE_PLAN}"`);
+    }
+  });
+});
+
+describe('negative cases', () => {
+  it('shows nothing without a subscription, when active, or early in the trial', () => {
+    expect(render(undefined)).not.toContain('role="alert"');
+    expect(
+      render(
+        subscription({
+          status: 'active',
+          trialEndsOn: addDaysIso(today, -30),
+          paidUntil: addDaysIso(today, 5),
+          graceEndsOn: addDaysIso(today, 12),
+        }),
+      ),
+    ).not.toContain('role="alert"');
+    expect(render(subscription({ trialEndsOn: addDaysIso(today, 3) }))).not.toContain(
+      'Free trial ends',
+    );
+  });
+
+  it('shows nothing for a free organization that paid (a paid period beats the free period)', () => {
+    const html = render(
+      subscription({
+        status: 'active',
+        trialKind: 'FREE',
+        trialEndsOn: addDaysIso(today, 1),
+        paidUntil: addDaysIso(today, 20),
+        graceEndsOn: addDaysIso(today, 27),
+      }),
+    );
+    expect(html).not.toContain('role="alert"');
+  });
+
   it('links to Settings -> Subscription only with masters.company.view', () => {
     const expired = subscription({
       status: 'expired',
@@ -184,5 +190,41 @@ describe('SubscriptionBanner', () => {
     expect(html).toContain('Subscription expired');
     expect(html).not.toContain('View subscription');
     expect(html).not.toContain('href="/settings/subscription"');
+  });
+
+  it('shows no plan link when active, or in a free period given by the team', () => {
+    const active = subscription({ status: 'active', paidUntil: addDaysIso(today, 20) });
+    expect(render(active)).not.toContain(CHOOSE_PLAN);
+    const free = subscription({ status: 'free', trialKind: 'FREE', trialEndsOn: today });
+    expect(render(free)).not.toContain(CHOOSE_PLAN);
+  });
+
+  it('shows no plan link to a user who cannot edit company settings', () => {
+    const viewer = session(['masters.company.view'], false);
+    const html = render(subscription({ trialEndsOn: today }), viewer);
+    expect(html).toContain('View subscription');
+    expect(html).not.toContain(CHOOSE_PLAN);
+  });
+});
+
+describe('edge cases', () => {
+  it('shows read-only the day after a free period ended unpaid', () => {
+    const html = render(
+      subscription({
+        status: 'expired',
+        access: 'read_only',
+        trialKind: 'FREE',
+        trialEndsOn: addDaysIso(today, -1),
+      }),
+    );
+    expect(html).toContain('Subscription expired. The app is read-only');
+    expect(html).not.toContain('Free plan ends');
+  });
+
+  it('needs the view permission too, because the plan page is under Subscription', () => {
+    const editOnly = session(['masters.company.edit'], false);
+    const html = render(subscription({ trialEndsOn: today }), editOnly);
+    expect(html).toContain('Free trial ends');
+    expect(html).not.toContain(CHOOSE_PLAN);
   });
 });

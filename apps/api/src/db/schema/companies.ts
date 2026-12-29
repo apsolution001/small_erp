@@ -8,6 +8,8 @@ import { auditTimestamps, idColumn } from './columns.js';
 export const companies = pgTable('companies', {
   id: idColumn(),
   name: text('name').notNull(),
+  /** Shared `BusinessType`, chosen at sign-up; null for organizations from before 2026-12-29. */
+  businessType: text('business_type'),
   // Company settings screen (all optional; GSTIN / PAN / pincode formats checked by the API).
   gstin: text('gstin'),
   pan: text('pan'),

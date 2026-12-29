@@ -18,6 +18,7 @@ import { hasPermission } from '@/core/permissions/permissions';
 import { DashboardGrid } from './components/DashboardGrid';
 import { DashboardSkeleton } from './components/DashboardSkeleton';
 import { DashboardToolbar } from './components/DashboardToolbar';
+import { GettingStartedCard } from './components/GettingStartedCard';
 import { useDashboardLayout, useResetDashboardLayout } from './dashboard.api';
 import { fromGridLayout, sameItems, STACK_BELOW_PX, type DashboardItems } from './dashboard-grid';
 import { useLayoutSaver } from './use-layout-saver';
@@ -136,11 +137,8 @@ function DashboardEditor({
   );
 }
 
-/**
- * The dashboard (home page body, lazy-loaded): predefined widgets the user arranges, each shown
- * only with its module permission (Admin sees all). Layout per user, saved on the server.
- */
-export function DashboardBoard() {
+/** The widgets, once the user's saved layout is here. */
+function DashboardLayoutArea() {
   const session = useAuthenticatedSession();
   const allowed = useMemo(
     () => allowedWidgets((permission) => hasPermission(session, permission)),
@@ -163,4 +161,18 @@ export function DashboardBoard() {
     );
   }
   return <DashboardEditor initial={layout.data} allowed={allowed} />;
+}
+
+/**
+ * The dashboard (home page body, lazy-loaded): "Getting started" for a new organization, then the
+ * predefined widgets the user arranges, each shown only with its module permission (Admin sees
+ * all). Layout per user, saved on the server.
+ */
+export function DashboardBoard() {
+  return (
+    <div className="flex flex-col gap-4">
+      <GettingStartedCard />
+      <DashboardLayoutArea />
+    </div>
+  );
 }

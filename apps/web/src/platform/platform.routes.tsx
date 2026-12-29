@@ -147,6 +147,14 @@ export const platformRoutes: RouteObject = {
               },
             },
             {
+              path: 'billing-settings',
+              handle: { breadcrumb: 'Billing settings' } satisfies RouteHandle,
+              lazy: {
+                Component: async () =>
+                  (await import('./billing-settings/BillingSettingsPage')).BillingSettingsPage,
+              },
+            },
+            {
               path: '*',
               lazy: {
                 Component: async () =>

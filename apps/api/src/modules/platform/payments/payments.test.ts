@@ -42,6 +42,7 @@ import {
   testDatabaseUrl,
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
+import { saveTestBillingSettings } from '../billing-settings/test-support.js';
 import { renderSubscriptionReceiptPdf } from './receipt/subscription-receipt.js';
 
 const FAKE_PDF = Buffer.from('%PDF-1.7 fake');
@@ -60,6 +61,12 @@ function recordingRenderer(): PdfRenderer & { pages: string[] } {
 
 function errorOf(response: LightMyRequestResponse) {
   return apiErrorBodySchema.parse(response.json()).error;
+}
+
+/** A price with 18% GST on top, rounded half-up to the paisa (the expected amount of a quote). */
+function withGst(price: string): string {
+  const paise = Math.round(Number(price) * 100);
+  return ((paise + Math.round((paise * 18) / 100)) / 100).toFixed(2);
 }
 
 function mmyy(date: string): string {
@@ -83,6 +90,7 @@ describe.skipIf(testDatabaseUrl() === null)(
       });
       await app.ready();
       team = await signInPlatformUser(app);
+      await saveTestBillingSettings(tdb.db, team.id);
     }, DB_HOOK_TIMEOUT_MS);
 
     beforeEach(() => {
@@ -172,7 +180,9 @@ describe.skipIf(testDatabaseUrl() === null)(
           kind: 'SUBSCRIPTION',
           seats: 3,
           months: 1,
-          amount: '350.00',
+          amount: '413.00',
+          taxableAmount: '350.00',
+          gstAmount: '63.00',
           receivedOn: today,
           periodFrom: today,
           periodTo: expectedTo,
@@ -194,7 +204,9 @@ describe.skipIf(testDatabaseUrl() === null)(
           seats: 3,
           periodFrom: q.periodFrom,
           periodTo: q.periodTo,
-          amount: '350.00',
+          amount: '413.00',
+          taxableAmount: '350.00',
+          gstAmount: '63.00',
           status: 'POSTED',
           source: 'MANUAL',
           mode: 'UPI',
@@ -218,7 +230,7 @@ describe.skipIf(testDatabaseUrl() === null)(
         expect(audit).toMatchObject({ companyId: org.id, platformUserId: team.id });
         expect(audit?.changes).toMatchObject({
           suggestedAmount: { to: q.amount },
-          amount: { to: '350.00' },
+          amount: { to: '413.00' },
         });
 
         // The organization now sees itself as active with 3 seats.
@@ -272,7 +284,8 @@ describe.skipIf(testDatabaseUrl() === null)(
         const q = platformPaymentQuoteSchema.parse(
           (await quote(org.id, { kind: 'SUBSCRIPTION', seats: 5, months: 12 })).json(),
         );
-        expect(q.amount).toBe('4800.00');
+        expect(q.amount).toBe('5664.00');
+        expect(q.taxableAmount).toBe('4800.00');
         expect(q.periodTo).toBe(
           nextPeriod({ anchorDay: isoDateParts(today).day, from: today, months: 12 }).to,
         );
@@ -310,7 +323,8 @@ describe.skipIf(testDatabaseUrl() === null)(
         expect(q).toMatchObject({
           kind: 'EXTRA_SEATS',
           seats: 6,
-          amount: expected.amount,
+          amount: withGst(expected.amount),
+          taxableAmount: expected.amount,
           periodFrom: today,
           periodTo: first.periodTo,
           currentSeats: 3,

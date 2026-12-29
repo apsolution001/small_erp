@@ -4,7 +4,7 @@
  * identical for an unknown email and a wrong password, applies the one-device rule and writes the
  * audit trail of every auth event (SEC-005):
  *
- *   auth.signup                company + roles + document prefixes + first Admin user created
+ *   auth.signup                the organization was created (written by signup.service.ts)
  *   auth.login.success         a session was started
  *   auth.login.failed          wrong password, unknown email, locked email, switched-off
  *                              account or suspended organization (typed email + its SHA-256)
@@ -15,11 +15,11 @@
  *   auth.logout                the session was ended by its user
  *   auth.password.changed / auth.password.change_failed
  */
-import { indiaToday, type LoginAuditReason, type SessionResponse } from '@erp/shared';
+import type { LoginAuditReason, SessionResponse } from '@erp/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db, Tx } from '../../db/client.js';
 import { clientOf, loginAttemptChanges, writeAudit, type AuditActor } from '../audit/audit.js';
-import { insertTrialSubscription, loadSubscriptionState } from '../billing/company-subscription.js';
+import { loadSubscriptionState } from '../billing/company-subscription.js';
 import { AppError } from '../http/app-error.js';
 import { enterTenantOfUser, withoutTenant, withTenant } from '../tenant/with-tenant.js';
 import { toSessionResponse, type AuthContext } from './auth-context.js';
@@ -33,7 +33,6 @@ import {
 import type { SmallErpAuth } from './better-auth.js';
 import { appendSetCookies, clientInfo, requestHeaders, setCookiesOf } from './http.js';
 import type { LoginThrottle } from './login-throttle.js';
-import { createOrganization, emailTakenError, isEmailTaken } from './organization-setup.js';
 import { hashPassword, passwordMatches } from './password.js';
 import { replaceOlderSessions, replaceOtherSessions } from './sessions.js';
 
@@ -43,15 +42,6 @@ export interface FlowContext {
   throttle: LoginThrottle;
   request: FastifyRequest;
   reply: FastifyReply;
-}
-
-/** Parsed sign-up body (shared `signupRequestSchema` output). */
-export interface SignupInput {
-  companyName: string;
-  name: string;
-  email: string;
-  mobile: string | null;
-  password: string;
 }
 
 /** `changes.reason` of a lockout engaged by wrong current passwords on "Change password". */
@@ -71,9 +61,9 @@ async function sessionAnswer(tx: Tx, userId: string): Promise<SessionResponse> {
 /**
  * Signs `userId` in on this browser (Better Auth cookie), then — in one transaction bound to the
  * user's company — ends the user's older sessions (one device at a time), writes the audit rows
- * and reads the contract session.
+ * and reads the contract session. Used by login and by the last sign-up step (signup.service.ts).
  */
-async function startSession(
+export async function startSession(
   ctx: FlowContext,
   userId: string,
   reason: 'login' | 'signup',
@@ -106,46 +96,6 @@ async function startSession(
 function lockedError(ctx: FlowContext, retryAfterSeconds: number): AppError {
   ctx.reply.header('retry-after', String(retryAfterSeconds));
   return new AppError('account_locked', undefined, { retryAfterSeconds });
-}
-
-/**
- * Public sign-up: the company, its free trial subscription, its three default roles, its default
- * document number prefixes, its first user (Admin) and the credential are created in ONE transaction, then the user is signed in. 409 `email_taken` for any email that
- * already has an account (emails are stored lower-case, so case does not matter).
- */
-export async function signUp(ctx: FlowContext, input: SignupInput): Promise<SessionResponse> {
-  const passwordHash = await hashPassword(input.password);
-  let userId: string;
-  try {
-    userId = await ctx.db.transaction(async (tx) => {
-      // The one organization set-up path (organization-setup.ts), shared with the team's
-      // "Create organization". The free trial starts with the company, before the tenant switch:
-      // the tenant role may only read subscriptions (core/billing/company-subscription.ts).
-      const { companyId, adminUserId } = await createOrganization(tx, {
-        companyName: input.companyName,
-        admin: {
-          name: input.name,
-          email: input.email,
-          mobile: input.mobile,
-          passwordHash,
-          mustChangePassword: false,
-        },
-        beforeTenant: (id) => insertTrialSubscription(tx, id, indiaToday(new Date())),
-      });
-      // The transaction now runs as the tenant role, bound to the new company.
-      await writeAudit(tx, actorFor(ctx, companyId, adminUserId), {
-        action: 'auth.signup',
-        entityType: 'company',
-        entityId: companyId,
-        changes: { companyName: { to: input.companyName }, userEmail: { to: input.email } },
-      });
-      return adminUserId;
-    });
-  } catch (error) {
-    if (isEmailTaken(error)) throw emailTakenError();
-    throw error;
-  }
-  return startSession(ctx, userId, 'signup');
 }
 
 /**

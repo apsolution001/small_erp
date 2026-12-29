@@ -11,6 +11,7 @@ import {
   type SubscriptionPayment,
 } from '@erp/shared';
 import { desc, eq } from 'drizzle-orm';
+import { storedGstAmount } from '../../../core/billing/invoice-parties.js';
 import type { Db, Tx } from '../../../db/client.js';
 import { subscriptionPayments } from '../../../db/schema/index.js';
 
@@ -26,6 +27,8 @@ export function toSubscriptionPayment(row: PaymentRow): SubscriptionPayment {
     periodFrom: row.periodFrom,
     periodTo: row.periodTo,
     amount: row.amount,
+    taxableAmount: row.taxableAmount,
+    gstAmount: storedGstAmount(row),
     receivedOn: row.receivedOn,
     mode: subscriptionPaymentModeSchema.parse(row.mode),
     reference: row.reference,

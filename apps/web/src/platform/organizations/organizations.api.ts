@@ -83,6 +83,15 @@ export function useSuspendOrganization(id: string) {
   return useOrganizationMutation((reason: string) => platformApi.suspend(id, { reason }));
 }
 
+/** Stops Razorpay charging the organization by itself. */
+export function useCancelOrganizationAutoRenewal(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => platformApi.cancelAutoRenewal(id),
+    onSuccess: () => refreshPlatformData(queryClient),
+  });
+}
+
 export function useUnsuspendOrganization(id: string) {
   const queryClient = useQueryClient();
   return useMutation({

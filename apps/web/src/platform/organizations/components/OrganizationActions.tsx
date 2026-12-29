@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmActionButton } from '@/components/document/ConfirmActionButton';
 import { ReasonDialog } from '../../components/ReasonDialog';
 import { PLATFORM_PATHS } from '../../platform-paths';
+import { AUTO_RENEWAL_ON_MESSAGE, isAutoRenewalLive } from '../organization-auto-renewal';
 import { useSuspendOrganization, useUnsuspendOrganization } from '../organizations.api';
 import { ChangeSeatsDialog } from './ChangeSeatsDialog';
 import { ExtendPeriodDialog } from './ExtendPeriodDialog';
@@ -19,16 +20,13 @@ export function OrganizationActions({ detail }: { detail: OrganizationDetail }) 
   const { organization, subscription } = detail;
   const suspend = useSuspendOrganization(organization.id);
   const unsuspend = useUnsuspendOrganization(organization.id);
+  const automatic = isAutoRenewalLive(detail.autoRenewal);
 
   return (
     <>
-      <Button asChild>
-        <Link to={PLATFORM_PATHS.recordPayment(organization.id)}>
-          <IndianRupee />
-          Record payment
-        </Link>
-      </Button>
+      <RecordPaymentButton organizationId={organization.id} disabled={automatic} />
       <ChangeSeatsDialog
+        disabled={automatic}
         organizationId={organization.id}
         seats={subscription.seats}
         inFreePeriod={subscription.status === 'free'}
@@ -48,8 +46,7 @@ export function OrganizationActions({ detail }: { detail: OrganizationDetail }) 
             action: 'Suspend',
             pending: 'Suspending…',
             title: `Suspend ${organization.name}?`,
-            description:
-              'Nobody in this organization can log in until it is unsuspended, and their open sessions stop working. Their data is kept.',
+            description: suspendDescription(automatic),
             reasonLabel: 'Reason',
           }}
           onSubmit={(reason) => suspend.mutateAsync(reason)}
@@ -67,6 +64,39 @@ export function OrganizationActions({ detail }: { detail: OrganizationDetail }) 
           onConfirm={() => unsuspend.mutateAsync()}
         />
       )}
+      {automatic && (
+        <p className="w-full text-sm text-muted-foreground">{AUTO_RENEWAL_ON_MESSAGE}</p>
+      )}
     </>
   );
+}
+
+function RecordPaymentButton({
+  organizationId,
+  disabled,
+}: {
+  organizationId: string;
+  disabled: boolean;
+}) {
+  const label = (
+    <>
+      <IndianRupee />
+      Record payment
+    </>
+  );
+  // A link can't be disabled, so the blocked state is a plain button.
+  if (disabled) return <Button disabled>{label}</Button>;
+  return (
+    <Button asChild>
+      <Link to={PLATFORM_PATHS.recordPayment(organizationId)}>{label}</Link>
+    </Button>
+  );
+}
+
+function suspendDescription(automatic: boolean): string {
+  const base =
+    'Nobody in this organization can log in until it is unsuspended, and their open sessions stop working. Their data is kept.';
+  return automatic
+    ? `${base} Suspending also cancels auto-renewal: the customer must approve payment again later.`
+    : base;
 }

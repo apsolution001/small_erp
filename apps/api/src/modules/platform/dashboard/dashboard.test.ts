@@ -33,6 +33,7 @@ import {
   testDatabaseUrl,
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
+import { saveTestBillingSettings } from '../billing-settings/test-support.js';
 
 describe.skipIf(testDatabaseUrl() === null)(
   'platform dashboard and due list (needs the test database)',
@@ -69,6 +70,7 @@ describe.skipIf(testDatabaseUrl() === null)(
       app = await buildTestApp({ env: { RATE_LIMIT_MAX: '100000' }, deps: { db: tdb.handle } });
       await app.ready();
       team = await signInPlatformUser(app);
+      await saveTestBillingSettings(tdb.db, team.id);
 
       await organization('trialSoon', { trialEndsOn: addDaysIso(today, 3) });
       await organization('trialLater', {}); // ends today + 13

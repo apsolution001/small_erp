@@ -22,6 +22,8 @@ import platformAuthPlugin from './core/platform/platform-auth.plugin.js';
 import { platformAuthRoutes } from './core/platform/platform-auth.routes.js';
 import type { PdfRenderer } from './core/pdf/pdf-renderer.js';
 import accessPlugin from './core/permissions/access.plugin.js';
+import type { RazorpayClient } from './core/razorpay/razorpay-client.js';
+import razorpayPlugin from './core/razorpay/razorpay.plugin.js';
 import redisPlugin, { createRedisClient } from './core/redis.js';
 import dbPlugin, { openDatabase, type DatabaseHandle } from './db/plugin.js';
 import { moduleRoutes } from './modules/routes.js';
@@ -55,6 +57,8 @@ export interface AppDependencies {
   pdf?: PdfRenderer;
   /** Email sender; defaults to SMTP with the settings saved in the Cipherverse panel. */
   email?: EmailSender;
+  /** Razorpay client; defaults to one with the RAZORPAY_* keys, or null (payments off) without. */
+  razorpay?: RazorpayClient | null;
 }
 
 /** Builds the Fastify app without starting it, so tests can use `app.inject()`. */
@@ -105,6 +109,8 @@ export async function buildApp(
     await app.register(pdfPlugin, { renderer: deps.pdf, maxConcurrent: config.PDF_CONCURRENCY });
     // Email (`app.email`): SMTP via the saved platform email settings.
     await app.register(emailPlugin, { sender: deps.email, config });
+    // Online subscription payment (`app.razorpay`, null while the keys are not set).
+    await app.register(razorpayPlugin, { client: deps.razorpay, config });
     await app.register(moduleRoutes);
     // Cipherverse master admin (platform session only, never withTenant).
     await app.register(platformAdminRoutes);

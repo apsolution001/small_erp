@@ -53,3 +53,34 @@ export const platformEmailSettings = pgTable(
 );
 
 export type PlatformEmailSettingsRow = typeof platformEmailSettings.$inferSelect;
+
+/** The id of the one billing settings row. */
+export const BILLING_SETTINGS_ROW_ID = 1;
+
+/**
+ * The seller printed on every subscription GST invoice (owner 2026-12-29). One row, like the email
+ * settings; no row = no subscription payment can be recorded or taken online.
+ */
+export const platformBillingSettings = pgTable(
+  'platform_billing_settings',
+  {
+    id: integer('id').primaryKey().default(BILLING_SETTINGS_ROW_ID),
+    legalName: text('legal_name').notNull(),
+    gstin: text('gstin').notNull(),
+    address: text('address').notNull(),
+    city: text('city').notNull(),
+    stateCode: text('state_code').notNull(),
+    pincode: text('pincode').notNull(),
+    email: text('email').notNull(),
+    sacCode: text('sac_code').notNull(),
+    updatedBy: uuid('updated_by')
+      .notNull()
+      .references(() => platformUsers.id),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    check('platform_billing_settings_single_row_ck', sql`${t.id} = 1`),
+    check('platform_billing_settings_state_ck', sql`left(${t.gstin}, 2) = ${t.stateCode}`),
+  ],
+);
+export type PlatformBillingSettingsRow = typeof platformBillingSettings.$inferSelect;

@@ -1,6 +1,6 @@
 /**
- * Creating a new organization: THE one code path behind the public sign-up (`signUp`,
- * auth.service.ts) and the Cipherverse team's "Create organization" (owner 2026-12-16,
+ * Creating a new organization: THE one code path behind the public sign-up (`completeSignup`,
+ * signup.service.ts) and the Cipherverse team's "Create organization" (owner 2026-12-16,
  * modules/platform/organizations/organization-create.service.ts), so both always set up a company
  * the same way:
  *
@@ -11,7 +11,8 @@
  *   3. from here on the transaction runs as the tenant role, bound to the new company: the default
  *      roles (Admin with every permission, Manager, Staff), the default document number prefixes,
  *      the first user (Admin) with their email + password credential, and the default CRM lead
- *      stages (`DEFAULT_LEAD_STAGES`, written by that first user).
+ *      stages (`DEFAULT_LEAD_STAGES`, written by that first user). The sign-up also gives the
+ *      company's profile and its first warehouses; the team's screen gives neither.
  *
  * Runs inside the CALLER's transaction (`tx` from `db.transaction`, never `withTenant`): the caller
  * writes its own audit row after it (sign-up: `auth.signup` in the tenant trail) and maps a taken
@@ -27,8 +28,10 @@ import {
   insertCompany,
   insertDefaultDocumentPrefixes,
   insertDefaultLeadStages,
+  insertFirstWarehouses,
   insertUserWithCredential,
   USER_EMAIL_UNIQUE,
+  type CompanyProfile,
 } from './auth.repo.js';
 
 export interface NewOrganizationAdmin {
@@ -44,6 +47,10 @@ export interface NewOrganizationAdmin {
 
 export interface NewOrganization {
   companyName: string;
+  /** Business type, state and GSTIN; left empty when not given. */
+  profile?: CompanyProfile;
+  /** Names of the first warehouses; none when not given. */
+  warehouses?: readonly string[];
   admin: NewOrganizationAdmin;
   /** Owner-only writes before the tenant switch: the subscription row (+ a platform audit row). */
   beforeTenant: (companyId: string) => Promise<void>;
@@ -59,7 +66,7 @@ export async function createOrganization(
   tx: Tx,
   input: NewOrganization,
 ): Promise<CreatedOrganization> {
-  const companyId = await insertCompany(tx, input.companyName);
+  const companyId = await insertCompany(tx, input.companyName, input.profile);
   await input.beforeTenant(companyId);
   await enterTenant(tx, companyId);
   const adminRoleId = await createDefaultRoles({ tx, companyId });
@@ -74,6 +81,7 @@ export async function createOrganization(
     mustChangePassword: input.admin.mustChangePassword,
   });
   await insertDefaultLeadStages({ tx, companyId }, adminUserId);
+  await insertFirstWarehouses({ tx, companyId }, input.warehouses ?? [], adminUserId);
   return { companyId, adminUserId };
 }
 

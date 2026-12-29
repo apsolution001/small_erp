@@ -57,8 +57,9 @@ declare module 'fastify' {
     /**
      * A WRITE that stays allowed while the subscription is expired (read-only). Only on an
      * `'authenticated'` or `{ permission }` route, and only for the actions the owner approved:
-     * deactivate a user and log a user out everywhere (2026-12-15, modules/settings/users), and
-     * close an announcement banner for oneself (2026-12-16, modules/me/announcements). A suspended
+     * deactivate a user and log a user out everywhere (2026-12-15, modules/settings/users),
+     * close an announcement banner for oneself (2026-12-16, modules/me/announcements), and choose
+     * and pay for a plan (2026-12-29, modules/settings/subscription/checkout.routes.ts). A suspended
      * organization is still refused (`checkAccess` runs first). See `checkSubscriptionWrite`.
      */
     allowWhenReadOnly?: true;
@@ -169,7 +170,9 @@ const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
  *     cut a leaver's access: deactivate a user and log a user out everywhere. Reactivate and
  *     create stay blocked;
  *   - closing an announcement banner for oneself (owner 2026-12-16): a personal display choice,
- *     not business data. Every other `'authenticated'` write (dashboard layout …) stays blocked.
+ *     not business data. Every other `'authenticated'` write (dashboard layout …) stays blocked;
+ *   - choosing and paying for a plan (owner 2026-12-29): billing details, quote, checkout, confirm
+ *     and turning auto-renewal off. Without them an expired organization could never pay.
  * A suspended organization never gets here: `checkAccess` refuses it first, flag or not.
  * A new route that only reads must therefore use GET, the rule the API already follows.
  */

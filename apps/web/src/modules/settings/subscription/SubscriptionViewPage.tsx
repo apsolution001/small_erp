@@ -1,27 +1,19 @@
-import {
-  isUnpaidPeriod,
-  SUBSCRIPTION_STATUSES,
-  SUBSCRIPTION_PAYMENT_MODES,
-  SUBSCRIPTION_PAYMENT_STATUSES,
-  type SubscriptionStatus,
-} from '@erp/shared';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { isUnpaidPeriod, SUBSCRIPTION_STATUSES, type SubscriptionStatus } from '@erp/shared';
+import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { formatDate } from '@/components/document/document-format';
-import { formatAmount } from '@/components/document/document-format';
+import { formatAmount, formatDate } from '@/components/document/document-format';
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
-import { ReceiptDownloadButton } from './ReceiptDownloadButton';
-import { useSubscription } from './subscription.api';
+import { Can } from '@/core/permissions/Can';
+import { renewsByItself } from './auto-renewal';
+import { AutoRenewalCard } from './AutoRenewalCard';
+import { useCheckoutOptions } from './checkout.api';
+import { PaymentHistoryCard } from './PaymentHistoryCard';
+import { RenewsByItselfNotice } from './RenewsByItselfNotice';
+import { subscriptionPaths, useSubscription } from './subscription.api';
 
 /**
  * Status badge styling based on subscription status.
@@ -45,11 +37,12 @@ function statusBadgeVariant(
 
 /**
  * `/settings/subscription`: the organization's subscription plan, usage, status, and payment history.
- * Shows plan details, seat usage, subscription dates, and a list of all payments received, each
- * with its PDF receipt.
+ * Shows plan details, seat usage, subscription dates, auto-renewal, the way to choose a plan and
+ * all payments received, each with its PDF invoice or receipt.
  */
 export function SubscriptionViewPage() {
   const query = useSubscription();
+  const checkout = useCheckoutOptions();
 
   if (query.data === undefined) {
     return <PageQueryState query={query} backTo="/" backLabel="Dashboard" />;
@@ -115,68 +108,44 @@ export function SubscriptionViewPage() {
         </CardContent>
       </Card>
 
-      {subscription.status !== 'suspended' && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Renew subscription</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">
-              To renew or add users, contact Cipherverse.
-            </p>
-          </CardContent>
-        </Card>
+      <AutoRenewalCard subscription={subscription} />
+
+      {/* Waits for the options, so "Renew" never flashes for an auto-renewing organization. */}
+      {subscription.status !== 'suspended' && !checkout.isPending && (
+        <RenewCard
+          paid={subscription.paidUntil !== null}
+          automatic={renewsByItself(checkout.data?.autoRenewal)}
+        />
       )}
 
-      {payments.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Payment history</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-hidden rounded-lg border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Number</TableHead>
-                    <TableHead>Received on</TableHead>
-                    <TableHead>Period</TableHead>
-                    <TableHead className="text-right">Users</TableHead>
-                    <TableHead className="text-right">Amount ₹</TableHead>
-                    <TableHead>Mode</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Receipt</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {payments.map((payment) => (
-                    <TableRow key={payment.id}>
-                      <TableCell className="font-mono">{payment.number}</TableCell>
-                      <TableCell>{formatDate(payment.receivedOn)}</TableCell>
-                      <TableCell>
-                        {formatDate(payment.periodFrom)} to {formatDate(payment.periodTo)}
-                      </TableCell>
-                      <TableCell className="text-right">{payment.seats}</TableCell>
-                      <TableCell className="text-right font-mono">
-                        {formatAmount(payment.amount)}
-                      </TableCell>
-                      <TableCell>{SUBSCRIPTION_PAYMENT_MODES[payment.mode]}</TableCell>
-                      <TableCell>
-                        <Badge variant={payment.status === 'POSTED' ? 'default' : 'secondary'}>
-                          {SUBSCRIPTION_PAYMENT_STATUSES[payment.status]}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <ReceiptDownloadButton paymentId={payment.id} number={payment.number} />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {payments.length > 0 && <PaymentHistoryCard payments={payments} />}
     </div>
+  );
+}
+
+/** The way to pay online. Users added in the middle of a paid period are still arranged by hand. */
+function RenewCard({ paid, automatic }: { paid: boolean; automatic: boolean }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{paid ? 'Renew subscription' : 'Choose a plan'}</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col items-start gap-4">
+        {automatic ? (
+          <RenewsByItselfNotice />
+        ) : (
+          <>
+            <Can permission="masters.company.edit">
+              <Button asChild>
+                <Link to={subscriptionPaths.choosePlan}>{paid ? 'Renew' : 'Choose a plan'}</Link>
+              </Button>
+            </Can>
+            <p className="text-sm text-muted-foreground">
+              To add users in the middle of a paid period, contact Cipherverse.
+            </p>
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }
