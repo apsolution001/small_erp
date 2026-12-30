@@ -491,6 +491,20 @@
       "when": 1798559485162,
       "tag": "0069_subscription_flow_security",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1798608371160,
+      "tag": "0070_password_reset",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798608372395,
+      "tag": "0071_password_reset_security",
+      "breakpoints": true
     }
   ]
 }

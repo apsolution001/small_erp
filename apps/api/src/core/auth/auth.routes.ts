@@ -7,7 +7,8 @@
  *   GET  /api/auth/session          200 SessionResponse    401 unauthorized
  *   POST /api/auth/change-password  200 SessionResponse    401 unauthorized / invalid_credentials
  *
- * The public sign-up steps are in `signup.routes.ts`, registered from here.
+ * The public sign-up steps are in `signup.routes.ts` and the forgotten-password steps in
+ * `password-reset.routes.ts`, both registered from here.
  *
  * Login gets a strict per-IP limit on top of the global one; the per-email lockout is enforced
  * inside the login flow (`login-throttle.ts`). Access (core/permissions/access.plugin.ts): login
@@ -28,6 +29,7 @@ import type { ZodTypeProvider } from '../http/validation.js';
 import { toSessionResponse } from './auth-context.js';
 import { changePassword, logIn, logOut, type FlowContext } from './auth.service.js';
 import { requireAuth } from './guard.js';
+import { passwordResetRoutes } from './password-reset.routes.js';
 import { signupRoutes } from './signup.routes.js';
 
 const MINUTE_MS = 60_000;
@@ -50,6 +52,7 @@ export const authRoutes: FastifyPluginCallback = (app, _options, done) => {
   });
 
   app.register(signupRoutes);
+  app.register(passwordResetRoutes);
 
   routes.post(
     url(AUTH_ROUTES.login),

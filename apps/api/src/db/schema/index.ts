@@ -25,5 +25,6 @@ export * from './platform.js';
 export * from './billing.js';
 export * from './billing-gateway.js';
 export * from './signup.js';
+export * from './password-reset.js';
 export * from './announcements.js';
 export * from './platform-settings.js';

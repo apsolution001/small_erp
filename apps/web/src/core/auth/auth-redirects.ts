@@ -8,6 +8,7 @@ import type { SessionResponse } from '@erp/shared';
 export const AUTH_PATHS = {
   login: '/login',
   signup: '/signup',
+  forgotPassword: '/forgot-password',
   changePassword: '/change-password',
 } as const;
 
@@ -91,6 +92,25 @@ export function loginPath(target: string): string {
 /** `/signup?next=…`: the link from the login page keeps the page to return to. */
 export function signupPath(target: string): string {
   return withNext(AUTH_PATHS.signup, safeNextPath(target));
+}
+
+/** `/forgot-password?next=…`: the link from the login page keeps the page to return to. */
+export function forgotPasswordPath(target: string): string {
+  return withNext(AUTH_PATHS.forgotPassword, safeNextPath(target));
+}
+
+/** Router state of `/login` right after a password reset, so it can say that it worked. */
+export interface LoginPageState {
+  passwordReset: true;
+}
+
+export function isPasswordResetState(state: unknown): state is LoginPageState {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    'passwordReset' in state &&
+    state.passwordReset === true
+  );
 }
 
 /** `/change-password?next=…`: a forced password change continues to the page asked for. */

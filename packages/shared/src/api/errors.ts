@@ -34,6 +34,8 @@ export const apiErrorCodeSchema = z.enum([
   // sign-up steps (owner 2026-12-29): wrong or old OTP; the sign-up must be started again
   'otp_invalid',
   'signup_expired',
+  // forgotten password (owner 2026-12-30): the reset must be started again
+  'password_reset_expired',
   // online payment is not set up (Razorpay keys or the seller's GST details are missing)
   'payments_not_configured',
 ]);
@@ -76,6 +78,7 @@ export const API_ERROR_STATUS: Record<ApiErrorCode, number> = {
   seat_limit_reached: 409,
   otp_invalid: 422,
   signup_expired: 410,
+  password_reset_expired: 410,
   payments_not_configured: 503,
 };
 
@@ -104,6 +107,7 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   seat_limit_reached: 'All paid users are in use. Contact Cipherverse to add a user.',
   otp_invalid: 'This code is wrong or has expired. Check it or send a new one.',
   signup_expired: 'This sign-up has expired. Start again.',
+  password_reset_expired: 'This password reset has expired. Start again.',
   payments_not_configured: 'Online payment is not available right now. Contact Cipherverse.',
 };
 

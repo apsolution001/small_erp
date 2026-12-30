@@ -45,6 +45,7 @@ import { SessionLoading } from './auth/components/SessionLoading';
 import { GuestOnly } from './auth/GuestOnly';
 import { LoginPage } from './auth/LoginPage';
 import { RequireSession } from './auth/RequireSession';
+import { ForgotPasswordPage } from './auth/ForgotPasswordPage';
 import { SignupPage } from './auth/SignupPage';
 import type { RouteHandle } from './layout/breadcrumbs';
 import { AppLayout } from './layout/AppLayout';
@@ -58,7 +59,7 @@ import { RouteErrorPage } from './pages/RouteErrorPage';
  * `layout/menu.ts`. A route's `handle.breadcrumb` is its breadcrumb label.
  *
  * Guards wrap the layouts, so nothing of a page renders before the session is known:
- * - `GuestOnly` (login, sign-up): a logged-in user goes on to the app.
+ * - `GuestOnly` (login, sign-up, forgot password): a logged-in user goes on to the app.
  * - `RequireSession passwordChangeRoute` (forced change password): logged in, even while the
  *   password must be changed. Otherwise `/change-password` redirects to `/account/security`.
  * - `RequireSession` (the app): logged in, and the password does not have to be changed.
@@ -83,6 +84,7 @@ export const routes: RouteObject[] = [
             children: [
               { path: 'login', element: <LoginPage /> },
               { path: 'signup', element: <SignupPage /> },
+              { path: 'forgot-password', element: <ForgotPasswordPage /> },
             ],
           },
         ],

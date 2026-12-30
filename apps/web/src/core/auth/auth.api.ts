@@ -4,12 +4,18 @@
  */
 import {
   AUTH_ROUTES,
+  PASSWORD_RESET_ROUTES,
+  passwordResetStartedSchema,
+  passwordResetVerifiedSchema,
   sessionResponseSchema,
   type ChangePasswordRequest,
   SIGNUP_ROUTES,
   signupStartedSchema,
   signupVerifiedSchema,
   type LoginRequest,
+  type PasswordResetCompleteInput,
+  type PasswordResetStartInput,
+  type PasswordResetVerifyInput,
   type SignupCompleteInput,
   type SignupStartInput,
   type SignupVerifyInput,
@@ -65,6 +71,36 @@ export function useSignupComplete() {
       clearSignupProgress();
       replaceSession(queryClient, session);
     },
+  });
+}
+
+export function usePasswordResetStart() {
+  return useMutation({
+    mutationFn: (body: PasswordResetStartInput) =>
+      api.post(PASSWORD_RESET_ROUTES.start, passwordResetStartedSchema, body),
+  });
+}
+
+export function usePasswordResetResend() {
+  return useMutation({
+    mutationFn: (token: string) =>
+      api.post(PASSWORD_RESET_ROUTES.resend, passwordResetStartedSchema, { token }),
+  });
+}
+
+export function usePasswordResetVerify() {
+  return useMutation({
+    mutationFn: (body: PasswordResetVerifyInput) =>
+      api.post(PASSWORD_RESET_ROUTES.verify, passwordResetVerifiedSchema, body),
+  });
+}
+
+/** No session comes back: the user logs in next. `gcTime: 0`: the request holds the password. */
+export function usePasswordResetComplete() {
+  return useMutation({
+    mutationFn: (body: PasswordResetCompleteInput) =>
+      api.post(PASSWORD_RESET_ROUTES.complete, z.undefined(), body),
+    gcTime: 0,
   });
 }
 

@@ -76,7 +76,11 @@ export interface SignupStartValues {
 }
 
 /** 429 with the wait time in the header and in `details`, as the per-IP limit answers it. */
-function waitError(ctx: SignupContext, waitMs: number, message: string): AppError {
+export function waitError(
+  ctx: Pick<FlowContext, 'reply'>,
+  waitMs: number,
+  message: string,
+): AppError {
   const retryAfterSeconds = Math.max(1, Math.ceil(waitMs / SECOND_MS));
   ctx.reply.header('retry-after', String(retryAfterSeconds));
   return new AppError('rate_limited', message, { retryAfterSeconds });
@@ -134,7 +138,7 @@ function started(token: string, email: string, otpExpiresAt: Date): SignupStarte
   };
 }
 
-function otpExpiry(now: Date): Date {
+export function otpExpiry(now: Date): Date {
   return new Date(now.getTime() + OTP_VALID_MINUTES * MINUTE_MS);
 }
 

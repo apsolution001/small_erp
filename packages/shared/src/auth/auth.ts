@@ -5,7 +5,8 @@
  *
  * Owner decisions (2026-12-09): email + password login; public self sign-up creates a company and
  * its first admin user, after an email OTP (2026-12-29); sessions last 7 days and slide while used;
- * forgotten passwords are reset by an admin with a temporary password the user must change.
+ * a forgotten password is reset with an emailed code (`password-reset.ts`, 2026-12-30), or by an
+ * admin with a temporary password the user must change.
  */
 import { z } from 'zod';
 import { companySubscriptionSchema } from '../billing/subscription-summary.js';

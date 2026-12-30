@@ -50,13 +50,13 @@ These ports don't clash with NestingWebApp (5173, 3000, 5432, 6379), so both can
 | Send billing emails                    | every minute                                 |
 | Try failed Razorpay events again       | every 15 minutes                             |
 | Trial reminders (trial days 7, 11, 13) | daily at 09:00 India time, and once at start |
-| Delete old sign-ups                    | daily                                        |
+| Delete old sign-ups, password resets   | daily                                        |
 
 Emails wait in the `billing_emails` table until they are sent. While email settings are not saved they stay `PENDING`.
 
-## Sign-up OTP without email
+## OTP without email
 
-In development, when no email settings are saved, the sign-up OTP is written to the API log. This never happens in production.
+In development, when no email settings are saved, the OTP of a sign-up or a forgotten password is written to the API log. This never happens in production.
 
 ## Razorpay (test mode)
 
@@ -104,9 +104,11 @@ on the same server.
 The audit trail (`audit_log`) is write-only: a trigger refuses UPDATE, DELETE and TRUNCATE for
 everyone, the owner included. Wiping a database means dropping the schema (as the tests do).
 
-## Forgotten password (admin reset)
+## Forgotten password
 
-There is no reset email yet. On the server, the platform owner runs:
+Users reset it themselves: **Forgot password?** on the login page emails them a 6-digit code (`password_reset_requests`). The page never says whether an email has an account, so when no code arrives check the API log and that the user is active and the organization is not suspended.
+
+For a user who can't read their email, a company admin resets the password in Settings, Users. For an admin, the platform owner runs on the server:
 
 ```bash
 corepack pnpm --filter @erp/api admin:reset-password user@example.com
