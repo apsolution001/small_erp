@@ -4,7 +4,7 @@
  * read on the API's own connection (the tenant role has no rights on it).
  *
  * `summarize` reads the `changes` this module's own writers store (payments.service.ts,
- * organizations.service.ts, organization-auto-renewal.ts); an unknown action or shape gives a null summary, never an error.
+ * organizations.service.ts, organization-auto-renewal.ts, organization-users.service.ts); an unknown action or shape gives a null summary, never an error.
  */
 import {
   SUBSCRIPTION_PAYMENT_KINDS,
@@ -35,6 +35,10 @@ function kindLabel(kind: string | null): string {
     : 'Payment';
 }
 
+function userLabel(changes: Record<string, unknown> | null): string {
+  return `${changed(changes, 'name') ?? '?'} (${changed(changes, 'email') ?? '?'})`;
+}
+
 /** One readable line for an audit row; null when the action has none. */
 export function summarize(action: string, changes: Record<string, unknown> | null): string | null {
   const reason = changed(changes, 'reason');
@@ -60,6 +64,14 @@ export function summarize(action: string, changes: Record<string, unknown> | nul
         : 'Auto-renewal turned off';
     case 'platform.organization.seats':
       return `Users changed from ${changed(changes, 'seats', 'from') ?? '?'} to ${changed(changes, 'seats') ?? '?'}`;
+    case 'platform.organization_user.deactivate':
+      return `User deactivated: ${userLabel(changes)}`;
+    case 'platform.organization_user.activate':
+      return `User activated: ${userLabel(changes)}`;
+    case 'platform.organization_user.logout':
+      return `User logged out everywhere: ${userLabel(changes)}`;
+    case 'platform.organization_user.reset_password':
+      return `Password reset: ${userLabel(changes)}`;
     case 'platform.payment.create': {
       const amount = changed(changes, 'amount');
       return `${kindLabel(changed(changes, 'kind'))} payment ${number ?? ''} recorded: ₹${amount ?? '?'}`;

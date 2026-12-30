@@ -71,7 +71,7 @@ export function OrganizationViewPage() {
           renewal={detail.autoRenewal}
         />
       )}
-      <OrganizationUsersCard users={detail.users} />
+      <OrganizationUsersCard organizationId={organization.id} users={detail.users} />
       <RecordCountsCard counts={detail.recordCounts} />
       <OrganizationEmailUsageCard organizationId={organization.id} />
       <OrganizationPaymentsCard organizationId={organization.id} />

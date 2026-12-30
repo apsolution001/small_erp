@@ -131,6 +131,7 @@ small_erp/
 │  │  │  ├─ modules/imports/imports.routes.ts  lists every importer for the shared pipeline (one line per target)
 │  │  │  ├─ modules/sales/invoice-email/  send a posted invoice or a payment reminder by email + the Sent emails log; the worker's side is invoice-email-outbox
 │  │  │  ├─ modules/webhooks/      signed calls from outside services (Razorpay): public routes, signature checked
+│  │  │  ├─ modules/settings/users/user-access.ts  switch a user off / on, temporary password, log out: one set of rules for the Users screen and the Cipherverse panel
 │  │  │  ├─ modules/platform/billing-settings/  seller's GST details for subscription invoices (master admin)
 │  │  │  ├─ modules/settings/setup-progress/  GET /api/settings/setup-progress: getting-started steps from real records
 │  │  │  ├─ modules/me/profile/    GET /api/me/profile: the signed-in user's own details + current session (read-only)
@@ -259,7 +260,7 @@ Use kebab-case folder names. They match the README scope:
 | `projects`    | `project`                                                                                                                                                                                                                                                                                                                                                                  |
 | `dashboard`   | `layout`, `widgets` (one file per widget; recipe in `packages/shared/src/dashboard/widget-catalogue.ts`)                                                                                                                                                                                                                                                                   |
 | `imports`     | none: `imports.routes.ts` lists the importers; each importer lives in its feature folder                                                                                                                                                                                                                                                                                   |
-| `platform`    | `organizations`, `payments`, `due`, `dashboard`, `login-audit`, `announcements`, `email-settings`, `email-usage`, `billing-settings`, `platform-common` (Cipherverse master admin; routes under `/api/platform/`, `config.access: 'platform'`, never `withTenant` except read-only counts). Web: `apps/web/src/platform/` (own login, layout, QueryClient; never imports the org session) |
+| `platform`    | `organizations`, `organization-users` (switch off / on, reset password, log out), `payments`, `due`, `dashboard`, `login-audit`, `announcements`, `email-settings`, `email-usage`, `billing-settings`, `platform-common` (Cipherverse master admin; routes under `/api/platform/`, `config.access: 'platform'`, never `withTenant` except read-only counts; `organization-users` changes a user as the tenant role). Web: `apps/web/src/platform/` (own login, layout, QueryClient; never imports the org session) |
 
 A new module or feature needs a row here **in the same commit**.
 

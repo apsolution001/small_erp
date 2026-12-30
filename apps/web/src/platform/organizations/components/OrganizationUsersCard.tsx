@@ -10,13 +10,20 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatDateTime } from '@/core/page/format';
+import { OrganizationUserMenu } from './OrganizationUserMenu';
 
 /**
- * The organization's users as the platform sees them: who they are, their role and last login.
- * No permissions and no activity. All users fit on screen (the count is bounded by seats plus
+ * The organization's users as the platform sees them: who they are, their role and last login,
+ * with the actions on each one. No permissions and no activity. All users fit on screen (the count is bounded by seats plus
  * inactive users), so this is a plain table inside the detail page, like a document's lines.
  */
-export function OrganizationUsersCard({ users }: { users: readonly OrganizationUser[] }) {
+export function OrganizationUsersCard({
+  organizationId,
+  users,
+}: {
+  organizationId: string;
+  users: readonly OrganizationUser[];
+}) {
   const active = users.filter((user) => user.isActive).length;
   return (
     <Card>
@@ -37,12 +44,15 @@ export function OrganizationUsersCard({ users }: { users: readonly OrganizationU
                 <TableHead>Role</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Last login</TableHead>
+                <TableHead>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {users.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-muted-foreground">
+                  <TableCell colSpan={7} className="text-muted-foreground">
                     No users.
                   </TableCell>
                 </TableRow>
@@ -54,12 +64,20 @@ export function OrganizationUsersCard({ users }: { users: readonly OrganizationU
                     <TableCell>{user.mobile}</TableCell>
                     <TableCell>{user.roleName}</TableCell>
                     <TableCell>
-                      <Badge variant={user.isActive ? 'outline' : 'secondary'}>
-                        {user.isActive ? 'Active' : 'Inactive'}
-                      </Badge>
+                      <div className="flex flex-wrap gap-1">
+                        <Badge variant={user.isActive ? 'outline' : 'secondary'}>
+                          {user.isActive ? 'Active' : 'Inactive'}
+                        </Badge>
+                        {user.mustChangePassword && (
+                          <Badge variant="secondary">Must change password</Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       {user.lastLoginAt === null ? 'Never' : formatDateTime(user.lastLoginAt)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <OrganizationUserMenu organizationId={organizationId} user={user} />
                     </TableCell>
                   </TableRow>
                 ))

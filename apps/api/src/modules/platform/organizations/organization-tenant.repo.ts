@@ -147,6 +147,7 @@ export interface TenantUserRow {
   email: string;
   mobile: string | null;
   isActive: boolean;
+  mustChangePassword: boolean;
   roleName: string;
 }
 
@@ -159,6 +160,7 @@ export function findOrganizationUsers(t: TenantTx): Promise<TenantUserRow[]> {
       email: user.email,
       mobile: user.mobile,
       isActive: user.isActive,
+      mustChangePassword: user.mustChangePassword,
       roleName: roles.name,
     })
     .from(user)

@@ -20,20 +20,21 @@
 import type { CompanyUser, OptionsResponse } from '@erp/shared';
 import { writeAudit } from '../../../core/audit/audit.js';
 import { assertSeatAvailable } from '../../../core/billing/seat-limit.js';
-import {
-  insertUserWithCredential,
-  setPassword,
-  USER_EMAIL_UNIQUE,
-} from '../../../core/auth/auth.repo.js';
+import { insertUserWithCredential, USER_EMAIL_UNIQUE } from '../../../core/auth/auth.repo.js';
 import { hashPassword } from '../../../core/auth/password.js';
-import { endAllSessions } from '../../../core/auth/sessions.js';
 import { AppError } from '../../../core/http/app-error.js';
 import type { ListPage, ListQuery } from '../../../core/list/list-page.js';
 import { assertActiveReferences } from '../../../core/masters/active-reference.js';
 import type { ServiceContext } from '../../../core/tenant/request-scope.js';
 import { withTenant, type TenantTx } from '../../../core/tenant/with-tenant.js';
 import { isUniqueViolation } from '../../../db/pg-errors.js';
-import { countActiveAdmins, findRoleReference, lockAdminRole } from '../roles/roles.repo.js';
+import { findRoleReference, lockAdminRole } from '../roles/roles.repo.js';
+import {
+  assertNotLastAdmin,
+  changeUserActive,
+  endUserSessions,
+  giveTemporaryPassword,
+} from './user-access.js';
 import {
   findUser,
   listUsers,
@@ -98,16 +99,6 @@ function assertMayManage(ctx: ServiceContext, target: UserRow): void {
 
 function assertNotSelf(ctx: ServiceContext, target: UserRow, message: string): void {
   if (target.id === ctx.scope.userId) throw notAllowed(message);
-}
-
-/** Refuses when `target` is the company's last active Admin. Caller holds the Admin role lock. */
-async function assertNotLastAdmin(t: TenantTx, target: UserRow, doing: string): Promise<void> {
-  if (!target.roleIsAdmin || !target.isActive) return;
-  if ((await countActiveAdmins(t, target.id)) === 0) {
-    throw notAllowed(
-      `${target.name} is the last active Admin, so you can't ${doing}. Give another active user the Admin role first.`,
-    );
-  }
 }
 
 /** The role must be active and in this company; only an Admin may give the Admin role. */
@@ -247,17 +238,7 @@ export async function resetUserPassword(
     const target = await existing(t, id);
     assertNotSelf(ctx, target, 'To change your own password, use Change password.');
     assertMayManage(ctx, target);
-    await setPassword(t.tx, id, passwordHash, true);
-    const ended = await endAllSessions(t.tx, id);
-    await writeAudit(t.tx, ctx.scope, {
-      action: 'settings.users.reset_password',
-      entityType: ENTITY,
-      entityId: id,
-      changes: {
-        mustChangePassword: { from: target.mustChangePassword, to: true },
-        sessionsEnded: ended,
-      },
-    });
+    await giveTemporaryPassword(t, ctx.scope, target, passwordHash);
     return reload(t, id);
   });
 }
@@ -277,25 +258,7 @@ export function setUserActive(
     );
     assertMayManage(ctx, target);
     if (target.isActive === isActive) return toCompanyUser(target);
-    let ended = 0;
-    if (!isActive) {
-      await assertNotLastAdmin(t, target, 'deactivate them');
-      await updateUser(t, id, { isActive: false });
-      ended = await endAllSessions(t.tx, id);
-    } else {
-      // Lock order: Admin role row (above), then the seat lock, the same in every path.
-      await assertSeatAvailable(t, new Date());
-      await updateUser(t, id, { isActive: true });
-    }
-    await writeAudit(t.tx, ctx.scope, {
-      action: isActive ? 'settings.users.activate' : 'settings.users.deactivate',
-      entityType: ENTITY,
-      entityId: id,
-      changes: {
-        isActive: { from: target.isActive, to: isActive },
-        ...(isActive ? {} : { sessionsEnded: ended }),
-      },
-    });
+    await changeUserActive(t, ctx.scope, target, isActive);
     return reload(t, id);
   });
 }
@@ -306,13 +269,7 @@ export function logOutUser(ctx: ServiceContext, id: string): Promise<CompanyUser
     const target = await existing(t, id);
     assertNotSelf(ctx, target, 'To end your own session, use Log out.');
     assertMayManage(ctx, target);
-    const ended = await endAllSessions(t.tx, id);
-    await writeAudit(t.tx, ctx.scope, {
-      action: 'settings.users.logout',
-      entityType: ENTITY,
-      entityId: id,
-      changes: { sessionsEnded: ended },
-    });
+    await endUserSessions(t, ctx.scope, target);
     return reload(t, id);
   });
 }
