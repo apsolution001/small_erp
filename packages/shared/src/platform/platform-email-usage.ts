@@ -1,5 +1,5 @@
 /**
- * How many emails Small ERP sent for an organization (owner, 2026-12-30: counted per organization and
+ * How many emails SAKH sent for an organization (owner, 2026-12-30: counted per organization and
  * per user, because emails may be charged later). Only emails the mail server accepted are counted,
  * one per address. Counts only: the platform never sees who an organization wrote to.
  *

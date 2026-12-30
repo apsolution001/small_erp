@@ -43,7 +43,7 @@ export function LoginPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Log in to Small ERP</CardTitle>
+        <CardTitle>Log in to SAKH</CardTitle>
         <CardDescription>Enter your email and password.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -75,7 +75,7 @@ export function LoginPage() {
               <Field>
                 <form.SubmitButton label="Log in" pendingLabel="Logging in…" />
                 <FieldDescription className="text-center">
-                  New to Small ERP? <Link to={signupPath(next)}>Create an account</Link>
+                  New to SAKH? <Link to={signupPath(next)}>Create an account</Link>
                 </FieldDescription>
               </Field>
             </FieldGroup>

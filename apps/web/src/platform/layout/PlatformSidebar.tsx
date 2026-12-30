@@ -33,13 +33,13 @@ export function PlatformSidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild tooltip="Small ERP platform">
+            <SidebarMenuButton size="lg" asChild tooltip="SAKH platform">
               <Link to={PLATFORM_PATHS.home} onClick={closeOnMobile}>
                 <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                   <ShieldCheck className="size-4" />
                 </div>
                 <div className="flex flex-col leading-tight">
-                  <span className="font-heading font-semibold">Small ERP</span>
+                  <span className="font-heading font-semibold">SAKH</span>
                   <span className="truncate text-xs text-muted-foreground">Platform admin</span>
                 </div>
               </Link>

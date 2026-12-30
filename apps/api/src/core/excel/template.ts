@@ -132,7 +132,7 @@ function addInstructions(workbook: ExcelJS.Workbook, spec: TemplateSpec): void {
 /** The template workbook as `.xlsx` bytes. */
 export async function buildTemplate(spec: TemplateSpec): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Small ERP';
+  workbook.creator = 'SAKH';
   addDataSheet(workbook, spec);
   addInstructions(workbook, spec);
   addDropdowns(workbook, spec);

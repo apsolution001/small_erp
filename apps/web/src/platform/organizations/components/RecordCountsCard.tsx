@@ -11,7 +11,7 @@ export function RecordCountsCard({ counts }: { counts: readonly OrganizationReco
     <Card>
       <CardHeader>
         <CardTitle>Records</CardTitle>
-        <CardDescription>How much the organization uses Small ERP. Counts only.</CardDescription>
+        <CardDescription>How much the organization uses SAKH. Counts only.</CardDescription>
       </CardHeader>
       <CardContent>
         {counts.length === 0 ? (

@@ -118,7 +118,7 @@ describe.skipIf(testDatabaseUrl() === null)(
       it('a trial reminder counts the days left today, today included', async () => {
         const result = await message(row('TRIAL_DAY_7', addDaysIso(today, 7)));
         expect(result?.to).toEqual([{ address: 'admin@example.com' }]);
-        expect(result?.subject).toBe('8 days left in your Small ERP free trial');
+        expect(result?.subject).toBe('8 days left in your SAKH free trial');
         expect(result?.text).toContain('Invoice Co');
       });
 
@@ -143,7 +143,7 @@ describe.skipIf(testDatabaseUrl() === null)(
         expect(pending?.text).toContain('Razorpay will try again');
         const halted = await message(row('PAYMENT_FAILED', 'evt_halted'));
         expect(halted?.text).toContain('Invoice Co');
-        expect(halted?.subject).toBe('Your Small ERP automatic payment has stopped');
+        expect(halted?.subject).toBe('Your SAKH automatic payment has stopped');
       });
     });
 
@@ -168,7 +168,7 @@ describe.skipIf(testDatabaseUrl() === null)(
     describe('edge cases', () => {
       it('a failed payment whose event is not stored gets the general text', async () => {
         const result = await message(row('PAYMENT_FAILED', 'evt_unknown'));
-        expect(result?.subject).toBe('Your Small ERP subscription payment did not go through');
+        expect(result?.subject).toBe('Your SAKH subscription payment did not go through');
       });
 
       it('no reminder when a later one is due by now', async () => {

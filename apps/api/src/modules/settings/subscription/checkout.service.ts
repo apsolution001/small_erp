@@ -70,7 +70,7 @@ async function gatewayPlanFor(
   };
   const existing = await findGatewayPlanId(ctx.db, key);
   if (existing !== undefined) return existing;
-  const name = `Small ERP ${BILLING_INTERVALS[interval]} Rs ${quote.totalAmount}`;
+  const name = `SAKH ${BILLING_INTERVALS[interval]} Rs ${quote.totalAmount}`;
   const created = await callRazorpay(() =>
     razorpay.createPlan({ interval, amountPaise: key.amountPaise, name }),
   );

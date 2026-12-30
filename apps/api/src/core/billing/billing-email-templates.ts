@@ -20,7 +20,7 @@ interface Link {
   url: string;
 }
 
-const SIGN_OFF = 'Small ERP, by Cipherverse';
+const SIGN_OFF = 'SAKH, by Cipherverse';
 
 function compose(subject: string, paragraphs: readonly string[], link?: Link): BillingEmailContent {
   const linkHtml = link ? html`<p><a href="${link.url}">${link.label}</a></p>` : '';
@@ -52,7 +52,7 @@ export function trialReminderEmail(facts: TrialReminderFacts): BillingEmailConte
   const days = facts.daysLeft === 1 ? '1 day' : `${String(facts.daysLeft)} days`;
   const endsOn = formatDate(facts.trialEndsOn) ?? facts.trialEndsOn;
   return compose(
-    `${days} left in your Small ERP free trial`,
+    `${days} left in your SAKH free trial`,
     [
       `Hello ${facts.companyName},`,
       `Your free trial ends on ${endsOn}. You have ${days} left, today included.`,
@@ -67,7 +67,7 @@ export function paymentFailedEmail(facts: {
   appUrl: string;
 }): BillingEmailContent {
   return compose(
-    'Your Small ERP subscription payment did not go through',
+    'Your SAKH subscription payment did not go through',
     [
       `Hello ${facts.companyName},`,
       'We could not take your subscription payment. Razorpay will try again by itself.',
@@ -84,7 +84,7 @@ export function paymentStoppedEmail(facts: {
   appUrl: string;
 }): BillingEmailContent {
   return compose(
-    'Your Small ERP automatic payment has stopped',
+    'Your SAKH automatic payment has stopped',
     [
       `Hello ${facts.companyName},`,
       'We tried several times but could not take your subscription payment, so the automatic payment has stopped. It will not be tried again.',
@@ -99,7 +99,7 @@ export function gstInvoiceEmail(facts: {
   companyName: string;
   fileName: string;
 }): BillingEmailContent {
-  return compose('Your Small ERP GST invoice', [
+  return compose('Your SAKH GST invoice', [
     `Hello ${facts.companyName},`,
     `Thank you for your payment. Your GST invoice is attached (${facts.fileName}).`,
     'You can also download it any time from Settings, Subscription.',

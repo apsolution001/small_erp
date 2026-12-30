@@ -58,7 +58,7 @@ type CompanyRow = Pick<
 
 function describe(kind: SubscriptionPaymentKind, seats: number): string {
   return kind === 'SUBSCRIPTION'
-    ? `Small ERP subscription, ${planName(seats)} plan`
+    ? `SAKH subscription, ${planName(seats)} plan`
     : `Extra users for the rest of the period (new total: ${String(seats)})`;
 }
 

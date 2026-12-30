@@ -14,6 +14,7 @@ A multi-organization small ERP. Read these before any work:
 
 ## Hard rules
 
+- **Product name:** users see **SAKH** (domain sakh.in) on every screen, email and invoice, never "Small ERP". Internal names stay `small_erp` / `small-erp`: folders, database, Docker, cookies, browser storage keys.
 - **Scope:** only Basic ERP features from the README. If a request touches Big / Custom ERP or a removed feature, stop and ask. Use the `erp-scope-checker` agent when unsure.
 - **Stack lock:** no new library, framework or outside service without the owner's approval. If approved, add it to `TECH-STACK.md` and its change log in the same commit.
 - **Multi-tenant:** every business table has `company_id`. Every query is scoped by the logged-in user's company. Never trust a `company_id` sent from the browser. Use the `multi-tenant-rules` skill.

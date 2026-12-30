@@ -1,5 +1,5 @@
 /**
- * GST on the Small ERP subscription (owner, 2026-12-29: "now I have GST, so include it, always").
+ * GST on the SAKH subscription (owner, 2026-12-29: "now I have GST, so include it, always").
  * Plan prices (`pricing.ts`) are WITHOUT GST; 18% is added on top of every subscription payment.
  *
  * - Place of supply = the customer's billing state. Same state as the seller → CGST + SGST (half

@@ -36,7 +36,7 @@ const SETTINGS: SmtpSettings = {
   security: 'starttls',
   username: 'noreply@erp.example.com',
   password: PASSWORD,
-  from: { address: 'noreply@erp.example.com', name: 'Small ERP' },
+  from: { address: 'noreply@erp.example.com', name: 'SAKH' },
 };
 
 const MESSAGE: EmailMessage = {
@@ -144,7 +144,7 @@ describe('smtpTransportOptions', () => {
 describe('smtpMailOptions', () => {
   it('maps the message: sender, named recipients, reply-to, bodies and Buffer attachments', () => {
     expect(smtpMailOptions(SETTINGS.from, MESSAGE)).toEqual({
-      from: { name: 'Small ERP', address: 'noreply@erp.example.com' },
+      from: { name: 'SAKH', address: 'noreply@erp.example.com' },
       to: [{ name: 'Asha Shah', address: 'buyer@example.com' }],
       replyTo: 'accounts@example.com',
       subject: MESSAGE.subject,
@@ -278,7 +278,7 @@ describe('createSettingsEmailSender', () => {
       username: SETTINGS.username,
       passwordSealed: secrets.seal(PASSWORD, SMTP_PASSWORD_CONTEXT),
       fromAddress: SETTINGS.from.address,
-      fromName: SETTINGS.from.name ?? 'Small ERP',
+      fromName: SETTINGS.from.name ?? 'SAKH',
       updatedBy: '00000000-0000-4000-8000-000000000001',
       updatedAt: new Date('2026-12-16T10:00:00Z'),
       ...overrides,

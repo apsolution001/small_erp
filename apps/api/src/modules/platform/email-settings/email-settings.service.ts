@@ -151,9 +151,9 @@ export async function saveEmailSettings(
 function testMessage(to: string) {
   return {
     to: [{ address: to }],
-    subject: 'Small ERP: test email',
-    html: '<p>This is a test email from Small ERP.</p><p>If you can read it, the email settings work.</p>',
-    text: 'This is a test email from Small ERP.\n\nIf you can read it, the email settings work.',
+    subject: 'SAKH: test email',
+    html: '<p>This is a test email from SAKH.</p><p>If you can read it, the email settings work.</p>',
+    text: 'This is a test email from SAKH.\n\nIf you can read it, the email settings work.',
   };
 }
 

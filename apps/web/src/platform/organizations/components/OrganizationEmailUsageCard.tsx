@@ -46,7 +46,7 @@ export function OrganizationEmailUsageCard({ organizationId }: { organizationId:
       <CardHeader>
         <CardTitle>Emails sent</CardTitle>
         <CardDescription>
-          Emails that left Small ERP for this organization. Failed emails are not counted.
+          Emails that left SAKH for this organization. Failed emails are not counted.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

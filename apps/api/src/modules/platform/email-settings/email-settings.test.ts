@@ -51,7 +51,7 @@ const GOOGLE: PlatformEmailSettingsInput = {
   username: 'noreply@erp.example.com',
   password: PASSWORD,
   fromAddress: 'NoReply@ERP.example.com',
-  fromName: 'Small ERP',
+  fromName: 'SAKH',
 };
 
 /** The injected `app.email`: records, or fails with `failWith` when it is set. */
@@ -169,16 +169,16 @@ describe.skipIf(testDatabaseUrl() === null)(
     it('a save without a password keeps the saved one; the audit names changes, not the password', async () => {
       await put(GOOGLE);
       const before = await findEmailSettingsRow(tdb.db);
-      const response = await put({ ...GOOGLE, password: '', fromName: 'Small ERP Mailer' });
+      const response = await put({ ...GOOGLE, password: '', fromName: 'SAKH Mailer' });
       expect(response.statusCode).toBe(200);
       const after = await findEmailSettingsRow(tdb.db);
       expect(after?.passwordSealed).toBe(before?.passwordSealed);
-      expect(after?.fromName).toBe('Small ERP Mailer');
+      expect(after?.fromName).toBe('SAKH Mailer');
 
       const audit = await latestAudit('platform.email_settings.update');
       expect(audit).toMatchObject({ platformUserId: team.id, outcome: 'success' });
       expect(audit?.changes).toEqual({
-        fromName: { from: 'Small ERP', to: 'Small ERP Mailer' },
+        fromName: { from: 'SAKH', to: 'SAKH Mailer' },
         credentialReplaced: { to: false },
       });
       expect(JSON.stringify(audit)).not.toContain(PASSWORD);

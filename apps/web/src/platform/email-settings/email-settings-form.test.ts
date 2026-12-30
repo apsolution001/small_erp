@@ -20,7 +20,7 @@ const SAVED: PlatformEmailSettings = {
   security: 'starttls',
   username: 'noreply@erp.example.com',
   fromAddress: 'noreply@erp.example.com',
-  fromName: 'Small ERP',
+  fromName: 'SAKH',
   passwordSet: true,
   passwordNeedsReentry: false,
   updatedAt: '2026-12-16T10:00:00.000Z',
@@ -48,7 +48,7 @@ describe('toEmailSettingsValues', () => {
       username: 'noreply@erp.example.com',
       password: '',
       fromAddress: 'noreply@erp.example.com',
-      fromName: 'Small ERP',
+      fromName: 'SAKH',
     });
   });
 });
