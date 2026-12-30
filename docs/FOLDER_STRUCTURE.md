@@ -217,7 +217,8 @@ small_erp/
 │  │  │     └─ DataTable.tsx + Toolbar, Search, ColumnsMenu, SortableHeader, Pagination, BodyState
 │  │  ├─ e2e/<module>/<feature>.spec.ts  Playwright
 │  │  └─ package.json
-│  └─ site/                        public website (Astro, static): `/`, `/features`, `/pricing`, `/contact`
+│  └─ site/                        public website (Astro, static): `/`, `/features`, `/pricing`, `/contact`,
+│                                  `/privacy`, `/terms`, `/refunds` (`LegalLayout.astro`; date and email in `site.ts`)
 │     └─ src/                      `pages/` (one file per address), `components/`, `layouts/`, `demo/` (the interactive account
 │                                  book: pure rules + DOM), `pricing.ts` (prices from `@erp/shared`), `site.ts` (links, phones)
 │                                  `components/previews/` + `previews.ts` (moving pictures of the feature blocks),

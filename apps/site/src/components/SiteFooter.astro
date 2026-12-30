@@ -1,5 +1,5 @@
 ---
-import { APP_LINKS, PAGES, PHONES, WHATSAPP_LINK } from '../site';
+import { APP_LINKS, LEGAL_PAGES, PAGES, PHONES, WHATSAPP_LINK } from '../site';
 ---
 
 <footer class="border-line">
@@ -10,7 +10,7 @@ import { APP_LINKS, PAGES, PHONES, WHATSAPP_LINK } from '../site';
     </div>
     <ul class="flex flex-wrap gap-x-6 gap-y-1">
       {
-        PAGES.map((page) => (
+        [...PAGES, ...LEGAL_PAGES].map((page) => (
           <li>
             <a class="hover:text-ink" href={page.href}>
               {page.label}

@@ -1,0 +1,53 @@
+---
+import { GRACE_DAYS, TRIAL_DAYS } from '@erp/shared';
+import LegalLayout from '../layouts/LegalLayout.astro';
+---
+
+<LegalLayout
+  title="Refunds and cancelling"
+  description="How to cancel your SAKH plan, and when you get money back."
+  short={[
+    'You can cancel at any time and use SAKH until the date you have paid for.',
+    'Payments are not refunded, so use the free trial first.',
+    'If we charge you twice or charge a wrong amount, you get the extra money back.',
+  ]}
+>
+  <h2>Try before you pay</h2>
+  <p>
+    The free trial is {TRIAL_DAYS} days with every feature, and you do not enter a card. Pay only when SAKH
+    works for you.
+  </p>
+
+  <h2>How to cancel</h2>
+  <p>
+    Open Settings, Subscription and press Turn off auto-renewal. If you cannot, call us and we will do it.
+    No more payments are taken after that.
+  </p>
+  <ul>
+    <li>SAKH works until the date you have paid for, and {GRACE_DAYS} days after it.</li>
+    <li>Then it becomes read-only. You can still log in, read and download your data.</li>
+    <li>You can choose a plan again whenever you like.</li>
+  </ul>
+
+  <h2>No refunds</h2>
+  <p>
+    We do not refund a month or a year that is already paid. This is also so if you stop early, use SAKH
+    less or need fewer users.
+  </p>
+
+  <h2>If we charged you wrongly</h2>
+  <p>
+    If you were charged twice for the same period, or more than the price you agreed to, tell us the date,
+    the amount and the payment number. After we check it, we return the extra money the same way you paid.
+    Banks usually take 5 to 7 working days to show it.
+  </p>
+
+  <h2>If a payment failed</h2>
+  <p>
+    If money left your account but your plan did not start, contact us. Either your plan starts or you get
+    the money back.
+  </p>
+
+  <h2>Delivery</h2>
+  <p>SAKH is used online. Nothing is shipped. Your plan starts when your payment is confirmed.</p>
+</LegalLayout>

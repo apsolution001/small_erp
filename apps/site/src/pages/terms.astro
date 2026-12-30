@@ -1,0 +1,92 @@
+---
+import { GRACE_DAYS, SUBSCRIPTION_GST_RATE, TRIAL_DAYS } from '@erp/shared';
+import LegalLayout from '../layouts/LegalLayout.astro';
+import { LEGAL_NAME } from '../site';
+---
+
+<LegalLayout
+  title="Terms of use"
+  description="The rules for using SAKH: free trial, payment, your data and what we are responsible for."
+  short={[
+    `Try SAKH free for ${String(TRIAL_DAYS)} days. After that you pay for the number of users.`,
+    'Your data is yours, also when you stop paying.',
+    'You check your own entries, invoices and taxes.',
+  ]}
+>
+  <h2>These terms</h2>
+  <p>
+    These terms are between you and {LEGAL_NAME}, the maker of SAKH. By using SAKH you accept them, for
+    yourself and for your business. You must be 18 or older and allowed to act for the business.
+  </p>
+
+  <h2>Your account</h2>
+  <ul>
+    <li>Give correct details, and keep your password to yourself.</li>
+    <li>Each person needs their own login.</li>
+    <li>You are responsible for what your users do in SAKH.</li>
+    <li>Tell us at once if you think someone else is using your account.</li>
+  </ul>
+
+  <h2>Free trial</h2>
+  <p>
+    The trial is {TRIAL_DAYS} days for 1 user, with every feature and no card. If you do not choose a plan,
+    SAKH becomes read-only: you can log in, read and download, but not add or change anything.
+  </p>
+
+  <h2>Plans and payment</h2>
+  <ul>
+    <li>Prices are on the <a href="/pricing">Pricing</a> page. {SUBSCRIPTION_GST_RATE}% GST is added.</li>
+    <li>You pay in advance, for a month or a year.</li>
+    <li>When you pay online, your plan renews by itself until you turn that off in Settings, Subscription.</li>
+    <li>If a renewal is not paid, SAKH works normally for {GRACE_DAYS} more days and then becomes read-only.</li>
+    <li>If you add users in the middle of a paid period, you pay for the days that are left. Fewer users count from the next period.</li>
+    <li>Prices can change. A new price never changes a period you have already paid for.</li>
+  </ul>
+  <p>Cancelling and refunds are on the <a href="/refunds">Refunds</a> page.</p>
+
+  <h2>Your data</h2>
+  <p>
+    What you enter belongs to you. We use it only to run SAKH for you, as the{' '}
+    <a href="/privacy">Privacy policy</a> says. You can download your lists and reports to Excel and your
+    documents as PDF. Please keep your own copy of what matters. You must have the right to store the
+    details you enter about other people.
+  </p>
+
+  <h2>Not allowed</h2>
+  <ul>
+    <li>Anything against the law, such as false invoices.</li>
+    <li>Sending spam, or emails people did not expect from you.</li>
+    <li>Trying to break in, see another business's data or overload SAKH.</li>
+    <li>Copying SAKH or selling it to others.</li>
+  </ul>
+  <p>
+    We can suspend an account that does this. While it is suspended nobody in the business can log in, and
+    automatic payments stop.
+  </p>
+
+  <h2>What you check yourself</h2>
+  <p>
+    SAKH works out totals, stock and GST from what you enter. It does not file your GST returns and it does
+    not give tax or legal advice. Check your invoices, tax rates and reports, and ask your accountant when
+    you are not sure.
+  </p>
+
+  <h2>What we are responsible for</h2>
+  <p>
+    We work to keep SAKH running and correct, but we cannot promise that it never stops or has no mistakes.
+    As far as the law allows, we are not responsible for lost profit, lost business or other indirect loss,
+    and the most we pay for any claim is what you paid us in the 12 months before it.
+  </p>
+
+  <h2>Stopping</h2>
+  <p>
+    You can stop at any time. Your data stays until you ask us to delete it. SAKH itself, with its name and
+    design, belongs to {LEGAL_NAME}.
+  </p>
+
+  <h2>Law and changes</h2>
+  <p>
+    Indian law applies. If there is a problem, please talk to us first. When these terms change, we update
+    this page and its date.
+  </p>
+</LegalLayout>
