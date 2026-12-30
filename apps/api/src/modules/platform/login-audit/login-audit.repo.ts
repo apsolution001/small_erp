@@ -96,15 +96,15 @@ export interface LoginCounts {
 }
 
 /** The literal predicate of the policy and the partial index (never a parameter). */
-const ORGANIZATION_AUTH_ONLY = sql`${auditLog.action} like 'auth.%'`;
+export const ORGANIZATION_AUTH_ONLY = sql`${auditLog.action} like 'auth.%'`;
 
 /** Midnight (India) at the start of `day` (`YYYY-MM-DD`), as a timestamptz expression. */
-function indiaDayStart(day: string): SQL {
+export function indiaDayStart(day: string): SQL {
   return sql`((${day}::date)::timestamp at time zone ${INDIA_TIME_ZONE})`;
 }
 
 /** Midnight (India) at the end of `day`: the exclusive upper bound of that day. */
-function indiaDayEnd(day: string): SQL {
+export function indiaDayEnd(day: string): SQL {
   return sql`((${day}::date + 1)::timestamp at time zone ${INDIA_TIME_ZONE})`;
 }
 

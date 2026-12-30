@@ -14,6 +14,7 @@ import { formatAmount, formatDate } from '@/components/document/document-format'
 import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { SubscriptionStatusBadge } from '../components/SubscriptionStatusBadge';
+import { SecurityAlertsBanner } from '../login-audit/SecurityAlertsBanner';
 import { PLATFORM_PATHS } from '../platform-paths';
 import { usePlatformDashboard } from './dashboard.api';
 
@@ -24,8 +25,8 @@ const withStatus = (path: string, status: SubscriptionStatus) =>
   `${path}?${new URLSearchParams({ status }).toString()}`;
 
 /**
- * `/platform`: the numbers the team checks every day: users online, organizations by status, paying seats, money
- * received this month, renewals due in the next 7 days, trials ending and free periods ending (both
+ * `/platform`: today's security alerts, if any, and the numbers the team checks every day: users
+ * online, organizations by status, paying seats, money received this month, renewals due in the next 7 days, trials ending and free periods ending (both
  * in the next 7 days). Counts only; never an organization's business data.
  */
 export function PlatformDashboardPage() {
@@ -42,6 +43,7 @@ export function PlatformDashboardPage() {
         title="Dashboard"
         description={`SAKH organizations and subscriptions on ${formatDate(data.today)}.`}
       />
+      <SecurityAlertsBanner />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
           title="Users online now"
