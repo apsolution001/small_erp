@@ -155,7 +155,7 @@ describe.skipIf(testDatabaseUrl() === null)('low-stock alert (needs the test dat
       const suspend = (suspendedAt: Date | null) =>
         tdb.db
           .update(companySubscriptions)
-          .set({ suspendedAt })
+          .set({ suspendedAt, suspendedReason: suspendedAt === null ? null : 'Unpaid' })
           .where(eq(companySubscriptions.companyId, companyId()));
       await suspend(new Date());
       try {
