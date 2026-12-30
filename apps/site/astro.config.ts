@@ -4,8 +4,8 @@ import { defineConfig } from 'astro/config';
 
 /**
  * Static pages for https://sakh.in. The web image serves them next to the app (one domain):
- * `/`, `/features`, `/pricing` and `/contact` are this site, everything else is the app
- * (`apps/web/nginx/nginx.conf`). `_site/` keeps its files apart from the app's `/assets/`.
+ * `/`, `/features`, `/pricing`, `/contact`, `/privacy`, `/terms` and `/refunds` are this site,
+ * everything else is the app (`apps/web/nginx/nginx.conf`). `_site/` keeps its files apart from the app's `/assets/`.
  */
 export default defineConfig({
   site: 'https://sakh.in',

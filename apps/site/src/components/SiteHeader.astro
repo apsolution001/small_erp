@@ -1,4 +1,5 @@
 ---
+import Logo from './Logo.astro';
 import { APP_LINKS, PAGES } from '../site';
 
 interface Props {
@@ -9,8 +10,8 @@ const { path, onRed } = Astro.props;
 ---
 
 <header class:list={[onRed ? 'bg-khata text-white' : 'bg-paper text-ink']}>
-  <div class="wrap flex flex-wrap items-center gap-x-8 gap-y-1 py-4">
-    <a href="/" class="mr-auto text-2xl font-bold tracking-tight md:mr-0">SAKH</a>
+  <div class="wrap flex flex-wrap items-center gap-x-2 gap-y-1 py-4 md:gap-x-8">
+    <a href="/" class="mr-auto md:mr-0"><Logo onColour={onRed} class="h-7 max-[24rem]:h-6 md:h-8" /></a>
     <nav aria-label="Main" class="order-last flex w-full gap-6 md:order-none md:mr-auto md:w-auto">
       {
         PAGES.map((page) => (
@@ -25,6 +26,6 @@ const { path, onRed } = Astro.props;
       }
     </nav>
     <a href={APP_LINKS.login} class="px-1 py-2 font-medium">Log in</a>
-    <a href={APP_LINKS.signup} class:list={['button', { 'button-on-colour': onRed }]}>Start free</a>
+    <a href={APP_LINKS.signup} class:list={['button max-md:px-3.5', { 'button-on-colour': onRed }]}>Start free</a>
   </div>
 </header>

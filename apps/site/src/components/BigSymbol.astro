@@ -1,0 +1,33 @@
+---
+/** The symbol, very large, in dark red on a red band and cut off by its edge. Decoration only. */
+interface Props {
+  /** Lower on a tall page, clear of the text at the top. */
+  low?: boolean;
+}
+const { low = false } = Astro.props;
+const SYMBOL =
+  'M35 0H189A35 35 0 0 1 224 35H81A46 46 0 0 0 81 127H143A16 16 0 0 1 143 159H0V35A35 35 0 0 1 35 0ZM189 224H35A35 35 0 0 1 0 189H143A46 46 0 0 0 143 97H81A16 16 0 0 1 81 65H224V189A35 35 0 0 1 189 224Z';
+---
+
+<svg viewBox="0 0 224 224" aria-hidden="true" class:list={['big-symbol', { low }]}><path d={SYMBOL}></path></svg>
+
+<style>
+  .big-symbol {
+    position: absolute;
+    top: 50%;
+    right: max(-9rem, -12vw);
+    width: clamp(22rem, 48vw, 40rem);
+    fill: var(--color-khata-dark);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+  .low {
+    top: 18rem;
+    transform: none;
+  }
+  @media (width < 48rem) {
+    .big-symbol {
+      display: none;
+    }
+  }
+</style>

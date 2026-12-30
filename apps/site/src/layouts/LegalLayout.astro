@@ -1,0 +1,39 @@
+---
+import { CONTACT_EMAIL, LEGAL_NAME, LEGAL_UPDATED, PHONES } from '../site';
+import BaseLayout from './BaseLayout.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  /** The whole page in a few lines, for people who read nothing else. */
+  short: readonly string[];
+}
+const { title, description, short } = Astro.props;
+---
+
+<BaseLayout title={`${title}: SAKH`} description={description}>
+  <article class="wrap pt-12 pb-24 md:pt-20">
+    <h1 class="page-title">{title}</h1>
+    <p class="mt-5 text-soft">Last updated {LEGAL_UPDATED}</p>
+    <div class="legal mt-10">
+      <section class="bg-mist rounded-2xl p-6 sm:p-8" aria-label="In short">
+        <p class="text-xl font-semibold tracking-tight">In short</p>
+        <ul>{short.map((line) => <li>{line}</li>)}</ul>
+      </section>
+      <slot />
+      <h2>Contact us</h2>
+      <p>
+        SAKH is made and run by {LEGAL_NAME}, India. Write to{' '}
+        <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> or call{' '}
+        {
+          PHONES.map((phone, index) => (
+            <>
+              {index > 0 && ' or '}
+              <a class="whitespace-nowrap" href={`tel:${phone.tel}`}>{phone.label}</a>
+            </>
+          ))
+        }.
+      </p>
+    </div>
+  </article>
+</BaseLayout>

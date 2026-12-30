@@ -23,7 +23,7 @@ A multi-organization small ERP. Read these before any work:
 - **UI:** shadcn/ui components first, with **shadcn default spacing**. Don't add custom padding or margins, and don't restyle per screen. Every list uses the shared `DataTable` (TanStack Table). Build a custom component only when shadcn has none.
 - **Fixed lists live in the backend:** item type (RM / FG / Scrap) and other fixed dropdowns come from backend constants. Users cannot add values.
 - **Permissions:** every API route checks the user's permission. Roles and reports are built in, so don't list them as features.
-- **Marketing site:** `apps/site` (Astro, built 2026-12-30 on the owner's request). Few, plain words for small businesses. Display only. Prices come from `@erp/shared`, never typed by hand. Never mention a setup fee. The site owns `/`, `/features`, `/pricing` and `/contact`; the app's dashboard is `/dashboard`.
+- **Marketing site:** `apps/site` (Astro, built 2026-12-30 on the owner's request). Few, plain words for small businesses. Display only. Prices come from `@erp/shared`, never typed by hand. Never mention a setup fee. Its look and words follow [`docs/brand/BRAND.md`](docs/brand/BRAND.md) (logo, colours, type). The site owns `/`, `/features`, `/pricing`, `/contact`, `/privacy`, `/terms` and `/refunds`; the app's dashboard is `/dashboard`.
 - **Layer order:** db schema → shared Zod → api → web → tests. Use the `new-erp-module` skill for any new master or document.
 - **No guessing:** if a business rule isn't written in the README, a skill or SecondBrain, ask the owner. Don't invent it.
 
