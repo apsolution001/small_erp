@@ -1,0 +1,36 @@
+---
+import { APP_LINKS, PAGES, PHONES, WHATSAPP_LINK } from '../site';
+---
+
+<footer class="border-line">
+  <div class="wrap flex flex-col justify-between gap-8 py-10 text-base text-soft sm:flex-row">
+    <div>
+      <p class="text-xl font-bold tracking-tight text-ink">SAKH</p>
+      <p>Simple ERP for small businesses. Made by Cipherverse.</p>
+    </div>
+    <ul class="flex flex-wrap gap-x-6 gap-y-1">
+      {
+        PAGES.map((page) => (
+          <li>
+            <a class="hover:text-ink" href={page.href}>
+              {page.label}
+            </a>
+          </li>
+        ))
+      }
+      <li><a class="hover:text-ink" href={APP_LINKS.login}>Log in</a></li>
+    </ul>
+    <ul>
+      {
+        PHONES.map((phone) => (
+          <li>
+            <a class="hover:text-ink" href={`tel:${phone.tel}`}>
+              {phone.label}
+            </a>
+          </li>
+        ))
+      }
+      <li><a class="hover:text-ink" href={WHATSAPP_LINK}>WhatsApp</a></li>
+    </ul>
+  </div>
+</footer>

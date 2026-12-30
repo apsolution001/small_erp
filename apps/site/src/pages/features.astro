@@ -1,0 +1,190 @@
+---
+import customers from '../assets/screens/customers.webp';
+import invoice from '../assets/screens/invoice.webp';
+import payments from '../assets/screens/payments.webp';
+import production from '../assets/screens/production.webp';
+import purchase from '../assets/screens/purchase.webp';
+import stock from '../assets/screens/stock.webp';
+import AppScreen from '../components/AppScreen.astro';
+import StartFree from '../components/StartFree.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const parts = [
+  {
+    id: 'sales',
+    name: 'Sales',
+    text: 'Type it once. The next document fills itself in.',
+    tone: 'tone-marigold',
+    screen: invoice,
+    alt: 'A GST invoice made in SAKH, with its items, tax and total in words.',
+    items: ['Quotation, order, delivery challan, invoice', 'PDF with your logo', 'Email it from the app', 'Sales returns'],
+  },
+  {
+    id: 'stock',
+    name: 'Stock',
+    text: 'Know what you have, and where it is.',
+    tone: 'tone-indigo',
+    screen: stock,
+    alt: 'Stock on hand in SAKH: every item, its warehouse and quantity, with one item below its reorder level.',
+    items: ['Stock by warehouse and rack', 'Email when an item runs low', 'Every change, with its document', 'Never goes below zero'],
+  },
+  {
+    id: 'production',
+    name: 'Production',
+    text: 'One short entry a day.',
+    tone: 'tone-leaf',
+    screen: production,
+    alt: 'A production entry in SAKH: finished goods made, raw material used and scrap.',
+    items: ['What you made, used and scrapped', 'Stock updates when you post it', 'Copy an earlier entry'],
+  },
+  {
+    id: 'accounts',
+    name: 'Payments',
+    text: 'See who owes you, and whom you owe.',
+    tone: 'tone-rose',
+    screen: payments,
+    alt: 'Unpaid invoices in SAKH by customer, with the days overdue.',
+    items: ['Money received and paid', 'Email payment reminders', 'Customer and supplier ledgers', 'GST and TDS worked out for you'],
+  },
+  {
+    id: 'purchase',
+    name: 'Purchase',
+    text: 'Know what you ordered and what arrived.',
+    tone: 'tone-sky',
+    screen: purchase,
+    alt: 'Purchase orders in SAKH: some received, one still on its way.',
+    items: ['Order, goods receipt, bill', 'What is still to come', 'Purchase returns'],
+  },
+  {
+    id: 'customers',
+    name: 'Customers',
+    text: 'Never forget to call back.',
+    tone: 'tone-lilac',
+    screen: customers,
+    alt: 'The lead board in SAKH: enquiries in columns from New to Proposal.',
+    items: ['Every enquiry and its stage', 'Follow-ups with a date', 'Contacts of every company'],
+  },
+];
+const control = [
+  { name: 'Your staff', text: 'Each person sees only what you allow.' },
+  { name: 'Your dashboard', text: 'Choose the numbers you want to see first.' },
+  { name: 'Your Excel files', text: 'Upload your lists. Download your reports.' },
+  { name: 'Your data', text: 'Only your company can see it.' },
+];
+---
+
+<BaseLayout
+  title="Features: SAKH"
+  description="Sales, stock, production, payments, purchase and customers in one simple app. See the real screens of SAKH."
+>
+  <div class="wrap pt-10 md:pt-16">
+    <h1 class="page-title max-w-3xl">Six parts. They all talk to each other.</h1>
+    <p class="lead mt-5">Use only the ones you need.</p>
+  </div>
+
+  <div class="wrap mt-12 space-y-5 md:mt-16">
+    {
+      parts.map((part) => (
+        <section id={part.id} class:list={['part', part.tone]}>
+          <div class="part-words">
+            <h2 class="big-title">{part.name}</h2>
+            <p class="mt-3 text-xl leading-snug">{part.text}</p>
+            <ul class="mt-7 space-y-2.5">
+              {part.items.map((item) => (
+                <li class="flex gap-3 leading-snug">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    class="mt-1 size-4 shrink-0 fill-none stroke-current stroke-2"
+                  >
+                    <path d="m2.5 8.5 3.5 3.5 7.5-8" />
+                  </svg>
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <AppScreen
+            class="part-screen"
+            src={part.screen}
+            alt={part.alt}
+            widths={[480, 800, 1200, 1600]}
+            sizes="(min-width: 64rem) 50rem, (min-width: 48rem) 90vw, 150vw"
+          />
+        </section>
+      ))
+    }
+  </div>
+
+  <section class="wrap mt-24 md:mt-32">
+    <h2 class="big-title">You are in charge.</h2>
+    <dl class="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        control.map((item) => (
+          <div>
+            <dt class="text-xl font-semibold tracking-tight">{item.name}</dt>
+            <dd class="mt-1 text-soft">{item.text}</dd>
+          </div>
+        ))
+      }
+    </dl>
+    <p class="mt-14 text-soft">
+      Not included: filing GST returns, payroll and online payments from your customers.
+    </p>
+  </section>
+  <StartFree />
+</BaseLayout>
+
+<style>
+  .part {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden;
+    scroll-margin-top: 1rem;
+    border-radius: 1.5rem;
+  }
+  .part-words {
+    padding: 2rem 1.75rem;
+  }
+  /* The picture runs off the right and bottom edge, so its text stays large enough to read. */
+  .part :global(.part-screen) {
+    width: 150%;
+    max-height: 19rem;
+    padding-top: 1rem;
+    margin-left: 1.75rem;
+    border-radius: 0.875rem 0 0;
+  }
+  @media (width >= 48rem) {
+    .part :global(.part-screen) {
+      width: 100%;
+      max-height: none;
+    }
+  }
+  @media (width >= 64rem) {
+    .part {
+      height: 34rem;
+      grid-template-columns: 24rem minmax(0, 1fr);
+    }
+    .part-words {
+      padding: 3.25rem 1rem 3.25rem 3.25rem;
+    }
+    .part :global(.part-screen) {
+      width: 51rem;
+      margin: 3.25rem 0 0 1.5rem;
+    }
+  }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .part :global(.part-screen) {
+        animation: slide-in linear both;
+        animation-timeline: view();
+        animation-range: entry 0% cover 35%;
+      }
+    }
+  }
+  @keyframes slide-in {
+    from {
+      transform: translate(5rem, 4rem);
+    }
+  }
+</style>

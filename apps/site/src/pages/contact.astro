@@ -1,0 +1,42 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { APP_LINKS, PHONES, WHATSAPP_LINK } from '../site';
+---
+
+<BaseLayout
+  title="Contact: SAKH"
+  description="Call or WhatsApp us about SAKH, the simple ERP for small businesses."
+  onRed
+>
+  <div class="min-h-[max(34rem,calc(100dvh-15rem))] bg-khata text-white">
+    <div class="wrap grid gap-x-16 gap-y-12 pt-10 pb-20 md:pt-16 md:pb-32 lg:grid-cols-2">
+      <div>
+        <h1 class="page-title">Talk to us.</h1>
+        <p class="mt-5 max-w-sm text-xl leading-normal">
+          Tell us what your business does. We will show you how SAKH fits.
+        </p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a href={WHATSAPP_LINK} class="button button-on-colour">Message on WhatsApp</a>
+          <a href={APP_LINKS.signup} class="button button-outline">Start free</a>
+        </div>
+      </div>
+      <div>
+        <h2 class="text-xl">Call</h2>
+        <ul class="mt-3">
+          {
+            PHONES.map((phone) => (
+              <li>
+                <a
+                  href={`tel:${phone.tel}`}
+                  class="block py-2 text-3xl font-semibold tracking-tight tabular-nums decoration-2 underline-offset-8 hover:underline sm:text-5xl"
+                >
+                  {phone.label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+  </div>
+</BaseLayout>

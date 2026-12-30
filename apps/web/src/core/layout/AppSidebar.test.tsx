@@ -107,7 +107,7 @@ const SINGLE_LINKS = ['/production/daily-production'];
 
 describe('AppSidebar menu groups', () => {
   it('shows every multi-screen group as a closed accordion on the home page', () => {
-    const html = render('/');
+    const html = render('/dashboard');
     const rendered = groups(html);
     expect(rendered.map((group) => group.label)).toEqual(ALL_LABELS);
     expect(groupLabels(html)).toEqual(ALL_LABELS);
@@ -117,7 +117,7 @@ describe('AppSidebar menu groups', () => {
     expect(html).not.toContain('href="/masters/uoms"');
     expect(html).not.toContain('href="/inventory/bins"');
     // Only the Dashboard and the single-screen groups' links show (plus the header logo link).
-    expect(plainHrefs(html)).toEqual(['/', ...SINGLE_LINKS]);
+    expect(plainHrefs(html)).toEqual(['/dashboard', ...SINGLE_LINKS]);
     expect(html).toContain('Dashboard');
   });
 
@@ -143,7 +143,7 @@ describe('AppSidebar menu groups', () => {
       expect(group.hrefs).toEqual([]);
     }
     // The single-screen groups' links show on every page.
-    expect(plainHrefs(html)).toEqual(['/', ...SINGLE_LINKS]);
+    expect(plainHrefs(html)).toEqual(['/dashboard', ...SINGLE_LINKS]);
   });
 
   it.each([
@@ -153,7 +153,7 @@ describe('AppSidebar menu groups', () => {
     const html = render(url);
     expect(openLabels(html)).toEqual([]);
     expect(groups(html).every((group) => group.hrefs.length === 0)).toBe(true);
-    expect(plainHrefs(html)).toEqual(['/', ...SINGLE_LINKS]);
+    expect(plainHrefs(html)).toEqual(['/dashboard', ...SINGLE_LINKS]);
     expect(html).toMatch(new RegExp(`data-active="true"[^>]*href="${href}"`));
   });
 
@@ -186,18 +186,18 @@ describe('AppSidebar menu groups', () => {
     const html = render('/settings/users', user);
     expect(groups(html).map((group) => group.label)).toEqual(['Masters', 'Sales']);
     expect(openLabels(html)).toEqual([]);
-    expect(plainHrefs(html)).toEqual(['/']);
+    expect(plainHrefs(html)).toEqual(['/dashboard']);
     expect(html).not.toContain('href="/settings/users"');
   });
 
-  it('a group with one visible screen shows that link with no group label, even on /', () => {
+  it('a group with one visible screen shows that link with no group label, even on the dashboard', () => {
     // Masters and Sales each hold only one screen this user may view.
     const user = session(['masters.item.view', 'sales.order.view']);
-    const html = render('/', user);
+    const html = render('/dashboard', user);
     expect(groups(html)).toEqual([]);
     expect(groupLabels(html)).toEqual([]);
     expect(html).not.toContain('data-slot="collapsible"');
-    expect(plainHrefs(html)).toEqual(['/', '/masters/items', '/sales/orders']);
+    expect(plainHrefs(html)).toEqual(['/dashboard', '/masters/items', '/sales/orders']);
     expect(html).not.toContain('>Masters<');
     expect(html).not.toContain('>Sales<');
   });
@@ -205,12 +205,12 @@ describe('AppSidebar menu groups', () => {
   it('a group with two or more visible screens keeps its collapsible label', () => {
     // Masters has two screens (an accordion); Sales has one (a plain link).
     const user = session(['masters.item.view', 'masters.uom.view', 'sales.order.view']);
-    const html = render('/', user);
+    const html = render('/dashboard', user);
     expect(groupLabels(html)).toEqual(['Masters']);
     expect(groups(html)).toEqual([
       { collapsible: true, label: 'Masters', state: 'closed', hrefs: [] },
     ]);
-    expect(plainHrefs(html)).toEqual(['/', '/sales/orders']);
+    expect(plainHrefs(html)).toEqual(['/dashboard', '/sales/orders']);
 
     const onPage = render('/masters/uoms', user);
     expect(openLabels(onPage)).toEqual(['Masters']);
@@ -226,7 +226,7 @@ describe('AppSidebar menu groups', () => {
   });
 
   it('in desktop icon mode shows every group open, so every icon is reachable', () => {
-    const html = render('/', ADMIN, false);
+    const html = render('/dashboard', ADMIN, false);
     expect(html).toContain('data-state="collapsed"');
     const rendered = groups(html);
     expect(rendered.map((group) => group.label)).toEqual(ALL_LABELS);
@@ -234,7 +234,7 @@ describe('AppSidebar menu groups', () => {
     expect(html).toContain('href="/masters/uoms"');
     expect(html).toContain('href="/inventory/bins"');
     expect(html).toContain('href="/settings/roles"');
-    expect(plainHrefs(html)).toEqual(['/', ...SINGLE_LINKS]);
+    expect(plainHrefs(html)).toEqual(['/dashboard', ...SINGLE_LINKS]);
   });
 
   it('in icon mode on a group page still shows every group open', () => {

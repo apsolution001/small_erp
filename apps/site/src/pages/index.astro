@@ -1,0 +1,62 @@
+---
+import FeatureBlocks from '../components/FeatureBlocks.astro';
+import HomeHero from '../components/HomeHero.astro';
+import LedgerDemo from '../components/LedgerDemo.astro';
+import PriceCalculator from '../components/PriceCalculator.astro';
+import Questions from '../components/Questions.astro';
+import StartFree from '../components/StartFree.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const questions = [
+  {
+    q: 'Do I need to know accounting?',
+    a: 'No. You enter what you bought, made, sold and received. SAKH works out the stock, GST and balances.',
+  },
+  {
+    q: 'Can I bring my items and customers from Excel?',
+    a: 'Yes. Upload items, customers, suppliers and opening stock from Excel. You can also download your lists and reports to Excel.',
+  },
+  {
+    q: 'Can my staff see everything?',
+    a: 'Only what you allow. You decide who can see, add, change or delete.',
+  },
+  {
+    q: 'Does it file my GST returns?',
+    a: 'No. SAKH calculates GST and TDS on your documents and shows the totals. You or your accountant file the returns.',
+  },
+];
+---
+
+<BaseLayout
+  title="SAKH: simple ERP for small businesses"
+  description="Stock, billing, purchase, production and payments in one simple app for small businesses in India. From ₹200 a month. Try it free."
+  onRed
+>
+  <HomeHero />
+
+  <section class="wrap mt-24 md:mt-36">
+    <h2 class="big-title mb-10 max-w-3xl md:mb-14">Everything a small business does.</h2>
+    <FeatureBlocks />
+  </section>
+
+  <section id="try" class="mt-24 scroll-mt-0 bg-mist py-16 md:mt-32 md:py-24">
+    <div class="wrap grid items-center gap-10 lg:grid-cols-[4fr_6fr] lg:gap-16">
+      <div>
+        <h2 class="big-title">Go on, press a button.</h2>
+        <p class="lead mt-5 max-w-sm">
+          Run a small furniture business. Buy wood, make chairs, sell them and get paid.
+        </p>
+      </div>
+      <LedgerDemo />
+    </div>
+  </section>
+
+  <section class="wrap mt-24 md:mt-32">
+    <h2 class="big-title">Pay for the people who use it.</h2>
+    <p class="lead mt-4 mb-10">Every feature is included at every price.</p>
+    <PriceCalculator />
+  </section>
+
+  <Questions title="Good to know" questions={questions} />
+  <StartFree />
+</BaseLayout>

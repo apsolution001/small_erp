@@ -1,0 +1,75 @@
+---
+/** Stock goes down as it is used; one item runs low. */
+const items = [
+  { name: 'Dining Chair', from: 219, to: 179, full: 240 },
+  { name: 'Study Desk', from: 48, to: 18, full: 60 },
+  { name: 'Wood Polish', from: 51, to: 23, full: 100, low: true },
+];
+---
+
+<div class="preview-card">
+  {
+    items.map((item) => (
+      <div
+        class="stock-row"
+        style={`--from:${String(item.from)};--to:${String(item.to)};--full:${String(item.full)}`}
+      >
+        <span>
+          {item.name}
+          {item.low === true && <em>Low</em>}
+        </span>
+        <strong class="count" />
+        <div class:list={['bar', { low: item.low }]} />
+      </div>
+    ))
+  }
+</div>
+
+<style>
+  .stock-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.5rem 1rem;
+    padding: 0.8rem 0;
+  }
+  .stock-row strong {
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+  }
+  .stock-row em {
+    margin-left: 0.4rem;
+    border-radius: 1rem;
+    background: var(--color-khata);
+    padding: 0.1rem 0.6rem;
+    color: white;
+    font-size: 0.8rem;
+    font-style: normal;
+    font-weight: 600;
+    animation: appear 0.3s 1.9s both;
+  }
+  .bar {
+    position: relative;
+    grid-column: 1 / -1;
+    height: 0.55rem;
+    overflow: hidden;
+    border-radius: 1rem;
+    background: var(--color-mist);
+  }
+  .bar::before {
+    position: absolute;
+    inset: 0;
+    width: calc(var(--to) / var(--full) * 100%);
+    border-radius: inherit;
+    background: var(--color-indigo);
+    content: '';
+    animation: drain 1.6s 0.4s ease-in-out both;
+  }
+  .low::before {
+    background: var(--color-khata);
+  }
+  @keyframes drain {
+    from {
+      width: calc(var(--from) / var(--full) * 100%);
+    }
+  }
+</style>

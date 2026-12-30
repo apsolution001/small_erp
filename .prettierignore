@@ -5,6 +5,7 @@ docs/
 # Generated
 pnpm-lock.yaml
 **/dist/
+**/.astro/
 **/coverage/
 apps/api/drizzle/*.sql
 

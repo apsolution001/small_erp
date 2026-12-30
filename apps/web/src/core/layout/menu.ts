@@ -14,6 +14,7 @@
  * (unique), never by its screen.
  */
 import { SCREENS, type ScreenKey } from '@erp/shared';
+import { HOME_PATH } from '../auth/auth-redirects';
 import {
   ArrowLeftRight,
   Banknote,
@@ -190,7 +191,11 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
 ];
 
 /** The home page sits above the groups and is shown to every logged-in user. */
-export const HOME_MENU_ITEM = { label: 'Dashboard', path: '/', icon: LayoutDashboard } as const;
+export const HOME_MENU_ITEM = {
+  label: 'Dashboard',
+  path: HOME_PATH,
+  icon: LayoutDashboard,
+} as const;
 
 export interface VisibleMenuItem {
   readonly screen: ScreenKey;
@@ -244,6 +249,5 @@ export function activeMenuGroup(
 
 /** A menu link is active on its own page and every page below it (`/masters/uoms/123/edit`). */
 export function isMenuPathActive(pathname: string, path: string): boolean {
-  if (path === '/') return pathname === '/';
   return pathname === path || pathname.startsWith(`${path}/`);
 }

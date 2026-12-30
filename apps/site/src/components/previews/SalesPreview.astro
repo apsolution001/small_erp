@@ -1,0 +1,83 @@
+---
+/** A quotation becomes an order, a delivery and an invoice. */
+const papers = [
+  { name: 'Quotation', number: 'QUO-1226-0000' },
+  { name: 'Order', number: 'SOR-1226-0003' },
+  { name: 'Delivery', number: 'DCH-1226-0003' },
+  { name: 'Invoice', number: 'INV-1226-0003' },
+];
+---
+
+<div class="papers">
+  {
+    papers.map((paper, index) => (
+      <div class="paper" style={`--i:${String(index)}`}>
+        <strong>{paper.name}</strong>
+        <span class="preview-small">{paper.number}</span>
+        <i />
+        <i />
+        <i class="short" />
+        <i />
+        <i class="short" />
+        {index === papers.length - 1 && <b>₹1,40,656</b>}
+      </div>
+    ))
+  }
+</div>
+
+<style>
+  .papers {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    height: 100%;
+    padding-right: 2.5rem;
+  }
+  .paper {
+    display: flex;
+    width: calc(100% + 3rem);
+    flex-direction: column;
+    margin-top: calc((3 - var(--i)) * 1.1rem);
+    border-radius: 0.75rem 0.75rem 0 0;
+    background: white;
+    padding: 1.1rem 1rem;
+    box-shadow: -10px 0 24px -12px rgb(26 28 34 / 0.35);
+    animation: deal 0.55s calc(var(--i) * 0.45s) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .paper i {
+    height: 0.4rem;
+    margin-top: 0.7rem;
+    border-radius: 1rem;
+    background: var(--color-line);
+  }
+  .paper .short {
+    width: 60%;
+  }
+  .paper b {
+    margin-top: 1rem;
+    font-size: 1.35rem;
+    letter-spacing: -0.03em;
+    animation: appear 0.4s 2s both;
+  }
+  @keyframes deal {
+    from {
+      opacity: 0;
+      transform: translate(-60%, 1.5rem) rotate(-4deg);
+    }
+  }
+  @media (width < 40rem) {
+    .papers {
+      padding-right: 1.75rem;
+    }
+    .paper {
+      width: calc(100% + 1.75rem);
+      padding: 0.9rem 0.5rem;
+      font-size: 0.75rem;
+    }
+    .paper .preview-small {
+      display: none;
+    }
+    .paper b {
+      font-size: 1rem;
+    }
+  }
+</style>

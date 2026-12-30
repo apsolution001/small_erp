@@ -1,0 +1,30 @@
+---
+import { APP_LINKS, PAGES } from '../site';
+
+interface Props {
+  path: string;
+  onRed: boolean;
+}
+const { path, onRed } = Astro.props;
+---
+
+<header class:list={[onRed ? 'bg-khata text-white' : 'bg-paper text-ink']}>
+  <div class="wrap flex flex-wrap items-center gap-x-8 gap-y-1 py-4">
+    <a href="/" class="mr-auto text-2xl font-bold tracking-tight md:mr-0">SAKH</a>
+    <nav aria-label="Main" class="order-last flex w-full gap-6 md:order-none md:mr-auto md:w-auto">
+      {
+        PAGES.map((page) => (
+          <a
+            href={page.href}
+            aria-current={page.href === path ? 'page' : undefined}
+            class="py-2 decoration-2 underline-offset-8 hover:underline aria-[current=page]:underline"
+          >
+            {page.label}
+          </a>
+        ))
+      }
+    </nav>
+    <a href={APP_LINKS.login} class="px-1 py-2 font-medium">Log in</a>
+    <a href={APP_LINKS.signup} class:list={['button', { 'button-on-colour': onRed }]}>Start free</a>
+  </div>
+</header>

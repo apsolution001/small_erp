@@ -32,6 +32,7 @@ These ports don't clash with NestingWebApp (5173, 3000, 5432, 6379), so both can
 | `corepack pnpm dev`                                                     | Docker services + API + web + worker                                                   |
 | `corepack pnpm dev:no-docker`                                           | API + web + worker (Postgres and Redis already running)                                |
 | `corepack pnpm dev:web`                                                 | web only                                                                               |
+| `corepack pnpm --filter @erp/site dev`                                  | public website only, on http://localhost:5175 (Log in / Start free work only once deployed next to the app) |
 | `corepack pnpm --filter @erp/api worker`                                | background worker only                                                                 |
 | `corepack pnpm check`                                                   | **lint, format check, type-check, tests, build**: the same gate the pre-push hook runs |
 | `corepack pnpm test`                                                    | all tests                                                                              |

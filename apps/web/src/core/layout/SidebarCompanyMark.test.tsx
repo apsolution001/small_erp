@@ -14,14 +14,14 @@ describe('SidebarCompanyMark', () => {
     );
     expect(html).toContain('src="/api/settings/company/logo?v=2026-12-14T10%3A00%3A00.000Z"');
     expect(html).toContain('alt="Ravi Steel logo"');
-    expect(html).not.toContain('>SE<');
+    expect(html).not.toContain('>S<');
   });
 
-  it('shows the SE mark when the company has no logo', () => {
+  it('shows the SAKH mark when the company has no logo', () => {
     const html = renderToString(
       <SidebarCompanyMark company={{ ...COMPANY, logoUpdatedAt: null }} />,
     );
-    expect(html).toContain('>SE<');
+    expect(html).toContain('>S<');
     expect(html).not.toContain('<img');
   });
 });

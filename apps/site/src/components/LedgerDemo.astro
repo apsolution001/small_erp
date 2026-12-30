@@ -1,0 +1,83 @@
+---
+/**
+ * The interactive account book of the home page. It is complete without JavaScript (the opening
+ * purchase is in the HTML); the script then takes over (`demo/ledger-demo.ts`).
+ */
+import { firstState, periodOf, showMoney } from '../demo/business';
+
+const state = firstState(periodOf(new Date()));
+const totals = [
+  { name: 'wood', label: 'Wood in stock', value: String(state.wood) },
+  { name: 'chairs', label: 'Chairs in stock', value: String(state.chairs) },
+  { name: 'owed', label: 'To collect', value: showMoney(state.owed) },
+  { name: 'received', label: 'Received', value: showMoney(state.received) },
+];
+const actions = [
+  { action: 'buy', label: 'Buy wood' },
+  { action: 'make', label: 'Make chairs' },
+  { action: 'sell', label: 'Sell chairs' },
+  { action: 'collect', label: 'Get paid' },
+];
+---
+
+<section id="ledger-demo" class="ledger" aria-label="Try it: a small furniture business">
+  <dl class="grid grid-cols-2 sm:grid-cols-4">
+    {
+      totals.map((total) => (
+        <div class="px-5 pt-4 pb-3 sm:pr-2">
+          <dt class="text-sm text-soft">{total.label}</dt>
+          <dd>
+            <span
+              data-total={total.name}
+              class="-mx-1 rounded px-1 text-2xl font-semibold tracking-tight tabular-nums"
+            >
+              {total.value}
+            </span>
+          </dd>
+        </div>
+      ))
+    }
+  </dl>
+  <div class="border-t border-line bg-mist px-5 py-4">
+    <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {
+        actions.map((button) => (
+          <button
+            type="button"
+            data-action={button.action}
+            class:list={['demo-button', { 'demo-button-next': button.action === 'make' }]}
+          >
+            {button.label}
+          </button>
+        ))
+      }
+    </div>
+    <p data-note role="status" class="demo-note">
+      Watch the numbers and the book.
+    </p>
+  </div>
+  <ol data-entries class="ledger-lines">
+    {
+      state.entries.map((entry) => (
+        <li class="ledger-row">
+          <div class="ledger-what">
+            <span class="ledger-text">{entry.text}</span>
+            <span class="ledger-number">{entry.document}</span>
+          </div>
+          <div class="ledger-changes">
+            {entry.changes.map((change) => (
+              <span class={change.up ? 'ledger-up' : 'ledger-down'}>{change.text}</span>
+            ))}
+          </div>
+        </li>
+      ))
+    }
+  </ol>
+</section>
+
+<script>
+  import { startLedgerDemo } from '../demo/ledger-demo';
+
+  const root = document.getElementById('ledger-demo');
+  if (root !== null) startLedgerDemo(root);
+</script>

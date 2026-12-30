@@ -1,0 +1,79 @@
+---
+/** Users and period → price. The prices are in the page (`pricing.ts`); the script only looks up. */
+import { CALCULATOR_MAX_USERS, PRICES, rupees } from '../pricing';
+
+const START_USERS = 3;
+const rows = PRICES.map((row) => ({
+  monthly: { price: rupees(row.monthly.price), total: rupees(row.monthly.total) },
+  yearly: { price: rupees(row.yearly.price), total: rupees(row.yearly.total) },
+}));
+const start = rows[START_USERS - 1];
+---
+
+<form
+  id="price-calculator"
+  class="grid items-center gap-8 rounded-3xl tone-marigold p-6 sm:p-10 md:grid-cols-2"
+  data-prices={JSON.stringify(rows)}
+>
+  <div>
+    <label for="price-users" class="flex items-baseline justify-between font-medium">
+      How many people will use it?
+      <output data-users class="text-3xl font-semibold tabular-nums">{START_USERS}</output>
+    </label>
+    <input
+      id="price-users"
+      class="mt-4 h-8 w-full cursor-pointer accent-ink"
+      type="range"
+      min="1"
+      max={CALCULATOR_MAX_USERS}
+      value={START_USERS}
+    />
+    <fieldset class="mt-4 flex gap-2">
+      <legend class="sr-only">How do you want to pay?</legend>
+      <label class="choice">
+        <input class="sr-only" type="radio" name="period" value="monthly" checked />Monthly
+      </label>
+      <label class="choice">
+        <input class="sr-only" type="radio" name="period" value="yearly" />Yearly
+      </label>
+    </fieldset>
+  </div>
+  <p class="md:text-right" aria-live="polite">
+    <span data-price class="block text-6xl font-semibold tracking-tighter tabular-nums sm:text-7xl"
+      >{start?.monthly.price}</span
+    >
+    <span>
+      a <span data-period>month</span>, or <span data-total>{start?.monthly.total}</span> with 18% GST
+    </span>
+  </p>
+</form>
+
+<script>
+  type Period = 'monthly' | 'yearly';
+  type Row = Record<Period, { price: string; total: string }>;
+
+  const form = document.querySelector<HTMLFormElement>('#price-calculator');
+  if (form !== null) {
+    const rows = JSON.parse(form.dataset.prices ?? '[]') as Row[];
+    const write = (name: string, text: string) => {
+      const target = form.querySelector(`[data-${name}]`);
+      if (target !== null) target.textContent = text;
+    };
+    const show = () => {
+      const users = Number(form.querySelector<HTMLInputElement>('#price-users')?.value);
+      const yearly = new FormData(form).get('period') === 'yearly';
+      const price = rows[users - 1]?.[yearly ? 'yearly' : 'monthly'];
+      if (price === undefined) return;
+      write('users', String(users));
+      write('price', price.price);
+      write('total', price.total);
+      write('period', yearly ? 'year' : 'month');
+    };
+    form.addEventListener('input', show);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+    });
+    // A browser may bring back the last position of the slider.
+    show();
+  }
+</script>

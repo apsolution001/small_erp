@@ -12,8 +12,11 @@ export const AUTH_PATHS = {
   changePassword: '/change-password',
 } as const;
 
-/** Where the app starts when there is no (safe) `next`. */
-export const HOME_PATH = '/';
+/**
+ * Where the app starts when there is no (safe) `next`: the dashboard. `/` is the public website
+ * (`apps/site`), served by Nginx in front of the app.
+ */
+export const HOME_PATH = '/dashboard';
 
 /** The search parameter that carries the page to return to. */
 export const NEXT_PARAM = 'next';
@@ -41,7 +44,7 @@ function safeDecode(value: string): string | null {
 }
 
 /**
- * Returns `next` when it is a path on this site, otherwise `/`. Accepted: `/sales/invoices?page=2`.
+ * Returns `next` when it is a path on this site, otherwise the dashboard. Accepted: `/sales/invoices?page=2`.
  * Refused: empty, relative (`sales`), protocol-relative (`//evil.com`), with a scheme
  * (`https://evil.com`, `javascript:…`), with a backslash or control character, a percent-encoded
  * variant of those (`/%2F%2Fevil.com`, `/%5Cevil.com`), or an auth page (`/login`).

@@ -1,0 +1,66 @@
+---
+/** The six parts of SAKH, each on its own colour with a small moving picture. */
+import CustomersPreview from './previews/CustomersPreview.astro';
+import PaymentsPreview from './previews/PaymentsPreview.astro';
+import ProductionPreview from './previews/ProductionPreview.astro';
+import PurchasePreview from './previews/PurchasePreview.astro';
+import SalesPreview from './previews/SalesPreview.astro';
+import StockPreview from './previews/StockPreview.astro';
+
+const blocks = [
+  { id: 'sales', name: 'Sales', text: 'Type it once. Quotation to invoice, with your logo.', tone: 'tone-marigold', wide: true, Preview: SalesPreview },
+  { id: 'stock', name: 'Stock', text: 'Know what you have. Get an email when it runs low.', tone: 'tone-indigo', wide: false, Preview: StockPreview },
+  { id: 'production', name: 'Production', text: 'Write what you made today. Stock follows.', tone: 'tone-leaf', wide: false, Preview: ProductionPreview },
+  { id: 'accounts', name: 'Payments', text: 'See who owes you, and email a reminder.', tone: 'tone-rose', wide: true, Preview: PaymentsPreview },
+  { id: 'purchase', name: 'Purchase', text: 'See what you ordered and what has arrived.', tone: 'tone-sky', wide: true, Preview: PurchasePreview },
+  { id: 'customers', name: 'Customers', text: 'Follow every enquiry until you win it.', tone: 'tone-lilac', wide: false, Preview: CustomersPreview },
+];
+---
+
+<ul class="grid gap-4 md:grid-cols-12 md:gap-5">
+  {
+    blocks.map(({ id, name, text, tone, wide, Preview }) => (
+      <li class:list={['min-w-0', wide ? 'md:col-span-7' : 'md:col-span-5']}>
+        <a href={`/features#${id}`} class:list={['block-link', tone]}>
+          <h3 class="text-3xl sm:text-4xl">{name}</h3>
+          <p class="mt-2 max-w-sm text-lg leading-snug">{text}</p>
+          <div class="preview" aria-hidden="true">
+            <Preview />
+          </div>
+        </a>
+      </li>
+    ))
+  }
+</ul>
+
+<script>
+  import { startPreviews } from '../previews';
+
+  startPreviews(document.querySelectorAll<HTMLElement>('.preview'));
+</script>
+
+<style>
+  .block-link {
+    display: flex;
+    height: 25.5rem;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 1.5rem;
+    padding: 1.75rem 1.75rem 0;
+  }
+  .block-link:hover h3 {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 0.2em;
+  }
+  .block-link .preview {
+    flex: 1;
+    min-height: 0;
+    margin-top: 1.75rem;
+  }
+  @media (width >= 40rem) {
+    .block-link {
+      padding: 2.25rem 2.25rem 0;
+    }
+  }
+</style>

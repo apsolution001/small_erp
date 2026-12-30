@@ -11,6 +11,7 @@ export default defineConfig(
   globalIgnores([
     '**/node_modules/',
     '**/dist/',
+    '**/.astro/',
     '**/coverage/',
     'docs/',
     // Agent instructions, and Claude worktrees (`.claude/worktrees/*`): full copies of this repo
@@ -73,6 +74,11 @@ export default defineConfig(
   {
     files: ['apps/web/src/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat['recommended-latest'], reactRefresh.configs.vite],
+    languageOptions: { globals: globals.browser },
+  },
+  // Public website: browser scripts
+  {
+    files: ['apps/site/src/**/*.ts'],
     languageOptions: { globals: globals.browser },
   },
   {

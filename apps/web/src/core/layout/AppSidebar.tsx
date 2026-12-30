@@ -63,7 +63,7 @@ export function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild tooltip="SAKH">
-              <Link to="/" onClick={closeOnMobile}>
+              <Link to={HOME_MENU_ITEM.path} onClick={closeOnMobile}>
                 <SidebarCompanyMark company={session.company} />
                 <div className="flex flex-col leading-tight">
                   <span className="font-heading font-semibold">SAKH</span>

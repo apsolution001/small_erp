@@ -4,6 +4,7 @@ import {
   afterLoginPath,
   changePasswordPath,
   currentTarget,
+  HOME_PATH,
   loginPath,
   safeNextPath,
   forgotPasswordPath,
@@ -71,8 +72,8 @@ describe('safeNextPath', () => {
     ['/%2F'],
     ['/%E0%A4%A'],
     ['/' + 'a'.repeat(2048)],
-  ])('refuses %j and falls back to /', (next) => {
-    expect(safeNextPath(next)).toBe('/');
+  ])('refuses %j and falls back to the dashboard', (next) => {
+    expect(safeNextPath(next)).toBe(HOME_PATH);
   });
 
   it.each([
@@ -83,7 +84,7 @@ describe('safeNextPath', () => {
     ['/change-password'],
     ['/change-password#x'],
   ])('refuses the auth page %j (it would loop)', (next) => {
-    expect(safeNextPath(next)).toBe('/');
+    expect(safeNextPath(next)).toBe(HOME_PATH);
   });
 });
 
@@ -96,7 +97,7 @@ describe('login / sign-up / change-password links', () => {
   });
 
   it('leaves ?next= out for the home page and for unsafe targets', () => {
-    expect(loginPath('/')).toBe('/login');
+    expect(loginPath(HOME_PATH)).toBe('/login');
     expect(loginPath('')).toBe('/login');
     expect(loginPath('//evil.com')).toBe('/login');
     expect(signupPath('https://evil.com')).toBe('/signup');
@@ -108,7 +109,7 @@ describe('login / sign-up / change-password links', () => {
     expect(currentTarget({ pathname: '/items', search: '?q=rod', hash: '#top' })).toBe(
       '/items?q=rod#top',
     );
-    expect(currentTarget({ pathname: '/login', search: '', hash: '' })).toBe('/');
+    expect(currentTarget({ pathname: '/login', search: '', hash: '' })).toBe(HOME_PATH);
   });
 });
 
@@ -124,8 +125,8 @@ describe('isPasswordResetState', () => {
 describe('afterLoginPath', () => {
   it('goes to the safe next page, or home', () => {
     expect(afterLoginPath(session(false), '/items')).toBe('/items');
-    expect(afterLoginPath(session(false), '//evil.com')).toBe('/');
-    expect(afterLoginPath(session(false), null)).toBe('/');
+    expect(afterLoginPath(session(false), '//evil.com')).toBe(HOME_PATH);
+    expect(afterLoginPath(session(false), null)).toBe(HOME_PATH);
   });
 
   it('goes to change password first while the password must be changed', () => {

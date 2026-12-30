@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { HOME_PATH } from '../auth/auth-redirects';
 
 /** Shown in place of a screen or action the user's role does not allow (403). */
 export function ForbiddenPage() {
@@ -10,7 +11,7 @@ export function ForbiddenPage() {
         Your role does not allow this page. Ask your company admin if you need it.
       </p>
       <Button asChild>
-        <Link to="/">Go to home</Link>
+        <Link to={HOME_PATH}>Go to home</Link>
       </Button>
     </div>
   );

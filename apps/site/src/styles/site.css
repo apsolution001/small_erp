@@ -1,0 +1,295 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import './previews.css';
+
+/*
+ * The red cloth of a bahi-khata, the account book Indian shops have always kept, on white paper.
+ * Red is SAKH itself: the cover at the top, the band at the end and the next thing to press. Each
+ * part of the app has its own colour (`tone-*`), the same on the home and the Features page.
+ */
+@theme {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #ffffff;
+  --color-mist: #f4f5f7;
+  --color-line: #dfe2e7;
+  --color-ink: #1a1c22;
+  --color-soft: #585d69;
+  --color-khata: #ab1f2b;
+  --color-khata-dark: #8a1620;
+  --color-gain: #1b7446;
+  --color-marigold: #f7b733;
+  --color-indigo: #2b2f86;
+  --color-leaf: #14613a;
+  --color-rose: #f9cfc9;
+  --color-sky: #bfe0ee;
+  --color-lilac: #d9cff3;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 620;
+    letter-spacing: -0.03em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-khata);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  .bg-khata :focus-visible,
+  .hero :focus-visible,
+  .tone-indigo:focus-visible {
+    outline-color: white;
+  }
+  .tone-indigo:focus-visible {
+    outline-offset: -8px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    ::before,
+    ::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+@layer components {
+  .wrap {
+    width: min(100% - 2.5rem, 76rem);
+    margin-inline: auto;
+  }
+  .page-title {
+    font-size: clamp(2.5rem, 6vw, 4.25rem);
+    letter-spacing: -0.042em;
+    line-height: 1;
+  }
+  .section-title {
+    font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+  }
+  .big-title {
+    font-size: clamp(2.25rem, 5.2vw, 4rem);
+    letter-spacing: -0.045em;
+    line-height: 1;
+  }
+  .lead {
+    color: var(--color-soft);
+    font-size: clamp(1.0625rem, 1.6vw, 1.25rem);
+    line-height: 1.5;
+  }
+  .button {
+    display: inline-flex;
+    min-height: 3rem;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--color-khata);
+    border-radius: 0.625rem;
+    background: var(--color-khata);
+    padding: 0.5rem 1.25rem;
+    color: white;
+    font-weight: 550;
+    transition: background-color 0.15s;
+  }
+  .button:hover {
+    background: var(--color-khata-dark);
+  }
+  .button-plain {
+    border-color: var(--color-line);
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+  .button-plain:hover {
+    background: var(--color-mist);
+  }
+  .button-on-colour {
+    border-color: white;
+    background: white;
+    color: var(--color-khata-dark);
+  }
+  .button-on-colour:hover {
+    background: var(--color-rose);
+  }
+  .button-outline {
+    border-color: rgb(255 255 255 / 0.7);
+    background: transparent;
+  }
+
+  .tone-marigold {
+    background: var(--color-marigold);
+  }
+  .tone-indigo {
+    background: var(--color-indigo);
+    color: white;
+  }
+  .tone-leaf {
+    background: var(--color-leaf);
+    color: white;
+  }
+  .tone-rose {
+    background: var(--color-rose);
+  }
+  .tone-sky {
+    background: var(--color-sky);
+  }
+  .tone-lilac {
+    background: var(--color-lilac);
+  }
+
+  .screen {
+    overflow: hidden;
+    border-radius: 0.875rem;
+    background: white;
+    box-shadow:
+      0 0 0 1px rgb(26 28 34 / 0.08),
+      0 32px 64px -24px rgb(26 28 34 / 0.45);
+  }
+
+  /* The book: a red cloth spine with its white thread, then ruled lines. */
+  .ledger {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-radius: 0.5rem 1rem 1rem 0.5rem;
+    background: var(--color-paper);
+    padding-left: 1.75rem;
+    box-shadow: 0 24px 48px -28px rgb(26 28 34 / 0.35);
+  }
+  .ledger::before {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 1.75rem;
+    background: var(--color-khata);
+    content: '';
+  }
+  .ledger::after {
+    position: absolute;
+    inset: 0 auto 0 0.82rem;
+    border-left: 2px dashed rgb(255 255 255 / 0.75);
+    content: '';
+  }
+  .ledger-row {
+    display: flex;
+    min-height: 4rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border-top: 1px solid var(--color-line);
+    padding: 0.5rem 1.25rem;
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+  .ledger-row-new {
+    animation: written 0.45s ease-out;
+  }
+  .ledger-what,
+  .ledger-changes {
+    display: flex;
+    flex-direction: column;
+  }
+  .ledger-changes {
+    align-items: flex-end;
+    font-variant-numeric: tabular-nums;
+    font-weight: 550;
+    white-space: nowrap;
+  }
+  .ledger-number {
+    color: var(--color-soft);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .ledger-up {
+    color: var(--color-gain);
+  }
+  .ledger-down {
+    color: var(--color-soft);
+  }
+  .demo-button {
+    min-height: 2.75rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.5rem;
+    background: var(--color-paper);
+    padding: 0.25rem 0.5rem;
+    font-size: 0.9375rem;
+    font-weight: 550;
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+  }
+  .demo-button:hover {
+    background: var(--color-mist);
+  }
+  .demo-button-next,
+  .demo-button-next:hover {
+    border-color: var(--color-khata);
+    background: var(--color-khata);
+    color: white;
+  }
+  .demo-note {
+    min-height: 3rem;
+    margin-top: 0.75rem;
+    color: var(--color-soft);
+    font-size: 0.9375rem;
+    line-height: 1.5rem;
+  }
+  .demo-note-refusal {
+    color: var(--color-khata);
+    font-weight: 550;
+  }
+  /* Empty lines of the book, one row high each. */
+  .ledger-lines {
+    min-height: 16rem;
+    background: repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px 4rem);
+  }
+
+  /* One choice of a few, as a row of buttons (real radio inputs underneath). */
+  .choice {
+    display: inline-flex;
+    min-height: 2.75rem;
+    cursor: pointer;
+    align-items: center;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-paper);
+    padding: 0.25rem 1.125rem;
+    font-weight: 550;
+  }
+  .choice:hover {
+    background: var(--color-mist);
+  }
+  .choice:has(:checked) {
+    border-color: var(--color-ink);
+    background: var(--color-ink);
+    color: white;
+  }
+  .choice:has(:focus-visible) {
+    outline: 3px solid var(--color-khata);
+    outline-offset: 3px;
+  }
+}
+
+@keyframes written {
+  from {
+    opacity: 0;
+    transform: translateY(-0.75rem);
+  }
+}
