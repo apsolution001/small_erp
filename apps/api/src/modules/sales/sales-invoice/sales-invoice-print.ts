@@ -24,8 +24,9 @@ import type {
   PrintParty,
 } from '../../../core/pdf/printable-document.js';
 import { renderDocumentHtml } from '../../../core/pdf/templates/tax-document.template.js';
-import type { ServiceContext } from '../../../core/tenant/request-scope.js';
+import type { RequestScope } from '../../../core/tenant/request-scope.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
+import type { Db } from '../../../db/client.js';
 import { findItemHsnCodes } from '../../documents/document-print.repo.js';
 import { printQuantity } from '../../documents/line-units.js';
 import type { FileStorage } from '../../../core/files/file-storage.js';
@@ -52,6 +53,12 @@ export interface SalesInvoicePrintData {
   hsnCodes: ReadonlyMap<string, string | null>;
   customer: readonly PrintParty[];
   company: PrintCompany;
+}
+
+/** Printing needs only the company: a signed-in request's context, or the worker's email row. */
+export interface SalesInvoicePrintContext {
+  db: Db;
+  scope: Pick<RequestScope, 'companyId'>;
 }
 
 /** The printable form of a loaded sales invoice (pure). */
@@ -106,9 +113,9 @@ export function toPrintableSalesInvoice(data: SalesInvoicePrintData): PrintableD
   };
 }
 
-/** Loads everything the print needs for the session's company (404 for anything else). */
+/** Loads everything the print needs for the given company (404 for anything else). */
 export async function loadSalesInvoicePrint(
-  ctx: ServiceContext,
+  ctx: SalesInvoicePrintContext,
   files: FileStorage,
   id: string,
 ): Promise<SalesInvoicePrintData> {
@@ -135,16 +142,24 @@ export async function loadSalesInvoicePrint(
   return { ...rest, company: await toPrintCompany(companyRow, files) };
 }
 
-/** The sales invoice as a PDF. */
-export async function printSalesInvoice(
-  ctx: ServiceContext,
-  files: FileStorage,
+/** A loaded sales invoice as a PDF. */
+export async function renderSalesInvoicePrint(
+  data: SalesInvoicePrintData,
   renderer: PdfRenderer,
-  id: string,
 ): Promise<PrintedPdf> {
-  const doc = toPrintableSalesInvoice(await loadSalesInvoicePrint(ctx, files, id));
+  const doc = toPrintableSalesInvoice(data);
   const bytes = await renderer.render(renderDocumentHtml(doc), {
     footerText: `${TITLE} ${doc.number ?? '(draft)'}`,
   });
   return { fileName: `${doc.number ?? 'sales-invoice-draft'}.pdf`, bytes };
+}
+
+/** The sales invoice as a PDF. */
+export async function printSalesInvoice(
+  ctx: SalesInvoicePrintContext,
+  files: FileStorage,
+  renderer: PdfRenderer,
+  id: string,
+): Promise<PrintedPdf> {
+  return renderSalesInvoicePrint(await loadSalesInvoicePrint(ctx, files, id), renderer);
 }

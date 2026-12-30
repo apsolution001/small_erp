@@ -95,6 +95,7 @@ small_erp/
 │  │  │  │  ├─ schema/companies.ts   companies: the tenant root (no company_id)
 │  │  │  │  ├─ schema/auth.ts        Better Auth user / session / account / verification (+ user.role_id)
 │  │  │  │  ├─ schema/password-reset.ts password_reset_requests (no company_id; tenant role has no rights)
+│  │  │  │  ├─ schema/invoice-emails.ts invoice emails to customers: outbox + log (company, RLS)
 │  │  │  │  ├─ schema/settings.ts    roles, role_permissions
 │  │  │  │  ├─ schema/audit.ts       audit_log (write-only)
 │  │  │  │  ├─ schema/masters.ts     uoms (and later the other masters)
@@ -126,6 +127,7 @@ small_erp/
 │  │  │  │                         reference lock, test company)
 │  │  │  ├─ modules/<module>/<feature>/<feature>.import.ts  the feature's Excel importer (columns + rows → its own rules)
 │  │  │  ├─ modules/imports/imports.routes.ts  lists every importer for the shared pipeline (one line per target)
+│  │  │  ├─ modules/sales/invoice-email/  send a posted invoice by email + the Sent emails log; the worker's side is invoice-email-outbox
 │  │  │  ├─ modules/webhooks/      signed calls from outside services (Razorpay): public routes, signature checked
 │  │  │  ├─ modules/platform/billing-settings/  seller's GST details for subscription invoices (master admin)
 │  │  │  ├─ modules/settings/setup-progress/  GET /api/settings/setup-progress: getting-started steps from real records
@@ -144,7 +146,7 @@ small_erp/
 │  │  │  ├─ scripts/               server scripts run by hand (reset-password.ts → `admin:reset-password`,
 │  │  │  │                         create-platform-user.ts → `platform:create-user`)
 │  │  │  └─ jobs/                  background worker, its own process: worker.ts (entry), queue.ts (BullMQ
-│  │  │                            schedules), one `<name>.job.ts` per job (billing emails, trial reminders, clean-up)
+│  │  │                            schedules), one `<name>.job.ts` per job (billing + invoice emails, trial reminders, clean-up)
 │  │  └─ package.json
 │  ├─ web/                         React + Vite app
 │  │  ├─ src/
@@ -247,7 +249,7 @@ Use kebab-case folder names. They match the README scope:
 | `masters`     | `company`, `customer`, `supplier`, `item`, `uom`, `warehouse`, `payment-term`                                                                                                                                                                                                                                                                                              |
 | `settings`    | `users`, `roles`, `subscription` (the organization's own plan, payment history and choose-plan), `setup-progress`                                                                                                                                                                                                                                                          |
 | `crm`         | `lead`, `contact`, `follow-up`, `opportunity`                                                                                                                                                                                                                                                                                                                              |
-| `sales`       | `quotation`, `sales-order`, `delivery-challan`, `sales-invoice`, `sales-return`                                                                                                                                                                                                                                                                                            |
+| `sales`       | `quotation`, `sales-order`, `delivery-challan`, `sales-invoice`, `invoice-email`, `sales-return`                                                                                                                                                                                                                                                                                            |
 | `purchase`    | `purchase-order`, `grn`, `purchase-bill`, `purchase-return`                                                                                                                                                                                                                                                                                                                |
 | `inventory`   | `opening-stock`, `stock-ledger`, `stock-adjustment`, `reorder-alert`, `stock-transfer`, `bin`                                                                                                                                                                                                                                                                              |
 | `accounts`    | `ledger`, `receipt`, `payment`, `outstanding`, `gst-tds` (shared by the reports: `party-sources.ts`, `accounts-dates.ts`; tests: `test-support.ts` payable, `receivables-test-support.ts` receivable; web: `party-sides.ts` supplier / customer side of the reports)                                                                                                       |

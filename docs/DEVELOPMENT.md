@@ -48,11 +48,12 @@ These ports don't clash with NestingWebApp (5173, 3000, 5432, 6379), so both can
 | Job                                    | When                                         |
 | -------------------------------------- | -------------------------------------------- |
 | Send billing emails                    | every minute                                 |
+| Send invoice emails (customers)        | every minute                                 |
 | Try failed Razorpay events again       | every 15 minutes                             |
 | Trial reminders (trial days 7, 11, 13) | daily at 09:00 India time, and once at start |
 | Delete old sign-ups, password resets   | daily                                        |
 
-Emails wait in the `billing_emails` table until they are sent. While email settings are not saved they stay `PENDING`.
+Emails wait in the `billing_emails` and `invoice_emails` tables until they are sent. While email settings are not saved they stay `PENDING`.
 
 ## OTP without email
 

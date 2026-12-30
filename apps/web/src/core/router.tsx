@@ -6,6 +6,7 @@ import { quotationRoutes } from '@/modules/sales/quotation/quotation.routes';
 import { salesOrderRoutes } from '@/modules/sales/sales-order/sales-order.routes';
 import { deliveryChallanRoutes } from '@/modules/sales/delivery-challan/delivery-challan.routes';
 import { salesInvoiceRoutes } from '@/modules/sales/sales-invoice/sales-invoice.routes';
+import { sentEmailsRoutes } from '@/modules/sales/invoice-email/sent-emails.routes';
 import { salesReturnRoutes } from '@/modules/sales/sales-return/sales-return.routes';
 import { purchaseOrderRoutes } from '@/modules/purchase/order/order.routes';
 import { goodsReceiptRoutes } from '@/modules/purchase/receipt/receipt.routes';
@@ -106,6 +107,7 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <HomePage /> },
               accountRoutes,
+              sentEmailsRoutes,
               whatsNewRoutes,
               {
                 path: 'masters',

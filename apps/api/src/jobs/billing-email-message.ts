@@ -25,7 +25,7 @@ import { findTrialsToRemind } from './trial-reminders.job.js';
 
 /** What the jobs need from the app, and the public address the email links point at. */
 export interface JobContext {
-  app: Pick<FastifyInstance, 'db' | 'pdf' | 'email' | 'log'>;
+  app: Pick<FastifyInstance, 'db' | 'pdf' | 'email' | 'log' | 'fileStorageDir'>;
   appUrl: string;
 }
 

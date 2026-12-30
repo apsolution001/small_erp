@@ -36,6 +36,7 @@ export * from './sales/quotation.js';
 export * from './sales/sales-order.js';
 export * from './sales/delivery-challan.js';
 export * from './sales/sales-invoice.js';
+export * from './sales/invoice-email.js';
 export * from './sales/sales-return.js';
 export * from './production/production.js';
 export * from './accounts/payment.js';
