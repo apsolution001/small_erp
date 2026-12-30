@@ -14,6 +14,14 @@ const list = [
   { users: `4 or ${String(BUSINESS_PLAN_SEATS)} users`, price: monthly(BUSINESS_PLAN_SEATS) },
   { users: 'Each user after that', price: `+${rupees(EXTRA_SEAT_MONTHLY_PRICE)}` },
 ];
+const included = [
+  { name: 'Sales', tone: 'tone-marigold' },
+  { name: 'Stock', tone: 'tone-indigo' },
+  { name: 'Production', tone: 'tone-leaf' },
+  { name: 'Payments', tone: 'tone-rose' },
+  { name: 'Purchase', tone: 'tone-sky' },
+  { name: 'Customers', tone: 'tone-lilac' },
+];
 const questions = [
   {
     q: 'What do I get in the free trial?',
@@ -40,10 +48,11 @@ const questions = [
   description="SAKH costs ₹200 a month for 1 user and ₹400 for 5 users, plus GST. Every feature is included. Try it free."
 >
   <div class="wrap pt-12 md:pt-20">
-    <h1 class="page-title">Everything included</h1>
+    <h1 class="page-title">Everything included.</h1>
     <p class="lead mt-5 mb-10 max-w-xl">You pay only for the number of people who use it.</p>
     <PriceCalculator />
-    <table class="mt-14 w-full max-w-2xl text-left">
+    <div class="mt-16 grid gap-x-16 gap-y-12 lg:grid-cols-[3fr_2fr]">
+    <table class="w-full self-start text-left">
       <caption class="mb-3 text-left text-xl font-semibold tracking-tight">
         Price a month, before 18% GST
       </caption>
@@ -60,6 +69,18 @@ const questions = [
         }
       </tbody>
     </table>
+    <div>
+      <h2 class="mb-3 text-xl font-semibold tracking-tight">You always get</h2>
+      <ul class="flex flex-wrap gap-2">
+        {
+          included.map((part) => (
+            <li class:list={['rounded-full px-4 py-2 font-medium', part.tone]}>{part.name}</li>
+          ))
+        }
+      </ul>
+      <p class="mt-5 text-soft">Roles for your staff, Excel upload and download, and email.</p>
+    </div>
+    </div>
   </div>
   <Questions title="About paying" questions={questions} />
   <StartFree />

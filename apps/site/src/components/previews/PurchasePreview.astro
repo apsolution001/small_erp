@@ -1,0 +1,48 @@
+---
+/** The goods of one purchase order arrive. */
+const items = [
+  { name: 'Teak Plank', to: 200, of: 200 },
+  { name: 'Plywood Sheet', to: 25, of: 40 },
+  { name: 'Wood Screw', to: 5, of: 15 },
+];
+---
+
+<div class="preview-card">
+  <div class="flex items-baseline justify-between gap-3">
+    <strong>Hill Timber Depot</strong>
+    <span class="preview-small">Arrived</span>
+  </div>
+  {
+    items.map((item) => (
+      <div class="line" style={`--from:0;--to:${String(item.to)};--full:${String(item.of)}`}>
+        <span>{item.name}</span>
+        <span>
+          <strong class="count" /> of {item.of}
+        </span>
+        <div class="fill" />
+      </div>
+    ))
+  }
+</div>
+
+<style>
+  .line {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.5rem 1rem;
+    padding-top: 0.9rem;
+  }
+  .fill {
+    grid-column: 1 / -1;
+    height: 0.7rem;
+    border-radius: 0.3rem;
+    background: linear-gradient(var(--color-ink) 0 0) no-repeat var(--color-mist);
+    background-size: calc(var(--to) / var(--full) * 100%) 100%;
+    animation: arrive-goods 1.6s 0.3s ease-in-out both;
+  }
+  @keyframes arrive-goods {
+    from {
+      background-size: 0 100%;
+    }
+  }
+</style>

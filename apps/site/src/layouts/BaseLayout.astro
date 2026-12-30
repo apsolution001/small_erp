@@ -6,8 +6,10 @@ import SiteHeader from '../components/SiteHeader.astro';
 interface Props {
   title: string;
   description: string;
+  /** The page opens with the red cover: the header is part of it. */
+  onRed?: boolean;
 }
-const { title, description } = Astro.props;
+const { title, description, onRed = false } = Astro.props;
 const path = Astro.url.pathname.replace(/\.html$/, '').replace(/^\/index$/, '/');
 const canonical = new URL(path, Astro.site).href;
 ---
@@ -21,7 +23,7 @@ const canonical = new URL(path, Astro.site).href;
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content={onRed ? '#ab1f2b' : '#ffffff'} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="SAKH" />
     <meta property="og:title" content={title} />
@@ -30,7 +32,7 @@ const canonical = new URL(path, Astro.site).href;
   </head>
   <body class="flex min-h-dvh flex-col">
     <a href="#content" class="sr-only focus:not-sr-only focus:p-4">Skip to content</a>
-    <SiteHeader path={path} />
+    <SiteHeader path={path} onRed={onRed} />
     <main id="content" class="flex-1"><slot /></main>
     <SiteFooter />
   </body>

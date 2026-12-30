@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { companyLogoUrl } from '@/modules/settings/company/company-logo.api';
 
 /**
- * The square at the top of the sidebar: the company's logo, or the "SE" mark when the company has
+ * The square at the top of the sidebar: the company's logo, or the "S" mark when the company has
  * no logo or the image cannot be loaded. The URL changes with every upload (`?v=`), so a new logo
  * shows as soon as the session is refreshed.
  */
@@ -15,7 +15,7 @@ export function SidebarCompanyMark({ company }: { company: SessionCompany }) {
   if (url === null || url === brokenUrl) {
     return (
       <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary font-heading text-sm font-semibold text-sidebar-primary-foreground">
-        SE
+        S
       </div>
     );
   }

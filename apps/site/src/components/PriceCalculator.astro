@@ -12,7 +12,7 @@ const start = rows[START_USERS - 1];
 
 <form
   id="price-calculator"
-  class="grid items-center gap-8 rounded-2xl bg-mist p-6 sm:p-10 md:grid-cols-2"
+  class="grid items-center gap-8 rounded-3xl tone-marigold p-6 sm:p-10 md:grid-cols-2"
   data-prices={JSON.stringify(rows)}
 >
   <div>
@@ -22,7 +22,7 @@ const start = rows[START_USERS - 1];
     </label>
     <input
       id="price-users"
-      class="mt-4 h-8 w-full cursor-pointer accent-khata"
+      class="mt-4 h-8 w-full cursor-pointer accent-ink"
       type="range"
       min="1"
       max={CALCULATOR_MAX_USERS}
@@ -42,7 +42,7 @@ const start = rows[START_USERS - 1];
     <span data-price class="block text-6xl font-semibold tracking-tighter tabular-nums sm:text-7xl"
       >{start?.monthly.price}</span
     >
-    <span class="text-soft">
+    <span>
       a <span data-period>month</span>, or <span data-total>{start?.monthly.total}</span> with 18% GST
     </span>
   </p>

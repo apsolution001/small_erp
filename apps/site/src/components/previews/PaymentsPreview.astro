@@ -1,0 +1,87 @@
+---
+/** A customer pays: the invoice turns to Paid and the money to collect goes down. */
+const invoices = [
+  { name: 'City Office Mart', amount: '1,64,256', paid: true },
+  { name: 'Green Leaf Cafe', amount: '1,40,656', paid: false },
+];
+---
+
+<div class="preview-card">
+  <span class="preview-small">To collect</span>
+  <div class="swap total">
+    <strong class="before">₹3,04,912</strong>
+    <strong class="after">₹1,40,656</strong>
+  </div>
+  {
+    invoices.map((invoice) => (
+      <div class="invoice">
+        <span>
+          {invoice.name}
+          <span class="preview-small block">₹{invoice.amount}</span>
+        </span>
+        {invoice.paid ? (
+          <span class="swap">
+            <em class="before">Unpaid</em>
+            <em class="after paid">Paid</em>
+          </span>
+        ) : (
+          <em>Unpaid</em>
+        )}
+      </div>
+    ))
+  }
+</div>
+
+<style>
+  .total {
+    margin-bottom: 0.75rem;
+    font-size: clamp(2rem, 3.6vw, 2.75rem);
+    letter-spacing: -0.045em;
+    line-height: 1.15;
+  }
+  .invoice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid var(--color-line);
+    padding: 0.7rem 0;
+    line-height: 1.35;
+  }
+  em {
+    border-radius: 1rem;
+    background: var(--color-ink);
+    padding: 0.2rem 0.8rem;
+    color: white;
+    font-size: 0.875rem;
+    font-style: normal;
+    font-weight: 600;
+    text-align: center;
+  }
+  .paid {
+    background: var(--color-gain);
+  }
+  .swap {
+    display: grid;
+  }
+  .swap > * {
+    grid-area: 1 / 1;
+  }
+  .before {
+    opacity: 0;
+    animation: leave 0.35s 1.2s both;
+  }
+  .after {
+    animation: arrive 0.45s 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  @keyframes leave {
+    from {
+      opacity: 1;
+    }
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(0.6rem);
+    }
+  }
+</style>

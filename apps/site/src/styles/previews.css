@@ -1,0 +1,60 @@
+/*
+ * The small moving pictures of the feature blocks. Their CSS describes the finished picture, and
+ * the animations only say where it starts: without scripts, or with reduced motion, the finished
+ * picture is simply there. `previews.ts` lets each one play once when it comes into view.
+ */
+@property --count {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+
+.preview {
+  color: var(--color-ink);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.preview-card {
+  height: 100%;
+  border-radius: 0.875rem 0.875rem 0 0;
+  background: white;
+  padding: 1.1rem 1.25rem 0.5rem;
+  box-shadow: 0 -8px 32px -16px rgb(26 28 34 / 0.35);
+}
+.preview-small {
+  color: var(--color-soft);
+  font-size: 0.875rem;
+}
+.count {
+  --count: var(--to);
+  font-variant-numeric: tabular-nums;
+  counter-reset: count var(--count);
+  animation: count 1.6s 0.4s ease-in-out both;
+}
+.count::before {
+  content: counter(count);
+}
+
+@keyframes count {
+  from {
+    --count: var(--from);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (scripting: none) {
+  .preview,
+  .preview *,
+  .preview *::before {
+    animation: none !important;
+  }
+}
+.preview:not([data-playing]),
+.preview:not([data-playing]) *,
+.preview:not([data-playing]) *::before {
+  animation-play-state: paused !important;
+}

@@ -1,0 +1,102 @@
+---
+import { TRIAL_DAYS } from '@erp/shared';
+import dashboard from '../assets/screens/dashboard.webp';
+import phone from '../assets/screens/dashboard-phone.webp';
+import { APP_LINKS } from '../site';
+import AppScreen from './AppScreen.astro';
+---
+
+<section class="hero">
+  <div class="wrap grid gap-x-12 gap-y-7 pt-10 md:pt-16 lg:grid-cols-[7fr_4fr] lg:items-end">
+    <h1 class="hero-title">Your whole business in one book.</h1>
+    <div>
+      <p class="text-xl leading-normal text-white">
+        Stock, bills and payments in one simple app. Make a bill, and the rest updates by itself.
+      </p>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <a href={APP_LINKS.signup} class="button button-on-colour">Start free</a>
+        <a href="#try" class="button button-outline">Try it here</a>
+      </div>
+      <p class="mt-4 text-base text-white">Free for {TRIAL_DAYS} days. No card needed.</p>
+    </div>
+  </div>
+  <div class="wrap hero-screens">
+    <AppScreen
+      first
+      class="hero-desktop"
+      src={dashboard}
+      alt="The SAKH dashboard: sales this month, money to collect, money to pay, low stock and a sales chart."
+      widths={[720, 1120, 1680, 2240]}
+      sizes="(min-width: 80rem) 76rem, 95vw"
+    />
+    <AppScreen
+      class="hero-phone"
+      src={phone}
+      alt="The same dashboard on a phone."
+      widths={[280, 420, 560, 780]}
+      sizes="(min-width: 48rem) 16rem, 75vw"
+    />
+  </div>
+</section>
+
+<style>
+  /* The red cloth cover of the book; the screens lie half on it and half on the page. */
+  .hero {
+    background: linear-gradient(
+      to bottom,
+      var(--color-khata) calc(100% - 9rem),
+      var(--color-paper) calc(100% - 9rem)
+    );
+    color: white;
+  }
+  .hero-title {
+    max-width: 11ch;
+    font-size: clamp(3.25rem, 8.6vw, 7rem);
+    font-weight: 640;
+    letter-spacing: -0.055em;
+    line-height: 0.92;
+  }
+  .hero-screens {
+    position: relative;
+    margin-top: 2.5rem;
+  }
+  .hero-screens :global(.hero-desktop) {
+    display: none;
+  }
+  .hero-screens :global(.hero-phone) {
+    width: min(75vw, 19rem);
+    max-height: 32rem;
+    margin-inline: auto;
+    border-radius: 1.75rem;
+  }
+  @media (width >= 48rem) {
+    .hero-screens {
+      margin-top: 4rem;
+      padding-right: 4rem;
+    }
+    .hero-screens :global(.hero-desktop) {
+      display: block;
+    }
+    .hero-screens :global(.hero-phone) {
+      position: absolute;
+      right: 0;
+      bottom: -2.5rem;
+      width: clamp(10rem, 19vw, 15.5rem);
+      max-height: none;
+    }
+  }
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .hero-screens :global(.hero-desktop) {
+      animation: rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+    .hero-screens :global(.hero-phone) {
+      animation: rise 0.9s 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(5rem);
+    }
+  }
+</style>

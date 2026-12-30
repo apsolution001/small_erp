@@ -1,0 +1,30 @@
+---
+/** A real screen of the app (made-up company), in a plain window frame. */
+import type { ImageMetadata } from 'astro';
+import { Image } from 'astro:assets';
+
+interface Props {
+  src: ImageMetadata;
+  alt: string;
+  /** Widths the browser may choose from, and how wide the picture is shown. */
+  widths: number[];
+  sizes: string;
+  /** The first picture of a page: loaded at once. */
+  first?: boolean;
+  class?: string;
+}
+const { src, alt, widths, sizes, first = false, class: className } = Astro.props;
+---
+
+<div class:list={['screen', className]}>
+  <Image
+    src={src}
+    alt={alt}
+    widths={widths}
+    sizes={sizes}
+    quality={82}
+    loading={first ? 'eager' : 'lazy'}
+    fetchpriority={first ? 'high' : 'auto'}
+    class="block h-auto w-full"
+  />
+</div>

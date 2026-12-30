@@ -1,21 +1,12 @@
 ---
-import { TRIAL_DAYS } from '@erp/shared';
-import BusinessPicker from '../components/BusinessPicker.astro';
+import FeatureBlocks from '../components/FeatureBlocks.astro';
+import HomeHero from '../components/HomeHero.astro';
 import LedgerDemo from '../components/LedgerDemo.astro';
 import PriceCalculator from '../components/PriceCalculator.astro';
 import Questions from '../components/Questions.astro';
 import StartFree from '../components/StartFree.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { APP_LINKS } from '../site';
 
-const parts = [
-  { name: 'Customers', text: 'Leads, follow-ups and contacts' },
-  { name: 'Sales', text: 'Quotation to invoice, with your logo' },
-  { name: 'Purchase', text: 'Orders, goods received and bills' },
-  { name: 'Stock', text: 'What you have, and where it is' },
-  { name: 'Production', text: 'What you made and what it used' },
-  { name: 'Accounts', text: 'Who owes you, and whom you owe' },
-];
 const questions = [
   {
     q: 'Do I need to know accounting?',
@@ -39,43 +30,30 @@ const questions = [
 <BaseLayout
   title="SAKH: simple ERP for small businesses"
   description="Stock, billing, purchase, production and payments in one simple app for small businesses in India. From ₹200 a month. Try it free."
+  onRed
 >
-  <div class="wrap grid items-center gap-12 pt-12 md:pt-20 lg:grid-cols-[5fr_6fr]">
-    <div>
-      <h1 class="page-title">Your whole business in one book.</h1>
-      <p class="lead mt-6 max-w-md">
-        SAKH is a simple ERP for small businesses. Make a bill, and your stock and payments update by
-        themselves.
-      </p>
-      <div class="mt-8 flex flex-wrap gap-3">
-        <a href={APP_LINKS.signup} class="button">Start free</a>
-        <a href="/pricing" class="button button-plain">See prices</a>
-      </div>
-      <p class="mt-4 text-base text-soft">Free for {TRIAL_DAYS} days. No card needed.</p>
-    </div>
-    <LedgerDemo />
-  </div>
+  <HomeHero />
 
-  <section class="wrap mt-24"><BusinessPicker /></section>
-
-  <section class="wrap mt-24">
-    <h2 class="section-title">Everything in one place</h2>
-    <dl class="mt-8 grid gap-x-12 sm:grid-cols-2">
-      {
-        parts.map((part) => (
-          <div class="flex flex-wrap justify-between gap-x-4 border-t border-line py-4">
-            <dt class="text-lg font-semibold tracking-tight">{part.name}</dt>
-            <dd class="text-soft">{part.text}</dd>
-          </div>
-        ))
-      }
-    </dl>
-    <p class="mt-6"><a href="/features" class="text-link font-medium">See all features</a></p>
+  <section class="wrap mt-24 md:mt-36">
+    <h2 class="big-title mb-10 max-w-3xl md:mb-14">Everything a small business does.</h2>
+    <FeatureBlocks />
   </section>
 
-  <section class="wrap mt-24">
-    <h2 class="section-title">Pay for the people who use it</h2>
-    <p class="lead mt-3 mb-8">Every feature is included at every price.</p>
+  <section id="try" class="mt-24 scroll-mt-0 bg-mist py-16 md:mt-32 md:py-24">
+    <div class="wrap grid items-center gap-10 lg:grid-cols-[4fr_6fr] lg:gap-16">
+      <div>
+        <h2 class="big-title">Go on, press a button.</h2>
+        <p class="lead mt-5 max-w-sm">
+          Run a small furniture business. Buy wood, make chairs, sell them and get paid.
+        </p>
+      </div>
+      <LedgerDemo />
+    </div>
+  </section>
+
+  <section class="wrap mt-24 md:mt-32">
+    <h2 class="big-title">Pay for the people who use it.</h2>
+    <p class="lead mt-4 mb-10">Every feature is included at every price.</p>
     <PriceCalculator />
   </section>
 

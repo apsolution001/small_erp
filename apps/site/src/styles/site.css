@@ -1,9 +1,11 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/geist';
+@import './previews.css';
 
 /*
- * White paper, dark ink, and one colour: the red cloth of a bahi-khata, the account book Indian
- * shops have always kept. Red marks the next thing to press and the book itself, nothing else.
+ * The red cloth of a bahi-khata, the account book Indian shops have always kept, on white paper.
+ * Red is SAKH itself: the cover at the top, the band at the end and the next thing to press. Each
+ * part of the app has its own colour (`tone-*`), the same on the home and the Features page.
  */
 @theme {
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
@@ -15,6 +17,12 @@
   --color-khata: #ab1f2b;
   --color-khata-dark: #8a1620;
   --color-gain: #1b7446;
+  --color-marigold: #f7b733;
+  --color-indigo: #2b2f86;
+  --color-leaf: #14613a;
+  --color-rose: #f9cfc9;
+  --color-sky: #bfe0ee;
+  --color-lilac: #d9cff3;
 }
 
 @layer base {
@@ -44,6 +52,14 @@
     outline-offset: 3px;
     border-radius: 6px;
   }
+  .bg-khata :focus-visible,
+  .hero :focus-visible,
+  .tone-indigo:focus-visible {
+    outline-color: white;
+  }
+  .tone-indigo:focus-visible {
+    outline-offset: -8px;
+  }
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
@@ -59,7 +75,7 @@
 
 @layer components {
   .wrap {
-    width: min(100% - 2.5rem, 70rem);
+    width: min(100% - 2.5rem, 76rem);
     margin-inline: auto;
   }
   .page-title {
@@ -69,6 +85,11 @@
   }
   .section-title {
     font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+  }
+  .big-title {
+    font-size: clamp(2.25rem, 5.2vw, 4rem);
+    letter-spacing: -0.045em;
+    line-height: 1;
   }
   .lead {
     color: var(--color-soft);
@@ -99,11 +120,47 @@
   .button-plain:hover {
     background: var(--color-mist);
   }
-  .text-link {
-    text-decoration: underline;
-    text-decoration-color: var(--color-khata);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 0.3em;
+  .button-on-colour {
+    border-color: white;
+    background: white;
+    color: var(--color-khata-dark);
+  }
+  .button-on-colour:hover {
+    background: var(--color-rose);
+  }
+  .button-outline {
+    border-color: rgb(255 255 255 / 0.7);
+    background: transparent;
+  }
+
+  .tone-marigold {
+    background: var(--color-marigold);
+  }
+  .tone-indigo {
+    background: var(--color-indigo);
+    color: white;
+  }
+  .tone-leaf {
+    background: var(--color-leaf);
+    color: white;
+  }
+  .tone-rose {
+    background: var(--color-rose);
+  }
+  .tone-sky {
+    background: var(--color-sky);
+  }
+  .tone-lilac {
+    background: var(--color-lilac);
+  }
+
+  .screen {
+    overflow: hidden;
+    border-radius: 0.875rem;
+    background: white;
+    box-shadow:
+      0 0 0 1px rgb(26 28 34 / 0.08),
+      0 32px 64px -24px rgb(26 28 34 / 0.45);
   }
 
   /* The book: a red cloth spine with its white thread, then ruled lines. */
