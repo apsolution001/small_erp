@@ -28,6 +28,8 @@ export const platformDashboardSchema = z.object({
       suspended: countSchema,
     }),
   }),
+  /** Organization users online now (`platform-sessions.ts`), and in how many organizations. */
+  usersOnline: z.object({ users: countSchema, organizations: countSchema }),
   /** Seats of organizations whose status is `active` or `grace` (paid for). */
   payingSeats: countSchema,
   /** POSTED (not cancelled) payments received in the current India calendar month. */

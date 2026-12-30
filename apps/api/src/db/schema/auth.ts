@@ -61,6 +61,8 @@ export const session = pgTable(
     ...auditTimestamps(),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
+    /** Last request of this session, written at most once a minute (core/auth/session-activity.ts). */
+    lastSeenAt: timestamptz('last_seen_at').notNull().defaultNow(),
     userId: uuid('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),

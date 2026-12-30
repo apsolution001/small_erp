@@ -2,6 +2,7 @@
  * The master admin dashboard answer (contract: `@erp/shared` platform/platform-dashboard.ts).
  *
  * - organizations by status: every status listed, 0 when none;
+ * - users online: organization users active in the last minutes (sessions/sessions.repo.ts);
  * - paying seats: seats of organizations in `active` or `grace` (a paid period, or its grace);
  * - money this month: POSTED payments received in the current India calendar month;
  * - due in 7 days / trials ending / free periods ending in 7 days: the due list's own windows
@@ -16,6 +17,7 @@ import {
 } from '@erp/shared';
 import type { PlatformServiceContext } from '../platform-common/platform-context.js';
 import { statusDayOf } from '../platform-common/subscription-status-sql.js';
+import { countOnline } from '../sessions/sessions.repo.js';
 import { countByStatus, countDue, receivedBetween } from './dashboard.repo.js';
 
 const PAYING: ReadonlySet<SubscriptionStatus> = new Set(['active', 'grace']);
@@ -37,6 +39,7 @@ export async function getDashboard(ctx: PlatformServiceContext): Promise<Platfor
   const statusRows = await countByStatus(ctx.db, day);
   const money = await receivedBetween(ctx.db, month.from, month.to);
   const due = await countDue(ctx.db, day);
+  const usersOnline = await countOnline(ctx.db, ctx.now);
 
   const byStatus = Object.fromEntries(
     Object.keys(SUBSCRIPTION_STATUSES).map((status) => [status, 0]),
@@ -52,6 +55,7 @@ export async function getDashboard(ctx: PlatformServiceContext): Promise<Platfor
   return {
     today: ctx.today,
     organizations: { total, byStatus },
+    usersOnline,
     payingSeats,
     moneyThisMonth: { month: month.month, amount: money.amount, payments: money.payments },
     dueInSevenDays: due.payments,

@@ -533,6 +533,13 @@
       "when": 1798611199959,
       "tag": "0075_email_reminders_alerts_usage_security",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798612698688,
+      "tag": "0076_session_last_seen",
+      "breakpoints": true
     }
   ]
 }

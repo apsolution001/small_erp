@@ -22,8 +22,12 @@ import {
 
 export const WHATS_NEW_PATH = '/whats-new';
 
-/** Banners are read when the app loads and every 10 minutes, not on each page change. */
-export const ANNOUNCEMENT_REFRESH_MS = 10 * 60 * 1000;
+/**
+ * Banners are read when the app loads and every 3 minutes, not on each page change. This also keeps
+ * a user with the app open on screen "online" for the Cipherverse team, so it must stay at least a
+ * minute (the write limit of the last activity) under `ONLINE_WINDOW_MINUTES`.
+ */
+export const ANNOUNCEMENT_REFRESH_MS = 3 * 60 * 1000;
 
 export const myAnnouncementKeys = {
   active: ['me', 'announcements', 'active'] as const,
@@ -54,7 +58,7 @@ export function createMyAnnouncementApi(client: ApiClient = api) {
 
 export const myAnnouncementApi = createMyAnnouncementApi();
 
-/** The banners to show: refreshed on load and every 10 minutes (also in a tab left open). */
+/** The banners to show: refreshed on load and every 3 minutes (also in a tab left open). */
 export function useActiveAnnouncements() {
   return useQuery({
     queryKey: myAnnouncementKeys.active,

@@ -15,7 +15,7 @@ import type { MyAnnouncement } from '@erp/shared';
 /**
  * The Cipherverse team's announcements above every page (C1): one shadcn Alert per active
  * announcement meant for this organization and not closed by this user, newest first, stacked.
- * Read when the app loads and every 10 minutes (`useActiveAnnouncements`), not on each page
+ * Read when the app loads and every 3 minutes (`useActiveAnnouncements`), not on each page
  * change. Nothing is shown while loading or when the read fails: a notice must never block work.
  *
  * Title and message are plain text from the API and rendered as React text (never HTML).

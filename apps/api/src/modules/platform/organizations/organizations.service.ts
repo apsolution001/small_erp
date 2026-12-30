@@ -40,6 +40,7 @@ import type { Tx } from '../../../db/client.js';
 import { companySubscriptions } from '../../../db/schema/index.js';
 import { isoOrNull, lastLoginByUser, latestLogins } from '../platform-common/last-login.js';
 import type { PlatformServiceContext } from '../platform-common/platform-context.js';
+import { onlineByOrganization } from '../sessions/sessions.repo.js';
 import { statusDayOf } from '../platform-common/subscription-status-sql.js';
 import { readTenant } from '../platform-common/tenant-reads.js';
 import {
@@ -69,10 +70,9 @@ export async function listOrganizationsPage(
     statusDayOf(ctx.today),
     ctx.today.slice(0, 7),
   );
-  const logins = await latestLogins(
-    ctx.db,
-    rows.map((row) => row.id),
-  );
+  const ids = rows.map((row) => row.id);
+  const logins = await latestLogins(ctx.db, ids);
+  const online = await onlineByOrganization(ctx.db, ids, ctx.now);
   return {
     items: rows.map((row) => {
       const state = subscriptionStateOf(row.facts, ctx.now);
@@ -84,6 +84,7 @@ export async function listOrganizationsPage(
         seats: row.facts.seats,
         activeUsers: row.activeUsers,
         totalUsers: row.totalUsers,
+        usersOnline: online.get(row.id) ?? 0,
         emailsThisMonth: row.emailsThisMonth,
         trialKind: state.trialKind,
         trialEndsOn: row.facts.trialEndsOn,
