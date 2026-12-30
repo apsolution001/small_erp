@@ -1,0 +1,84 @@
+---
+import { TRIAL_DAYS } from '@erp/shared';
+import BusinessPicker from '../components/BusinessPicker.astro';
+import LedgerDemo from '../components/LedgerDemo.astro';
+import PriceCalculator from '../components/PriceCalculator.astro';
+import Questions from '../components/Questions.astro';
+import StartFree from '../components/StartFree.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { APP_LINKS } from '../site';
+
+const parts = [
+  { name: 'Customers', text: 'Leads, follow-ups and contacts' },
+  { name: 'Sales', text: 'Quotation to invoice, with your logo' },
+  { name: 'Purchase', text: 'Orders, goods received and bills' },
+  { name: 'Stock', text: 'What you have, and where it is' },
+  { name: 'Production', text: 'What you made and what it used' },
+  { name: 'Accounts', text: 'Who owes you, and whom you owe' },
+];
+const questions = [
+  {
+    q: 'Do I need to know accounting?',
+    a: 'No. You enter what you bought, made, sold and received. SAKH works out the stock, GST and balances.',
+  },
+  {
+    q: 'Can I bring my items and customers from Excel?',
+    a: 'Yes. Upload items, customers, suppliers and opening stock from Excel. You can also download your lists and reports to Excel.',
+  },
+  {
+    q: 'Can my staff see everything?',
+    a: 'Only what you allow. You decide who can see, add, change or delete.',
+  },
+  {
+    q: 'Does it file my GST returns?',
+    a: 'No. SAKH calculates GST and TDS on your documents and shows the totals. You or your accountant file the returns.',
+  },
+];
+---
+
+<BaseLayout
+  title="SAKH: simple ERP for small businesses"
+  description="Stock, billing, purchase, production and payments in one simple app for small businesses in India. From ₹200 a month. Try it free."
+>
+  <div class="wrap grid items-center gap-12 pt-12 md:pt-20 lg:grid-cols-[5fr_6fr]">
+    <div>
+      <h1 class="page-title">Your whole business in one book.</h1>
+      <p class="lead mt-6 max-w-md">
+        SAKH is a simple ERP for small businesses. Make a bill, and your stock and payments update by
+        themselves.
+      </p>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a href={APP_LINKS.signup} class="button">Start free</a>
+        <a href="/pricing" class="button button-plain">See prices</a>
+      </div>
+      <p class="mt-4 text-base text-soft">Free for {TRIAL_DAYS} days. No card needed.</p>
+    </div>
+    <LedgerDemo />
+  </div>
+
+  <section class="wrap mt-24"><BusinessPicker /></section>
+
+  <section class="wrap mt-24">
+    <h2 class="section-title">Everything in one place</h2>
+    <dl class="mt-8 grid gap-x-12 sm:grid-cols-2">
+      {
+        parts.map((part) => (
+          <div class="flex flex-wrap justify-between gap-x-4 border-t border-line py-4">
+            <dt class="text-lg font-semibold tracking-tight">{part.name}</dt>
+            <dd class="text-soft">{part.text}</dd>
+          </div>
+        ))
+      }
+    </dl>
+    <p class="mt-6"><a href="/features" class="text-link font-medium">See all features</a></p>
+  </section>
+
+  <section class="wrap mt-24">
+    <h2 class="section-title">Pay for the people who use it</h2>
+    <p class="lead mt-3 mb-8">Every feature is included at every price.</p>
+    <PriceCalculator />
+  </section>
+
+  <Questions title="Good to know" questions={questions} />
+  <StartFree />
+</BaseLayout>

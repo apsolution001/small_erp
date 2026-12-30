@@ -1,0 +1,26 @@
+---
+interface Props {
+  title: string;
+  questions: readonly { q: string; a: string }[];
+}
+const { title, questions } = Astro.props;
+---
+
+<section class="wrap mt-24 grid gap-8 md:grid-cols-[1fr_2fr]">
+  <h2 class="section-title">{title}</h2>
+  <div class="border-b border-line">
+    {
+      questions.map(({ q, a }) => (
+        <details class="group border-t border-line">
+          <summary class="flex cursor-pointer list-none justify-between gap-4 py-4 font-medium [&::-webkit-details-marker]:hidden">
+            {q}
+            <span aria-hidden="true" class="text-2xl leading-none text-khata transition-transform group-open:rotate-45">
+              +
+            </span>
+          </summary>
+          <p class="max-w-2xl pb-5 text-soft">{a}</p>
+        </details>
+      ))
+    }
+  </div>
+</section>

@@ -1,4 +1,4 @@
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { createBrowserRouter, redirect, type RouteObject } from 'react-router';
 import { leadRoutes } from '@/modules/crm/lead/lead.routes';
 import { contactRoutes } from '@/modules/crm/contact/contact.routes';
 import { followUpRoutes } from '@/modules/crm/follow-up/follow-up.routes';
@@ -40,6 +40,7 @@ import { userRoutes } from '@/modules/settings/users/users.routes';
 import { platformRoutes } from '@/platform/platform.routes';
 import { accountRoutes } from './account/account.routes';
 import { whatsNewRoutes } from './announcements/whats-new.routes';
+import { HOME_PATH } from './auth/auth-redirects';
 import { AuthLayout } from './auth/AuthLayout';
 import { ChangePasswordPage } from './auth/ChangePasswordPage';
 import { SessionLoading } from './auth/components/SessionLoading';
@@ -75,6 +76,9 @@ export const routes: RouteObject[] = [
     HydrateFallback: SessionLoading,
     ErrorBoundary: RouteErrorPage,
     children: [
+      // On the server `/` is the public website. Here (dev server, an old link inside the app) it
+      // goes on to the dashboard.
+      { index: true, loader: () => redirect(HOME_PATH) },
       // The master admin area: never inside the organization session guards.
       platformRoutes,
       {
@@ -105,7 +109,7 @@ export const routes: RouteObject[] = [
           {
             element: <AppLayout />,
             children: [
-              { index: true, element: <HomePage /> },
+              { path: 'dashboard', element: <HomePage /> },
               accountRoutes,
               sentEmailsRoutes,
               whatsNewRoutes,

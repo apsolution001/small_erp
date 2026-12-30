@@ -208,8 +208,8 @@ describe('the menu config', () => {
 
 describe('isMenuPathActive', () => {
   it.each([
-    ['/', '/', true],
-    ['/masters/uoms', '/', false],
+    ['/dashboard', '/dashboard', true],
+    ['/masters/uoms', '/dashboard', false],
     ['/masters/uoms', '/masters/uoms', true],
     ['/masters/uoms/new', '/masters/uoms', true],
     ['/masters/uoms/1/edit', '/masters/uoms', true],

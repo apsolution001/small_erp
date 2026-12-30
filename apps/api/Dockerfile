@@ -13,6 +13,7 @@ WORKDIR /repo
 FROM base AS build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
+COPY apps/site/package.json apps/site/
 COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
 # --ignore-scripts: the root `prepare` script needs git, and no API dependency needs a build step.

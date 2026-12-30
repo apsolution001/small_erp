@@ -1,0 +1,107 @@
+---
+/** "What do you do?": the documents of each kind of business, in order. Works without JavaScript. */
+const businesses = [
+  {
+    id: 'trade',
+    label: 'I buy and sell',
+    flow: ['Purchase', 'Stock', 'Order', 'Delivery', 'Invoice', 'Payment'],
+    text: 'See what is in stock before you promise it. Each step fills in the next one, so you type things once.',
+  },
+  {
+    id: 'make',
+    label: 'I make things',
+    flow: ['Raw material', 'Daily production', 'Finished goods', 'Invoice', 'Payment'],
+    text: 'Write what you made today. Raw material goes down, finished goods go up, and scrap is counted too.',
+  },
+  {
+    id: 'shop',
+    label: 'I supply shops',
+    flow: ['Lead', 'Quotation', 'Order', 'Delivery', 'Invoice', 'Reminder'],
+    text: 'Follow up on time, send the quotation, and email a reminder when a payment is late.',
+  },
+];
+---
+
+<fieldset class="picker">
+  <legend class="section-title mb-6 font-semibold tracking-tight">What do you do?</legend>
+  <div class="flex flex-wrap gap-2">
+    {
+      businesses.map((business, index) => (
+        <label class="choice">
+          <input
+            class="sr-only"
+            type="radio"
+            name="business"
+            value={business.id}
+            checked={index === 0}
+          />
+          {business.label}
+        </label>
+      ))
+    }
+  </div>
+  {
+    businesses.map((business) => (
+      <div class="flow mt-10" data-business={business.id}>
+        <ol class="flex flex-col md:flex-row">
+          {business.flow.map((step) => (
+            <li class="flow-step">{step}</li>
+          ))}
+        </ol>
+        <p class="lead mt-8 max-w-2xl">{business.text}</p>
+      </div>
+    ))
+  }
+</fieldset>
+
+<style>
+  .flow {
+    display: none;
+  }
+  .picker:has([value='trade']:checked) [data-business='trade'],
+  .picker:has([value='make']:checked) [data-business='make'],
+  .picker:has([value='shop']:checked) [data-business='shop'] {
+    display: block;
+  }
+  /* One thread through every step, as in the spine of the book. */
+  .flow-step {
+    position: relative;
+    flex: 1;
+    padding: 0 0 1.25rem 1.75rem;
+    font-weight: 550;
+  }
+  .flow-step::before {
+    position: absolute;
+    top: 0.45rem;
+    left: 0;
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 50%;
+    background: var(--color-khata);
+    content: '';
+  }
+  .flow-step:not(:last-child)::after {
+    position: absolute;
+    top: 1.5rem;
+    bottom: -0.2rem;
+    left: 0.33rem;
+    border-left: 2px dashed var(--color-khata);
+    content: '';
+  }
+  @media (width >= 48rem) {
+    .flow-step {
+      padding: 1.75rem 0.75rem 0 0;
+    }
+    .flow-step::before {
+      top: 0;
+    }
+    .flow-step:not(:last-child)::after {
+      top: 0.33rem;
+      right: 0.25rem;
+      bottom: auto;
+      left: 1.05rem;
+      border-top: 2px dashed var(--color-khata);
+      border-left: 0;
+    }
+  }
+</style>

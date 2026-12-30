@@ -6,6 +6,7 @@
 **/playwright-report
 **/*.tsbuildinfo
 **/.vite
+**/.astro
 .pnpm-store
 
 .git

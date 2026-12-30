@@ -1,0 +1,66 @@
+---
+import { BUSINESS_PLAN_SEATS, EXTRA_SEAT_MONTHLY_PRICE, TRIAL_DAYS } from '@erp/shared';
+import PriceCalculator from '../components/PriceCalculator.astro';
+import Questions from '../components/Questions.astro';
+import StartFree from '../components/StartFree.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { PRICES, rupees } from '../pricing';
+
+const monthly = (users: number) => rupees(PRICES[users - 1]?.monthly.price ?? 0);
+const list = [
+  { users: '1 user', price: monthly(1) },
+  { users: '2 users', price: monthly(2) },
+  { users: '3 users', price: monthly(3) },
+  { users: `4 or ${String(BUSINESS_PLAN_SEATS)} users`, price: monthly(BUSINESS_PLAN_SEATS) },
+  { users: 'Each user after that', price: `+${rupees(EXTRA_SEAT_MONTHLY_PRICE)}` },
+];
+const questions = [
+  {
+    q: 'What do I get in the free trial?',
+    a: `Every feature, for 1 user, for ${String(TRIAL_DAYS)} days. You do not enter a card.`,
+  },
+  {
+    q: 'What happens when the trial ends?',
+    a: 'Your data stays. You can still open and read it, and you can add new entries again as soon as you choose a plan.',
+  },
+  {
+    q: 'Is yearly cheaper?',
+    a: 'No, it is 12 times the monthly price. You just pay once a year instead of every month.',
+  },
+  {
+    q: 'Do I get a GST invoice?',
+    a: 'Yes, for every payment. Add your GSTIN when you choose a plan.',
+  },
+  { q: 'Can I get a refund?', a: 'Payments are not refunded, so use the free trial first.' },
+];
+---
+
+<BaseLayout
+  title="Pricing: SAKH"
+  description="SAKH costs ₹200 a month for 1 user and ₹400 for 5 users, plus GST. Every feature is included. Try it free."
+>
+  <div class="wrap pt-12 md:pt-20">
+    <h1 class="page-title">Everything included</h1>
+    <p class="lead mt-5 mb-10 max-w-xl">You pay only for the number of people who use it.</p>
+    <PriceCalculator />
+    <table class="mt-14 w-full max-w-2xl text-left">
+      <caption class="mb-3 text-left text-xl font-semibold tracking-tight">
+        Price a month, before 18% GST
+      </caption>
+      <tbody>
+        {
+          list.map((row) => (
+            <tr class="border-t border-line">
+              <th scope="row" class="py-3 font-normal">
+                {row.users}
+              </th>
+              <td class="py-3 text-right text-lg font-semibold tabular-nums">{row.price}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <Questions title="About paying" questions={questions} />
+  <StartFree />
+</BaseLayout>

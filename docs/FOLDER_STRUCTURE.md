@@ -217,7 +217,9 @@ small_erp/
 │  │  │     └─ DataTable.tsx + Toolbar, Search, ColumnsMenu, SortableHeader, Pagination, BodyState
 │  │  ├─ e2e/<module>/<feature>.spec.ts  Playwright
 │  │  └─ package.json
-│  └─ site/                        (built LAST, after the app UI is final) Astro marketing site
+│  └─ site/                        public website (Astro, static): `/`, `/features`, `/pricing`, `/contact`
+│     └─ src/                      `pages/` (one file per address), `components/`, `layouts/`, `demo/` (the interactive account
+│                                  book: pure rules + DOM), `pricing.ts` (prices from `@erp/shared`), `site.ts` (links, phones)
 ├─ packages/
 │  └─ shared/src/                  Zod schemas + types used by api AND web
 │     ├─ api/                      error codes, health

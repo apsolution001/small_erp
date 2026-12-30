@@ -1,0 +1,17 @@
+---
+import { TRIAL_DAYS } from '@erp/shared';
+import { APP_LINKS, WHATSAPP_LINK } from '../site';
+---
+
+<section class="wrap mt-24">
+  <div class="ledger py-12 pr-6 sm:py-16">
+    <div class="pl-6 sm:pl-12">
+      <h2 class="section-title">Try it with your own items.</h2>
+      <p class="lead mt-3">Free for {TRIAL_DAYS} days. No card needed.</p>
+      <div class="mt-7 flex flex-wrap gap-3">
+        <a href={APP_LINKS.signup} class="button">Start free</a>
+        <a href={WHATSAPP_LINK} class="button button-plain">Ask on WhatsApp</a>
+      </div>
+    </div>
+  </div>
+</section>
