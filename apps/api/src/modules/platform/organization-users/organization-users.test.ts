@@ -6,7 +6,7 @@
 import {
   apiErrorBodySchema,
   organizationDetailSchema,
-  organizationUserPasswordSchema,
+  issuedPasswordSchema,
   platformAuditListResponseSchema,
 } from '@erp/shared';
 import { and, eq } from 'drizzle-orm';
@@ -109,7 +109,7 @@ describe.skipIf(testDatabaseUrl() === null)(
       const response = await act('reset-password');
       expect(response.statusCode).toBe(200);
       expect(response.headers['cache-control']).toBe('no-store');
-      const { email, temporaryPassword } = organizationUserPasswordSchema.parse(response.json());
+      const { email, temporaryPassword } = issuedPasswordSchema.parse(response.json());
       expect(email).toBe(staff.email);
       expect(await sessionsOf(staff.id)).toBe(0);
       expect((await login(staff.password)).statusCode).not.toBe(200);

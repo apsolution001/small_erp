@@ -10,6 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatDateTime } from '@/core/page/format';
+import { MustChangePasswordBadge } from '@/modules/settings/users/MustChangePasswordBadge';
 import { OrganizationUserMenu } from './OrganizationUserMenu';
 
 /**
@@ -68,9 +69,7 @@ export function OrganizationUsersCard({
                         <Badge variant={user.isActive ? 'outline' : 'secondary'}>
                           {user.isActive ? 'Active' : 'Inactive'}
                         </Badge>
-                        {user.mustChangePassword && (
-                          <Badge variant="secondary">Must change password</Badge>
-                        )}
+                        <MustChangePasswordBadge mustChange={user.mustChangePassword} />
                       </div>
                     </TableCell>
                     <TableCell>

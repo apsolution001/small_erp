@@ -1,11 +1,12 @@
 /**
- * Logic of the `platform:create-user` script (src/scripts/create-platform-user.ts). Platform users
- * (the Cipherverse team) have no sign-up: the owner creates each one on the server.
+ * Creates a platform user (the Cipherverse team; no sign-up): the `platform:create-user` script
+ * (src/scripts/create-platform-user.ts) for the first one, the panel's Team screen
+ * (modules/platform/team) for the others.
  *
  * In one transaction: a random temporary password is hashed (Better Auth format, shared with the
  * organization login) and the user is stored with `must_change_password`, plus a platform audit
- * row `platform.user.create` (actor: the server script, so no platform user). The temporary
- * password is returned to print ONCE; it is never stored or logged in plain text. Until it is
+ * row `platform.user.create` (actor: the team member, or the server script without a user). The temporary
+ * password is returned to show ONCE; it is never stored or logged in plain text. Until it is
  * changed, only `me`, logout and change password work for that user.
  */
 import { emailSchema } from '@erp/shared';
@@ -14,11 +15,18 @@ import type { Db } from '../../db/client.js';
 import { isUniqueViolation } from '../../db/pg-errors.js';
 import { generateTemporaryPassword, hashPassword } from '../auth/password.js';
 import { insertPlatformUser, PLATFORM_USER_EMAIL_UNIQUE } from './platform-auth.repo.js';
-import { writePlatformAudit } from './platform-audit.js';
+import { writePlatformAudit, type PlatformAuditActor } from './platform-audit.js';
 
 export class PlatformUserCreateError extends Error {
   override readonly name = 'PlatformUserCreateError';
 }
+
+export class PlatformEmailTakenError extends PlatformUserCreateError {}
+
+const SCRIPT_ACTOR: PlatformAuditActor = {
+  platformUserId: null,
+  client: { ip: null, userAgent: 'platform:create-user script', requestId: null },
+};
 
 export interface CreatedPlatformUser {
   id: string;
@@ -33,7 +41,7 @@ export async function createPlatformUser(
   db: Db,
   rawEmail: string,
   rawName: string,
-  options: { generatePassword?: () => string } = {},
+  options: { generatePassword?: () => string; actor?: PlatformAuditActor } = {},
 ): Promise<CreatedPlatformUser> {
   const email = emailSchema.safeParse(rawEmail);
   if (!email.success) {
@@ -52,25 +60,18 @@ export async function createPlatformUser(
         email: email.data,
         passwordHash,
       });
-      await writePlatformAudit(
-        tx,
-        {
-          platformUserId: null,
-          client: { ip: null, userAgent: 'platform:create-user script', requestId: null },
-        },
-        {
-          action: 'platform.user.create',
-          entityType: 'platform_user',
-          entityId: createdId,
-          changes: { email: { to: email.data }, name: { to: name.data } },
-        },
-      );
+      await writePlatformAudit(tx, options.actor ?? SCRIPT_ACTOR, {
+        action: 'platform.user.create',
+        entityType: 'platform_user',
+        entityId: createdId,
+        changes: { email: { to: email.data }, name: { to: name.data } },
+      });
       return createdId;
     });
     return { id, email: email.data, name: name.data, temporaryPassword };
   } catch (error) {
     if (isUniqueViolation(error, PLATFORM_USER_EMAIL_UNIQUE)) {
-      throw new PlatformUserCreateError(
+      throw new PlatformEmailTakenError(
         `A platform user with the email ${email.data} already exists.`,
       );
     }

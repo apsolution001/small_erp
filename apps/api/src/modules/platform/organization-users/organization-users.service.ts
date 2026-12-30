@@ -8,7 +8,7 @@
  * (no user: the platform did it). A refusal rolls both back. The user must belong to the organization
  * in the URL; any other is "not found".
  */
-import type { OrganizationUserPassword } from '@erp/shared';
+import type { IssuedPassword } from '@erp/shared';
 import { and, eq } from 'drizzle-orm';
 import type { AuditActor } from '../../../core/audit/audit.js';
 import { generateTemporaryPassword, hashPassword } from '../../../core/auth/password.js';
@@ -102,7 +102,7 @@ export function logOutOrganizationUser(
 export async function resetOrganizationUserPassword(
   ctx: PlatformServiceContext,
   where: OrganizationUserTarget,
-): Promise<OrganizationUserPassword> {
+): Promise<IssuedPassword> {
   const temporaryPassword = generateTemporaryPassword();
   const passwordHash = await hashPassword(temporaryPassword);
   return actOnUser(ctx, where, 'reset_password', async (t, actor, target) => {

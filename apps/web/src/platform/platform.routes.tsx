@@ -8,6 +8,7 @@ import {
   RequirePlatformSessionForPasswordChange,
 } from './auth/RequirePlatformSession';
 import { PlatformRoot } from './PlatformRoot';
+import { teamRoutes } from './team/team.routes';
 
 /**
  * `/platform/*`: the Cipherverse team's master admin area, registered in `core/router.tsx` beside
@@ -138,6 +139,7 @@ export const platformRoutes: RouteObject = {
               },
             },
             announcementRoutes,
+            teamRoutes,
             {
               path: 'email-settings',
               handle: { breadcrumb: 'Email settings' } satisfies RouteHandle,
