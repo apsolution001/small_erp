@@ -41,6 +41,11 @@ export const user = pgTable(
     roleId: uuid('role_id')
       .notNull()
       .references(() => roles.id),
+    /**
+     * Last use of the app (core/auth/session-activity.ts). Kept here too, because a session row is
+     * deleted at logout and expiry. Null = never.
+     */
+    lastSeenAt: timestamptz('last_seen_at'),
     ...auditTimestamps(),
   },
   (t) => [

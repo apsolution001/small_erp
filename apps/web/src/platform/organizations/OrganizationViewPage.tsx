@@ -13,6 +13,7 @@ import { OrganizationEmailUsageCard } from './components/OrganizationEmailUsageC
 import { OrganizationPaymentsCard } from './components/OrganizationPaymentsCard';
 import { OrganizationSessionsCard } from './components/OrganizationSessionsCard';
 import { OrganizationUsersCard } from './components/OrganizationUsersCard';
+import { OrganizationUsageCard } from './components/OrganizationUsageCard';
 import { RecordCountsCard } from './components/RecordCountsCard';
 import { SubscriptionSummaryCard } from './components/SubscriptionSummaryCard';
 import { useOrganization } from './organizations.api';
@@ -66,6 +67,7 @@ export function OrganizationViewPage() {
         </Card>
         <SubscriptionSummaryCard subscription={detail.subscription} />
       </div>
+      <OrganizationUsageCard detail={detail} />
       {detail.autoRenewal !== null && (
         <OrganizationAutoRenewalCard
           organizationId={organization.id}

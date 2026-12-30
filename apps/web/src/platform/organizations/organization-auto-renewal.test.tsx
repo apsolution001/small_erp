@@ -84,6 +84,7 @@ function detail(autoRenewal: AutoRenewal | null): OrganizationDetail {
     autoRenewal,
     users: [],
     recordCounts: [],
+    usage: { health: 'healthy', lastUsedAt: '2026-12-30T06:00:00.000Z', activeUsers: 2 },
     payments: [],
   };
 }

@@ -38,6 +38,7 @@ import { writePlatformAudit } from '../../../core/platform/platform-audit.js';
 import type { RazorpayClient } from '../../../core/razorpay/razorpay-client.js';
 import type { Tx } from '../../../db/client.js';
 import { companySubscriptions } from '../../../db/schema/index.js';
+import { findUsage, usageSince } from '../platform-common/organization-health-sql.js';
 import { isoOrNull, lastLoginByUser, latestLogins } from '../platform-common/last-login.js';
 import type { PlatformServiceContext } from '../platform-common/platform-context.js';
 import { onlineByOrganization } from '../sessions/sessions.repo.js';
@@ -69,6 +70,7 @@ export async function listOrganizationsPage(
     query,
     statusDayOf(ctx.today),
     ctx.today.slice(0, 7),
+    ctx.now,
   );
   const ids = rows.map((row) => row.id);
   const logins = await latestLogins(ctx.db, ids);
@@ -90,6 +92,8 @@ export async function listOrganizationsPage(
         trialEndsOn: row.facts.trialEndsOn,
         paidUntil: row.facts.paidUntil,
         lastLoginAt: isoOrNull(logins.get(row.id)),
+        health: row.health,
+        lastUsedAt: isoOrNull(row.lastUsedAt),
       };
     }),
     total,
@@ -107,13 +111,14 @@ export async function getOrganizationDetail(
   const state = await loadSubscriptionState(ctx.db, id, ctx.now);
   const payments = await findRecentPayments(ctx.db, id, ORGANIZATION_DETAIL_PAYMENTS);
   const openRenewals = await listOpenSubscriptions(ctx.db, id);
+  const usage = await findUsage(ctx.db, id, statusDayOf(ctx.today), ctx.now);
   const inside = await readTenant(ctx.db, id, async (t) => {
     const users = await findOrganizationUsers(t);
     const logins = await lastLoginByUser(
       t,
       users.map((u) => u.id),
     );
-    return { users, logins, recordCounts: await countRecords(t) };
+    return { users, logins, recordCounts: await countRecords(t, usageSince(ctx.now)) };
   });
   const seatsUsed = inside.users.filter((u) => u.isActive).length;
   return {
@@ -122,6 +127,7 @@ export async function getOrganizationDetail(
     autoRenewal: shownAutoRenewal(openRenewals),
     users: inside.users.map((u) => ({ ...u, lastLoginAt: isoOrNull(inside.logins.get(u.id)) })),
     recordCounts: inside.recordCounts,
+    usage: { ...usage, lastUsedAt: isoOrNull(usage.lastUsedAt) },
     payments,
   };
 }

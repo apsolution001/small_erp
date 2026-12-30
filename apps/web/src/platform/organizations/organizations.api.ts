@@ -8,6 +8,7 @@
 import {
   companySubscriptionSchema,
   organizationCreateResultSchema,
+  organizationHealthSchema,
   organizationListQuerySchema,
   PLATFORM_ORGANIZATION_ROUTES,
   subscriptionStatusSchema,
@@ -42,7 +43,10 @@ type OrganizationSort = NonNullable<ReturnType<typeof organizationListQuerySchem
 /** Sortable columns from the shared list query; the status filter is the subscription status. */
 export const ORGANIZATION_LIST: ListConfig<OrganizationSort> = {
   sortable: organizationListQuerySchema.shape.sort.unwrap().options,
-  filters: { status: subscriptionStatusSchema.options },
+  filters: {
+    status: subscriptionStatusSchema.options,
+    health: organizationHealthSchema.options,
+  },
 };
 
 export function useOrganizations(query: PlatformListQuery) {

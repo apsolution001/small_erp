@@ -540,6 +540,13 @@
       "when": 1798612698688,
       "tag": "0076_session_last_seen",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798615819311,
+      "tag": "0077_user_last_seen",
+      "breakpoints": true
     }
   ]
 }

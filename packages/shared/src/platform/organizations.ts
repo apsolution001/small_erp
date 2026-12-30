@@ -51,6 +51,11 @@ import {
   subscriptionStatusSchema,
 } from '../billing/subscription-status.js';
 import { autoRenewalSchema } from '../billing/checkout.js';
+import {
+  organizationHealthFieldsSchema,
+  organizationHealthSchema,
+  organizationUsageSchema,
+} from './platform-organization-health.js';
 import { PLATFORM_BASE_PATH } from './platform-auth.js';
 
 export * from './platform-payments.js';
@@ -60,6 +65,7 @@ export * from './platform-login-audit.js';
 export * from './platform-announcements.js';
 export * from './platform-email-settings.js';
 export * from './platform-email-usage.js';
+export * from './platform-organization-health.js';
 export * from './platform-organization-users.js';
 export * from './platform-team.js';
 export * from './platform-security-alerts.js';
@@ -90,13 +96,15 @@ export const organizationListQuerySchema = pageQuerySchema([
   'createdAt',
   'paidUntil',
   'trialEndsOn',
+  'lastUsedAt',
 ]).extend({
   /** Only organizations in this status (derived status, see `subscriptionStatus`). */
   status: subscriptionStatusSchema.optional(),
+  health: organizationHealthSchema.optional(),
 });
 export type OrganizationListQuery = z.input<typeof organizationListQuerySchema>;
 
-export const organizationListRowSchema = z.object({
+export const organizationListRowSchema = organizationHealthFieldsSchema.extend({
   id: z.uuid(),
   name: z.string(),
   /** Sign-up date and time. */
@@ -141,6 +149,8 @@ export const organizationRecordCountSchema = z.object({
   key: z.string(),
   label: z.string(),
   count: z.int().nonnegative(),
+  /** Of those, added in the last `USAGE_DAYS` days. */
+  recent: z.int().nonnegative(),
 });
 export type OrganizationRecordCount = z.infer<typeof organizationRecordCountSchema>;
 
@@ -170,6 +180,7 @@ export const organizationDetailSchema = z.object({
   /** Every user of the organization, by name. */
   users: z.array(organizationUserSchema),
   recordCounts: z.array(organizationRecordCountSchema),
+  usage: organizationUsageSchema,
   /** Newest first (received date, then entry time), at most `ORGANIZATION_DETAIL_PAYMENTS`. */
   payments: z.array(subscriptionPaymentSchema),
 });

@@ -5,12 +5,18 @@
  * organization-tenant.repo.ts through a read-only tenant transaction.
  */
 import { and, asc, count, desc, eq, sql, type SQL } from 'drizzle-orm';
-import type { organizationListQuerySchema } from '@erp/shared';
+import type { OrganizationHealth, organizationListQuerySchema } from '@erp/shared';
 import type { z } from 'zod';
 import { searchCondition } from '../../../core/list/list-page.js';
 import type { Db } from '../../../db/client.js';
 import { companies, companySubscriptions, user } from '../../../db/schema/index.js';
 import { emailsSinceMonth } from '../email-usage/email-usage.repo.js';
+import {
+  healthCase,
+  healthIs,
+  lastUsedAt,
+  lastUsedColumn,
+} from '../platform-common/organization-health-sql.js';
 import { statusIs, type StatusDay } from '../platform-common/subscription-status-sql.js';
 
 type ListQuery = z.output<typeof organizationListQuerySchema>;
@@ -52,13 +58,14 @@ export async function findOrganization(db: Db, id: string): Promise<Organization
 const activeUsers = sql<number>`(select count(*)::int from ${user} where ${user.companyId} = ${companies.id} and ${user.isActive})`;
 const totalUsers = sql<number>`(select count(*)::int from ${user} where ${user.companyId} = ${companies.id})`;
 
-function listWhere(query: ListQuery, day: StatusDay): SQL | undefined {
+function listWhere(query: ListQuery, day: StatusDay, now: Date): SQL | undefined {
   const search = searchCondition(
     [companies.name, companies.gstin, companies.email, companies.phone],
     query.q,
   );
   const status = query.status === undefined ? undefined : statusIs(query.status, day);
-  return and(search, status);
+  const health = query.health === undefined ? undefined : healthIs(query.health, day, now);
+  return and(search, status, health);
 }
 
 function listOrder(query: ListQuery): SQL[] {
@@ -72,6 +79,12 @@ function listOrder(query: ListQuery): SQL[] {
       return [direction(companySubscriptions.paidUntil), direction(companies.id)];
     case 'trialEndsOn':
       return [direction(companySubscriptions.trialEndsOn), direction(companies.id)];
+    case 'lastUsedAt':
+      // Never used counts as the oldest.
+      return [
+        direction(sql`coalesce(${lastUsedAt}, '-infinity'::timestamptz)`),
+        direction(companies.id),
+      ];
     case undefined:
       // Newest sign-up first by default.
       return [desc(companies.createdAt), desc(companies.id)];
@@ -86,6 +99,8 @@ export interface OrganizationListDbRow {
   activeUsers: number;
   totalUsers: number;
   emailsThisMonth: number;
+  health: OrganizationHealth | null;
+  lastUsedAt: Date | null;
 }
 
 /** One page of organizations with their subscription row, user counts and emails of `month`. */
@@ -94,8 +109,9 @@ export async function listOrganizations(
   query: ListQuery,
   day: StatusDay,
   month: string,
+  now: Date,
 ): Promise<{ rows: OrganizationListDbRow[]; total: number }> {
-  const where = listWhere(query, day);
+  const where = listWhere(query, day, now);
   const rows = await db
     .select({
       id: companies.id,
@@ -105,6 +121,8 @@ export async function listOrganizations(
       activeUsers,
       totalUsers,
       emailsThisMonth: emailsSinceMonth(month),
+      health: healthCase(day, now),
+      lastUsedAt: lastUsedColumn,
     })
     .from(companies)
     .innerJoin(companySubscriptions, eq(companySubscriptions.companyId, companies.id))

@@ -35,6 +35,7 @@ import type { SmallErpAuth } from './better-auth.js';
 import { appendSetCookies, clientInfo, requestHeaders, setCookiesOf } from './http.js';
 import type { LoginThrottle } from './login-throttle.js';
 import { hashPassword, passwordMatches } from './password.js';
+import { markUserSeen } from './session-activity.js';
 import { replaceOlderSessions, replaceOtherSessions } from './sessions.js';
 
 export interface FlowContext {
@@ -82,6 +83,7 @@ export async function startSession(
     if (companyId === null) throw new Error(`User ${userId} has no company`);
     const actor = { ...actorFor(ctx, companyId, userId), userId };
     await replaceOlderSessions(tx, actor, newSessionId, reason);
+    await markUserSeen(tx, userId, new Date());
     if (reason === 'login') {
       await writeAudit(tx, actor, {
         action: 'auth.login.success',
