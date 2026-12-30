@@ -10,9 +10,9 @@
  * own connection (never inside `withTenant`).
  *
  * - `platform_users`: email (lower-case, unique) + password hash in Better Auth's scrypt format
- *   (`core/auth/password.ts`, shared hashing). Created only by the `platform:create-user` script;
- *   there is no sign-up. `must_change_password` is set on creation (the printed password is
- *   temporary).
+ *   (`core/auth/password.ts`, shared hashing). Created by the `platform:create-user` script
+ *   or the panel's Team screen; there is no sign-up. `must_change_password` is set on creation and
+ *   after a reset (the password is temporary).
  * - `platform_sessions`: an opaque random token in an HTTP-only cookie; only its SHA-256 is stored,
  *   so a database leak does not hand out live sessions. Absolute expiry, no sliding.
  * - `platform_audit_log`: write-only (trigger, like `audit_log`). `company_id` here is the TARGET
@@ -49,7 +49,7 @@ export const platformUsers = pgTable(
     passwordHash: text('password_hash').notNull(),
     /** False = cannot log in, and every session stops working at once. */
     isActive: boolean('is_active').notNull().default(true),
-    /** True after `platform:create-user`: only `me`, logout and change password work until changed. */
+    /** True while the password is temporary: only `me`, logout and change password work until changed. */
     mustChangePassword: boolean('must_change_password').notNull().default(true),
     lastLoginAt: timestamptz('last_login_at'),
     ...auditTimestamps(),

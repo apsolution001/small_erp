@@ -124,14 +124,15 @@ It prints a random temporary password **once**. Give it to the user privately. A
 ## Platform (master admin) users
 
 The Cipherverse team logs in separately from organizations (`/api/platform/auth/login`, its own
-users and cookie). There is no sign-up; on the server, the owner runs:
+users and cookie). There is no sign-up. Create the first one on the server:
 
 ```bash
 corepack pnpm --filter @erp/api platform:create-user person@cipherverse.in "Person Name"
 ```
 
 It prints a random temporary password **once**; the person must change it at their first platform
-login. An email that is already a platform user prints an error and exits with code 1.
+login. An email that is already a platform user prints an error and exits with code 1. Add and manage
+everyone else in the panel, under Team.
 
 ## Adding a shadcn component
 

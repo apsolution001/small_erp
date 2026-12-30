@@ -60,6 +60,7 @@ export * from './platform-announcements.js';
 export * from './platform-email-settings.js';
 export * from './platform-email-usage.js';
 export * from './platform-organization-users.js';
+export * from './platform-team.js';
 
 export const PLATFORM_ORGANIZATION_ROUTES = {
   list: `${PLATFORM_BASE_PATH}/organizations`,

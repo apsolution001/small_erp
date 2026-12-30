@@ -5,7 +5,7 @@
  *   /platform/organizations/:id/users/:userId/deactivate       → 204   no login, every session ends
  *   /platform/organizations/:id/users/:userId/activate         → 204   needs a free seat
  *   /platform/organizations/:id/users/:userId/logout           → 204   every session ends
- *   /platform/organizations/:id/users/:userId/reset-password   → OrganizationUserPassword
+ *   /platform/organizations/:id/users/:userId/reset-password   → IssuedPassword
  *
  * The organization's own rules hold here too: it always keeps one active Admin, and it never has more
  * active users than seats. A reset gives a temporary password that is returned ONCE; the user must
@@ -24,10 +24,3 @@ export const PLATFORM_ORGANIZATION_USER_ROUTES = {
 } as const;
 
 export const organizationUserParamsSchema = z.object({ id: z.uuid(), userId: z.uuid() });
-
-/** Shown once to the team member, never stored in plain text. */
-export const organizationUserPasswordSchema = z.object({
-  email: z.string(),
-  temporaryPassword: z.string(),
-});
-export type OrganizationUserPassword = z.infer<typeof organizationUserPasswordSchema>;

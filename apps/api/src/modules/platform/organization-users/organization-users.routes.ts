@@ -5,7 +5,7 @@
 import {
   API_BASE_PATH,
   organizationUserParamsSchema,
-  organizationUserPasswordSchema,
+  issuedPasswordSchema,
   PLATFORM_ORGANIZATION_USER_ROUTES,
 } from '@erp/shared';
 import type { FastifyPluginCallback } from 'fastify';
@@ -64,7 +64,7 @@ export const platformOrganizationUserRoutes: FastifyPluginCallback<PlatformAdmin
       config: { access: 'platform' },
       schema: {
         params: organizationUserParamsSchema,
-        response: { 200: organizationUserPasswordSchema },
+        response: { 200: issuedPasswordSchema },
       },
     },
     async (request, reply) => {

@@ -157,6 +157,15 @@ export async function deleteExpiredPlatformSessions(
     );
 }
 
+/** Ends every session of the user (switched off, password reset, logged out); returns how many. */
+export async function deletePlatformSessions(tx: Tx, platformUserId: string): Promise<number> {
+  const rows = await tx
+    .delete(platformSessions)
+    .where(eq(platformSessions.platformUserId, platformUserId))
+    .returning({ id: platformSessions.id });
+  return rows.length;
+}
+
 /** Ends every session of the user except `keepSessionId`; returns how many ended. */
 export async function deleteOtherPlatformSessions(
   tx: Tx,

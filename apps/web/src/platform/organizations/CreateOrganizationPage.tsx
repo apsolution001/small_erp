@@ -10,8 +10,8 @@ import { FormAlert } from '@/core/forms/FormAlert';
 import { serverFormErrors, type ServerFormErrorOptions } from '@/core/forms/server-errors';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 import { PageHeader } from '@/core/page/PageHeader';
+import { TemporaryPasswordField } from '../components/TemporaryPasswordField';
 import { PLATFORM_PATHS } from '../platform-paths';
-import { TemporaryPasswordField } from './components/TemporaryPasswordField';
 import {
   CREATE_ORGANIZATION_FIELDS,
   emptyCreateOrganizationValues,
