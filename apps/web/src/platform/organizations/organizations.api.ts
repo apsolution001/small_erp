@@ -70,6 +70,15 @@ export function useOrganizationAudit(id: string, query: PlatformListQuery) {
   });
 }
 
+/** Emails sent for the organization; `month` null = this month. */
+export function useOrganizationEmailUsage(id: string, month: string | null) {
+  return useQuery({
+    queryKey: platformKeys.emailUsage(id, month),
+    queryFn: ({ signal }) => platformApi.emailUsage(id, month, signal),
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** A mutation of one organization that refreshes every platform screen when it succeeds. */
 function useOrganizationMutation<TInput, TResult>(mutationFn: (input: TInput) => Promise<TResult>) {
   const queryClient = useQueryClient();

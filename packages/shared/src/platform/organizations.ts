@@ -13,6 +13,7 @@
  *   POST /platform/organizations/:id/seats          OrganizationSeatsInput → CompanySubscription
  *   POST /platform/organizations/:id/extend         OrganizationExtendInput → CompanySubscription
  *   GET  /platform/organizations/:id/audit          PlatformAuditQuery → PlatformAuditListResponse
+ *   GET  /platform/organizations/:id/email-usage    see `platform-email-usage.ts`
  *
  * Free organizations (owner 2026-12-16): the team creates an organization from the panel for a
  * free test or an early customer, with a "free until" date and a number of seats, and NO payment
@@ -57,6 +58,7 @@ export * from './platform-dashboard.js';
 export * from './platform-login-audit.js';
 export * from './platform-announcements.js';
 export * from './platform-email-settings.js';
+export * from './platform-email-usage.js';
 
 export const PLATFORM_ORGANIZATION_ROUTES = {
   list: `${PLATFORM_BASE_PATH}/organizations`,
@@ -103,6 +105,8 @@ export const organizationListRowSchema = z.object({
   trialKind: organizationTrialKindSchema,
   trialEndsOn: z.iso.date(),
   paidUntil: z.iso.date().nullable(),
+  /** The organization's own emails sent this month (India), see `platform-email-usage.ts`. */
+  emailsThisMonth: z.int().nonnegative(),
   /** Latest login of any of the organization's users; null when nobody logged in yet. */
   lastLoginAt: z.iso.datetime({ offset: true }).nullable(),
 });

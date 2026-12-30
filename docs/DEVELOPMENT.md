@@ -48,12 +48,16 @@ These ports don't clash with NestingWebApp (5173, 3000, 5432, 6379), so both can
 | Job                                    | When                                         |
 | -------------------------------------- | -------------------------------------------- |
 | Send billing emails                    | every minute                                 |
-| Send invoice emails (customers)        | every minute                                 |
+| Send invoice and payment reminder emails (customers) | every minute |
+| Send low-stock emails (Admins) | every minute |
+| Low-stock check (new low items, or still low after 5 days) | daily at 09:00 India time, and at start when it is later than 09:00 |
 | Try failed Razorpay events again       | every 15 minutes                             |
 | Trial reminders (trial days 7, 11, 13) | daily at 09:00 India time, and once at start |
 | Delete old sign-ups, password resets   | daily                                        |
 
-Emails wait in the `billing_emails` and `invoice_emails` tables until they are sent. While email settings are not saved they stay `PENDING`.
+Emails wait in the `billing_emails`, `invoice_emails` and `low_stock_emails` tables until they are sent. While email settings are not saved they stay `PENDING`.
+
+Every email sent for an organization adds one row to `email_usage` (organization, user, kind, time). The admin panel shows the counts on the organization page. A new kind of email must be counted too: call `recordSentEmail` (`core/email/email-usage.ts`) where it is marked as sent.
 
 ## OTP without email
 

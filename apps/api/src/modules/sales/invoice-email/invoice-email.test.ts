@@ -14,7 +14,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
 import { buildTestApp } from '../../../core/testing.js';
-import { auditLog, customers, invoiceEmails } from '../../../db/schema/index.js';
+import { auditLog, customers, invoiceEmails, salesInvoices } from '../../../db/schema/index.js';
 import {
   acquireTestDatabase,
   DB_HOOK_TIMEOUT_MS,
@@ -61,6 +61,7 @@ describe.skipIf(testDatabaseUrl() === null)('invoice email (needs the test datab
   beforeEach(async () => {
     await tdb.db.delete(invoiceEmails);
     await setCustomerEmail(null);
+    await setInvoice({ dueDate: '2026-12-10', paidAmount: '0.00' });
   });
 
   afterAll(async () => {
@@ -74,6 +75,13 @@ describe.skipIf(testDatabaseUrl() === null)('invoice email (needs the test datab
 
   function send(id: string, toEmail: unknown, as: SignedInUser = a.admin) {
     return as.browser.post(emailUrl(id), { toEmail });
+  }
+
+  const remind = (id: string, as: SignedInUser = a.admin) =>
+    as.browser.post(emailUrl(id), { toEmail: 'buyer@pune.com', kind: 'REMINDER' });
+
+  async function setInvoice(values: { dueDate?: string | null; paidAmount?: string }) {
+    await tdb.db.update(salesInvoices).set(values).where(eq(salesInvoices.id, invoice.id));
   }
 
   async function log(query = '', as: SignedInUser = a.admin) {
@@ -142,6 +150,45 @@ describe.skipIf(testDatabaseUrl() === null)('invoice email (needs the test datab
       expect((await log('?q=nobody')).total).toBe(0);
       expect((await log('?dateTo=2020-01-01')).total).toBe(0);
       expect((await log('?dateFrom=2020-01-01')).total).toBe(2);
+    });
+  });
+
+  describe('payment reminder', () => {
+    it('is queued for an overdue invoice, next to the invoice email, with its own audit', async () => {
+      expectStatus(await send(invoice.id, 'buyer@pune.com'), 201);
+      const response = await remind(invoice.id);
+      expectStatus(response, 201);
+      expect(invoiceEmailSchema.parse(response.json())).toMatchObject({
+        kind: 'REMINDER',
+        status: 'PENDING',
+      });
+      expect((await log('?kind=REMINDER')).total).toBe(1);
+      expect((await log('?kind=INVOICE')).total).toBe(1);
+      const audits = await tdb.db
+        .select({ id: auditLog.id })
+        .from(auditLog)
+        .where(eq(auditLog.action, 'sales.invoice.reminder'));
+      expect(audits).toHaveLength(1);
+      expectStatus(await remind(invoice.id), 409);
+    });
+
+    it('is refused when not due yet, paid, or not posted', async () => {
+      const refused = async (id: string) => {
+        const response = await remind(id);
+        expectStatus(response, 409);
+        expect(errorOf(response).code).toBe('not_allowed');
+      };
+      await setInvoice({ dueDate: '2099-01-01' });
+      await refused(invoice.id);
+      await setInvoice({ dueDate: '2026-12-10', paidAmount: invoice.grandTotal });
+      await refused(invoice.id);
+      await refused((await draftInvoice(tdb.db, a)).id);
+      expect((await log()).total).toBe(0);
+    });
+
+    it("needs print, and another company's invoice is not found", async () => {
+      expectStatus(await remind(invoice.id, staff), 403);
+      expectStatus(await remind(invoiceB.id), 404);
     });
   });
 

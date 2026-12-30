@@ -5,7 +5,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { billingEmails } from '../../db/schema/index.js';
+import { billingEmails, emailUsage } from '../../db/schema/index.js';
 import {
   acquireTestDatabase,
   DB_HOOK_TIMEOUT_MS,
@@ -148,6 +148,10 @@ describe.skipIf(testDatabaseUrl() === null)(
         const row = await claimDueBillingEmail(tdb.db, NOW);
         await markBillingEmailSent(tdb.db, row?.id ?? '', NOW);
         expect(await rows()).toMatchObject([{ status: 'SENT', sentAt: NOW, lastError: null }]);
+        // Marked twice: counted once.
+        await markBillingEmailSent(tdb.db, row?.id ?? '', NOW);
+        const counted = await tdb.db.select().from(emailUsage).where(eq(emailUsage.sentAt, NOW));
+        expect(counted).toMatchObject([{ companyId: a, userId: null, kind: 'BILLING' }]);
       });
     });
 

@@ -15,7 +15,7 @@ import {
 } from '../core/email/email.js';
 import type { PdfRenderer } from '../core/pdf/pdf-renderer.js';
 import { buildTestApp } from '../core/testing.js';
-import { companies, invoiceEmails } from '../db/schema/index.js';
+import { companies, emailUsage, invoiceEmails, salesInvoices } from '../db/schema/index.js';
 import {
   acquireTestDatabase,
   DB_HOOK_TIMEOUT_MS,
@@ -76,6 +76,7 @@ describe.skipIf(testDatabaseUrl() === null)('send invoice emails (needs the test
 
   beforeEach(async () => {
     await tdb.db.delete(invoiceEmails);
+    await tdb.db.delete(emailUsage);
     sent.length = 0;
     tries = 0;
     failure = null;
@@ -145,6 +146,39 @@ describe.skipIf(testDatabaseUrl() === null)('send invoice emails (needs the test
         expect(everything).toContain(own);
         expect(everything).not.toContain(other);
       }
+    });
+  });
+
+  describe('payment reminder and count', () => {
+    async function setInvoice(paidAmount: string) {
+      await tdb.db
+        .update(salesInvoices)
+        .set({ dueDate: '2026-12-10', paidAmount })
+        .where(eq(salesInvoices.id, invoiceA.id));
+    }
+
+    it('sends the reminder with the balance and counts each email for its sender', async () => {
+      await setInvoice('77.00');
+      await queue(a, invoiceA, 'buyer@a.com');
+      await queue(a, invoiceA, 'buyer@a.com', { kind: 'REMINDER' });
+      await sendDueInvoiceEmails(context);
+      const reminder = sent.find((message) => message.subject.startsWith('Payment reminder'));
+      expect(reminder?.text).toContain('Balance due: ₹100.00 (invoice total ₹177.00)');
+      const usage = await tdb.db.select().from(emailUsage);
+      expect(usage.map((row) => row.kind).sort()).toEqual(['INVOICE', 'PAYMENT_REMINDER']);
+      for (const row of usage) {
+        expect(row).toMatchObject({ companyId: a.companyId, userId: a.userId });
+      }
+    });
+
+    it('does not send or count a reminder of an invoice paid while it waited', async () => {
+      await setInvoice('177.00');
+      await queue(a, invoiceA, 'paid@a.com', { kind: 'REMINDER' });
+      await sendDueInvoiceEmails(context);
+      expect(tries).toBe(0);
+      expect(await row('paid@a.com')).toMatchObject({ status: 'FAILED', failure: 'NOT_OVERDUE' });
+      expect(await tdb.db.select().from(emailUsage)).toEqual([]);
+      await setInvoice('0.00');
     });
   });
 

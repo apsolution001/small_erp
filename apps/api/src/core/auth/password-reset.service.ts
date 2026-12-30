@@ -21,6 +21,7 @@ import type { Db, Tx } from '../../db/client.js';
 import type { PasswordResetRequestRow } from '../../db/schema/index.js';
 import { clientOf, writeAudit } from '../audit/audit.js';
 import { loadSubscriptionState } from '../billing/company-subscription.js';
+import { recordSentUserEmail } from '../email/email-usage.js';
 import { EmailNotConfiguredError } from '../email/email.js';
 import { AppError } from '../http/app-error.js';
 import { enterTenant } from '../tenant/with-tenant.js';
@@ -85,8 +86,13 @@ async function assertEmailAllowance(
   );
 }
 
-/** Sends the code without making the answer wait for it. Never rejects. */
-async function sendInBackground(ctx: PasswordResetContext, to: string, otp: string): Promise<void> {
+/** Sends the code (and counts it) without making the answer wait for it. Never rejects. */
+async function sendInBackground(
+  ctx: PasswordResetContext,
+  userId: string,
+  to: string,
+  otp: string,
+): Promise<void> {
   try {
     await ctx.email.send(passwordResetOtpMessage(to, otp));
   } catch (error) {
@@ -95,6 +101,12 @@ async function sendInBackground(ctx: PasswordResetContext, to: string, otp: stri
       return;
     }
     ctx.request.log.error({ err: error }, 'password reset code could not be sent');
+    return;
+  }
+  try {
+    await recordSentUserEmail(ctx.db, { userId, kind: 'PASSWORD_RESET', sentAt: new Date() });
+  } catch (error) {
+    ctx.request.log.error({ err: error }, 'password reset email could not be counted');
   }
 }
 
@@ -130,7 +142,7 @@ export async function startPasswordReset(
       expiresAt: new Date(now.getTime() + PASSWORD_RESET_VALID_MINUTES * MINUTE_MS),
     });
   });
-  if (found) void sendInBackground(ctx, email, otp);
+  if (found) void sendInBackground(ctx, found.id, email, otp);
   return started(token, email, otpExpiresAt);
 }
 
@@ -172,7 +184,7 @@ export async function resendPasswordResetOtp(
     });
     return { row: open, otpExpiresAt: expires };
   });
-  if (row.userId !== null) void sendInBackground(ctx, row.email, otp);
+  if (row.userId !== null) void sendInBackground(ctx, row.userId, row.email, otp);
   return started(token, row.email, otpExpiresAt);
 }
 

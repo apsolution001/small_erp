@@ -37,5 +37,7 @@ export const companies = pgTable('companies', {
   purchaseReturnPostingRequired: boolean('purchase_return_posting_required')
     .notNull()
     .default(true),
+  /** Email alerts to the Admins (owner, 2026-12-30), see shared `settings/email-alerts.ts`. */
+  lowStockEmailEnabled: boolean('low_stock_email_enabled').notNull().default(true),
   ...auditTimestamps(),
 });

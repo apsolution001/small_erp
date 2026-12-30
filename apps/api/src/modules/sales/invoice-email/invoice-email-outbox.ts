@@ -10,6 +10,7 @@
 import type { InvoiceEmailFailure } from '@erp/shared';
 import { and, asc, eq, lte } from 'drizzle-orm';
 import { failureOutcome } from '../../../core/billing/billing-emails.js';
+import { recordSentEmail } from '../../../core/email/email-usage.js';
 import { EmailError } from '../../../core/email/email.js';
 import { withTenant } from '../../../core/tenant/with-tenant.js';
 import type { Db } from '../../../db/client.js';
@@ -60,9 +61,10 @@ type Outcome = Partial<
   >
 >;
 
+/** Changes a waiting row; a sent one is counted in the same transaction. */
 async function saveOutcome(db: Db, row: InvoiceEmailRow, outcome: Outcome): Promise<void> {
   await withTenant(db, row.companyId, async (t) => {
-    await t.tx
+    const saved = await t.tx
       .update(invoiceEmails)
       .set(outcome)
       .where(
@@ -71,7 +73,16 @@ async function saveOutcome(db: Db, row: InvoiceEmailRow, outcome: Outcome): Prom
           eq(invoiceEmails.id, row.id),
           eq(invoiceEmails.status, 'PENDING'),
         ),
-      );
+      )
+      .returning({ sentAt: invoiceEmails.sentAt });
+    const sentAt = saved[0]?.sentAt;
+    if (!sentAt) return;
+    await recordSentEmail(t.tx, {
+      companyId: t.companyId,
+      userId: row.createdBy,
+      kind: row.kind === 'REMINDER' ? 'PAYMENT_REMINDER' : 'INVOICE',
+      sentAt,
+    });
   });
 }
 
@@ -79,9 +90,13 @@ export function markInvoiceEmailSent(db: Db, row: InvoiceEmailRow, now: Date): P
   return saveOutcome(db, row, { status: 'SENT', sentAt: now, lastError: null });
 }
 
-/** The invoice is no longer posted: the email must not go out. */
-export function dropInvoiceEmail(db: Db, row: InvoiceEmailRow): Promise<void> {
-  return saveOutcome(db, row, { status: 'FAILED', failure: 'NOT_POSTED' });
+/** The invoice was cancelled, or paid before its reminder left: the email must not go out. */
+export function dropInvoiceEmail(
+  db: Db,
+  row: InvoiceEmailRow,
+  failure: InvoiceEmailFailure,
+): Promise<void> {
+  return saveOutcome(db, row, { status: 'FAILED', failure });
 }
 
 /** What a failed try changes on the row. Pure. */

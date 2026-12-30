@@ -23,7 +23,7 @@ import {
 import { toDocumentListQuery } from '@/components/document/document-list';
 import { renderPage, testSession } from '@/components/document/document-screen-test-utils';
 import { invoiceEmailKeys } from './invoice-email.api';
-import { SendInvoiceEmailDialog } from './SendInvoiceEmailDialog';
+import { SendInvoiceEmailDialog, SendPaymentReminderDialog } from './SendInvoiceEmailDialog';
 import { SentEmailsPage } from './SentEmailsPage';
 
 vi.mock('@/components/ui/input', async (original) =>
@@ -57,6 +57,7 @@ const PRINT: PermissionKey[] = ['sales.invoice.view', 'sales.invoice.print'];
 
 const EMAIL: InvoiceEmail = {
   id: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
+  kind: 'INVOICE',
   invoice: { id: ID, number: 'INV-1226-0007' },
   customerName: 'Pune Engineering',
   toEmail: 'accounts@pune.com',
@@ -105,6 +106,7 @@ describe('Send email', () => {
       });
       expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
         toEmail: 'accounts@pune.com',
+        kind: 'INVOICE',
       });
       expect(page.linkHref('Sent emails')).toBe('/sent-emails');
     });
@@ -120,6 +122,7 @@ describe('Send email', () => {
       });
       expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
         toEmail: 'owner@pune.com',
+        kind: 'INVOICE',
       });
     });
 
@@ -160,6 +163,51 @@ describe('Send email', () => {
         expect(page.text()).toContain(message);
       });
     });
+  });
+});
+
+describe('Send reminder', () => {
+  const INVOICE = {
+    id: ID,
+    number: 'INV-1226-0007',
+    status: 'POSTED',
+    documentDate: '2020-01-01',
+    dueDate: '2020-01-31',
+    balance: '500.00',
+  } as const;
+  const reminderRoutes = (
+    changes: Partial<Pick<SalesInvoice, 'status' | 'dueDate' | 'balance'>> = {},
+  ): RouteObject[] => [
+    { path: '/', element: <SendPaymentReminderDialog invoice={{ ...INVOICE, ...changes }} /> },
+  ];
+
+  it('sends a reminder of an overdue invoice', async () => {
+    const calls = serveApi({
+      [DEFAULTS]: () => ({ toEmail: 'accounts@pune.com' }),
+      [SEND]: () => ({ ...EMAIL, kind: 'REMINDER' }),
+    });
+    const page = renderClient('/', testSession(PRINT), reminderRoutes());
+    await vi.waitFor(() => {
+      expect(inputValue('toEmail')).toBe('accounts@pune.com');
+    });
+    await submit();
+    await vi.waitFor(() => {
+      expect(page.text()).toContain('The reminder for invoice INV-1226-0007 is on its way');
+    });
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+      toEmail: 'accounts@pune.com',
+      kind: 'REMINDER',
+    });
+  });
+
+  it('is offered only on an overdue invoice, with the print permission', () => {
+    const shown = (routes: RouteObject[], permissions = PRINT) =>
+      renderPage('/', testSession(permissions), routes).includes('Send reminder');
+    expect(shown(reminderRoutes())).toBe(true);
+    expect(shown(reminderRoutes({ balance: '0.00' }))).toBe(false);
+    expect(shown(reminderRoutes({ dueDate: '2099-01-01' }))).toBe(false);
+    expect(shown(reminderRoutes({ status: 'CANCELLED' }))).toBe(false);
+    expect(shown(reminderRoutes(), ['sales.invoice.view'])).toBe(false);
   });
 });
 

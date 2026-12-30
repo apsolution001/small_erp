@@ -1,5 +1,11 @@
-import type { InvoiceEmail, SalesInvoice } from '@erp/shared';
-import { Mail } from 'lucide-react';
+import {
+  indiaToday,
+  isInvoiceOverdue,
+  type InvoiceEmail,
+  type InvoiceEmailKind,
+  type SalesInvoice,
+} from '@erp/shared';
+import { BellRing, Mail, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -28,6 +34,33 @@ import {
 
 const ERRORS: ServerFormErrorOptions = { fields: ['toEmail'] };
 
+interface EmailWords {
+  icon: LucideIcon;
+  button: string;
+  title: (number: string) => string;
+  description: string;
+  queued: (number: string) => string;
+}
+
+const WORDS: Readonly<Record<InvoiceEmailKind, EmailWords>> = {
+  INVOICE: {
+    icon: Mail,
+    button: 'Send email',
+    title: (number) => `Email invoice ${number}`,
+    description: 'The invoice PDF is attached to the email.',
+    queued: (number) => `Invoice ${number} is on its way`,
+  },
+  REMINDER: {
+    icon: BellRing,
+    button: 'Send reminder',
+    title: (number) => `Payment reminder for invoice ${number}`,
+    description: 'The email shows the balance due. The invoice PDF is attached.',
+    queued: (number) => `The reminder for invoice ${number} is on its way`,
+  },
+};
+
+type EmailedInvoice = Pick<SalesInvoice, 'id' | 'number'>;
+
 /**
  * "Send email" on a posted invoice's View page: mails the invoice PDF to the customer. The form
  * starts with the customer's saved address and the user may type another. Nothing without the print
@@ -38,28 +71,52 @@ export function SendInvoiceEmailDialog({
 }: {
   invoice: Pick<SalesInvoice, 'id' | 'number' | 'status'>;
 }) {
+  return invoice.status === 'POSTED' ? <EmailDialog invoice={invoice} kind="INVOICE" /> : null;
+}
+
+/** "Send reminder" on an overdue invoice: the same form, with a payment reminder as the email. */
+export function SendPaymentReminderDialog({
+  invoice,
+}: {
+  invoice: Pick<SalesInvoice, 'id' | 'number' | 'status' | 'documentDate' | 'dueDate' | 'balance'>;
+}) {
+  const [today] = useState(() => indiaToday(new Date()));
+  return isInvoiceOverdue(invoice, today) ? (
+    <EmailDialog invoice={invoice} kind="REMINDER" />
+  ) : null;
+}
+
+function EmailDialog({ invoice, kind }: { invoice: EmailedInvoice; kind: InvoiceEmailKind }) {
   const [open, setOpen] = useState(false);
-  if (invoice.status !== 'POSTED') return null;
+  const { icon: Icon, button } = WORDS[kind];
 
   return (
     <Can permission="sales.invoice.print">
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
           <Button variant="outline">
-            <Mail />
-            Send email
+            <Icon />
+            {button}
           </Button>
         </DialogTrigger>
         <DialogContent>
           {/* Mounted only while open, so every opening starts afresh. */}
-          <SendInvoiceEmail invoiceId={invoice.id} number={invoice.number ?? ''} />
+          <SendInvoiceEmail invoiceId={invoice.id} number={invoice.number ?? ''} kind={kind} />
         </DialogContent>
       </Dialog>
     </Can>
   );
 }
 
-function SendInvoiceEmail({ invoiceId, number }: { invoiceId: string; number: string }) {
+function SendInvoiceEmail({
+  invoiceId,
+  number,
+  kind,
+}: {
+  invoiceId: string;
+  number: string;
+  kind: InvoiceEmailKind;
+}) {
   const defaults = useInvoiceEmailDefaults(invoiceId);
   const [queued, setQueued] = useState<InvoiceEmail | null>(null);
 
@@ -67,8 +124,8 @@ function SendInvoiceEmail({ invoiceId, number }: { invoiceId: string; number: st
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Email invoice {number}</DialogTitle>
-        <DialogDescription>The invoice PDF is attached to the email.</DialogDescription>
+        <DialogTitle>{WORDS[kind].title(number)}</DialogTitle>
+        <DialogDescription>{WORDS[kind].description}</DialogDescription>
       </DialogHeader>
       {defaults.isPending && <Skeleton className="h-9 w-full" />}
       {defaults.isError && (
@@ -77,6 +134,7 @@ function SendInvoiceEmail({ invoiceId, number }: { invoiceId: string; number: st
       {defaults.data !== undefined && (
         <SendInvoiceEmailForm
           invoiceId={invoiceId}
+          kind={kind}
           savedEmail={defaults.data.toEmail}
           onQueued={setQueued}
         />
@@ -87,10 +145,12 @@ function SendInvoiceEmail({ invoiceId, number }: { invoiceId: string; number: st
 
 function SendInvoiceEmailForm({
   invoiceId,
+  kind,
   savedEmail,
   onQueued,
 }: {
   invoiceId: string;
+  kind: InvoiceEmailKind;
   savedEmail: string | null;
   onQueued: (email: InvoiceEmail) => void;
 }) {
@@ -99,7 +159,7 @@ function SendInvoiceEmailForm({
     defaultValues: { toEmail: savedEmail ?? '' },
     onSubmit: async ({ value, formApi }) => {
       try {
-        onQueued(await send.mutateAsync(value));
+        onQueued(await send.mutateAsync({ ...value, kind }));
       } catch (error) {
         applyServerFieldErrors(formApi, serverFormErrors(error, ERRORS).fields);
       }
@@ -131,7 +191,7 @@ function SendInvoiceEmailForm({
                 Cancel
               </Button>
             </DialogClose>
-            <form.SubmitButton label="Send email" pendingLabel="Sending…" />
+            <form.SubmitButton label={WORDS[kind].button} pendingLabel="Sending…" />
           </DialogFooter>
         </FieldGroup>
       </form.Form>
@@ -144,7 +204,7 @@ function EmailQueued({ email }: { email: InvoiceEmail }) {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Invoice {email.invoice.number} is on its way</DialogTitle>
+        <DialogTitle>{WORDS[email.kind].queued(email.invoice.number)}</DialogTitle>
         <DialogDescription>
           The email to {email.toEmail} goes out within a few minutes. Sent emails shows when it was
           sent, or why it failed.

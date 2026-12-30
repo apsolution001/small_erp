@@ -1,11 +1,12 @@
 /**
- * Every minute: sends the invoice emails users asked for (modules/sales/invoice-email). One email
- * per company in turn, so an organization that sends many never holds up the others. Rows are
- * claimed one at a time, so several workers never send the same one. Delivery is at least once: a
+ * Every minute: sends the invoices and payment reminders users asked for (modules/sales/
+ * invoice-email), one email per company in turn (send-by-company.ts). Rows are claimed one at a time, so several workers never send the same one. Delivery is at least once: a
  * worker killed between the send and the SENT mark sends that email again after the lease.
  *
- * The invoice is read when the email leaves: one cancelled in the meantime is not sent.
+ * The invoice is read when the email leaves: one cancelled in the meantime is not sent, nor a
+ * reminder of one that was paid.
  */
+import { indiaToday, type InvoiceEmailFailure } from '@erp/shared';
 import { isMailboxProblem } from '../core/billing/billing-emails.js';
 import type { EmailMessage } from '../core/email/email.js';
 import type { InvoiceEmailRow } from '../db/schema/index.js';
@@ -17,17 +18,19 @@ import {
   markInvoiceEmailFailed,
   markInvoiceEmailSent,
 } from '../modules/sales/invoice-email/invoice-email-outbox.js';
+import { overdueBalance } from '../modules/sales/invoice-email/invoice-overdue.js';
 import {
   loadSalesInvoicePrint,
   renderSalesInvoicePrint,
 } from '../modules/sales/sales-invoice/sales-invoice-print.js';
 import type { JobContext } from './billing-email-message.js';
+import { sendByCompany } from './send-by-company.js';
 
-/** Emails one run may send; the rest follow a minute later. */
-const BATCH_SIZE = 50;
-
-/** The message of a queued row, or null when its invoice is no longer posted. */
-async function messageOf(context: JobContext, row: InvoiceEmailRow): Promise<EmailMessage | null> {
+/** The message of a queued row, or why it must not go out any more. */
+async function messageOf(
+  context: JobContext,
+  row: InvoiceEmailRow,
+): Promise<EmailMessage | InvoiceEmailFailure> {
   const { app } = context;
   const print = await loadSalesInvoicePrint(
     { db: app.db, scope: { companyId: row.companyId } },
@@ -35,7 +38,9 @@ async function messageOf(context: JobContext, row: InvoiceEmailRow): Promise<Ema
     row.salesInvoiceId,
   );
   const { header, company } = print;
-  if (header.status !== 'POSTED' || header.number === null) return null;
+  if (header.status !== 'POSTED' || header.number === null) return 'NOT_POSTED';
+  const balance = overdueBalance(header, indiaToday(new Date()));
+  if (row.kind === 'REMINDER' && balance === null) return 'NOT_OVERDUE';
   return invoiceEmailMessage({
     toEmail: row.toEmail,
     customerName: header.customerName,
@@ -43,6 +48,7 @@ async function messageOf(context: JobContext, row: InvoiceEmailRow): Promise<Ema
     documentDate: header.documentDate,
     dueDate: header.dueDate,
     grandTotal: header.grandTotal,
+    balanceDue: row.kind === 'REMINDER' ? balance : null,
     company,
     pdf: await renderSalesInvoicePrint(print, app.pdf),
   });
@@ -53,8 +59,8 @@ async function deliver(context: JobContext, row: InvoiceEmailRow): Promise<boole
   const { app } = context;
   try {
     const message = await messageOf(context, row);
-    if (message === null) {
-      await dropInvoiceEmail(app.db, row);
+    if (typeof message === 'string') {
+      await dropInvoiceEmail(app.db, row, message);
       return true;
     }
     await app.email.send(message);
@@ -70,20 +76,11 @@ async function deliver(context: JobContext, row: InvoiceEmailRow): Promise<boole
   return true;
 }
 
-export async function sendDueInvoiceEmails(context: JobContext): Promise<void> {
+export function sendDueInvoiceEmails(context: JobContext): Promise<void> {
   const { db } = context.app;
-  let waiting = await companiesWithDueInvoiceEmails(db, new Date());
-  let sent = 0;
-  while (waiting.length > 0) {
-    const more: string[] = [];
-    for (const companyId of waiting) {
-      if (sent >= BATCH_SIZE) return;
-      const row = await claimDueInvoiceEmail(db, companyId, new Date());
-      if (!row) continue;
-      if (!(await deliver(context, row))) return;
-      sent += 1;
-      more.push(companyId);
-    }
-    waiting = more;
-  }
+  return sendByCompany({
+    companies: () => companiesWithDueInvoiceEmails(db, new Date()),
+    claim: (companyId) => claimDueInvoiceEmail(db, companyId, new Date()),
+    deliver: (row) => deliver(context, row),
+  });
 }

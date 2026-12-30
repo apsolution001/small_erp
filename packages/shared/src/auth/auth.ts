@@ -11,6 +11,7 @@
 import { z } from 'zod';
 import { companySubscriptionSchema } from '../billing/subscription-summary.js';
 import { permissionKeySchema } from '../core/permissions.js';
+import { emailAlertsSchema } from '../settings/email-alerts.js';
 import { purchasePostingSchema } from '../settings/purchase-posting.js';
 import { salesPostingSchema } from '../settings/sales-posting.js';
 
@@ -104,6 +105,8 @@ export const sessionCompanySchema = z.object({
   salesPosting: salesPostingSchema.optional(),
   /** The same for the purchase documents (`settings/purchase-posting.ts`). */
   purchasePosting: purchasePostingSchema.optional(),
+  /** Alerts emailed to the Admins (`settings/email-alerts.ts`); missing means the default (on). */
+  emailAlerts: emailAlertsSchema.optional(),
 });
 export type SessionCompany = z.infer<typeof sessionCompanySchema>;
 

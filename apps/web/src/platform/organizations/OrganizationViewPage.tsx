@@ -9,6 +9,7 @@ import { PLATFORM_PATHS } from '../platform-paths';
 import { OrganizationActions } from './components/OrganizationActions';
 import { OrganizationAutoRenewalCard } from './components/OrganizationAutoRenewalCard';
 import { OrganizationAuditCard } from './components/OrganizationAuditCard';
+import { OrganizationEmailUsageCard } from './components/OrganizationEmailUsageCard';
 import { OrganizationPaymentsCard } from './components/OrganizationPaymentsCard';
 import { OrganizationUsersCard } from './components/OrganizationUsersCard';
 import { RecordCountsCard } from './components/RecordCountsCard';
@@ -17,7 +18,7 @@ import { useOrganization } from './organizations.api';
 
 /**
  * `/platform/organizations/:id`: one organization as the platform may see it: details,
- * subscription, users, record COUNTS, payments (receipts, cancel) and the platform audit; actions
+ * subscription, users, record COUNTS, emails sent, payments (receipts, cancel) and the platform audit; actions
  * Record payment, Change seats, Extend (trial or free period), Suspend / Unsuspend.
  */
 export function OrganizationViewPage() {
@@ -72,6 +73,7 @@ export function OrganizationViewPage() {
       )}
       <OrganizationUsersCard users={detail.users} />
       <RecordCountsCard counts={detail.recordCounts} />
+      <OrganizationEmailUsageCard organizationId={organization.id} />
       <OrganizationPaymentsCard organizationId={organization.id} />
       <OrganizationAuditCard organizationId={organization.id} />
     </div>

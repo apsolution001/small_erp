@@ -21,6 +21,7 @@ import { Can } from '@/core/permissions/Can';
 import { companySettingsPaths, useCompanySettings } from './company.api';
 import { CompanyLogo } from './CompanyLogo';
 import { exampleDocumentNumber } from './document-number-example';
+import { EmailAlertsCard } from './email-alerts/EmailAlertsCard';
 import { CrmSettingsCard } from './lead-stages/CrmSettingsCard';
 import { PurchasePostingCard } from './purchase-posting/PurchasePostingCard';
 import { SalesPostingCard } from './sales-posting/SalesPostingCard';
@@ -35,9 +36,10 @@ function stateLabel(code: string | null): string | null {
 
 /**
  * `/settings/company`: the company's logo, details, document number prefixes, CRM lead stages and
- * sales and purchase posting settings; Edit, Upload logo and Remove logo per permission. The lead stages and the
- * posting settings are edited in their own cards (`lead-stages/CrmSettingsCard.tsx`,
- * `sales-posting/SalesPostingCard.tsx`, `purchase-posting/PurchasePostingCard.tsx`), not in the company form.
+ * sales and purchase posting settings and email alerts; Edit, Upload logo and Remove logo per
+ * permission. The lead stages, the posting settings and the alerts are edited in their own cards (`lead-stages/CrmSettingsCard.tsx`,
+ * `sales-posting/SalesPostingCard.tsx`, `purchase-posting/PurchasePostingCard.tsx`,
+ * `email-alerts/EmailAlertsCard.tsx`), not in the company form.
  */
 export function CompanySettingsViewPage() {
   const query = useCompanySettings();
@@ -139,6 +141,7 @@ export function CompanySettingsViewPage() {
       <CrmSettingsCard />
       <SalesPostingCard />
       <PurchasePostingCard />
+      <EmailAlertsCard />
     </div>
   );
 }

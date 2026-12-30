@@ -24,6 +24,8 @@
  *   GET  /platform/login-audit/summary?source
  */
 import {
+  EMAIL_USAGE_ROUTE,
+  emailUsageSchema,
   companySubscriptionSchema,
   organizationDetailSchema,
   organizationListResponseSchema,
@@ -124,6 +126,12 @@ export function createPlatformApi(client: ApiClient = api) {
       client.get(fill(ORGS.detail, { id }), organizationDetailSchema, { signal }),
     audit: (id: string, query: PlatformListQuery, signal?: AbortSignal) =>
       client.get(fill(ORGS.audit, { id }), platformAuditListResponseSchema, { query, signal }),
+    /** Emails sent per user in `month` (null: this month) and per month. */
+    emailUsage: (id: string, month: string | null, signal?: AbortSignal) =>
+      client.get(fill(EMAIL_USAGE_ROUTE, { id }), emailUsageSchema, {
+        query: month === null ? {} : { month },
+        signal,
+      }),
     suspend: (id: string, body: OrganizationSuspendInput) =>
       client.post(fill(ORGS.suspend, { id }), companySubscriptionSchema, body),
     unsuspend: (id: string) => client.post(fill(ORGS.unsuspend, { id }), companySubscriptionSchema),

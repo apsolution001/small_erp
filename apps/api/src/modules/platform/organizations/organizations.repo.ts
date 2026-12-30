@@ -10,6 +10,7 @@ import type { z } from 'zod';
 import { searchCondition } from '../../../core/list/list-page.js';
 import type { Db } from '../../../db/client.js';
 import { companies, companySubscriptions, user } from '../../../db/schema/index.js';
+import { emailsSinceMonth } from '../email-usage/email-usage.repo.js';
 import { statusIs, type StatusDay } from '../platform-common/subscription-status-sql.js';
 
 type ListQuery = z.output<typeof organizationListQuerySchema>;
@@ -84,13 +85,15 @@ export interface OrganizationListDbRow {
   facts: typeof companySubscriptions.$inferSelect;
   activeUsers: number;
   totalUsers: number;
+  emailsThisMonth: number;
 }
 
-/** One page of organizations with their subscription row and user counts. */
+/** One page of organizations with their subscription row, user counts and emails of `month`. */
 export async function listOrganizations(
   db: Db,
   query: ListQuery,
   day: StatusDay,
+  month: string,
 ): Promise<{ rows: OrganizationListDbRow[]; total: number }> {
   const where = listWhere(query, day);
   const rows = await db
@@ -101,6 +104,7 @@ export async function listOrganizations(
       facts: companySubscriptions,
       activeUsers,
       totalUsers,
+      emailsThisMonth: emailsSinceMonth(month),
     })
     .from(companies)
     .innerJoin(companySubscriptions, eq(companySubscriptions.companyId, companies.id))

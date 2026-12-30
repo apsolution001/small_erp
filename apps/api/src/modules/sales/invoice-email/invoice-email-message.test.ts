@@ -11,6 +11,7 @@ const FACTS: InvoiceEmailFacts = {
   documentDate: '2026-12-09',
   dueDate: '2027-01-08',
   grandTotal: '112750.50',
+  balanceDue: null,
   company: { name: 'Ravi Steel', phone: '9876543210', email: 'sales@ravi.com' },
   pdf: { fileName: 'INV-1226-0007.pdf', bytes: Buffer.from('%PDF') },
 };
@@ -50,6 +51,18 @@ describe('invoice email message', () => {
 
   it('leaves the due date out when there is none', () => {
     expect(invoiceEmailMessage({ ...FACTS, dueDate: null }).text).not.toContain('Payment is due');
+  });
+
+  it('a reminder says it is overdue and what is still owed, with the PDF attached', () => {
+    const message = invoiceEmailMessage({ ...FACTS, balanceDue: '50000.00' });
+    expect(message.subject).toBe('Payment reminder: invoice INV-1226-0007 from Ravi Steel');
+    for (const body of [message.html, message.text ?? '']) {
+      expect(body).toContain('payment for invoice INV-1226-0007 dated 09 Dec 2026 is overdue');
+      expect(body).toContain('It was due on 08 Jan 2027.');
+      expect(body).toContain('Balance due: ₹50,000.00 (invoice total ₹1,12,750.50)');
+      expect(body).not.toContain('Please find attached');
+    }
+    expect(message.attachments).toHaveLength(1);
   });
 
   it('escapes names in the HTML', () => {

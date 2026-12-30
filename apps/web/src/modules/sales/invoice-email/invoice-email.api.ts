@@ -1,13 +1,14 @@
 /**
- * Emailing a sales invoice and the log of those emails (contract `@erp/shared`
+ * Emailing a sales invoice or a payment reminder, and the log of those emails (contract `@erp/shared`
  * sales/invoice-email.ts).
  *
  *   GET  /sales/invoices/:id/email                                      → useInvoiceEmailDefaults
  *   POST /sales/invoices/:id/email                                      → useSendInvoiceEmail
- *   GET  /sales/invoice-emails?page&pageSize&q&sort&dir&status&dateFrom&dateTo → useInvoiceEmails
+ *   GET  /sales/invoice-emails?page&pageSize&q&sort&dir&status&kind&dateFrom&dateTo → useInvoiceEmails
  */
 import {
   invoiceEmailDefaultsSchema,
+  invoiceEmailKindSchema,
   invoiceEmailListQuerySchema,
   invoiceEmailListResponseSchema,
   invoiceEmailSchema,
@@ -61,4 +62,7 @@ export function useInvoiceEmails(query: ListQueryParams) {
 }
 
 export const SENT_EMAILS_LIST = documentListConfig(invoiceEmailListQuerySchema);
-export const SENT_EMAILS_URL_FILTERS = DATE_RANGE_FILTERS;
+export const SENT_EMAILS_URL_FILTERS = {
+  ...DATE_RANGE_FILTERS,
+  kind: (value: string) => invoiceEmailKindSchema.safeParse(value).success,
+} as const;
