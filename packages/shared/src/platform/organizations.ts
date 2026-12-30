@@ -61,6 +61,7 @@ export * from './platform-email-settings.js';
 export * from './platform-email-usage.js';
 export * from './platform-organization-users.js';
 export * from './platform-team.js';
+export * from './platform-security-alerts.js';
 export * from './platform-sessions.js';
 
 export const PLATFORM_ORGANIZATION_ROUTES = {

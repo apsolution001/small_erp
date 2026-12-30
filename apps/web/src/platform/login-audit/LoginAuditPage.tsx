@@ -20,6 +20,7 @@ import {
   useLoginAudit,
 } from './login-audit.api';
 import { LoginAuditSummaryCards } from './LoginAuditSummaryCards';
+import { SecurityAlertsCard } from './SecurityAlertsCard';
 import { UrlFilterTextInput } from './UrlFilterTextInput';
 
 const RESULT_OPTIONS = recordOptions(LOGIN_AUDIT_RESULT_FILTERS);
@@ -30,7 +31,8 @@ const SOURCE_OPTIONS = recordOptions({
 
 /**
  * `/platform/login-audit`: every login attempt of every organization's users and of the
- * Cipherverse team, newest first, with today / 7 days / 30 days totals on top. Auth events only
+ * Cipherverse team, newest first, with today's security alerts and the
+ * today / 7 days / 30 days totals on top. Auth events only
  * (no business records). Every filter lives in the URL; without a date range the last 7 days show.
  */
 export function LoginAuditPage() {
@@ -47,6 +49,7 @@ export function LoginAuditPage() {
         title="Login audit"
         description="Every login attempt of every organization's users and of the Cipherverse team."
       />
+      <SecurityAlertsCard />
       <LoginAuditSummaryCards source={source} />
       <DataTable
         columns={LOGIN_AUDIT_COLUMNS}

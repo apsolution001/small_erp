@@ -32,6 +32,7 @@ export const platformKeys = {
   loginAudit: (query: PlatformListQuery) => ['platform', 'login-audit', 'list', query] as const,
   loginAuditSummary: (source: LoginAuditSourceFilter) =>
     ['platform', 'login-audit', 'summary', source] as const,
+  securityAlerts: ['platform', 'login-audit', 'alerts'] as const,
 };
 
 /**

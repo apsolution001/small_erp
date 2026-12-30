@@ -27,6 +27,8 @@ import {
   EMAIL_USAGE_ROUTE,
   ORGANIZATION_SESSIONS_ROUTE,
   organizationSessionsSchema,
+  SECURITY_ALERTS_ROUTE,
+  securityAlertsSchema,
   emailUsageSchema,
   companySubscriptionSchema,
   organizationDetailSchema,
@@ -183,6 +185,8 @@ export function createPlatformApi(client: ApiClient = api) {
         query: { source },
         signal,
       }),
+    securityAlerts: (signal?: AbortSignal) =>
+      client.get(SECURITY_ALERTS_ROUTE, securityAlertsSchema, { signal }),
   };
 }
 
