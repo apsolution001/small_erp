@@ -1,10 +1,12 @@
 ---
 import { TRIAL_DAYS } from '@erp/shared';
+import BigSymbol from './BigSymbol.astro';
 import { APP_LINKS, WHATSAPP_LINK } from '../site';
 ---
 
-<section class="mt-24 bg-khata text-white md:mt-32">
-  <div class="wrap flex flex-wrap items-end justify-between gap-x-12 gap-y-8 py-16 md:py-24">
+<section class="relative mt-24 overflow-hidden bg-khata text-white md:mt-32">
+  <BigSymbol />
+  <div class="wrap relative flex flex-wrap items-end justify-between gap-x-12 gap-y-8 py-16 md:py-24">
     <div>
       <h2 class="big-title">Try it with your own items.</h2>
       <p class="mt-4 text-xl">Free for {TRIAL_DAYS} days. No card needed.</p>

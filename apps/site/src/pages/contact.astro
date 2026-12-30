@@ -1,4 +1,5 @@
 ---
+import BigSymbol from '../components/BigSymbol.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { APP_LINKS, PHONES, WHATSAPP_LINK } from '../site';
 ---
@@ -8,8 +9,9 @@ import { APP_LINKS, PHONES, WHATSAPP_LINK } from '../site';
   description="Call or WhatsApp us about SAKH, the simple ERP for small businesses."
   onRed
 >
-  <div class="min-h-[max(34rem,calc(100dvh-15rem))] bg-khata text-white">
-    <div class="wrap grid gap-x-16 gap-y-12 pt-10 pb-20 md:pt-16 md:pb-32 lg:grid-cols-2">
+  <div class="relative min-h-[max(34rem,calc(100dvh-15rem))] overflow-hidden bg-khata text-white">
+    <BigSymbol low />
+    <div class="wrap relative grid gap-x-16 gap-y-12 pt-10 pb-20 md:pt-16 md:pb-32 lg:grid-cols-2">
       <div>
         <h1 class="page-title">Talk to us.</h1>
         <p class="mt-5 max-w-sm text-xl leading-normal">

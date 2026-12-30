@@ -16,7 +16,7 @@ const { title, description, short } = Astro.props;
     <h1 class="page-title">{title}</h1>
     <p class="mt-5 text-soft">Last updated {LEGAL_UPDATED}</p>
     <div class="legal mt-10">
-      <section class="tone-rose rounded-2xl p-6 sm:p-8" aria-label="In short">
+      <section class="bg-mist rounded-2xl p-6 sm:p-8" aria-label="In short">
         <p class="text-xl font-semibold tracking-tight">In short</p>
         <ul>{short.map((line) => <li>{line}</li>)}</ul>
       </section>

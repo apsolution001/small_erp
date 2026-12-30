@@ -1,12 +1,13 @@
 ---
+import Logo from './Logo.astro';
 import { APP_LINKS, LEGAL_PAGES, PAGES, PHONES, WHATSAPP_LINK } from '../site';
 ---
 
 <footer class="border-line">
   <div class="wrap flex flex-col justify-between gap-8 py-10 text-base text-soft sm:flex-row">
     <div>
-      <p class="text-xl font-bold tracking-tight text-ink">SAKH</p>
-      <p>Simple ERP for small businesses. Made by Cipherverse.</p>
+      <Logo class="h-8" />
+      <p class="mt-3">Simple ERP for small businesses. Made by Cipherverse.</p>
     </div>
     <ul class="flex flex-wrap gap-x-6 gap-y-1">
       {
@@ -20,7 +21,7 @@ import { APP_LINKS, LEGAL_PAGES, PAGES, PHONES, WHATSAPP_LINK } from '../site';
       }
       <li><a class="hover:text-ink" href={APP_LINKS.login}>Log in</a></li>
     </ul>
-    <ul>
+    <ul class="whitespace-nowrap">
       {
         PHONES.map((phone) => (
           <li>

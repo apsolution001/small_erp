@@ -57,7 +57,7 @@ export function startLedgerDemo(root: HTMLElement): void {
         total.getAnimations().forEach((animation) => {
           animation.cancel();
         });
-        total.animate([{ backgroundColor: '#f7d9da' }, { backgroundColor: 'transparent' }], 900);
+        total.animate([{ backgroundColor: '#f9cfc9' }, { backgroundColor: 'transparent' }], 900);
       }
     }
     const next = nextAction(state);

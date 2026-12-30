@@ -222,7 +222,8 @@ small_erp/
 │     └─ src/                      `pages/` (one file per address), `components/`, `layouts/`, `demo/` (the interactive account
 │                                  book: pure rules + DOM), `pricing.ts` (prices from `@erp/shared`), `site.ts` (links, phones)
 │                                  `components/previews/` + `previews.ts` (moving pictures of the feature blocks),
-│                                  `assets/screens/` (real app screens of a made-up company; never a customer's data)
+│                                  `assets/screens/` (real app screens of a made-up company; never a customer's data),
+│                                  `assets/brand/` (tab icon, touch icon, link preview), `Logo.astro`, `BigSymbol.astro`
 ├─ packages/
 │  └─ shared/src/                  Zod schemas + types used by api AND web
 │     ├─ api/                      error codes, health
@@ -244,6 +245,7 @@ small_erp/
 ├─ scripts/dev.mjs                 `pnpm dev`: env file, Docker, API + web + worker together
 ├─ .githooks/pre-push              runs `pnpm check` before every push
 ├─ docs/                           TECH-STACK, FOLDER_STRUCTURE, DEVELOPMENT, DEPLOY
+│  └─ brand/                       brand guidelines (`BRAND.md`, PDF and its HTML) and the logo files (`logo/`)
 ├─ .claude/                        project agents (erp-*) and skills
 ├─ CLAUDE.md
 └─ README.md
