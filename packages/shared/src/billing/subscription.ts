@@ -54,6 +54,7 @@ export type SubscriptionPaymentStatus = keyof typeof SUBSCRIPTION_PAYMENT_STATUS
 export const subscriptionPaymentStatusSchema = z.enum(['POSTED', 'CANCELLED']);
 
 /** Who filled the record: the team (MANUAL) or the Razorpay webhook (RAZORPAY). */
+export const SUBSCRIPTION_PAYMENT_SOURCES = { MANUAL: 'By hand', RAZORPAY: 'Razorpay' } as const;
 export const subscriptionPaymentSourceSchema = z.enum(['MANUAL', 'RAZORPAY']);
 
 export const seatsSchema = z.coerce

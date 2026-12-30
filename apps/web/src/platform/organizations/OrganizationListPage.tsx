@@ -13,6 +13,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { recordOptions } from '@/core/forms/select-options';
 import { ListFilterSelect } from '@/modules/crm/lead/ListFilterSelect';
 import { PLATFORM_PATHS } from '../platform-paths';
+import { ExportExcelButton } from '../components/ExportExcelButton';
 import { SubscriptionStatusBadge } from '../components/SubscriptionStatusBadge';
 import { OrganizationHealthBadge } from './components/OrganizationHealthBadge';
 import { ORGANIZATION_LIST, useOrganizations } from './organizations.api';
@@ -88,12 +89,18 @@ export function OrganizationListPage() {
         title="Organizations"
         description="Every organization on SAKH. Counts only: their business records stay private."
         actions={
-          <Button asChild>
-            <Link to={PLATFORM_PATHS.newOrganization}>
-              <Plus />
-              Create organization
-            </Link>
-          </Button>
+          <>
+            <ExportExcelButton
+              list="organizations"
+              query={toDocumentListQuery(list.state, {}, { paging: false })}
+            />
+            <Button asChild>
+              <Link to={PLATFORM_PATHS.newOrganization}>
+                <Plus />
+                Create organization
+              </Link>
+            </Button>
+          </>
         }
       />
       <DataTable

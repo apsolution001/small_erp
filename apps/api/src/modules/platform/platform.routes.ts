@@ -22,7 +22,7 @@
  * cancel, receipt / GST invoice PDF), billing-settings/ (the seller on those invoices), due/ (whom to follow up), dashboard/, login-audit/ (every organization's
  * and the team's logins: auth events only, read through the 0039 policy, never a tenant).
  * email-usage/ (emails sent per organization and user), team/ (the Cipherverse team's own logins),
- * sessions/ (who is logged in to an organization, who is online), activity/ (what the team did). Shared rules: platform-common/.
+ * sessions/ (who is logged in to an organization, who is online), activity/ (what the team did), exports/ (Excel of the lists). Shared rules: platform-common/.
  */
 import type { FastifyPluginAsync } from 'fastify';
 import { platformActivityRoutes } from './activity/activity.routes.js';
@@ -31,6 +31,7 @@ import { platformDashboardRoutes } from './dashboard/dashboard.routes.js';
 import { platformDueRoutes } from './due/due.routes.js';
 import { platformAnnouncementRoutes } from './announcements/announcements.routes.js';
 import { platformEmailSettingsRoutes } from './email-settings/email-settings.routes.js';
+import { platformExportRoutes } from './exports/exports.routes.js';
 import { platformEmailUsageRoutes } from './email-usage/email-usage.routes.js';
 import { platformLoginAuditRoutes } from './login-audit/login-audit.routes.js';
 import { platformOrganizationUserRoutes } from './organization-users/organization-users.routes.js';
@@ -62,4 +63,5 @@ export const platformAdminRoutes: FastifyPluginAsync<PlatformAdminRoutesOptions>
   await app.register(platformBillingSettingsRoutes, shared);
   await app.register(platformTeamRoutes, shared);
   await app.register(platformActivityRoutes);
+  await app.register(platformExportRoutes, shared);
 };
