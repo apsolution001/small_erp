@@ -1,5 +1,5 @@
 /**
- * Emails of sales invoices to customers: the outbox the worker sends from and, at the same time, the
+ * Emails of sales invoices and payment reminders to customers: the outbox the worker sends from and, at the same time, the
  * log the company reads (Sent emails). A company table with Row-Level Security. Unlike
  * `billing_emails` (Cipherverse → organization), these belong to the organization.
  *
@@ -9,7 +9,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { check, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import type { InvoiceEmailFailure, InvoiceEmailStatus } from '@erp/shared';
+import type { InvoiceEmailFailure, InvoiceEmailKind, InvoiceEmailStatus } from '@erp/shared';
 import { user } from './auth.js';
 import { auditTimestamps, idColumn, timestamptz } from './columns.js';
 import { companies } from './companies.js';
@@ -25,6 +25,8 @@ export const invoiceEmails = pgTable(
     salesInvoiceId: uuid('sales_invoice_id')
       .notNull()
       .references(() => salesInvoices.id),
+    /** INVOICE, or REMINDER (payment reminder of an overdue invoice). */
+    kind: text('kind').$type<InvoiceEmailKind>().notNull().default('INVOICE'),
     toEmail: text('to_email').notNull(),
     /** PENDING (to send, or to try again) / SENT / FAILED (given up). */
     status: text('status').$type<InvoiceEmailStatus>().notNull().default('PENDING'),
@@ -43,17 +45,18 @@ export const invoiceEmails = pgTable(
   (t) => [
     // A second click cannot queue the same email again while the first is waiting.
     uniqueIndex('invoice_emails_waiting_uq')
-      .on(t.companyId, t.salesInvoiceId, t.toEmail)
+      .on(t.companyId, t.salesInvoiceId, t.kind, t.toEmail)
       .where(sql`${t.status} = 'PENDING'`),
     index('invoice_emails_company_created_idx').on(t.companyId, t.createdAt),
     index('invoice_emails_invoice_idx').on(t.salesInvoiceId),
     index('invoice_emails_due_idx')
       .on(t.nextAttemptAt)
       .where(sql`${t.status} = 'PENDING'`),
+    check('invoice_emails_kind_ck', sql`${t.kind} in ('INVOICE', 'REMINDER')`),
     check('invoice_emails_status_ck', sql`${t.status} in ('PENDING', 'SENT', 'FAILED')`),
     check(
       'invoice_emails_failure_ck',
-      sql`(${t.status} = 'FAILED') = (${t.failure} is not null) and (${t.failure} is null or ${t.failure} in ('REFUSED', 'GAVE_UP', 'NOT_POSTED'))`,
+      sql`(${t.status} = 'FAILED') = (${t.failure} is not null) and (${t.failure} is null or ${t.failure} in ('REFUSED', 'GAVE_UP', 'NOT_POSTED', 'NOT_OVERDUE'))`,
     ),
     check('invoice_emails_sent_ck', sql`(${t.status} = 'SENT') = (${t.sentAt} is not null)`),
   ],

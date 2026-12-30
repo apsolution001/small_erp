@@ -2,7 +2,7 @@
  * Invoice email routes (contract `sales/invoice-email.ts`).
  *
  *   GET  /api/sales/invoices/:id/email   the address to start with       sales.invoice.print
- *   POST /api/sales/invoices/:id/email   queue the email (201)           sales.invoice.print
+ *   POST /api/sales/invoices/:id/email   queue invoice or reminder (201)  sales.invoice.print
  *   GET  /api/sales/invoice-emails       the log (paged, filters, search) sales.invoice.view
  *
  * Sending uses `print`: who may download the PDF can already pass it on. Sending has its own rate
@@ -57,7 +57,7 @@ export const invoiceEmailRoutes: FastifyPluginCallback = (app, _options, done) =
       const queued = await sendInvoiceEmail(
         serviceContext(request),
         request.params.id,
-        request.body.toEmail,
+        request.body,
       );
       return reply.code(201).send(queued);
     },

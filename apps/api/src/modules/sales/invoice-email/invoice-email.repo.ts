@@ -3,7 +3,12 @@
  * log. Every query runs in a `TenantTx` and ALSO filters by `t.companyId`. What the worker does with
  * a waiting email is `invoice-email-outbox.ts`.
  */
-import { addDaysIso, type InvoiceEmailFailure, type InvoiceEmailStatus } from '@erp/shared';
+import {
+  addDaysIso,
+  type InvoiceEmailFailure,
+  type InvoiceEmailKind,
+  type InvoiceEmailStatus,
+} from '@erp/shared';
 import { and, count, desc, eq, asc, gte, lt, type SQL } from 'drizzle-orm';
 import { listPage, searchCondition, type ListPage } from '../../../core/list/list-page.js';
 import type { TenantTx } from '../../../core/tenant/with-tenant.js';
@@ -11,6 +16,7 @@ import { customers, invoiceEmails, salesInvoices, user } from '../../../db/schem
 
 export interface InvoiceEmailLogRow {
   id: string;
+  kind: InvoiceEmailKind;
   invoiceId: string;
   invoiceNumber: string | null;
   customerName: string;
@@ -30,6 +36,7 @@ export interface InvoiceEmailListQuery {
   sort?: 'createdAt' | undefined;
   dir: 'asc' | 'desc';
   status?: InvoiceEmailStatus | undefined;
+  kind?: InvoiceEmailKind | undefined;
   dateFrom?: string | undefined;
   dateTo?: string | undefined;
 }
@@ -46,13 +53,14 @@ export async function findCustomerEmail(t: TenantTx, customerId: string): Promis
 /** Queues an email. Null when the same one is already waiting. */
 export async function insertInvoiceEmail(
   t: TenantTx,
-  values: { salesInvoiceId: string; toEmail: string; userId: string },
+  values: { salesInvoiceId: string; kind: InvoiceEmailKind; toEmail: string; userId: string },
 ): Promise<string | null> {
   const [row] = await t.tx
     .insert(invoiceEmails)
     .values({
       companyId: t.companyId,
       salesInvoiceId: values.salesInvoiceId,
+      kind: values.kind,
       toEmail: values.toEmail,
       createdBy: values.userId,
     })
@@ -65,6 +73,7 @@ function selectLog(t: TenantTx) {
   return t.tx
     .select({
       id: invoiceEmails.id,
+      kind: invoiceEmails.kind,
       invoiceId: invoiceEmails.salesInvoiceId,
       invoiceNumber: salesInvoices.number,
       customerName: customers.name,
@@ -101,6 +110,7 @@ function logFilter(t: TenantTx, query: InvoiceEmailListQuery): SQL | undefined {
   return and(
     eq(invoiceEmails.companyId, t.companyId),
     query.status === undefined ? undefined : eq(invoiceEmails.status, query.status),
+    query.kind === undefined ? undefined : eq(invoiceEmails.kind, query.kind),
     query.dateFrom === undefined
       ? undefined
       : gte(invoiceEmails.createdAt, startOfDay(query.dateFrom)),

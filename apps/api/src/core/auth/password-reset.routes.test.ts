@@ -5,10 +5,11 @@ import {
   type PasswordResetStarted,
 } from '@erp/shared';
 import { and, eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   auditLog,
   companySubscriptions,
+  emailUsage,
   passwordResetRequests,
   session as sessions,
   user,
@@ -157,6 +158,17 @@ describe.skipIf(testDatabaseUrl() === null)('password reset (needs the test data
       const response = await logIn(email, NEW_PASSWORD);
       expect(response.statusCode, response.body).toBe(200);
       expect(response.json()).toMatchObject({ user: { mustChangePassword: false } });
+    });
+  });
+
+  it('counts the code email for the user and organization', async () => {
+    const { session } = await verified();
+    await vi.waitFor(async () => {
+      const counted = await ctx.tdb.db
+        .select({ companyId: emailUsage.companyId, kind: emailUsage.kind })
+        .from(emailUsage)
+        .where(eq(emailUsage.userId, session.user.id));
+      expect(counted).toEqual([{ companyId: session.company.id, kind: 'PASSWORD_RESET' }]);
     });
   });
 

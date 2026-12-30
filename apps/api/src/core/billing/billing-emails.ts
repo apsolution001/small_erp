@@ -22,6 +22,7 @@ import {
   type BillingEmailRow,
 } from '../../db/schema/index.js';
 import { EmailError, EmailNotConfiguredError } from '../email/email.js';
+import { recordSentEmail } from '../email/email-usage.js';
 import { PASSWORD_UNREADABLE_MESSAGE } from '../email/settings-email-sender.js';
 
 /** How long a claimed row is hidden from other workers: longer than a PDF render plus a send. */
@@ -73,15 +74,23 @@ export function claimDueBillingEmail(db: Db, now: Date): Promise<BillingEmailRow
 
 type Outcome = Partial<typeof billingEmails.$inferInsert>;
 
-async function saveOutcome(db: Db, id: string, outcome: Outcome): Promise<void> {
-  await db
+/** Changes a waiting row. Answers its company, or undefined when it was no longer waiting. */
+async function saveOutcome(db: Db | Tx, id: string, outcome: Outcome): Promise<string | undefined> {
+  const [saved] = await db
     .update(billingEmails)
     .set(outcome)
-    .where(and(eq(billingEmails.id, id), eq(billingEmails.status, 'PENDING')));
+    .where(and(eq(billingEmails.id, id), eq(billingEmails.status, 'PENDING')))
+    .returning({ companyId: billingEmails.companyId });
+  return saved?.companyId;
 }
 
+/** Marks it sent and counts it (as Cipherverse's email, not the organization's use). */
 export async function markBillingEmailSent(db: Db, id: string, now: Date): Promise<void> {
-  await saveOutcome(db, id, { status: 'SENT', sentAt: now, lastError: null });
+  await db.transaction(async (tx) => {
+    const companyId = await saveOutcome(tx, id, { status: 'SENT', sentAt: now, lastError: null });
+    if (companyId === undefined) return;
+    await recordSentEmail(tx, { companyId, userId: null, kind: 'BILLING', sentAt: now });
+  });
 }
 
 /** Gives the email up without sending it (no longer true, e.g. the trial reminder of a payer). */

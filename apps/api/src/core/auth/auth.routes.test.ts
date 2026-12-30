@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import {
   API_BASE_PATH,
   apiErrorBodySchema,
+  DEFAULT_EMAIL_ALERTS,
   DEFAULT_PURCHASE_POSTING,
   DEFAULT_SALES_POSTING,
   sessionResponseSchema,
@@ -378,6 +379,7 @@ describe.skipIf(testDatabaseUrl() === null)('auth API (needs the test database)'
         id: a.session.company.id,
         name: 'Company A',
         logoUpdatedAt: null,
+        emailAlerts: DEFAULT_EMAIL_ALERTS,
         salesPosting: DEFAULT_SALES_POSTING,
         purchasePosting: DEFAULT_PURCHASE_POSTING,
       });
@@ -385,6 +387,7 @@ describe.skipIf(testDatabaseUrl() === null)('auth API (needs the test database)'
         id: b.session.company.id,
         name: 'Company B',
         logoUpdatedAt: null,
+        emailAlerts: DEFAULT_EMAIL_ALERTS,
         salesPosting: DEFAULT_SALES_POSTING,
         purchasePosting: DEFAULT_PURCHASE_POSTING,
       });

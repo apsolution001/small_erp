@@ -10,9 +10,11 @@ import { Queue, Worker, type Job } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { JobContext } from './billing-email-message.js';
 import { deleteOldPasswordResets, deleteOldSignupRequests } from './cleanup.job.js';
+import { queueLowStockAlerts } from './low-stock-alerts.job.js';
 import { retryGatewayEvents } from './retry-gateway-events.job.js';
 import { sendDueBillingEmails } from './send-billing-emails.job.js';
 import { sendDueInvoiceEmails } from './send-invoice-emails.job.js';
+import { sendDueLowStockEmails } from './send-low-stock-emails.job.js';
 import { queueTrialReminders } from './trial-reminders.job.js';
 
 const QUEUE_NAME = 'erp-jobs';
@@ -21,11 +23,19 @@ const TIME_ZONE = 'Asia/Kolkata';
 const KEEP = { removeOnComplete: { count: 100 }, removeOnFail: { count: 500 } };
 
 type JobName =
-  'billing-emails' | 'invoice-emails' | 'gateway-events' | 'trial-reminders' | 'cleanup';
+  | 'billing-emails'
+  | 'invoice-emails'
+  | 'low-stock-emails'
+  | 'low-stock-alerts'
+  | 'gateway-events'
+  | 'trial-reminders'
+  | 'cleanup';
 
 const HANDLERS: Readonly<Record<JobName, (context: JobContext) => Promise<void>>> = {
   'billing-emails': sendDueBillingEmails,
   'invoice-emails': sendDueInvoiceEmails,
+  'low-stock-emails': sendDueLowStockEmails,
+  'low-stock-alerts': (context) => queueLowStockAlerts(context, new Date()),
   'gateway-events': (context) => retryGatewayEvents(context.app, new Date()),
   'trial-reminders': (context) => queueTrialReminders(context.app.db, new Date()),
   cleanup: async (context) => {
@@ -38,13 +48,15 @@ const HANDLERS: Readonly<Record<JobName, (context: JobContext) => Promise<void>>
 const SCHEDULES: Readonly<Record<JobName, { every: number } | { pattern: string; tz: string }>> = {
   'billing-emails': { every: 60_000 },
   'invoice-emails': { every: 60_000 },
+  'low-stock-emails': { every: 60_000 },
+  'low-stock-alerts': { pattern: '0 9 * * *', tz: TIME_ZONE },
   'gateway-events': { every: 15 * 60_000 },
   'trial-reminders': { pattern: '0 9 * * *', tz: TIME_ZONE },
   cleanup: { pattern: '30 2 * * *', tz: TIME_ZONE },
 };
 
 export interface JobRunner {
-  /** Registers the schedules and runs the trial reminders once (the worker may have been down). */
+  /** Registers the schedules and runs the daily email checks once (the worker may have been down). */
   start(): Promise<void>;
   /** Lets the running job finish, then closes the Redis connections. */
   close(): Promise<void>;
@@ -66,6 +78,7 @@ async function schedule(queue: Queue): Promise<void> {
     await queue.upsertJobScheduler(name, repeat, { name, opts: KEEP });
   }
   await queue.add('trial-reminders', {}, KEEP);
+  await queue.add('low-stock-alerts', {}, KEEP);
 }
 
 export function createJobRunner(redisUrl: string, context: JobContext): JobRunner {

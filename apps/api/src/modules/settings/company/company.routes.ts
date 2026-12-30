@@ -6,6 +6,7 @@
  *   PATCH /api/settings/company   full details + all 15 prefixes       masters.company.edit
  *   PUT   /api/settings/company/sales-posting      sales posting switches     masters.company.edit
  *   PUT   /api/settings/company/purchase-posting   purchase posting switches  masters.company.edit
+ *   PUT   /api/settings/company/email-alerts       email alert switches       masters.company.edit
  *
  * The logo (upload, remove, read) is in company-logo.routes.ts, registered from here in its own
  * context so its multipart parser stays local to it.
@@ -14,6 +15,7 @@ import {
   API_BASE_PATH,
   companySettingsInputSchema,
   companySettingsSchema,
+  emailAlertsSchema,
   purchasePostingSchema,
   salesPostingSchema,
 } from '@erp/shared';
@@ -22,6 +24,7 @@ import type { ZodTypeProvider } from '../../../core/http/validation.js';
 import { serviceContext } from '../../../core/tenant/request-scope.js';
 import { companyLogoRoutes } from './company-logo.routes.js';
 import { getCompanySettings, updateCompanySettings } from './company.service.js';
+import { saveEmailAlerts } from './email-alerts.service.js';
 import { savePurchasePosting } from './purchase-posting.service.js';
 import { saveSalesPosting } from './sales-posting.service.js';
 
@@ -64,6 +67,15 @@ export const companySettingsRoutes: FastifyPluginCallback = (app, _options, done
       schema: { body: purchasePostingSchema, response: { 200: purchasePostingSchema } },
     },
     (request) => savePurchasePosting(serviceContext(request), request.body),
+  );
+
+  routes.put(
+    `${BASE}/email-alerts`,
+    {
+      config: { access: { permission: 'masters.company.edit' } },
+      schema: { body: emailAlertsSchema, response: { 200: emailAlertsSchema } },
+    },
+    (request) => saveEmailAlerts(serviceContext(request), request.body),
   );
 
   void app.register(companyLogoRoutes);

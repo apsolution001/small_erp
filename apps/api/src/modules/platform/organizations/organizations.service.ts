@@ -63,7 +63,12 @@ export async function listOrganizationsPage(
   ctx: PlatformServiceContext,
   query: ListQuery,
 ): Promise<OrganizationListResponse> {
-  const { rows, total } = await listOrganizations(ctx.db, query, statusDayOf(ctx.today));
+  const { rows, total } = await listOrganizations(
+    ctx.db,
+    query,
+    statusDayOf(ctx.today),
+    ctx.today.slice(0, 7),
+  );
   const logins = await latestLogins(
     ctx.db,
     rows.map((row) => row.id),
@@ -79,6 +84,7 @@ export async function listOrganizationsPage(
         seats: row.facts.seats,
         activeUsers: row.activeUsers,
         totalUsers: row.totalUsers,
+        emailsThisMonth: row.emailsThisMonth,
         trialKind: state.trialKind,
         trialEndsOn: row.facts.trialEndsOn,
         paidUntil: row.facts.paidUntil,

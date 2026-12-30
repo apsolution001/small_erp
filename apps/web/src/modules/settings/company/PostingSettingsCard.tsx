@@ -74,7 +74,8 @@ function PostingSwitch({
 
 /**
  * Company settings: whether the documents of one module are posted separately or posted by saving
- * them (owner, 2026-12-23). Used by the Sales and Purchase cards. Everyone who sees the page sees
+ * them (owner, 2026-12-23). Used by the Sales and Purchase cards, and by Email alerts, whose
+ * switches are saved the same way. Everyone who sees the page sees
  * the values; changing them needs `masters.company.edit` (the API checks it too).
  */
 export function PostingSettingsCard<TName extends string>({

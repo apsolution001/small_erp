@@ -95,7 +95,9 @@ small_erp/
 │  │  │  │  ├─ schema/companies.ts   companies: the tenant root (no company_id)
 │  │  │  │  ├─ schema/auth.ts        Better Auth user / session / account / verification (+ user.role_id)
 │  │  │  │  ├─ schema/password-reset.ts password_reset_requests (no company_id; tenant role has no rights)
-│  │  │  │  ├─ schema/invoice-emails.ts invoice emails to customers: outbox + log (company, RLS)
+│  │  │  │  ├─ schema/invoice-emails.ts invoices + payment reminders to customers: outbox + log (company, RLS)
+│  │  │  │  ├─ schema/low-stock-emails.ts low-stock alerts to Admins: outbox + items already alerted (company, RLS)
+│  │  │  │  ├─ schema/email-usage.ts one row per email sent, per organization and user (insert only for a company)
 │  │  │  │  ├─ schema/settings.ts    roles, role_permissions
 │  │  │  │  ├─ schema/audit.ts       audit_log (write-only)
 │  │  │  │  ├─ schema/masters.ts     uoms (and later the other masters)
@@ -127,7 +129,7 @@ small_erp/
 │  │  │  │                         reference lock, test company)
 │  │  │  ├─ modules/<module>/<feature>/<feature>.import.ts  the feature's Excel importer (columns + rows → its own rules)
 │  │  │  ├─ modules/imports/imports.routes.ts  lists every importer for the shared pipeline (one line per target)
-│  │  │  ├─ modules/sales/invoice-email/  send a posted invoice by email + the Sent emails log; the worker's side is invoice-email-outbox
+│  │  │  ├─ modules/sales/invoice-email/  send a posted invoice or a payment reminder by email + the Sent emails log; the worker's side is invoice-email-outbox
 │  │  │  ├─ modules/webhooks/      signed calls from outside services (Razorpay): public routes, signature checked
 │  │  │  ├─ modules/platform/billing-settings/  seller's GST details for subscription invoices (master admin)
 │  │  │  ├─ modules/settings/setup-progress/  GET /api/settings/setup-progress: getting-started steps from real records
@@ -136,8 +138,8 @@ small_erp/
 │  │  │  ├─ modules/dashboard/widgets/  one loader per widget (`<id>.widget.ts`) + `widget-loaders.ts` (THE registry); routes
 │  │  │  │                         `GET /api/dashboard/widgets/<id>` are generated from the shared catalogue (permission = `<screen>.view`);
 │  │  │  │                         shared reads: dashboard-dates, sales-totals.repo, purchase-totals.repo, outstanding-totals.repo
-│  │  │  ├─ modules/settings/company/  company details + prefixes, logo (company-logo.*), sales and purchase posting switches
-│  │  │  │                         (sales-posting.* / purchase-posting.* repo + service; the document services read them in their transaction)
+│  │  │  ├─ modules/settings/company/  company details + prefixes, logo (company-logo.*), sales and purchase posting switches,
+│  │  │  │                         email alert switches (email-alerts.*) (sales-posting.* / purchase-posting.* repo + service; the document services read them in their transaction)
 │  │  │  ├─ modules/masters/item/  item CRUD, Excel import, photo (item-photo.*: PUT / DELETE / GET …/:id/photo)
 │  │  │  ├─ modules/<module>/<feature>/<feature>-editable.ts  quotation, sales-order, purchase order: the one rule behind PATCH and `editable`
 │  │  │  ├─ modules/settings/subscription/  GET /api/settings/subscription (summary + payments) and
@@ -146,7 +148,7 @@ small_erp/
 │  │  │  ├─ scripts/               server scripts run by hand (reset-password.ts → `admin:reset-password`,
 │  │  │  │                         create-platform-user.ts → `platform:create-user`)
 │  │  │  └─ jobs/                  background worker, its own process: worker.ts (entry), queue.ts (BullMQ
-│  │  │                            schedules), one `<name>.job.ts` per job (billing + invoice emails, trial reminders, clean-up)
+│  │  │                            schedules), one `<name>.job.ts` per job (billing, invoice + low-stock emails, low-stock check, trial reminders, clean-up)
 │  │  └─ package.json
 │  ├─ web/                         React + Vite app
 │  │  ├─ src/
@@ -257,7 +259,7 @@ Use kebab-case folder names. They match the README scope:
 | `projects`    | `project`                                                                                                                                                                                                                                                                                                                                                                  |
 | `dashboard`   | `layout`, `widgets` (one file per widget; recipe in `packages/shared/src/dashboard/widget-catalogue.ts`)                                                                                                                                                                                                                                                                   |
 | `imports`     | none: `imports.routes.ts` lists the importers; each importer lives in its feature folder                                                                                                                                                                                                                                                                                   |
-| `platform`    | `organizations`, `payments`, `due`, `dashboard`, `login-audit`, `announcements`, `email-settings`, `billing-settings`, `platform-common` (Cipherverse master admin; routes under `/api/platform/`, `config.access: 'platform'`, never `withTenant` except read-only counts). Web: `apps/web/src/platform/` (own login, layout, QueryClient; never imports the org session) |
+| `platform`    | `organizations`, `payments`, `due`, `dashboard`, `login-audit`, `announcements`, `email-settings`, `email-usage`, `billing-settings`, `platform-common` (Cipherverse master admin; routes under `/api/platform/`, `config.access: 'platform'`, never `withTenant` except read-only counts). Web: `apps/web/src/platform/` (own login, layout, QueryClient; never imports the org session) |
 
 A new module or feature needs a row here **in the same commit**.
 

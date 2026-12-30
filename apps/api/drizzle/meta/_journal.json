@@ -519,6 +519,20 @@
       "when": 1798609819025,
       "tag": "0073_invoice_emails_security",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798611198398,
+      "tag": "0074_email_reminders_alerts_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798611199959,
+      "tag": "0075_email_reminders_alerts_usage_security",
+      "breakpoints": true
     }
   ]
 }

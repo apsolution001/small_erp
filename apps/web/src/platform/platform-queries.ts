@@ -15,6 +15,8 @@ export const platformKeys = {
   organization: (id: string) => ['platform', 'organizations', 'detail', id] as const,
   audit: (id: string, query: PlatformListQuery) =>
     ['platform', 'organizations', 'audit', id, query] as const,
+  emailUsage: (id: string, month: string | null) =>
+    ['platform', 'organizations', 'email-usage', id, month] as const,
   quote: (id: string, query: PaymentQuoteQuery) =>
     ['platform', 'organizations', 'quote', id, query] as const,
   organizationPayments: (id: string, query: PlatformListQuery) =>
