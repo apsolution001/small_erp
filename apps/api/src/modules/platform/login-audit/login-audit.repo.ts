@@ -29,12 +29,7 @@ import {
   platformUsers,
   user,
 } from '../../../db/schema/index.js';
-
-/**
- * List dates and summary periods are India days. Written into the SQL as a constant (it is never
- * user input), so `AT TIME ZONE` gets a plain text literal.
- */
-const INDIA_TIME_ZONE = sql.raw("'Asia/Kolkata'");
+import { indiaDayEnd, indiaDayStart } from '../platform-common/india-days.js';
 
 type ActionsByResult = Readonly<Record<LoginAuditResult, readonly string[]>>;
 
@@ -97,16 +92,6 @@ export interface LoginCounts {
 
 /** The literal predicate of the policy and the partial index (never a parameter). */
 export const ORGANIZATION_AUTH_ONLY = sql`${auditLog.action} like 'auth.%'`;
-
-/** Midnight (India) at the start of `day` (`YYYY-MM-DD`), as a timestamptz expression. */
-export function indiaDayStart(day: string): SQL {
-  return sql`((${day}::date)::timestamp at time zone ${INDIA_TIME_ZONE})`;
-}
-
-/** Midnight (India) at the end of `day`: the exclusive upper bound of that day. */
-export function indiaDayEnd(day: string): SQL {
-  return sql`((${day}::date + 1)::timestamp at time zone ${INDIA_TIME_ZONE})`;
-}
 
 /** `%text%` for ILIKE with `%`, `_` and `\` matched literally. */
 function containsPattern(text: string): string {

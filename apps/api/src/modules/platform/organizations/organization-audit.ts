@@ -16,7 +16,7 @@ import type { Db } from '../../../db/client.js';
 import { platformAuditLog, platformUsers } from '../../../db/schema/index.js';
 
 /** The `side` value (as text) of one field of a `changes` object; null when absent or not text. */
-function changed(
+export function changed(
   changes: Record<string, unknown> | null,
   key: string,
   side: 'from' | 'to' = 'to',
@@ -35,7 +35,8 @@ function kindLabel(kind: string | null): string {
     : 'Payment';
 }
 
-function userLabel(changes: Record<string, unknown> | null): string {
+/** "Name (email)" of the user an action was about. */
+export function userLabel(changes: Record<string, unknown> | null): string {
   return `${changed(changes, 'name') ?? '?'} (${changed(changes, 'email') ?? '?'})`;
 }
 

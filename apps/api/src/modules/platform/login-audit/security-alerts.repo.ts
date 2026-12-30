@@ -7,9 +7,8 @@ import { SECURITY_ALERT_REASONS } from '@erp/shared';
 import { and, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import { auditLog, platformAuditLog } from '../../../db/schema/index.js';
+import { indiaDayEnd, indiaDayStart } from '../platform-common/india-days.js';
 import {
-  indiaDayEnd,
-  indiaDayStart,
   ORGANIZATION_AUTH_ONLY,
   ORGANIZATION_LOGIN_ACTIONS,
   TEAM_LOGIN_ACTIONS,

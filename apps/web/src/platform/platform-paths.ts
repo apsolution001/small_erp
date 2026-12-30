@@ -16,6 +16,7 @@ export const PLATFORM_PATHS = {
   payments: `${PLATFORM_HOME}/payments`,
   due: `${PLATFORM_HOME}/due`,
   loginAudit: `${PLATFORM_HOME}/login-audit`,
+  activity: `${PLATFORM_HOME}/activity`,
   announcements: `${PLATFORM_HOME}/announcements`,
   emailSettings: `${PLATFORM_HOME}/email-settings`,
   team: `${PLATFORM_HOME}/team`,
