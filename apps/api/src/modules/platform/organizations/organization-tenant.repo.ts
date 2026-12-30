@@ -43,6 +43,9 @@ interface CountedTable {
   companyId: AnyColumn;
 }
 
+/** Each table's own creation time, by its column name (every counted table has one). */
+const CREATED_AT = sql.identifier('created_at');
+
 /** The records counted on the organization page, in display order. */
 const COUNTED: readonly CountedTable[] = [
   { key: 'customers', label: 'Customers', table: customers, companyId: customers.companyId },
@@ -122,13 +125,16 @@ const COUNTED: readonly CountedTable[] = [
   },
 ];
 
-/** How many records of each kind the tenant's organization has. */
-export async function countRecords(t: TenantTx): Promise<OrganizationRecordCount[]> {
+/** How many records of each kind the tenant's organization has, and how many since `since`. */
+export async function countRecords(t: TenantTx, since: Date): Promise<OrganizationRecordCount[]> {
   const columns = sql.join(
-    COUNTED.map(
-      (entry) =>
-        sql`(select count(*)::int from ${entry.table} where ${entry.companyId} = ${t.companyId}) as ${sql.identifier(entry.key)}`,
-    ),
+    COUNTED.flatMap((entry) => {
+      const own = sql`from ${entry.table} where ${entry.companyId} = ${t.companyId}`;
+      return [
+        sql`(select count(*)::int ${own}) as ${sql.identifier(entry.key)}`,
+        sql`(select count(*)::int ${own} and ${CREATED_AT} >= ${since.toISOString()}::timestamptz) as ${sql.identifier(`${entry.key}_recent`)}`,
+      ];
+    }),
     sql`, `,
   );
   const rows = await t.tx.execute<Record<string, number>>(sql`select ${columns}`);
@@ -138,6 +144,7 @@ export async function countRecords(t: TenantTx): Promise<OrganizationRecordCount
     key: entry.key,
     label: entry.label,
     count: counts[entry.key] ?? 0,
+    recent: counts[`${entry.key}_recent`] ?? 0,
   }));
 }
 

@@ -1,4 +1,9 @@
-import { ONLINE_WINDOW_MINUTES, SUBSCRIPTION_STATUSES, type SubscriptionStatus } from '@erp/shared';
+import {
+  AT_RISK_DAYS,
+  ONLINE_WINDOW_MINUTES,
+  SUBSCRIPTION_STATUSES,
+  type SubscriptionStatus,
+} from '@erp/shared';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -51,6 +56,13 @@ export function PlatformDashboardPage() {
           description={`Active in the last ${String(ONLINE_WINDOW_MINUTES)} minutes, in ${String(data.usersOnline.organizations)} organization(s).`}
           to={PLATFORM_PATHS.organizations}
           linkLabel="See by organization"
+        />
+        <StatCard
+          title="At risk"
+          value={String(data.atRisk)}
+          description={`Organizations nobody used for ${String(AT_RISK_DAYS)} days or more.`}
+          to={`${PLATFORM_PATHS.organizations}?health=at_risk`}
+          linkLabel="See them"
         />
         <StatCard
           title="Paying seats"

@@ -1,4 +1,4 @@
-import { SUBSCRIPTION_STATUSES, type OrganizationListRow } from '@erp/shared';
+import { ORGANIZATION_HEALTH, SUBSCRIPTION_STATUSES, type OrganizationListRow } from '@erp/shared';
 import { Plus } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -10,12 +10,17 @@ import { toDocumentListQuery } from '@/components/document/document-list';
 import { DocumentStatusFilter } from '@/components/document/DocumentListFilters';
 import { formatDateTime } from '@/core/page/format';
 import { PageHeader } from '@/core/page/PageHeader';
+import { recordOptions } from '@/core/forms/select-options';
+import { ListFilterSelect } from '@/modules/crm/lead/ListFilterSelect';
 import { PLATFORM_PATHS } from '../platform-paths';
 import { SubscriptionStatusBadge } from '../components/SubscriptionStatusBadge';
+import { OrganizationHealthBadge } from './components/OrganizationHealthBadge';
 import { ORGANIZATION_LIST, useOrganizations } from './organizations.api';
 
+const HEALTH_OPTIONS = recordOptions(ORGANIZATION_HEALTH);
+
 const column = dataTableColumnHelper<OrganizationListRow>();
-// Column ids are the server's sort names (name, createdAt, trialEndsOn, paidUntil).
+// Column ids are the server's sort names (name, createdAt, trialEndsOn, paidUntil, lastUsedAt).
 const COLUMNS = column.columns([
   column.accessor('name', { header: 'Name' }),
   column.accessor('createdAt', {
@@ -45,6 +50,18 @@ const COLUMNS = column.columns([
     header: 'Paid until',
     cell: (info) => formatDate(info.getValue()) || 'Never paid',
   }),
+  column.accessor('lastUsedAt', {
+    header: 'Last used',
+    cell: (info) => {
+      const value = info.getValue();
+      return (
+        <div className="flex items-center gap-2">
+          {value === null ? 'Never' : formatDateTime(value)}
+          {info.row.original.health === 'at_risk' && <OrganizationHealthBadge health="at_risk" />}
+        </div>
+      );
+    },
+  }),
   column.accessor('lastLoginAt', {
     header: 'Last login',
     cell: (info) => {
@@ -56,7 +73,8 @@ const COLUMNS = column.columns([
 
 /**
  * `/platform/organizations`: every organization on SAKH with its subscription status, seats,
- * users and last login. Search by name; filter by status (`?status=grace`). "Create organization"
+ * users and last login. Search by name; filter by status (`?status=grace`)
+ * and health (`?health=at_risk`). "Create organization"
  * opens the free-organization form (CreateOrganizationPage).
  */
 export function OrganizationListPage() {
@@ -84,7 +102,18 @@ export function OrganizationListPage() {
         query={rows}
         rowHref={(organization) => PLATFORM_PATHS.organization(organization.id)}
         searchPlaceholder="Search organizations…"
-        filters={<DocumentStatusFilter list={list} labels={SUBSCRIPTION_STATUSES} />}
+        filters={
+          <>
+            <DocumentStatusFilter list={list} labels={SUBSCRIPTION_STATUSES} />
+            <ListFilterSelect
+              list={list}
+              name="health"
+              label="Health"
+              allLabel="Any health"
+              options={HEALTH_OPTIONS}
+            />
+          </>
+        }
         hideStatusFilter
         emptyMessage="No organizations yet."
       />

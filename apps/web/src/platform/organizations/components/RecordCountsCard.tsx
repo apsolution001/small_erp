@@ -1,4 +1,4 @@
-import type { OrganizationRecordCount } from '@erp/shared';
+import { USAGE_DAYS, type OrganizationRecordCount } from '@erp/shared';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DetailItem, DetailList } from '@/core/page/DetailList';
 
@@ -20,7 +20,9 @@ export function RecordCountsCard({ counts }: { counts: readonly OrganizationReco
           <DetailList>
             {counts.map((count) => (
               <DetailItem key={count.key} label={count.label}>
-                {String(count.count)}
+                {count.recent === 0
+                  ? String(count.count)
+                  : `${String(count.count)} (${String(count.recent)} in the last ${String(USAGE_DAYS)} days)`}
               </DetailItem>
             ))}
           </DetailList>
