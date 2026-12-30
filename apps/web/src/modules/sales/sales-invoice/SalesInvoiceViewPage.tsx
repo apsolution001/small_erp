@@ -24,6 +24,7 @@ import { PageHeader } from '@/core/page/PageHeader';
 import { PageQueryState } from '@/core/page/PageQueryState';
 import { useRecordId } from '@/core/page/record-id';
 import { Can } from '@/core/permissions/Can';
+import { SendInvoiceEmailDialog } from '../invoice-email/SendInvoiceEmailDialog';
 import { deliveryChallanPaths } from '../delivery-challan/delivery-challan.api';
 import { salesOrderPaths } from '../sales-order/sales-order.api';
 import { salesInvoiceApi, salesInvoicePaths, salesInvoicePdfPath } from './sales-invoice.api';
@@ -71,6 +72,7 @@ export function SalesInvoiceViewPage() {
               fileName={`${invoice.number ?? 'sales-invoice-draft'}.pdf`}
               permission="sales.invoice.print"
             />
+            <SendInvoiceEmailDialog invoice={invoice} />
             <DocumentActions
               screen="sales.invoice"
               kind={POSTABLE_STATUS_KINDS[invoice.status]}

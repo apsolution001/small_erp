@@ -1,5 +1,5 @@
 /**
- * The background worker: its own process (`dist/jobs/worker.js`) running the billing jobs of
+ * The background worker: its own process (`dist/jobs/worker.js`) running the jobs of
  * jobs/queue.ts. It builds the app for its database, email and PDF plugins and never listens on a
  * port. More than one worker may run.
  */

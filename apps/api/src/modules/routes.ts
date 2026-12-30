@@ -11,6 +11,7 @@ import { quotationRoutes } from './sales/quotation/quotation.routes.js';
 import { salesOrderRoutes } from './sales/sales-order/sales-order.routes.js';
 import { deliveryChallanRoutes } from './sales/delivery-challan/delivery-challan.routes.js';
 import { salesInvoiceRoutes } from './sales/sales-invoice/sales-invoice.routes.js';
+import { invoiceEmailRoutes } from './sales/invoice-email/invoice-email.routes.js';
 import { salesReturnRoutes } from './sales/sales-return/sales-return.routes.js';
 import { purchaseOrderRoutes } from './purchase/order/order.routes.js';
 import { goodsReceiptRoutes } from './purchase/receipt/receipt.routes.js';
@@ -84,6 +85,7 @@ export const moduleRoutes: FastifyPluginAsync = async (app) => {
   await app.register(salesOrderRoutes);
   await app.register(deliveryChallanRoutes);
   await app.register(salesInvoiceRoutes);
+  await app.register(invoiceEmailRoutes);
   await app.register(salesReturnRoutes);
   // Purchase
   await app.register(purchaseOrderRoutes);

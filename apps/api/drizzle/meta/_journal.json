@@ -505,6 +505,20 @@
       "when": 1798608372395,
       "tag": "0071_password_reset_security",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798609817611,
+      "tag": "0072_invoice_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798609819025,
+      "tag": "0073_invoice_emails_security",
+      "breakpoints": true
     }
   ]
 }
