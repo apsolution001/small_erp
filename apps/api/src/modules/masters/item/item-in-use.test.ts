@@ -240,8 +240,11 @@ describe.skipIf(testDatabaseUrl() === null)('an item in use (needs the test data
       const rows = await tdb.db.execute<{ name: string }>(sql`
         select table_name as name from information_schema.columns
          where table_schema = 'public' and column_name = 'item_id' order by table_name`);
+      // Only which items the Admins were told about: no quantity, so it does not fix the unit.
+      const withoutQuantity = ['low_stock_alert_items'];
       // A new table here must also be added to QUANTITY_TABLES in item-usage.repo.ts.
-      expect(rows.map((row) => row.name)).toEqual([
+      const names = rows.map((row) => row.name).filter((name) => !withoutQuantity.includes(name));
+      expect(names).toEqual([
         'delivery_challan_lines',
         'goods_receipt_lines',
         'opening_stock_lines',

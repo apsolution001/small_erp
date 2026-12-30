@@ -15,6 +15,7 @@ import {
   testDatabaseUrl,
   type TestDatabase,
 } from '../../../db/testing/test-database.js';
+import { saveTestBillingSettings } from '../billing-settings/test-support.js';
 import { ist, newAccount, orgEvent, refused, type Account } from '../login-audit/test-support.js';
 
 const urlOf = (name: keyof typeof PLATFORM_EXPORT_ROUTES) =>
@@ -31,6 +32,7 @@ describe.skipIf(testDatabaseUrl() === null)('platform exports (needs the test da
     app = await buildTestApp({ env: { RATE_LIMIT_MAX: '100000' }, deps: { db: tdb.handle } });
     await app.ready();
     team = await signInPlatformUser(app);
+    await saveTestBillingSettings(tdb.db, team.id);
     a = await newAccount(app, 'Export Steel', 'Asha Export');
     await newAccount(app, 'Export Plastics', 'Bala Export');
   }, DB_HOOK_TIMEOUT_MS);

@@ -8,6 +8,7 @@ import {
   serveApi,
   unmountPages,
   type ApiHandler,
+  type ClientPage,
 } from '@/components/document/client-render-test-utils';
 import { click, installBrowser, resetSeen } from '@/components/document/control-test-utils';
 import { testSession } from '@/components/document/document-screen-test-utils';
@@ -57,7 +58,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open(user: OrganizationUser, handlers: Readonly<Record<string, ApiHandler>> = {}) {
+/** Mounts the card and waits until the user's row is there. */
+async function open(user: OrganizationUser, handlers: Readonly<Record<string, ApiHandler>> = {}) {
   const calls = serveApi(handlers);
   const page = renderClient('/', testSession([]), [
     {
@@ -65,10 +67,13 @@ function open(user: OrganizationUser, handlers: Readonly<Record<string, ApiHandl
       element: <OrganizationUsersCard organizationId={ORGANIZATION} users={[user]} />,
     },
   ]);
+  await vi.waitFor(() => {
+    expect(page.text()).toContain(user.email);
+  });
   return { calls, page };
 }
 
-async function choose(page: ReturnType<typeof open>['page'], item: string, title: string) {
+async function choose(page: ClientPage, item: string, title: string) {
   menu.get(item)?.();
   await vi.waitFor(() => {
     expect(page.text()).toContain(title);
@@ -76,25 +81,25 @@ async function choose(page: ReturnType<typeof open>['page'], item: string, title
 }
 
 describe('Users card actions', () => {
-  it('offers Deactivate and Log out for an active user, Activate for an inactive one', () => {
-    open(RAVI);
+  it('offers Deactivate and Log out for an active user, Activate for an inactive one', async () => {
+    await open(RAVI);
     expect([...menu.keys()]).toEqual(['Reset password', 'Log out everywhere', 'Deactivate']);
     unmountPages();
     menu.clear();
-    open({ ...RAVI, isActive: false });
+    await open({ ...RAVI, isActive: false });
     expect([...menu.keys()]).toEqual(['Reset password', 'Activate']);
   });
 
-  it('shows who still has a temporary password', () => {
-    expect(open(RAVI).page.text()).not.toContain('Must change password');
+  it('shows who still has a temporary password', async () => {
+    expect((await open(RAVI)).page.text()).not.toContain('Must change password');
     unmountPages();
-    expect(open({ ...RAVI, mustChangePassword: true }).page.text()).toContain(
+    expect((await open({ ...RAVI, mustChangePassword: true })).page.text()).toContain(
       'Must change password',
     );
   });
 
   it('asks before it deactivates, then closes', async () => {
-    const { calls, page } = open(RAVI, { [url('deactivate')]: () => undefined });
+    const { calls, page } = await open(RAVI, { [url('deactivate')]: () => undefined });
     await choose(page, 'Deactivate', 'Deactivate Ravi Kumar?');
     expect(callsTo(calls, url('deactivate'))).toHaveLength(0);
     click('dialog:Deactivate');
@@ -105,7 +110,7 @@ describe('Users card actions', () => {
   });
 
   it('keeps the dialog open with the refusal', async () => {
-    const { page } = open(RAVI, {
+    const { page } = await open(RAVI, {
       [url('deactivate')]: () => refusal(409, 'not_allowed', 'Ravi Kumar is the last active Admin'),
     });
     await choose(page, 'Deactivate', 'Deactivate Ravi Kumar?');
@@ -117,7 +122,7 @@ describe('Users card actions', () => {
   });
 
   it('shows the temporary password after a reset', async () => {
-    const { page } = open(RAVI, {
+    const { page } = await open(RAVI, {
       [url('reset-password')]: () => ({
         email: RAVI.email,
         temporaryPassword: 'Temp-pass-123456',

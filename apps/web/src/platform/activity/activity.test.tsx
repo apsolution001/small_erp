@@ -13,6 +13,9 @@ import { ActivityPage } from './ActivityPage';
 
 // The pickers have their own tests; here only the list matters.
 vi.mock('@/components/document/DocumentListFilters', () => ({ UrlFilterCombobox: () => null }));
+vi.mock('@/components/data-table/DataTableColumnsMenu', () => ({
+  DataTableColumnsMenu: () => null,
+}));
 vi.mock('@/modules/crm/lead/ListFilterSelect', () => ({ ListFilterSelect: () => null }));
 
 const GET = 'GET /platform/activity';

@@ -209,7 +209,7 @@ describe.skipIf(testDatabaseUrl() === null)('invoice email (needs the test datab
       for (const toEmail of ['', 'shop.com', 'a@b.com, c@d.com', undefined]) {
         const response = await send(invoice.id, toEmail);
         expectStatus(response, 400);
-        expect(fieldsOf(response)).toHaveProperty('toEmail');
+        expect(fieldsOf(response).map((field) => field.path)).toEqual(['toEmail']);
       }
     });
 
