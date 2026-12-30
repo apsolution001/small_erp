@@ -22,9 +22,10 @@
  * cancel, receipt / GST invoice PDF), billing-settings/ (the seller on those invoices), due/ (whom to follow up), dashboard/, login-audit/ (every organization's
  * and the team's logins: auth events only, read through the 0039 policy, never a tenant).
  * email-usage/ (emails sent per organization and user), team/ (the Cipherverse team's own logins),
- * sessions/ (who is logged in to an organization, who is online). Shared rules: platform-common/.
+ * sessions/ (who is logged in to an organization, who is online), activity/ (what the team did). Shared rules: platform-common/.
  */
 import type { FastifyPluginAsync } from 'fastify';
+import { platformActivityRoutes } from './activity/activity.routes.js';
 import { platformBillingSettingsRoutes } from './billing-settings/billing-settings.routes.js';
 import { platformDashboardRoutes } from './dashboard/dashboard.routes.js';
 import { platformDueRoutes } from './due/due.routes.js';
@@ -60,4 +61,5 @@ export const platformAdminRoutes: FastifyPluginAsync<PlatformAdminRoutesOptions>
   await app.register(platformEmailUsageRoutes, shared);
   await app.register(platformBillingSettingsRoutes, shared);
   await app.register(platformTeamRoutes, shared);
+  await app.register(platformActivityRoutes);
 };

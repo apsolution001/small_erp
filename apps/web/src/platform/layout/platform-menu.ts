@@ -5,6 +5,7 @@
 import {
   CalendarClock,
   Building2,
+  History,
   IndianRupee,
   LayoutDashboard,
   LogIn,
@@ -41,6 +42,7 @@ export const PLATFORM_MENU: readonly PlatformMenuItem[] = [
     icon: Megaphone,
   },
   { id: 'team', label: 'Team', path: PLATFORM_PATHS.team, icon: Users },
+  { id: 'activity', label: 'Team activity', path: PLATFORM_PATHS.activity, icon: History },
   { id: 'email-settings', label: 'Email settings', path: PLATFORM_PATHS.emailSettings, icon: Mail },
   {
     id: 'billing-settings',

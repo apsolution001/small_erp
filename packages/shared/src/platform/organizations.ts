@@ -55,6 +55,7 @@ import { PLATFORM_BASE_PATH } from './platform-auth.js';
 
 export * from './platform-payments.js';
 export * from './platform-dashboard.js';
+export * from './platform-activity.js';
 export * from './platform-login-audit.js';
 export * from './platform-announcements.js';
 export * from './platform-email-settings.js';

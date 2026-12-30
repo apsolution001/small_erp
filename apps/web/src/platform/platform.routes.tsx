@@ -138,6 +138,13 @@ export const platformRoutes: RouteObject = {
                   (await import('./login-audit/LoginAuditPage')).LoginAuditPage,
               },
             },
+            {
+              path: 'activity',
+              handle: { breadcrumb: 'Team activity' } satisfies RouteHandle,
+              lazy: {
+                Component: async () => (await import('./activity/ActivityPage')).ActivityPage,
+              },
+            },
             announcementRoutes,
             teamRoutes,
             {
