@@ -16,7 +16,9 @@
  *   and rows behind FORCE RLS are read through read-only tenant transactions
  *   (platform-common/tenant-reads.ts).
  *
- * Features: organizations/ (list, detail, suspend, seats, audit), payments/ (list, quote, record,
+ * Features: organizations/ (list, detail, suspend, seats, audit), organization-users/ (deactivate,
+ * activate, reset password, log out: the one place that changes organization data after creation,
+ * with the organization's own rules), payments/ (list, quote, record,
  * cancel, receipt / GST invoice PDF), billing-settings/ (the seller on those invoices), due/ (whom to follow up), dashboard/, login-audit/ (every organization's
  * and the team's logins: auth events only, read through the 0039 policy, never a tenant).
  * email-usage/ (emails sent per organization and user). Shared rules: platform-common/.
@@ -29,6 +31,7 @@ import { platformAnnouncementRoutes } from './announcements/announcements.routes
 import { platformEmailSettingsRoutes } from './email-settings/email-settings.routes.js';
 import { platformEmailUsageRoutes } from './email-usage/email-usage.routes.js';
 import { platformLoginAuditRoutes } from './login-audit/login-audit.routes.js';
+import { platformOrganizationUserRoutes } from './organization-users/organization-users.routes.js';
 import { platformOrganizationRoutes } from './organizations/organizations.routes.js';
 import { platformPaymentRoutes } from './payments/payments.routes.js';
 
@@ -43,6 +46,7 @@ export const platformAdminRoutes: FastifyPluginAsync<PlatformAdminRoutesOptions>
 ) => {
   const shared = options.now === undefined ? {} : { now: options.now };
   await app.register(platformOrganizationRoutes, shared);
+  await app.register(platformOrganizationUserRoutes, shared);
   await app.register(platformPaymentRoutes, shared);
   await app.register(platformDueRoutes, shared);
   await app.register(platformDashboardRoutes, shared);

@@ -59,6 +59,7 @@ export * from './platform-login-audit.js';
 export * from './platform-announcements.js';
 export * from './platform-email-settings.js';
 export * from './platform-email-usage.js';
+export * from './platform-organization-users.js';
 
 export const PLATFORM_ORGANIZATION_ROUTES = {
   list: `${PLATFORM_BASE_PATH}/organizations`,
@@ -123,6 +124,8 @@ export const organizationUserSchema = z.object({
   mobile: z.string().nullable(),
   roleName: z.string(),
   isActive: z.boolean(),
+  /** True while the user has a temporary password. */
+  mustChangePassword: z.boolean(),
   lastLoginAt: z.iso.datetime({ offset: true }).nullable(),
 });
 export type OrganizationUser = z.infer<typeof organizationUserSchema>;

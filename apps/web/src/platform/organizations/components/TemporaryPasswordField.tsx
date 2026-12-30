@@ -11,7 +11,7 @@ import {
 type CopyState = 'idle' | 'copied' | 'failed';
 
 /**
- * A temporary password shown ONCE (Create organization): read-only, with a Copy button. When the
+ * A temporary password shown ONCE (Create organization, reset a user's password): read-only, with a Copy button. When the
  * browser refuses the clipboard (no permission, not a secure context), the text says so and the
  * password stays selectable to copy by hand.
  */
@@ -57,7 +57,7 @@ export function TemporaryPasswordField({ password }: { password: string }) {
       <FieldDescription>
         {state === 'failed'
           ? 'Copying is blocked in this browser: select the password and copy it by hand.'
-          : 'Shown only this once. Give it to the admin privately; they must change it at their first login.'}
+          : 'Shown only this once. Give it to the user privately; they must change it at their first login.'}
       </FieldDescription>
     </Field>
   );

@@ -137,8 +137,8 @@ function CreatedOrganization({
         <CardHeader>
           <CardTitle>Admin login</CardTitle>
           <CardDescription>
-            Copy the temporary password now: it is not shown again. If it is lost, reset it with the
-            admin:reset-password script.
+            Copy the temporary password now: it is not shown again. If it is lost, reset the
+            password from the organization's Users list.
           </CardDescription>
         </CardHeader>
         <CardContent>
