@@ -1,6 +1,7 @@
 import {
   SUBSCRIPTION_PAYMENT_KINDS,
   SUBSCRIPTION_PAYMENT_MODES,
+  SUBSCRIPTION_PAYMENT_SOURCES,
   SUBSCRIPTION_PAYMENT_STATUSES,
   type PlatformPaymentRow,
 } from '@erp/shared';
@@ -12,10 +13,11 @@ import { useDocumentList } from '@/components/document/use-document-list';
 import { recordOptions } from '@/core/forms/select-options';
 import { PageHeader } from '@/core/page/PageHeader';
 import { ListFilterSelect } from '@/modules/crm/lead/ListFilterSelect';
+import { ExportExcelButton } from '../components/ExportExcelButton';
 import { SubscriptionPaymentStatusBadge } from '../components/PaymentStatusBadge';
 import { ReceiptPdfButton } from '../components/ReceiptPdfButton';
 import { PLATFORM_PATHS } from '../platform-paths';
-import { formatGst, PAYMENT_SOURCE_LABELS } from '../platform-format';
+import { formatGst } from '../platform-format';
 import { PAYMENT_LIST, PAYMENT_URL_FILTERS, usePlatformPayments } from './payments.api';
 
 const MODE_OPTIONS = recordOptions(SUBSCRIPTION_PAYMENT_MODES);
@@ -50,7 +52,7 @@ const COLUMNS = column.columns([
   }),
   column.accessor('source', {
     header: 'Source',
-    cell: (info) => PAYMENT_SOURCE_LABELS[info.getValue()],
+    cell: (info) => SUBSCRIPTION_PAYMENT_SOURCES[info.getValue()],
   }),
   column.accessor('reference', { header: 'Reference' }),
   column.accessor('status', {
@@ -82,7 +84,10 @@ const COLUMNS = column.columns([
  * A row opens its organization (where a payment can be cancelled).
  */
 export function PaymentListPage() {
-  const { list, urlFilters, query } = useDocumentList(PAYMENT_LIST, PAYMENT_URL_FILTERS);
+  const { list, urlFilters, query, exportQuery } = useDocumentList(
+    PAYMENT_LIST,
+    PAYMENT_URL_FILTERS,
+  );
   const rows = usePlatformPayments(query);
 
   return (
@@ -90,6 +95,7 @@ export function PaymentListPage() {
       <PageHeader
         title="Payments"
         description="Subscription payments of every organization, with their PDF receipts."
+        actions={<ExportExcelButton list="payments" query={exportQuery} />}
       />
       <DataTable
         columns={COLUMNS}

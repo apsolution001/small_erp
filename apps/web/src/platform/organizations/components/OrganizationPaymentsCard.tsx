@@ -2,6 +2,7 @@ import {
   platformPaymentListQuerySchema,
   SUBSCRIPTION_PAYMENT_KINDS,
   SUBSCRIPTION_PAYMENT_MODES,
+  SUBSCRIPTION_PAYMENT_SOURCES,
   type PlatformPaymentRow,
 } from '@erp/shared';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,7 +15,7 @@ import { toDocumentListQuery } from '@/components/document/document-list';
 import { SubscriptionPaymentStatusBadge } from '../../components/PaymentStatusBadge';
 import { ReasonDialog } from '../../components/ReasonDialog';
 import { ReceiptPdfButton } from '../../components/ReceiptPdfButton';
-import { formatGst, PAYMENT_SOURCE_LABELS } from '../../platform-format';
+import { formatGst } from '../../platform-format';
 import { useCancelPayment, useOrganizationPayments } from '../organizations.api';
 
 type PaymentSort = NonNullable<ReturnType<typeof platformPaymentListQuerySchema.parse>['sort']>;
@@ -49,7 +50,7 @@ const COLUMNS = column.columns([
   }),
   column.accessor('source', {
     header: 'Source',
-    cell: (info) => PAYMENT_SOURCE_LABELS[info.getValue()],
+    cell: (info) => SUBSCRIPTION_PAYMENT_SOURCES[info.getValue()],
   }),
   column.accessor('reference', { header: 'Reference' }),
   column.accessor('status', {

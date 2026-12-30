@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { recordOptions } from '@/core/forms/select-options';
 import { PageHeader } from '@/core/page/PageHeader';
 import { ListFilterSelect } from '@/modules/crm/lead/ListFilterSelect';
+import { ExportExcelButton } from '../components/ExportExcelButton';
 import { LOGIN_AUDIT_COLUMNS } from './login-audit-columns';
 import {
   LOGIN_AUDIT_IP_MAX,
@@ -36,7 +37,10 @@ const SOURCE_OPTIONS = recordOptions({
  * (no business records). Every filter lives in the URL; without a date range the last 7 days show.
  */
 export function LoginAuditPage() {
-  const { list, urlFilters, query } = useDocumentList(LOGIN_AUDIT_LIST, LOGIN_AUDIT_URL_FILTERS);
+  const { list, urlFilters, query, exportQuery } = useDocumentList(
+    LOGIN_AUDIT_LIST,
+    LOGIN_AUDIT_URL_FILTERS,
+  );
   const rows = useLoginAudit(query);
   const source = (list.state.filters.source ?? 'all') as LoginAuditSourceFilter;
   // The API's default range (the last 7 days) is shown until the user picks dates.
@@ -48,6 +52,7 @@ export function LoginAuditPage() {
       <PageHeader
         title="Login audit"
         description="Every login attempt of every organization's users and of the Cipherverse team."
+        actions={<ExportExcelButton list="loginAudit" query={exportQuery} />}
       />
       <SecurityAlertsCard />
       <LoginAuditSummaryCards source={source} />
