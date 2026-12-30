@@ -1,5 +1,6 @@
 /**
- * Secrets of the public sign-up: the browser's token and the 6-digit OTP. Pure, no database.
+ * Secrets of the public sign-up and of the password reset (password-reset.service.ts): the
+ * browser's token and the 6-digit OTP. Pure, no database.
  *
  * - The token is 256 random bits; only its SHA-256 is stored, so a copy of the table opens nothing.
  * - A 6-digit code has only a million values, so a plain hash of it could be reversed at once. It is

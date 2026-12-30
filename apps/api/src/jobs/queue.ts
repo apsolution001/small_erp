@@ -9,7 +9,7 @@
 import { Queue, Worker, type Job } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { JobContext } from './billing-email-message.js';
-import { deleteOldSignupRequests } from './cleanup.job.js';
+import { deleteOldPasswordResets, deleteOldSignupRequests } from './cleanup.job.js';
 import { retryGatewayEvents } from './retry-gateway-events.job.js';
 import { sendDueBillingEmails } from './send-billing-emails.job.js';
 import { queueTrialReminders } from './trial-reminders.job.js';
@@ -25,7 +25,11 @@ const HANDLERS: Readonly<Record<JobName, (context: JobContext) => Promise<void>>
   'billing-emails': sendDueBillingEmails,
   'gateway-events': (context) => retryGatewayEvents(context.app, new Date()),
   'trial-reminders': (context) => queueTrialReminders(context.app.db, new Date()),
-  cleanup: (context) => deleteOldSignupRequests(context.app.db, new Date()),
+  cleanup: async (context) => {
+    const now = new Date();
+    await deleteOldSignupRequests(context.app.db, now);
+    await deleteOldPasswordResets(context.app.db, now);
+  },
 };
 
 const SCHEDULES: Readonly<Record<JobName, { every: number } | { pattern: string; tz: string }>> = {

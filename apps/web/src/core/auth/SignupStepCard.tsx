@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
-/** The one card of the sign-up, with where the user is ("Step 1 of 3"). */
+/** The one card of the sign-up and of the password reset, with where the user is ("Step 1 of 3"). */
 export function SignupStepCard({
   step,
   title,

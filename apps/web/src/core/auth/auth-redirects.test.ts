@@ -6,6 +6,8 @@ import {
   currentTarget,
   loginPath,
   safeNextPath,
+  forgotPasswordPath,
+  isPasswordResetState,
   signupPath,
 } from './auth-redirects';
 
@@ -77,6 +79,7 @@ describe('safeNextPath', () => {
     ['/login'],
     ['/login?next=/x'],
     ['/signup'],
+    ['/forgot-password'],
     ['/change-password'],
     ['/change-password#x'],
   ])('refuses the auth page %j (it would loop)', (next) => {
@@ -88,6 +91,7 @@ describe('login / sign-up / change-password links', () => {
   it('carries the safe target in ?next=, encoded', () => {
     expect(loginPath('/sales/invoices?page=2')).toBe('/login?next=%2Fsales%2Finvoices%3Fpage%3D2');
     expect(signupPath('/items')).toBe('/signup?next=%2Fitems');
+    expect(forgotPasswordPath('/items')).toBe('/forgot-password?next=%2Fitems');
     expect(changePasswordPath('/items')).toBe('/change-password?next=%2Fitems');
   });
 
@@ -96,6 +100,7 @@ describe('login / sign-up / change-password links', () => {
     expect(loginPath('')).toBe('/login');
     expect(loginPath('//evil.com')).toBe('/login');
     expect(signupPath('https://evil.com')).toBe('/signup');
+    expect(forgotPasswordPath('//evil.com')).toBe('/forgot-password');
     expect(changePasswordPath('/login')).toBe('/change-password');
   });
 
@@ -104,6 +109,15 @@ describe('login / sign-up / change-password links', () => {
       '/items?q=rod#top',
     );
     expect(currentTarget({ pathname: '/login', search: '', hash: '' })).toBe('/');
+  });
+});
+
+describe('isPasswordResetState', () => {
+  it('accepts only the state the password reset sends', () => {
+    expect(isPasswordResetState({ passwordReset: true })).toBe(true);
+    expect([null, undefined, 'x', {}, { passwordReset: 'yes' }].some(isPasswordResetState)).toBe(
+      false,
+    );
   });
 });
 

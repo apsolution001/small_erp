@@ -1,15 +1,15 @@
-/** The daily cleanup of sign-ups in progress: gone a week after they expired, not before. */
+/** The daily cleanup of sign-ups in progress and password resets: gone a week after they expired, not before. */
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildTestApp } from '../core/testing.js';
-import { signupRequests } from '../db/schema/index.js';
+import { passwordResetRequests, signupRequests } from '../db/schema/index.js';
 import {
   acquireTestDatabase,
   DB_HOOK_TIMEOUT_MS,
   testDatabaseUrl,
   type TestDatabase,
 } from '../db/testing/test-database.js';
-import { deleteOldSignupRequests } from './cleanup.job.js';
+import { deleteOldPasswordResets, deleteOldSignupRequests } from './cleanup.job.js';
 
 const NOW = new Date('2027-03-10T06:00:00Z');
 const DAY_MS = 24 * 60 * 60_000;
@@ -26,6 +26,7 @@ describe.skipIf(testDatabaseUrl() === null)('cleanup job (needs the test databas
 
   beforeEach(async () => {
     await tdb.db.delete(signupRequests);
+    await tdb.db.delete(passwordResetRequests);
   });
 
   afterAll(async () => {
@@ -66,6 +67,28 @@ describe.skipIf(testDatabaseUrl() === null)('cleanup job (needs the test databas
       await signup('recent', -6 * DAY_MS);
       await deleteOldSignupRequests(tdb.db, NOW);
       expect(await remaining()).toEqual(['recent', 'running']);
+    });
+  });
+
+  describe('password resets', () => {
+    it('deletes only the ones that expired more than a week ago', async () => {
+      for (const [name, offsetMs] of [
+        ['old', -8 * DAY_MS],
+        ['edge', -7 * DAY_MS],
+        ['running', DAY_MS],
+      ] as const) {
+        await tdb.db.insert(passwordResetRequests).values({
+          tokenHash: name,
+          email: `${name}@example.com`,
+          otpHash: 'hash',
+          otpExpiresAt: NOW,
+          otpSentAt: NOW,
+          expiresAt: new Date(NOW.getTime() + offsetMs),
+        });
+      }
+      await deleteOldPasswordResets(tdb.db, NOW);
+      const left = await tdb.db.select().from(passwordResetRequests);
+      expect(left.map((row) => row.tokenHash).sort()).toEqual(['edge', 'running']);
     });
   });
 

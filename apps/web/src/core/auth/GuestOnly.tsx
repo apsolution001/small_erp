@@ -4,7 +4,7 @@ import { SessionPending } from './components/SessionPending';
 import { useSession } from './session.api';
 
 /**
- * Guard of the login and sign-up pages. A logged-in user (also right after a successful login or
+ * Guard of the login, sign-up and forgot-password pages. A logged-in user (also right after a successful login or
  * sign-up, when the session lands in the cache) goes on to the safe `?next=` page, or `/`.
  */
 export function GuestOnly() {

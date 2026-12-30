@@ -14,6 +14,7 @@
  *   auth.session_replaced      an older session ended by a newer login / password change
  *   auth.logout                the session was ended by its user
  *   auth.password.changed / auth.password.change_failed
+ *   auth.password.reset        by an emailed code (written by password-reset.service.ts)
  */
 import type { LoginAuditReason, SessionResponse } from '@erp/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';

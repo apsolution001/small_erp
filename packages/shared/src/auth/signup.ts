@@ -73,16 +73,13 @@ export type SignupStarted = z.infer<typeof signupStartedSchema>;
 
 export const signupResendSchema = z.object({ token: signupTokenSchema });
 
-export const signupVerifySchema = z.object({
-  token: signupTokenSchema,
-  otp: z
-    .string()
-    .trim()
-    .regex(
-      new RegExp(`^\\d{${String(OTP_LENGTH)}}$`),
-      `Enter the ${String(OTP_LENGTH)}-digit code.`,
-    ),
-});
+/** The code as typed. Also used by the password reset (`password-reset.ts`). */
+export const otpSchema = z
+  .string()
+  .trim()
+  .regex(new RegExp(`^\\d{${String(OTP_LENGTH)}}$`), `Enter the ${String(OTP_LENGTH)}-digit code.`);
+
+export const signupVerifySchema = z.object({ token: signupTokenSchema, otp: otpSchema });
 export type SignupVerifyInput = z.input<typeof signupVerifySchema>;
 export const signupVerifiedSchema = z.object({ verified: z.literal(true) });
 

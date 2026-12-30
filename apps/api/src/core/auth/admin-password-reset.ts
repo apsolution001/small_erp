@@ -1,5 +1,6 @@
 /**
- * Forgotten password, platform-owner side (owner decision 2026-12-09: no email yet). Run from the
+ * Forgotten password, platform-owner side, for a user who can't use the emailed code
+ * (password-reset.service.ts), e.g. because the mailbox is lost. Run from the
  * server with `corepack pnpm --filter @erp/api admin:reset-password <email>` (src/scripts).
  *
  * In one transaction: a random temporary password is hashed (Better Auth format) and stored,
