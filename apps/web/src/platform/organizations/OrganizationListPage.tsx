@@ -33,6 +33,7 @@ const COLUMNS = column.columns([
     cell: (info) => `${String(info.getValue())} of ${String(info.row.original.totalUsers)}`,
     meta: { align: 'end' },
   }),
+  column.accessor('usersOnline', { header: 'Online now', meta: { align: 'end' } }),
   column.accessor('emailsThisMonth', { header: 'Emails this month', meta: { align: 'end' } }),
   // The last unpaid day: the sign-up trial's, or the free period's for an organization the team
   // created (both stored as `trialEndsOn`).

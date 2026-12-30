@@ -148,7 +148,7 @@ function AnnouncementActions({ announcement }: { announcement: PlatformAnnouncem
           pending: 'Ending…',
           title: 'End this announcement now?',
           description:
-            'The banner disappears for every organization on their next refresh (within 10 minutes). An ended announcement can no longer be edited.',
+            'The banner disappears for every organization on their next refresh (within 3 minutes). An ended announcement can no longer be edited.',
         }}
         onConfirm={() => end.mutateAsync()}
       />

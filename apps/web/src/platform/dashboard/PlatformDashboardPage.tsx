@@ -1,4 +1,4 @@
-import { SUBSCRIPTION_STATUSES, type SubscriptionStatus } from '@erp/shared';
+import { ONLINE_WINDOW_MINUTES, SUBSCRIPTION_STATUSES, type SubscriptionStatus } from '@erp/shared';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -24,7 +24,7 @@ const withStatus = (path: string, status: SubscriptionStatus) =>
   `${path}?${new URLSearchParams({ status }).toString()}`;
 
 /**
- * `/platform`: the numbers the team checks every day: organizations by status, paying seats, money
+ * `/platform`: the numbers the team checks every day: users online, organizations by status, paying seats, money
  * received this month, renewals due in the next 7 days, trials ending and free periods ending (both
  * in the next 7 days). Counts only; never an organization's business data.
  */
@@ -42,7 +42,14 @@ export function PlatformDashboardPage() {
         title="Dashboard"
         description={`Small ERP organizations and subscriptions on ${formatDate(data.today)}.`}
       />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <StatCard
+          title="Users online now"
+          value={String(data.usersOnline.users)}
+          description={`Active in the last ${String(ONLINE_WINDOW_MINUTES)} minutes, in ${String(data.usersOnline.organizations)} organization(s).`}
+          to={PLATFORM_PATHS.organizations}
+          linkLabel="See by organization"
+        />
         <StatCard
           title="Paying seats"
           value={String(data.payingSeats)}

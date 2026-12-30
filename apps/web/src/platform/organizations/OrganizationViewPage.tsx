@@ -11,6 +11,7 @@ import { OrganizationAutoRenewalCard } from './components/OrganizationAutoRenewa
 import { OrganizationAuditCard } from './components/OrganizationAuditCard';
 import { OrganizationEmailUsageCard } from './components/OrganizationEmailUsageCard';
 import { OrganizationPaymentsCard } from './components/OrganizationPaymentsCard';
+import { OrganizationSessionsCard } from './components/OrganizationSessionsCard';
 import { OrganizationUsersCard } from './components/OrganizationUsersCard';
 import { RecordCountsCard } from './components/RecordCountsCard';
 import { SubscriptionSummaryCard } from './components/SubscriptionSummaryCard';
@@ -72,6 +73,7 @@ export function OrganizationViewPage() {
         />
       )}
       <OrganizationUsersCard organizationId={organization.id} users={detail.users} />
+      <OrganizationSessionsCard organizationId={organization.id} />
       <RecordCountsCard counts={detail.recordCounts} />
       <OrganizationEmailUsageCard organizationId={organization.id} />
       <OrganizationPaymentsCard organizationId={organization.id} />

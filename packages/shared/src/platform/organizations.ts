@@ -61,6 +61,7 @@ export * from './platform-email-settings.js';
 export * from './platform-email-usage.js';
 export * from './platform-organization-users.js';
 export * from './platform-team.js';
+export * from './platform-sessions.js';
 
 export const PLATFORM_ORGANIZATION_ROUTES = {
   list: `${PLATFORM_BASE_PATH}/organizations`,
@@ -103,6 +104,8 @@ export const organizationListRowSchema = z.object({
   seats: z.int().min(1),
   activeUsers: z.int().nonnegative(),
   totalUsers: z.int().nonnegative(),
+  /** Users online now (`platform-sessions.ts`). */
+  usersOnline: z.int().nonnegative(),
   /** TRIAL (sign-up) or FREE (created by the team); `trialEndsOn` is the last day of either. */
   trialKind: organizationTrialKindSchema,
   trialEndsOn: z.iso.date(),

@@ -19,7 +19,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { ListConfig } from '@/components/data-table/list-state';
 import { api } from '@/core/api/client';
 import { platformApi, type PaymentQuoteQuery, type PlatformListQuery } from '../platform.api';
-import { platformKeys, refreshPlatformData } from '../platform-queries';
+import { ONLINE_REFRESH_MS, platformKeys, refreshPlatformData } from '../platform-queries';
 
 /**
  * Create organization and Extend (owner 2026-12-16), on the shared contract like every
@@ -76,6 +76,15 @@ export function useOrganizationEmailUsage(id: string, month: string | null) {
     queryKey: platformKeys.emailUsage(id, month),
     queryFn: ({ signal }) => platformApi.emailUsage(id, month, signal),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Who is logged in now; refreshed every minute while the page is on screen. */
+export function useOrganizationSessions(id: string) {
+  return useQuery({
+    queryKey: platformKeys.sessions(id),
+    queryFn: ({ signal }) => platformApi.sessions(id, signal),
+    refetchInterval: ONLINE_REFRESH_MS,
   });
 }
 

@@ -12,6 +12,7 @@
  * - The company's subscription is read in the same query as the user (no extra round trip, no
  *   cache): a suspension or expiry takes effect on the very next request. Enforcement is in the
  *   access hook (core/permissions/access.plugin.ts), not here, so `logout` still finds the user.
+ * - The session's last activity is kept (session-activity.ts), for "online now" in the panel.
  */
 import { getSessionCookie } from 'better-auth/cookies';
 import type { FastifyRequest } from 'fastify';
@@ -20,6 +21,7 @@ import type { AuthContext } from './auth-context.js';
 import { loadSessionSubject } from './auth.repo.js';
 import { AUTH_COOKIE_PREFIX, type SmallErpAuth } from './better-auth.js';
 import { requestHeaders, setCookiesOf } from './http.js';
+import { touchSession } from './session-activity.js';
 
 export interface ResolvedSession {
   context: AuthContext | null;
@@ -50,6 +52,10 @@ export async function resolveSession(
 
   const subject = await loadSessionSubject(sources.db(), found.user.id);
   if (!subject?.isActive) return { context: null, setCookies };
+  // An open tab of a suspended organization can do nothing, so it is not activity.
+  if (subject.subscription.status !== 'suspended') {
+    await touchSession(sources.db(), found.session.id, new Date());
+  }
   return {
     context: {
       user: subject.user,
