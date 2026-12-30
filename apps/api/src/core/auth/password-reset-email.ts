@@ -11,13 +11,13 @@ export function passwordResetOtpMessage(to: string, otp: string): EmailMessage {
   const ignore = 'If you did not ask for this, ignore this email. Your password stays the same.';
   return {
     to: [{ address: to }],
-    subject: 'Small ERP: your password reset code',
+    subject: 'SAKH: your password reset code',
     html: toHtmlString(
-      html`<p>Your Small ERP password reset code is:</p>
+      html`<p>Your SAKH password reset code is:</p>
         <p><strong>${otp}</strong></p>
         <p>${validity}</p>
         <p>${ignore}</p>`,
     ),
-    text: `Your Small ERP password reset code is: ${otp}\n\n${validity}\n\n${ignore}`,
+    text: `Your SAKH password reset code is: ${otp}\n\n${validity}\n\n${ignore}`,
   };
 }

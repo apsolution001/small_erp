@@ -1,5 +1,5 @@
 /**
- * Production contract: Daily Production Entry, the ONLY production feature of Small ERP
+ * Production contract: Daily Production Entry, the ONLY production feature of SAKH
  * (`daily-production-entry` skill; no BOM, work order or job card). Owner decisions 2026-12-09:
  * one entry holds one or many finished goods; negative stock is blocked; quantity only.
  * Owner decision 2026-12-23: the warehouse is chosen per LINE: raw material comes OUT of its line's

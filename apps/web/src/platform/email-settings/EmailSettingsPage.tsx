@@ -159,9 +159,7 @@ function SmtpSettingsCard({
                   )}
                 </form.AppField>
                 <form.AppField name="fromName">
-                  {(field) => (
-                    <field.TextField label="From name" placeholder="Small ERP" required />
-                  )}
+                  {(field) => <field.TextField label="From name" placeholder="SAKH" required />}
                 </form.AppField>
               </div>
               <Field orientation="horizontal">

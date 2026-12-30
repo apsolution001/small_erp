@@ -12,7 +12,7 @@ export const MAX_LISTED_ITEMS = 50;
 export const LOW_STOCK_PATH = '/inventory/low-stock';
 const SETTING_NOTE =
   'You get this email because you are an Admin. It can be turned off in Company settings.';
-const SIGN_OFF = 'Small ERP, by Cipherverse';
+const SIGN_OFF = 'SAKH, by Cipherverse';
 
 export interface LowStockEmailFacts {
   toEmail: string;

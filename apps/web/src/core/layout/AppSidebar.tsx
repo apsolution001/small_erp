@@ -62,11 +62,11 @@ export function AppSidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild tooltip="Small ERP">
+            <SidebarMenuButton size="lg" asChild tooltip="SAKH">
               <Link to="/" onClick={closeOnMobile}>
                 <SidebarCompanyMark company={session.company} />
                 <div className="flex flex-col leading-tight">
-                  <span className="font-heading font-semibold">Small ERP</span>
+                  <span className="font-heading font-semibold">SAKH</span>
                   <span className="truncate text-xs text-muted-foreground">
                     {session.company.name}
                   </span>

@@ -46,7 +46,7 @@ async function openCheckout(
   const checkout = new Razorpay({
     key: session.keyId,
     subscription_id: session.gatewaySubscriptionId,
-    name: 'Small ERP',
+    name: 'SAKH',
     prefill: { name, email, ...(contact === null ? {} : { contact }) },
     handler: (response) => {
       succeeded = true;

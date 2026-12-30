@@ -16,7 +16,7 @@ const reminder = (daysLeft: number, companyName = 'Acme') =>
 describe('positive cases', () => {
   it('the trial reminder says the days left, the end date, read-only and links to the plans', () => {
     const email = reminder(8);
-    expect(email.subject).toBe('8 days left in your Small ERP free trial');
+    expect(email.subject).toBe('8 days left in your SAKH free trial');
     for (const body of [email.html, email.text]) {
       expect(body).toContain('14 Mar 2027');
       expect(body).toContain('read-only');
@@ -33,14 +33,14 @@ describe('positive cases', () => {
 
   it('the stopped payment email says it stopped and links to paying again', () => {
     const email = paymentStoppedEmail({ companyName: 'Acme', appUrl: APP });
-    expect(email.subject).toBe('Your Small ERP automatic payment has stopped');
+    expect(email.subject).toBe('Your SAKH automatic payment has stopped');
     expect(email.text).toContain('Please pay again');
     expect(email.html).toContain(LINK);
   });
 
   it('the invoice email names the attached file', () => {
     const email = gstInvoiceEmail({ companyName: 'Acme', fileName: 'SUB-0327-0001.pdf' });
-    expect(email.subject).toBe('Your Small ERP GST invoice');
+    expect(email.subject).toBe('Your SAKH GST invoice');
     expect(email.html).toContain('SUB-0327-0001.pdf');
     expect(email.text).toContain('SUB-0327-0001.pdf');
   });
@@ -64,7 +64,7 @@ describe('negative cases', () => {
 
 describe('edge cases', () => {
   it('one day left is singular', () => {
-    expect(reminder(1).subject).toBe('1 day left in your Small ERP free trial');
+    expect(reminder(1).subject).toBe('1 day left in your SAKH free trial');
   });
 
   it('markup in a company name is escaped in HTML and kept as typed in plain text', () => {

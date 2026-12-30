@@ -16,7 +16,7 @@ export function EmailAlertsCard() {
   return (
     <PostingSettingsCard
       title="Email alerts"
-      description="Emails Small ERP sends to your Admins by itself."
+      description="Emails SAKH sends to your Admins by itself."
       settings={SETTINGS}
       saved={useAuthenticatedSession().company.emailAlerts ?? DEFAULT_EMAIL_ALERTS}
       save={useUpdateEmailAlerts()}

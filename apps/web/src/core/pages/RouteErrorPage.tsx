@@ -19,7 +19,7 @@ export function RouteErrorPage() {
           <CircleAlert />
           <AlertTitle>Something went wrong</AlertTitle>
           <AlertDescription>
-            This page could not be shown. Reload to load the latest version of Small ERP.
+            This page could not be shown. Reload to load the latest version of SAKH.
           </AlertDescription>
         </Alert>
         <Button

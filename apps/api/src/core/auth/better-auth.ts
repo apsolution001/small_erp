@@ -110,7 +110,7 @@ export interface BetterAuthSettings {
 export function createBetterAuth(settings: BetterAuthSettings) {
   const { logger } = settings;
   return betterAuth({
-    appName: 'Small ERP',
+    appName: 'SAKH',
     baseURL: settings.appUrl,
     basePath: AUTH_BASE_PATH,
     secret: settings.secret,

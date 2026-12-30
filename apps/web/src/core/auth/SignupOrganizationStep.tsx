@@ -83,7 +83,7 @@ export function SignupOrganizationStep({
             </form.AppField>
             <SignupWarehouseFields form={form} />
             <Field>
-              <form.SubmitButton label="Finish and open Small ERP" pendingLabel="Setting up…" />
+              <form.SubmitButton label="Finish and open SAKH" pendingLabel="Setting up…" />
               <Button type="button" variant="link" onClick={onChangeEmail}>
                 Change email
               </Button>

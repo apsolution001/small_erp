@@ -55,7 +55,7 @@ const COLUMNS = column.columns([
 ]);
 
 /**
- * `/platform/organizations`: every organization on Small ERP with its subscription status, seats,
+ * `/platform/organizations`: every organization on SAKH with its subscription status, seats,
  * users and last login. Search by name; filter by status (`?status=grace`). "Create organization"
  * opens the free-organization form (CreateOrganizationPage).
  */
@@ -68,7 +68,7 @@ export function OrganizationListPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Organizations"
-        description="Every organization on Small ERP. Counts only: their business records stay private."
+        description="Every organization on SAKH. Counts only: their business records stay private."
         actions={
           <Button asChild>
             <Link to={PLATFORM_PATHS.newOrganization}>

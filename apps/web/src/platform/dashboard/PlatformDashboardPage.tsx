@@ -40,7 +40,7 @@ export function PlatformDashboardPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Dashboard"
-        description={`Small ERP organizations and subscriptions on ${formatDate(data.today)}.`}
+        description={`SAKH organizations and subscriptions on ${formatDate(data.today)}.`}
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard

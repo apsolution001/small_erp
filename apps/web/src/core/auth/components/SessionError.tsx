@@ -20,7 +20,7 @@ export function SessionError({
       <div className="flex flex-col gap-4">
         <Alert variant="destructive">
           <CircleAlert />
-          <AlertTitle>Could not open Small ERP</AlertTitle>
+          <AlertTitle>Could not open SAKH</AlertTitle>
           <AlertDescription>
             {isApiError(error) ? error.message : UNEXPECTED_ERROR_MESSAGE}
           </AlertDescription>

@@ -31,7 +31,7 @@ export function PlatformLoginPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Small ERP platform admin</CardTitle>
+        <CardTitle>SAKH platform admin</CardTitle>
         <CardDescription>For the Cipherverse team. Log in with your team account.</CardDescription>
       </CardHeader>
       <CardContent>
